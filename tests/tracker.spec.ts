@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { days, sampleDay, shiftDay, taskProgress, validDay } from '../src/modules/execution-tracker/data'
+import { sampleDay, shiftDay, taskProgress, validDay } from '../src/modules/execution-tracker/data'
 
-test('실행 미리보기의 과업·루틴 구분과 날짜별 기록 탐색', async ({ page }) => {
+test('실행 미리보기의 과업·루틴 구분과 날짜별 기록 탐색', async ({ page }, testInfo) => {
   const errors: string[] = []
   const dataRequests: string[] = []
   page.on('pageerror', error => errors.push(error.message))
@@ -15,20 +15,14 @@ test('실행 미리보기의 과업·루틴 구분과 날짜별 기록 탐색', 
   await expect(progress).toHaveAttribute('aria-valuenow', '1')
   await expect(progress).toHaveAttribute('aria-valuemax', '3')
   await expect(page.getByRole('region', { name: '오늘의 과업' }).getByRole('listitem')).toHaveCount(3)
-  await expect(page.getByRole('region', { name: '나를 위한 작은 실천' }).getByRole('listitem')).toHaveCount(3)
-  await page.screenshot({ path: 'docs/previews/tracker-today-desktop.png', fullPage: true })
+  await page.screenshot({ path: testInfo.outputPath('tracker-today-desktop.png'), fullPage: true })
   await page.getByRole('navigation', { name: '실행 트래커 메뉴' }).getByRole('link', { name: '기록', exact: true }).click()
   await expect(page).toHaveURL('/execution-tracker/records')
-  await expect(page.locator('[aria-label="최근 28일 실천 기록"] button')).toHaveCount(28)
-  await expect(page.getByRole('button', { name: `${days[0]} 생성 전`, exact: true })).toBeDisabled()
-  await page.getByRole('button', { name: '건강한 한 끼 기록', exact: true }).click()
-  await expect(page.getByRole('status')).toHaveText(`${sampleDay} · 기록 없음`)
   await page.getByRole('button', { name: '이전 날짜', exact: true }).click()
   await expect(page.getByRole('heading', { name: '2026-11-15 과업', exact: true })).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('button', { name: '건강한 한 끼 기록', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByLabel('조회 날짜', { exact: true })).toHaveValue('2026-11-15')
-  await page.screenshot({ path: 'docs/previews/tracker-records-desktop.png', fullPage: true })
+  await page.screenshot({ path: testInfo.outputPath('tracker-records-desktop.png'), fullPage: true })
   await page.getByLabel('조회 날짜', { exact: true }).fill('2026-11-01')
   await expect(page.getByText('이 날짜에는 등록한 과업이 없습니다.', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: '기준일', exact: true }).click()
@@ -44,7 +38,7 @@ test('실행 미리보기의 과업·루틴 구분과 날짜별 기록 탐색', 
   await expect(page).toHaveURL('/')
 })
 
-test('실행 미리보기 모바일 레이아웃과 공통 메뉴 유지', async ({ page }) => {
+test('실행 미리보기 모바일 레이아웃과 공통 메뉴 유지', async ({ page }, testInfo) => {
   for (const width of [320, 390, 440, 768]) {
     await page.setViewportSize({ width, height: 844 })
     for (const path of ['/execution-tracker', '/execution-tracker/records', '/execution-tracker/reminders']) {
@@ -136,31 +130,31 @@ test('과업을 등록·수정·실행·완료·재계획하고 되돌린다', a
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1')
 })
 
-test('미완료가 남아도 회고와 하루 마감, 다시 열기를 체험한다', async ({ page }) => {
+test('미완료가 남아도 회고와 하루 마감, 다시 열기를 체험한다', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/execution-tracker')
   await page.getByRole('button', { name: '하루 마감하기', exact: false }).click()
   const dialog = page.getByRole('dialog', { name: '오늘의 집행은 여기까지' })
   await dialog.getByLabel('오늘 알게 된 것', { exact: false }).fill('첫 행동을 작게 적으면 시작하기 쉬웠다.')
   await dialog.getByLabel('내일의 첫 행동', { exact: false }).fill('목차 세 가지부터 적기')
-  await page.screenshot({ path: 'docs/previews/executioner-reflection-mobile.png', fullPage: true })
+  await page.screenshot({ path: testInfo.outputPath('executioner-reflection-mobile.png'), fullPage: true })
   await dialog.getByRole('button', { name: '하루 마감 완료', exact: true }).click()
   await expect(page.getByRole('heading', { name: '오늘을 정리했습니다.', exact: true })).toBeVisible()
   await expect(page.getByRole('img', { name: /쉬는 중/ })).toBeVisible()
   await expect(page.getByText('목차 세 가지부터 적기', { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: '오늘을 정리했습니다.', exact: true })).toBeFocused()
   await page.evaluate(() => window.scrollTo(0, 0))
-  await page.screenshot({ path: 'docs/previews/executioner-day-end-mobile.png', fullPage: true })
+  await page.screenshot({ path: testInfo.outputPath('executioner-day-end-mobile.png'), fullPage: true })
   await page.getByRole('button', { name: '마감 다시 열기', exact: true }).click()
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1')
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '3')
-  const routine = page.getByRole('region', { name: '나를 위한 작은 실천' }).getByRole('button', { name: /건강한 한 끼 기록/ })
-  await routine.click()
-  await expect(routine).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1')
-  await page.getByRole('navigation', { name: '실행 트래커 메뉴' }).getByRole('link', { name: '기록', exact: true }).click()
-  await page.getByRole('button', { name: '건강한 한 끼 기록', exact: true }).click()
-  await expect(page.getByRole('status')).toHaveText('2026-11-16 · 실천함')
+  await expect(page.getByRole('heading', { name: '오늘의 루틴' })).toHaveCount(0)
+  await page.getByRole('navigation', { name: '내 앱' }).getByRole('link', { name: 'Habit Ninja' }).click()
+  const check = page.getByRole('button', { name: '건강한 한 끼 기록 실천 기록', exact: true })
+  await check.click()
+  await expect(page.locator('[data-dashes]')).toHaveAttribute('data-dashes', '1')
+  await page.getByRole('link', { name: '실천 기록', exact: true }).click()
+  await expect(page.getByText('건강한 한 끼 기록', { exact: true })).toBeVisible()
 })
 
 
@@ -172,7 +166,7 @@ test('알림 설정에서 오후 5시와 9시를 확인하고 임시 기록으�
   await tabs.getByRole('link', { name: '알림 설정' }).click()
   await expect(page).toHaveURL('/execution-tracker/reminders')
   await expect(tabs.getByRole('link', { name: '알림 설정' })).toHaveAttribute('aria-current', 'page')
-  await expect(page.locator('time')).toHaveText(['오후 5시', '오후 9시'])
+  await expect(page.locator('time')).toHaveText(['오후 5시'])
   await expect(page.getByRole('button', { name: '알림 켜기' })).toBeDisabled()
   await page.getByText('홈 화면에 추가하는 방법', { exact: true }).click()
   await expect(page.getByText('iPhone·iPad', { exact: true })).toBeVisible()
@@ -180,4 +174,6 @@ test('알림 설정에서 오후 5시와 9시를 확인하고 임시 기록으�
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await tabs.getByRole('link', { name: '오늘', exact: true }).click()
   await expect(page.getByRole('progressbar', { name: '필수 과업 완료' })).toHaveAttribute('aria-valuenow', '2')
+  await page.goto('/habit-ninja/reminders')
+  await expect(page.locator('time')).toHaveText(['오후 9시'])
 })

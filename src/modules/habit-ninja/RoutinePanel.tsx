@@ -1,8 +1,7 @@
-import ActionButton from './ActionButton'
-import Executioner from './Executioner'
-import TrackerDisclosure from './TrackerDisclosure'
-import { effortLabels, FIRST_LEVEL_DAYS, type Routine, type RoutineCheck, type routineProgress } from './workspace'
-import styles from './workspace.module.css'
+import ActionButton from '../execution-tracker/ActionButton'
+import TrackerDisclosure from '../execution-tracker/TrackerDisclosure'
+import { effortLabels, FIRST_LEVEL_DAYS, type Routine, type RoutineCheck, type routineProgress } from '../execution-tracker/workspace'
+import styles from '../execution-tracker/workspace.module.css'
 
 type Props = {
   routines: ReturnType<typeof routineProgress>
@@ -27,7 +26,6 @@ export default function RoutinePanel({ routines, readOnly, today, edit, editChec
       return <li key={routine.id} className={styles.routineCard}>
         <div className={styles.routineHeader}>
           <div className={styles.routineIdentity}>
-            <div className={styles.miniExecutioner} data-level={level}><Executioner level={level} mood={level === 2 ? 'proud' : 'ready'} /></div>
             <div><span className={styles.routineLevel}>레벨 {level}</span><h3>{routine.title}</h3></div>
           </div>
           <span className={styles.routineStatus} data-complete={checked}>{checked ? '오늘 실천 완료' : '오늘 기록 전'}</span>

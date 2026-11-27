@@ -1,7 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
-import { Icon } from '../../shared/Icon'
-import { routines, sampleDay, shiftDay, taskProgress } from './data'
+import { sampleDay, shiftDay, taskProgress } from './data'
 import type { Journal, Mission } from './model'
 import Executioner from './Executioner'
 import ActionButton from './ActionButton'
@@ -40,7 +38,6 @@ export default function Experience({ journal, setJournal }: { journal: Journal; 
     change({ ...journal, activeId: journal.activeId === task.id ? null : journal.activeId, tasks: journal.tasks.map(item => item.id === task.id ? { ...item, done: !task.done } : item) }, task.done ? '완료를 취소했습니다.' : '과업을 완료했습니다.', task.done ? '다시 목록에 올렸다. 첫 행동부터 확인하자.' : '집행 완료. 작은 일도 중요한 임무였다.')
   }
   const mood = journal.closed ? 'rest' : current ? 'working' : undo?.message === '과업을 완료했습니다.' ? 'proud' : 'ready'
-  const practiced = routines.filter(routine => journal.records[`${routine.id}:${sampleDay}`]).length
   return <div className={styles.experience}>
     <section className={styles.scene} aria-label="집행관과 오늘의 계획"><div className={styles.sceneCopy}><span className={styles.chapter}>CHAPTER 01 <i /> 작은 실행의 집행록</span><h2>{journal.closed ? <>오늘의 집행은 여기까지.<br /><em>잘 쉬는 것도 임무다.</em></> : current ? <>하나의 과업에,<br /><em>지금의 나를 모으자.</em></> : <>거창하지 않아도 좋다.<br /><em>오늘의 한 가지를 끝내자.</em></>}</h2><p>완벽한 하루보다, 내가 고른 일을 실행하는 하루.</p><div className={styles.sceneMeta}><span>{sampleDay.replaceAll('-', '. ')} · 예시 하루</span><span>{journal.closed ? '하루 마감' : current ? '실행 중' : '임무 대기'}</span></div></div><div className={styles.characterArea}><span className={styles.characterTag}>YOUR LITTLE EXECUTIONER</span><Executioner mood={mood} /><span className={styles.characterName}>익스큐셔너 <small>단호함 100 · 위협감 0</small></span></div></section>
     <div className={styles.speech}><span className={styles.speechMark}>“</span><p aria-live="polite">{journal.closed ? '수고했다. 남은 일은 없어지지 않는다. 내일의 나에게 잘 넘기자.' : line}</p><span className={styles.speechFrom}>집행관의 한마디</span></div>
@@ -50,15 +47,6 @@ export default function Experience({ journal, setJournal }: { journal: Journal; 
       <ul className={styles.missions}>{todayTasks.map(task => <li key={task.id} className={`${task.done ? styles.done : ''} ${current?.id === task.id ? styles.activeMission : ''}`}><ActionButton icon={task.done ? 'undo' : 'check'} label={`${task.title} ${task.done ? '완료 취소' : '완료'}`} aria-pressed={task.done} onClick={() => complete(task)} /><div className={styles.missionCopy}><span className={styles.missionLabel}>{task.done ? '집행 완료' : current?.id === task.id ? '지금 실행하는 일' : '필수 과업'}</span><h3>{task.title}</h3>{!task.done && task.nextAction && <p><span>첫 행동</span> {task.nextAction}</p>}<div className={styles.missionActions}>{!task.done && <><ActionButton icon={current?.id === task.id ? 'pause' : 'play'} label={current?.id === task.id ? '잠시 멈추기' : '시작하기'} onClick={() => change({ ...journal, activeId: current?.id === task.id ? null : task.id }, current?.id === task.id ? '실행을 잠시 멈췄습니다.' : '실행할 과업을 선택했습니다.', current?.id === task.id ? '잠깐의 쉼도 계획이다.' : `좋다. ${task.nextAction || '첫 행동 하나에만 집중하자.'}`)} /><ActionButton icon="calendar" label="일정 조정" onClick={() => setEditor({ kind: 'move', task })} /></>}<ActionButton icon="edit" label="수정" onClick={() => setEditor({ kind: 'task', task })} /></div></div>{task.done && <span className={styles.stamp}>DONE</span>}</li>)}</ul>{todayTasks.length === 0 && <p className={styles.empty}>아직 등록한 과업이 없습니다. 작은 일 하나부터 골라보세요.</p>}
       {postponed.length > 0 && <div className={styles.postponed}><h3>다시 배치한 과업 <span>{postponed.length}</span></h3>{postponed.map(task => <p key={task.id}><span>{task.title}<small>{task.date} · {task.reason}</small></span><ActionButton icon="undo" label="오늘로" onClick={() => change({ ...journal, tasks: journal.tasks.map(item => item.id === task.id ? { ...item, date: sampleDay, reason: undefined } : item) }, '과업을 오늘로 되돌렸습니다.', '오늘 목록에 다시 올렸다.')} /></p>)}</div>}
       <div className={styles.panelFoot}>진행률에는 필수 과업만 포함됩니다. 일정 변경은 완료로 계산하지 않습니다.</div></section>
-      <section className={styles.routinePanel} aria-labelledby="routine-title"><div className={styles.panelHeading}><div><span className={styles.overline}>02 / LITTLE RITUALS</span><h2 id="routine-title">나를 위한 작은 실천</h2><p>안 해도 벌점은 없다. 하면 좋은 하루의 덤.</p></div><span className={styles.routineCount}>{practiced} / {routines.length}</span></div><ul>{routines.map(routine => {
-        const key = `${routine.id}:${sampleDay}`
-        const checked = !!journal.records[key]
-        return <li className={styles.routineRow} key={routine.id}>
-          <span className={styles.ritualIcon} aria-hidden="true">{routine.id === 'exercise' ? '↗' : routine.id === 'meal' ? '◒' : '✎'}</span>
-          <span className={styles.routineCopy}>{routine.title}<small>{routine.detail}</small></span>
-          <ActionButton icon={checked ? 'check' : 'plus'} label={`${routine.title} 실천`} aria-pressed={checked} onClick={() => change({ ...journal, records: { ...journal.records, [key]: !checked } }, '루틴 실천을 변경했습니다.', checked ? '기록을 바로잡았다.' : '좋은 실천 하나. 조용히 기록해 두지.')} />
-        </li>
-      })}</ul><Link to="/execution-tracker/records">28일의 실천 기록 보기 <Icon name="arrow" /></Link></section>
       </>}
     </div><aside className={styles.sideColumn}>
       <section className={styles.observation}><span className={styles.overline}>FIELD NOTES / 오늘의 관찰</span><h2>오늘의 나를 읽는 법</h2><div className={styles.metrics}><div><strong>{progress.done}</strong><span>끝낸 과업</span></div><div><strong>{progress.remaining}</strong><span>남은 과업</span></div><div><strong>{postponed.length}</strong><span>일정 조정</span></div></div><p>{current ? `지금은 ‘${current.title}’에 집중하고 있습니다.` : progress.remaining ? '남은 과업이 크다면, 완료 기준보다 첫 행동을 작게 적어보세요.' : '남은 과업이 없습니다. 오늘 무엇이 도움이 됐는지 돌아보세요.'}</p><span className={styles.observationNote}>이 화면에서 확인한 사실만 보여줍니다.</span></section>
