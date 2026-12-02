@@ -98,16 +98,16 @@ function DeviceControls() {
   </>
 }
 
-export default function ReminderSettingsPage() {
+export default function ReminderSettingsPage({ habit = false }: { habit?: boolean }) {
   return <div className={base.tracker}>
-    <TrackerHeader />
+    {!habit && <TrackerHeader />}
     <div className={styles.intro}>
       <h2>알림 설정</h2>
-      <p>과업과 루틴을 마무리할 시간을 알려드려요.</p>
+      <p>{habit ? '오늘의 작은 실천을 떠올릴 시간을 알려드려요.' : '남은 과업을 확인할 시간을 알려드려요.'}</p>
     </div>
     <section className={styles.schedule} aria-labelledby="reminder-schedule">
       <header className={styles.heading}><h2 id="reminder-schedule">알림 일정</h2><span>매일 · 한국 시간</span></header>
-      <ul className={styles.list}>{reminders.map(reminder => <li key={reminder.time}>
+      <ul className={styles.list}>{reminders.slice(habit ? 1 : 0, habit ? 2 : 1).map(reminder => <li key={reminder.time}>
         <span className={styles.icon}><Icon name={reminder.icon} /></span>
         <div className={styles.copy}><h3>{reminder.title}</h3><p>{reminder.description}</p></div>
         <time dateTime={reminder.time}>{reminder.label}</time>
@@ -115,6 +115,7 @@ export default function ReminderSettingsPage() {
     </section>
     <section className={styles.device} aria-labelledby="reminder-device">
       <DeviceControls />
+      <p>기기의 알림 켜기·끄기는 익스큐셔너와 Habit Ninja에 함께 적용됩니다.</p>
       <details className={styles.install}>
         <summary>홈 화면에 추가하는 방법</summary>
         <ul>

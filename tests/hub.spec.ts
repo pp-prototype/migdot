@@ -6,7 +6,7 @@ const pages = [
   { path: '/documentations', title: '문서', document: 'MIG DOT 시작하기' },
 ]
 
-test('허브와 문서 페이지의 이동·검색·새로고침', async ({ page }) => {
+test('허브와 문서 페이지의 이동·검색·새로고침', async ({ page }, testInfo) => {
   const errors: string[] = []
   page.on('pageerror', error => { errors.push(error.message); console.log('Browser error:', error.message) })
   page.on('console', message => { if (message.type() === 'error') { errors.push(message.text()); console.log('Console:', message.text()) } })
@@ -14,10 +14,10 @@ test('허브와 문서 페이지의 이동·검색·새로고침', async ({ page
   page.on('response', response => { if (response.status() >= 400) console.log('HTTP error:', response.status(), response.url()) })
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'MIG DOT', exact: true })).toBeVisible()
-  await expect(page.locator('main a.card')).toHaveCount(7)
+  await expect(page.locator('main a.card')).toHaveCount(8)
   await expect(page.locator('.apps-section').getByRole('link', { name: /포스트잇 러너/ })).toBeVisible()
   await expect(page.locator('.recent-list a')).toHaveCount(4)
-  await page.screenshot({ path: 'docs/previews/hub-desktop.png', fullPage: true })
+  await page.screenshot({ path: testInfo.outputPath('hub-desktop.png'), fullPage: true })
   for (const item of pages) {
     await page.locator('main a.card').filter({ hasText: item.title }).click()
     await expect(page).toHaveURL(new RegExp(`${item.path}$`))
@@ -27,7 +27,7 @@ test('허브와 문서 페이지의 이동·검색·새로고침', async ({ page
     await expect(page.locator('article.markdown h1')).toHaveText(item.document)
     await page.reload()
     await expect(page.locator('article.markdown h1')).toHaveText(item.document)
-    await page.screenshot({ path: `docs/previews/${item.path.slice(1)}-desktop.png`, fullPage: true })
+    await page.screenshot({ path: testInfo.outputPath(`${item.path.slice(1)}-desktop.png`), fullPage: true })
     await page.getByRole('searchbox').fill('존재하지않는문서xyz987')
     await expect(page.getByText('검색 결과가 없습니다.')).toBeVisible()
     await page.getByRole('searchbox').fill(item.document)
@@ -53,7 +53,7 @@ test('시작하기의 앱 안내에서 관련 문서로 이동한다', async ({ 
   await expect(article.getByRole('heading', { name: '메타 월렛 개발·디자인 원칙', level: 1 })).toBeVisible()
 })
 
-test('모바일에서 모든 메뉴와 문서가 화면 안에 표시된다', async ({ page }) => {
+test('모바일에서 모든 메뉴와 문서가 화면 안에 표시된다', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 })
   for (const item of [{ path: '/', title: '메인' }, ...pages]) {
     await page.goto(item.path)
@@ -61,7 +61,7 @@ test('모바일에서 모든 메뉴와 문서가 화면 안에 표시된다', as
     await expect(page.locator('main h1').first()).toBeVisible()
     if (item.path !== '/') await expect(page.locator('article.markdown h1')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    await page.screenshot({ path: `docs/previews/${item.path === '/' ? 'hub' : item.path.slice(1)}-mobile.png`, fullPage: true })
+    await page.screenshot({ path: testInfo.outputPath(`${item.path === '/' ? 'hub' : item.path.slice(1)}-mobile.png`), fullPage: true })
   }
 })
 
@@ -94,9 +94,10 @@ test('앱 탭은 데스크톱과 모바일에서 상단에 고정되고 앱으�
     await page.setViewportSize({ width, height: 600 })
     await page.goto('/')
     const cards = page.locator('.apps-section a.card')
-    await expect(cards).toHaveCount(4)
+    await expect(cards).toHaveCount(5)
     await expect(page.locator('.apps-section').getByRole('heading', { name: '포스트잇 러너', exact: true })).toBeVisible()
     await expect(page.locator('.apps-section').getByRole('heading', { name: '메타 월렛', exact: true })).toHaveCount(0)
+    await expect(appNav.getByRole('link', { name: 'Habit Ninja' })).toHaveAttribute('href', '/habit-ninja')
     const hrefs = await cards.evaluateAll(links => links.map(link => link.getAttribute('href')))
     await expect.poll(() => appNav.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')))).toEqual(hrefs)
     for (const link of await appNav.getByRole('link').all()) await expect(link).toBeInViewport()
