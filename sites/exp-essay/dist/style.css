@@ -77,3 +77,12 @@ body.editing{overflow:hidden}.editing>.top,.editing>.shell{display:none}
 .capture-guide strong{font-size:.85rem}.capture-guide p{font-size:.92rem;margin:3px 0 0}
 .image-help{padding:4px 7px;font-size:.8rem}
 @media(max-width:720px){.writing-pane:first-child>header{display:flex;padding:6px 14px;justify-content:flex-end}.writing-pane:first-child>header h2{display:none}}
+
+.markdown-field .field-prompt{color:var(--muted);font-size:.85rem}
+.markdown-field .field-prompt p,.writing-guide dd p,.chapter-rule p{margin:0}
+
+.image-upload{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:9px 24px;padding:7px 10px;border:1px dashed #aab497;border-radius:8px;background:var(--paper);color:var(--muted);font-size:.86rem}
+.image-upload.dragging{border-color:var(--green);background:var(--pale);outline:2px solid var(--green);outline-offset:1px}
+.image-upload button{color:var(--green);padding:6px 9px}.upload-status:empty{display:none}.upload-status{color:var(--green)}
+.writing-top button:disabled,.image-upload button:disabled{opacity:.55;cursor:wait}
+@media(max-width:720px){.image-upload{margin:6px 12px;padding:5px 7px;gap:6px;font-size:.77rem}.image-upload button{font-size:.8rem}}

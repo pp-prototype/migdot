@@ -79,6 +79,5 @@ const blueprint = [
 ];
 
 const exampleGame = {
-  id:"example",name:"클론다이크 솔리테어",
-  blueprint:Object.fromEntries(solitaireChapters.map(({values},index)=>[index,values]))
+  id:"example",name:"클론다이크 솔리테어"
 };

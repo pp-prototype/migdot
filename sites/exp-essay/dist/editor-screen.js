@@ -11,6 +11,11 @@ function editScreen({title,context="",body,preview,submit,example,action="저장
     <div><p class="meta">${esc(context)}</p><h1>${esc(title)}</h1></div></div>
     <div class="writing-actions">${extra}${example ? '<button type="button" id="editor-example">작성 예시</button>' : ""}<button type="submit" class="primary">${action}</button></div>
     </header>
+    <div class="image-upload">
+      <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden aria-label="업로드할 이미지 선택">
+      <button type="button" class="button"><span aria-hidden="true">＋</span> 이미지 업로드</button>
+      <span class="drop-label">또는 이미지 파일을 여기에 끌어놓기</span><span class="upload-status" role="status" aria-live="polite"></span>
+    </div>
     <div class="writing-tabs" aria-label="편집기 보기"><button type="button" data-pane="input" aria-pressed="true">Markdown 작성</button><button type="button" data-pane="preview" aria-pressed="false">미리보기</button></div>
     <div class="writing-split" data-view="input">
       <section class="writing-pane" aria-labelledby="source-heading"><header><h2 id="source-heading">Markdown 작성</h2><button type="button" class="image-help" id="image-help">이미지 삽입 안내</button></header><div class="writing-body" id="writing-input">${body}</div></section>
@@ -19,15 +24,16 @@ function editScreen({title,context="",body,preview,submit,example,action="저장
   const form=screen.querySelector("form");
   $("image-help").onclick=()=>{
     modal("Markdown 이미지 삽입",
-      '<p>이미지가 있는 HTTPS 주소를 Markdown 입력란에 넣으세요. 오른쪽 미리보기와 저장한 위키 문서에 이미지가 표시됩니다.</p>'+
-      '<pre><code>![이미지 설명](https://example.com/solitaire-board.png)</code></pre>'+
-      '<p>내 기기에만 있는 이미지는 외부에서 열 수 있는 주소가 필요합니다. 사진을 올리는 파일 첨부는 현재 지원하지 않습니다.</p>');
+      '<p>편집할 입력란을 선택한 뒤 <strong>이미지 업로드</strong>를 누르거나 이미지 파일을 입력란에 끌어놓으세요. JPG, PNG, WebP, GIF를 올릴 수 있습니다.</p>'+
+      '<p>이미지는 문서와 함께 이 브라우저에 저장되며 JSON 백업에 포함됩니다. 큰 JPG·PNG·WebP는 저장할 때 크기를 줄입니다.</p>'+
+      '<p>외부 이미지 주소도 입력할 수 있습니다.</p><pre><code>![이미지 설명](https://example.com/solitaire-board.png)</code></pre>');
   };
   const refresh=()=>{
     $("writing-preview").innerHTML=preview(new FormData(form));
   };
   function finish(target){
     activeEditor=undefined;
+    draftImages.clear();
     screen.hidden=true;
     screen.replaceChildren();
     document.body.classList.remove("editing");
@@ -50,6 +56,7 @@ function editScreen({title,context="",body,preview,submit,example,action="저장
   document.body.classList.add("editing");
   screen.hidden=false;
   $("exit-editor").onclick=cancel;
+  setupImageUpload(form);
   if(example){
     const showExample=field=>{
       const {title,body}=example(new FormData(form),field);
@@ -96,7 +103,7 @@ window.addEventListener("beforeunload",event=>{
 
 function markdownField(name,label,value="",prompt="",fieldExample=false){
   return `<div class="markdown-field"><div class="field-heading"><label for="write-field-${name}">${label}</label>${fieldExample ? `<button type="button" data-example-field="${name}" aria-label="${label} 작성 예시">예시</button>` : ""}</div>
-    ${prompt ? `<small id="write-prompt-${name}">${prompt}</small>` : ""}<textarea id="write-field-${name}" name="${name}" ${prompt ? `aria-describedby="write-prompt-${name}"` : ""} spellcheck="false" placeholder="Markdown으로 작성하세요">${esc(value)}</textarea></div>`;
+    ${prompt ? `<div class="field-prompt markdown-body" id="write-prompt-${name}">${renderEssayMarkdown(prompt)}</div>` : ""}<textarea id="write-field-${name}" name="${name}" ${name==="goals" ? "" : "data-image-target"} ${prompt ? `aria-describedby="write-prompt-${name}"` : ""} spellcheck="false" placeholder="Markdown으로 작성하세요">${esc(value)}</textarea></div>`;
 }
 function writingSections(fields,data){
   const content=fields.map(([name,label])=>{
@@ -106,12 +113,17 @@ function writingSections(fields,data){
   return content || '<p class="muted">왼쪽 편집기에 내용을 입력하면 여기에 표시됩니다.</p>';
 }
 function captureGuide(index){
-  return `<aside class="capture-guide"><strong>이미지 계획</strong><p>${esc(solitaireChapters[index].capture)}</p></aside>`;
+  const capture=exampleChapterValue(index,"capture");
+  return capture ? `<aside class="capture-guide markdown-body"><strong>이미지 계획</strong>${renderEssayMarkdown(capture)}</aside>` : "";
 }
 function chapterExample(index,field){
   const chapter=blueprint[index];
-  return `<p class="chapter-rule">${esc(chapter.rule)}</p>`+
-    chapter.fields.filter(([name])=>!field || name===field).map(([name,label])=>`<section><h3>${esc(label)}</h3>${renderEssayMarkdown(solitaireChapters[index].values[name])}</section>`).join("")+
+  const rule=chapterGuidance(index)[0][2];
+  return (rule ? `<div class="chapter-rule markdown-body">${renderEssayMarkdown(rule)}</div>` : "")+
+    chapter.fields.map(([name,label])=>{
+      const value=exampleChapterValue(index,name);
+      return value && (!field || name===field) ? `<section><h3>${esc(label)}</h3>${renderEssayMarkdown(value)}</section>` : "";
+    }).join("")+
     captureGuide(index);
 }
 function noteExample(kind,category,field){

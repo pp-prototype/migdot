@@ -24,6 +24,10 @@ function toDom(node, parent, prefix) {
   for (const [name,value] of Object.entries(node.properties || {})) {
     if (Object.hasOwn(attributes,name)) el.setAttribute(attributes[name],name==="id" ? prefix+value : value);
     if (name==="href" || name==="src") {
+      if(name==="src" && node.tagName==="img"){
+        const local=globalThis.resolveEssayImage?.(String(value));
+        if(local){el.src=local;el.loading="lazy";continue;}
+      }
       try {
         const url = new URL(value,document.baseURI);
         if (name==="href" && String(value).startsWith("#")) {
