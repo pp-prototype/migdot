@@ -50,7 +50,7 @@ test('실행 미리보기 모바일 레이아웃과 공통 메뉴 유지', async
       await expect(page.locator('main')).toHaveCSS('background-color', 'rgb(27, 35, 40)')
       await expect(page.getByRole('heading', { name: '익스큐셔너', exact: true })).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-      if (width === 390 && !path.endsWith('reminders')) await page.screenshot({ path: `docs/previews/tracker-${path.endsWith('records') ? 'records' : 'today'}-mobile.png`, fullPage: true })
+      if (width === 390 && !path.endsWith('reminders')) await page.screenshot({ path: testInfo.outputPath(`tracker-${path.endsWith('records') ? 'records' : 'today'}-mobile.png`), fullPage: true })
     }
   }
   await page.setViewportSize({ width: 390, height: 844 })
@@ -99,7 +99,7 @@ test('과업을 등록·수정·실행·완료·재계획하고 되돌린다', a
   await expect(page.getByRole('img', { name: /함께 실행 중/ })).toBeVisible()
   await mission.getByRole('button', { name: '물 두 잔 마시기 완료', exact: true }).click()
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2')
-  await expect(page.getByRole('img', { name: /완료를 축하하는 중/ })).toBeVisible()
+  await expect(page.locator('main [data-strike="true"]')).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('executioner-complete-desktop.png'), fullPage: true })
   await page.getByRole('button', { name: '되돌리기', exact: true }).click()
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1')

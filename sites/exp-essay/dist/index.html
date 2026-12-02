@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="게임의 기획 요소와 플레이 경험을 기록하는 개인 연구 위키">
+<title>exp=essay</title>
+<link rel="stylesheet" href="./style.css">
+<script defer src="./app.js"></script>
+</head>
+<body>
+<header class="top"><a class="brand" href="#home"><span class="logo" aria-hidden="true">▤</span>exp=essay</a><div class="tools"><label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="위키 문서 검색" aria-label="위키 문서 검색"><kbd>/</kbd></label><button class="primary" id="write">＋ 새 문서</button></div></header>
+<div class="shell">
+<aside class="sidebar">
+<nav aria-label="워크스페이스"><div class="nav-label">워크스페이스</div><a href="#home" data-nav="home"><i>⌂</i> 위키 홈</a><a href="#wiki" data-nav="wiki"><i>▤</i> 전체 문서</a><a href="#principles" data-nav="principles"><i>◇</i> 연구 원칙서</a></nav>
+<nav id="games" aria-label="연구 대상"></nav>
+<div class="side-bottom"><button id="data">↧ &nbsp; 백업 및 복원</button><span><b></b> 이 브라우저에 저장</span></div>
+</aside>
+<main id="main"></main>
+</div>
+<dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+<div id="toast" role="status"></div>
+</body>
+</html>
