@@ -32,3 +32,48 @@ dialog{color:var(--ink);background:var(--paper);border:1px solid var(--line);bor
 .puzzle-grid .blocked{animation:puzzle-bump .22s ease-in-out}
 @keyframes puzzle-bump{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
 @media(prefers-reduced-motion:reduce){.puzzle-grid .blocked{animation:none}}
+body.editing{overflow:hidden}.editing>.top,.editing>.shell{display:none}
+#edit-screen{padding:0;margin:0;max-width:none;width:100%;height:100dvh;background:var(--white)}
+#edit-screen[hidden]{display:none}
+.writing-form{height:100%;display:flex;flex-direction:column}
+.writing-top{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:13px 26px;border-bottom:1px solid var(--line);background:var(--paper)}
+.writing-heading,.writing-actions{display:flex;align-items:center;gap:12px;min-width:0}
+.writing-heading h1{font-size:1.15rem;line-height:1.3;overflow-wrap:anywhere}
+.writing-heading .meta{font-size:.8rem}.writing-actions{flex-shrink:0;gap:8px}.writing-actions .danger{margin:0}
+.writing-split{min-height:0;flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.writing-pane{display:flex;flex-direction:column;min-height:0;min-width:0}
+.writing-preview{border-left:1px solid var(--line);background:var(--paper)}
+.writing-pane>header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 24px;border-bottom:1px solid var(--line)}
+.writing-pane>header h2{font-size:.91rem}.writing-pane>header span{color:var(--muted);font-size:.8rem}
+.writing-body{overflow:auto;flex:1;padding:25px clamp(20px,3vw,50px) 55px;overscroll-behavior:contain}
+#writing-input label{display:grid;gap:6px;font-size:.92rem;font-weight:700}
+#writing-input label small{font-size:.85rem;font-weight:400;color:var(--muted)}
+#writing-input textarea{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.95rem;font-weight:400;line-height:1.65;width:100%;min-height:132px;resize:vertical;background:#fffef9}
+#writing-input [name=title]{font-size:1.2rem;font-weight:750}
+#writing-input>*,.writing-fields>*{margin-bottom:17px}
+.writing-tabs{display:none}
+.markdown-body{line-height:1.7;overflow-wrap:anywhere}
+.markdown-body h1{font-size:1.8em;line-height:1.3}.markdown-body h2{font-size:1.35em}.markdown-body h3{font-size:1.14em}
+.markdown-body h1,.markdown-body h2,.markdown-body h3,.markdown-body h4,.markdown-body h5,.markdown-body h6{margin:.45em 0}
+.markdown-body p{white-space:normal;margin:.45em 0}
+.markdown-body a[href]{color:var(--green);text-decoration:underline;text-underline-offset:.16em}
+.markdown-body :is(ol,ul){padding-left:1.5em;margin:.45em 0}.markdown-body li input{margin-right:.3em}
+.markdown-body pre{overflow:auto;padding:12px;background:#efeee4;border-radius:7px}
+.markdown-body :not(pre)>code{padding:.1em .3em;background:#efeee4;border-radius:4px}
+.markdown-body blockquote{border-left:3px solid #a8ae93;padding-left:12px;margin:.7em 0;color:var(--muted)}
+.markdown-body img{max-width:100%;height:auto}.markdown-body table{display:block;max-width:100%;overflow:auto;border-collapse:collapse;margin:.7em 0}
+.markdown-body :is(td,th){border:1px solid var(--line);padding:6px 10px}.markdown-body th{background:var(--pale)}
+.writing-preview article>section+section,.editor-example-body section+section{margin-top:22px}
+.editor-example-body{font-size:.98rem}.editor-example-body .chapter-rule{margin-bottom:12px}
+@media(max-width:720px){
+  .writing-top{padding:10px 12px;gap:7px;flex-wrap:wrap}.writing-heading,.writing-actions{gap:6px}
+  .writing-heading h1{font-size:1rem}.writing-heading .meta{font-size:.75rem}.writing-top button{font-size:.8rem;padding:7px 8px}
+  #exit-editor span{display:none}.writing-tabs{display:flex;gap:7px;padding:6px 12px;border-bottom:1px solid var(--line)}
+  .writing-tabs button[aria-pressed=true]{background:var(--pale);border-color:var(--green)}
+  .writing-split{grid-template-columns:1fr}.writing-preview{border-left:0}
+  .writing-split[data-view=input] .writing-preview,.writing-split[data-view=preview] .writing-pane:first-child{display:none}
+  .writing-pane>header{display:none}.writing-body{padding:16px 14px 32px}
+}
+.markdown-field{display:grid;gap:6px}.markdown-field .field-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.markdown-field small{color:var(--muted);font-size:.85rem}.markdown-field .field-heading button{padding:4px 9px;font-size:.79rem}
+.markdown-body p{white-space:pre-line}
