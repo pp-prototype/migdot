@@ -26,12 +26,6 @@ dialog{color:var(--ink);background:var(--paper);border:1px solid var(--line);bor
 .dialog-body label small{font-weight:400;color:var(--muted)}
 .chapter-rule{padding:10px 12px;background:var(--pale);border-radius:8px}
 @media(max-width:800px){.blueprint-layout{grid-template-columns:1fr}.blueprint-side{grid-row:1;position:static;max-height:none}.blueprint-side nav a,.blueprint-side.facts a{display:inline-block;margin-right:11px}.blueprint-article{padding:18px 14px}}
-.puzzle-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:min(100%,300px)}
-.puzzle-grid button{justify-content:center;aspect-ratio:1;font-size:1.45rem;color:var(--green)}
-.puzzle-grid .current{background:var(--green);color:white}
-.puzzle-grid .blocked{animation:puzzle-bump .22s ease-in-out}
-@keyframes puzzle-bump{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
-@media(prefers-reduced-motion:reduce){.puzzle-grid .blocked{animation:none}}
 body.editing{overflow:hidden}.editing>.top,.editing>.shell{display:none}
 #edit-screen{padding:0;margin:0;max-width:none;width:100%;height:100dvh;background:var(--white)}
 #edit-screen[hidden]{display:none}
@@ -77,3 +71,9 @@ body.editing{overflow:hidden}.editing>.top,.editing>.shell{display:none}
 .markdown-field{display:grid;gap:6px}.markdown-field .field-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .markdown-field small{color:var(--muted);font-size:.85rem}.markdown-field .field-heading button{padding:4px 9px;font-size:.79rem}
 .markdown-body p{white-space:pre-line}
+
+.solitaire-scope{margin-top:16px;padding:12px 16px}.solitaire-scope a{color:var(--green);text-decoration:underline;font-size:.88rem}
+.capture-guide{background:#eeeee1;border:1px solid #dedfce;border-radius:8px;padding:10px 12px;margin-top:16px;color:#3e4935}
+.capture-guide strong{font-size:.85rem}.capture-guide p{font-size:.92rem;margin:3px 0 0}
+.image-help{padding:4px 7px;font-size:.8rem}
+@media(max-width:720px){.writing-pane:first-child>header{display:flex;padding:6px 14px;justify-content:flex-end}.writing-pane:first-child>header h2{display:none}}

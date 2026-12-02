@@ -149,11 +149,12 @@ function wiki(page,id){
     <p class="meta">${docs.length + Number(guide)}개 문서</p><div class="panel block">${guide ? '<a class="row" href="#principles"><strong>연구 원칙서</strong></a>' : ""}${guide && !docs.length ? "" : rows(docs,query ? "검색어와 일치하는 문서가 없습니다." : "이 분류에 등록된 문서가 없습니다.")}</div>`;
 }
 function markdown(game,docs){
-  const header = game?.id==="example" ? `# ${game.name}\n\n연구용 퍼즐 게임의 완성 예시\n\n` : game ? `# ${game.name}\n\n- 버전: ${game.version||""}\n- 플레이 시간: ${game.hours} / ${game.target}시간\n- 목표: ${game.objective||""}\n- 핵심 질문: ${game.question||""}\n${game.goals.map(goal=>`- [${goal.done?"x":" "}] ${goal.text}`).join("\n")}\n\n` : "";
+  const header = game?.id==="example" ? `# ${game.name}\n\n${solitaireScope}\n\n[Bicycle 규칙 안내](${solitaireRules}) · [Microsoft Solitaire Collection](${solitairePlay})\n\n` : game ? `# ${game.name}\n\n- 버전: ${game.version||""}\n- 플레이 시간: ${game.hours} / ${game.target}시간\n- 목표: ${game.objective||""}\n- 핵심 질문: ${game.question||""}\n${game.goals.map(goal=>`- [${goal.done?"x":" "}] ${goal.text}`).join("\n")}\n\n` : "";
   const chapters = game ? blueprint.map((chapter,index)=>{
     const content = chapter.fields.filter(([key])=>game.blueprint?.[index]?.[key])
       .map(([key,label])=>`### ${label}\n\n${game.blueprint[index][key]}\n\n`).join("");
-    return content ? `## ${chapter.title}\n\n${content}` : "";
+    const image=game.id==="example" ? `### 이미지 계획\n\n${solitaireChapters[index].capture}\n\n` : "";
+    return content ? `## ${chapter.title}\n\n${content}${image}` : "";
   }).join("") : "";
   return header+chapters+docs.map(doc=>{
     const links = doc.links.map(id=>docById(id)?.title).filter(Boolean);
@@ -186,6 +187,7 @@ function chapterPage(game,chapter,index,example){
     ${written.length ? chapter.fields.map(([key,label])=>contents[key] ?
       `<div class="chapter-field markdown-body"><h3>${label}</h3>${renderEssayMarkdown(contents[key])}</div>` : "").join("") :
       `<p class="muted">${chapter.fields.map(([,label])=>label).join(" · ")}을 기록할 수 있습니다.</p>`}
+    ${example ? captureGuide(index) : ""}
     ${notes.length ? `<div class="chapter-notes"><h3>연결된 연구 기록</h3><div class="panel">${rows(notes)}</div></div>` : ""}</section>`;
 }
 function gamePage(game,example=false){
@@ -196,9 +198,10 @@ function gamePage(game,example=false){
   const toc = blueprint.map((chapter,index)=>`<a href="#${example ? "example" : "game/"+game.id}/${index}" data-chapter-link="${index}">${index+1}. ${chapter.title}</a>`).join("");
   return `${crumb(example ? "완성 예시" : "연구 대상")}
   <div class="page-head"><h1>${esc(game.name)}</h1><div class="page-actions">
-    ${example ? '<button class="primary" data-action="play-example">예시 게임 플레이</button><a class="button" href="#principles">항목별 작성 원칙</a><button data-action="export-example">Markdown</button>' :
+    ${example ? `<a class="button primary" href="${solitairePlay}" target="_blank" rel="noopener noreferrer">Microsoft 솔리테어 열기</a><a class="button" href="#principles">항목별 작성 원칙</a><button data-action="export-example">Markdown</button>` :
     '<button data-action="export-game">Markdown</button><button data-action="edit-game">계획 편집</button>'}</div></div>
-  <p class="meta">통합 게임 기획서 · ${example ? "연구용 퍼즐 게임의 완성 예시" : `작성한 항목 ${written} / ${blueprint.length}`}</p>
+  <p class="meta">통합 게임 기획서 · ${example ? "클론다이크 Draw 3 분석 예시" : `작성한 항목 ${written} / ${blueprint.length}`}</p>
+  ${example ? `<div class="panel solitaire-scope"><p>${esc(solitaireScope)}</p><a href="${solitaireRules}" target="_blank" rel="noopener noreferrer">Bicycle 규칙 안내</a></div>` : ""}
   <div class="reading blueprint-layout">
     <article class="panel prose blueprint-article">
       ${blueprint.map((chapter,index)=>chapterPage(game,chapter,index,example)).join("")}
@@ -279,7 +282,7 @@ function gameEditor(game){
         writingSections([["objective","연구 목표"],["question","핵심 질문"]],data)+
         (goals.length ? `<section><h2>단계별 목표</h2><ul>${goals.map(goal=>`<li>${esc(goal)}</li>`).join("")}</ul></section>` : "");
     },
-    example:()=>({title:"작성 예시 · 연구 계획",body:renderEssayMarkdown("## 연구 목표\n반딧불 배치가 이동 경로 선택에 미치는 영향을 관찰한다.\n\n## 핵심 질문\n빛이 부족할 때 최단 경로와 회복 경로 중 어떤 길을 고르는가?\n\n## 단계별 목표\n- 기본 지도에서 반딧불을 거쳐 한 번 성공하기\n- 반딧불 없이 도달 가능한지 확인하기\n- 두 경로에서 사용한 턴과 남은 빛 기록하기")}),
+    example:()=>({title:"작성 예시 · 연구 계획",body:renderEssayMarkdown(solitairePlanExample)+captureGuide(9)}),
     submit:(data,finish)=>{
       const name = fieldValue(data,"name");
       if(!name){notify("게임 이름을 입력해 주세요.");return;}
@@ -385,60 +388,7 @@ function backup(){
     },"백업 복원");
   $("save-backup").onclick=()=>download("exp-essay-backup.json",JSON.stringify(state,null,2),"application/json");
 }
-function playExample(){
-  const walls=new Set([5,10]);
-  const fires=new Set([2,13]);
-  let position=0, light=5, turn=0, result="", blocked=-1;
-  function update(message=""){
-    const status=$("puzzle-status");
-    status.textContent=result || `빛 ${light} · 남은 턴 ${8-turn}${message ? " · "+message : ""}`;
-    const grid=$("puzzle-grid");
-    const focused=grid.contains(document.activeElement);
-    grid.innerHTML=Array.from({length:16},(_,index)=>{
-      const [icon,label]=index===position ? ["◆","현재 위치"] : index===15 ? ["▥","등대"] :
-        walls.has(index) ? ["■","벽"] : fires.has(index) ? ["✦","반딧불"] : ["·","빈 칸"];
-      return `<button type="button" data-cell="${index}" class="${index===position ? "current" : ""}${index===blocked ? " blocked" : ""}" aria-label="${Math.floor(index/4)+1}행 ${index%4+1}열 ${label}">${icon}</button>`;
-    }).join("");
-    if(focused) grid.querySelector(".current").focus({preventScroll:true});
-  }
-  function move(next){
-    if(result) return;
-    const distance=Math.abs(Math.floor(next/4)-Math.floor(position/4))+Math.abs(next%4-position%4);
-    if(next<0 || next>15 || distance!==1 || walls.has(next)){
-      blocked=walls.has(next) ? next : -1;
-      update("이동할 수 없습니다");
-      return;
-    }
-    blocked=-1;
-    position=next;
-    light--;
-    turn++;
-    const found=fires.delete(position);
-    if(found) light=Math.min(6,light+3);
-    if(position===15) result=`성공 · ${turn}턴 사용 · 남은 빛 ${light}`;
-    else if(light===0 || turn===8) result="실패 · 같은 지도에서 다시 시작할 수 있습니다";
-    update(found ? "반딧불 +3" : "");
-  }
-  modal("안개 속 등대",'<p>인접한 칸을 누르거나 방향키로 이동해 등대에 닿으세요. ✦은 빛을 채우고, ■는 지나갈 수 없는 벽입니다.</p><p id="puzzle-status" role="status"></p><div class="puzzle-grid" id="puzzle-grid" aria-label="4×4 퍼즐 지도"></div><div><button type="button" id="puzzle-restart">다시 시작</button></div>');
-  $("puzzle-grid").onclick=event=>{
-    const cell=event.target.closest("[data-cell]");
-    if(cell) move(Number(cell.dataset.cell));
-  };
-  $("puzzle-grid").onkeydown=event=>{
-    const delta={ArrowUp:-4,ArrowDown:4,ArrowLeft:-1,ArrowRight:1}[event.key];
-    if(delta===undefined) return;
-    event.preventDefault();
-    move(position+delta);
-  };
-  $("puzzle-restart").onclick=()=>{
-    dialog.close();
-    playExample();
-  };
-  update();
-  $("puzzle-grid").querySelector(".current").focus();
-}
 const actions = {
-  "play-example":playExample,
   "new-game":()=>gameEditor(),
   "edit-game":()=>gameEditor(gameById(route().id)),
   "edit-chapter":button=>chapterEditor(gameById(route().id),Number(button.dataset.index)),
