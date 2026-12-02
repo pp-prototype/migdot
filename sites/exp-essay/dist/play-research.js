@@ -61,6 +61,7 @@ function researchMethod(){
     <div class="research-samples"><section><h3>채운 메모</h3>${researchExample(mapleMemoExample)}</section>
       <section><h3>그 메모에서 분류한 사실 하나</h3>${researchExample(mapleFindingExample)}</section></div>
     <p><strong>다음 장면으로 넘어가는 기준.</strong> ‘무슨 일이 있었나’는 근거로 돌아가 확인할 수 있고, ‘왜 그랬나’는 가설로 읽히며, ‘어떻게 만든다’는 조건과 결과를 구현자가 따라갈 수 있으면 됩니다.</p>
+    <a class="button" href="#cookie-study">쿠키런 연구 결과 예시</a>
   </section>`;
 }
 
@@ -82,8 +83,11 @@ const observationById = id => (state.observations ?? []).find(item=>item.id===id
 const findingsFor = id => (state.findings ?? []).filter(item=>item.observation===id);
 const findingById = id => (state.findings ?? []).find(item=>item.id===id);
 
+function researchStage(level){
+  return /^\d/.test(level) ? "Lv. "+level : level;
+}
 function sourceTitle(item){
-  return "Lv. "+item.level+" · "+(item.place || item.encounter || "플레이 메모");
+  return researchStage(item.level)+" · "+(item.place || item.encounter || "플레이 메모");
 }
 function sourceCard(item,extra=""){
   return `<a class="row" href="#research/${item.game}/${item.id}">${badge("▤")}<span><strong>${esc(sourceTitle(item))}</strong><small>${esc([item.session,item.version,extra].filter(Boolean).join(" · "))}</small></span></a>`;
@@ -137,15 +141,15 @@ function observationEditor(game,item){
   editScreen({
     title:item?"플레이 메모 편집":"플레이 메모 추가",
     context:game.name,
-    body:researchFigure(0,"플레이 메모 수집 구조도")+`<div class="form-grid">${input("level","플레이 레벨",item?.level,'required maxlength="30" placeholder="예: 1"')}${input("session","시점",item?.session,'placeholder="예: 첫 세션 03:20"')}</div>`+
+    body:researchFigure(0,"플레이 메모 수집 구조도")+`<div class="form-grid">${input("level","플레이 레벨·구간",item?.level,'required maxlength="30" placeholder="예: 1 또는 구간 1"')}${input("session","시점",item?.session,'placeholder="예: 첫 세션 03:20"')}</div>`+
       input("version","버전·서버",item?.version ?? game.version,'placeholder="예: 확인한 버전이나 서버 이름"')+
       observationFields.map(([key,label,prompt])=>markdownField(key,label,item?.[key],prompt)).join(""),
-    preview:data=>`<h1>${esc("Lv. "+(fieldValue(data,"level") || "—"))}</h1>`+writingSections(observationFields,data),
+    preview:data=>`<h1>${esc(researchStage(fieldValue(data,"level")) || "—")}</h1>`+writingSections(observationFields,data),
     example:()=>({title:"작성 예시 · 플레이 메모",body:researchExample(mapleMemoExample)}),
     submit:(data,finish)=>{
       const level=fieldValue(data,"level");
       const action=fieldValue(data,"action");
-      if(!level || !action){notify("레벨과 한 행동을 적어 주세요.");return;}
+      if(!level || !action){notify("레벨 또는 구간과 한 행동을 적어 주세요.");return;}
       const entry={id:item?.id || gid(),game:game.id,level,updated:new Date().toISOString(),
         ...Object.fromEntries(["version","session",...observationFields.map(([key])=>key)].map(key=>[key,fieldValue(data,key)]))};
       const observations=[entry,...(state.observations ?? []).filter(old=>old.id!==entry.id)];

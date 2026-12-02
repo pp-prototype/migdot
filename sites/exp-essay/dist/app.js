@@ -43,25 +43,25 @@ function handbookValue(key,fallback){
 function chapterGuidance(index){
   return handbookChapter(index).map(([key,label,value])=>[key,label,handbookValue(key,value)]);
 }
-const exampleIntro = [["name","예시 제목",exampleGame.name],["scope","분석 범위",solitaireScope]];
+const exampleIntro = [["name","예시 제목",exampleGame.name],["scope","분석 범위",cookieExampleScope]];
 function exampleFields(index){
-  const {values,capture}=solitaireChapters[index];
+  const values=cookieChapters[index];
   return [...blueprint[index].fields.map(([key,label])=>[`chapter-${index}-${key}`,label,values[key]]),
-    [`chapter-${index}-capture`,"이미지 계획",capture]];
+    [`chapter-${index}-capture`,"사진",""]];
 }
 const exampleKeys = new Set([...exampleIntro,...blueprint.flatMap((_,index)=>exampleFields(index))].map(([key])=>key));
 function exampleValue(key,fallback){
-  return state.example?.[key] ?? fallback;
+  return state.cookieExample?.[key] ?? fallback;
 }
 function exampleChapterValue(index,key){
-  const fallback=key==="capture" ? solitaireChapters[index].capture : solitaireChapters[index].values[key];
+  const fallback=key==="capture" ? "" : cookieChapters[index][key];
   return exampleValue(`chapter-${index}-${key}`,fallback);
 }
 function currentExample(){
   return {
     ...exampleGame,
     name:exampleValue("name",exampleGame.name),
-    scope:exampleValue("scope",solitaireScope),
+    scope:exampleValue("scope",cookieExampleScope),
     blueprint:blueprint.map(({fields},index)=>Object.fromEntries(fields.map(([key])=>[key,exampleChapterValue(index,key)])))
   };
 }
@@ -75,8 +75,8 @@ const safeId = value => typeof value === "string" && /^[\w-]+$/.test(value);
 function valid(data){
   if(!data || !Array.isArray(data.games) || !Array.isArray(data.docs)) return false;
   if(!validImages(data.images)) return false;
-  if(!validOverrides(data.handbook,handbookKeys) || !validOverrides(data.example,exampleKeys) ||
-    (data.example?.name !== undefined && !data.example.name.trim())) return false;
+  if(!validOverrides(data.handbook,handbookKeys) || !validOverrides(data.example,exampleKeys) || !validOverrides(data.cookieExample,exampleKeys) ||
+    (data.cookieExample?.name !== undefined && !data.cookieExample.name.trim())) return false;
   const ids = new Set(data.games.map(game=>game?.id));
   const docIds = new Set(data.docs.map(doc=>doc?.id));
   return ids.size === data.games.length && docIds.size === data.docs.length && validResearch(data,ids) &&
@@ -148,7 +148,7 @@ function rows(docs,empty="아직 등록된 문서가 없습니다."){
 }
 function home(){
   return `${crumb("연구 아카이브")}
-    <section class="hero"><div><div class="eyebrow">EXPERIENCE STUDY WIKI</div><h1>게임 경험 연구 위키</h1><p>플레이에서 발견한 기획 요소를 기록하고,<br>경험을 나만의 언어로 해석하는 연구 작업실.</p><div class="page-actions"><a class="button" href="#example">완성 예시 읽기</a><a class="button" href="#principles">작성 원칙 보기</a></div></div></section>
+    <section class="hero"><div><div class="eyebrow">EXPERIENCE STUDY WIKI</div><h1>게임 경험 연구 위키</h1><p>플레이에서 발견한 기획 요소를 기록하고,<br>경험을 나만의 언어로 해석하는 연구 작업실.</p><div class="page-actions"><a class="button" href="#example">완성 예시 읽기</a><a class="button" href="#cookie-study">쿠키런 연구 예시</a><a class="button" href="#principles">작성 원칙 보기</a></div></div></section>
     <div class="summary">${Object.entries(kinds).map(([kind,label])=>`<a class="panel" href="#kind/${kind}"><strong>${state.docs.filter(doc=>doc.kind===kind).length}</strong> ${label}</a>`).join("")}</div>
     <div class="overview block"><section><div class="section-head"><h2>기획 요소 색인</h2><a href="#kind/system">기획 요소 전체</a></div><div class="panel grid">
     ${categories.map(([label,icon,tone],index)=>`<a class="catalog" href="#category/${index}">${badge(icon,tone)}<span><strong>${label}</strong><small>${state.docs.filter(doc=>doc.kind==="system"&&doc.category===index).length}개 문서</small></span></a>`).join("")}</div></section>
@@ -195,12 +195,12 @@ function wiki(page,id){
     <p class="meta">${docs.length + Number(guide)}개 문서</p><div class="panel block">${guide ? '<a class="row" href="#principles"><strong>연구 원칙서</strong></a>' : ""}${guide && !docs.length ? "" : rows(docs,query ? "검색어와 일치하는 문서가 없습니다." : "이 분류에 등록된 문서가 없습니다.")}</div>`;
 }
 function markdown(game,docs){
-  const header = game?.id==="example" ? `# ${game.name}\n\n${game.scope}\n\n[Bicycle 규칙 안내](${solitaireRules}) · [Microsoft Solitaire Collection](${solitairePlay})\n\n` : game ? `# ${game.name}\n\n- 버전: ${game.version||""}\n- 플레이 시간: ${game.hours} / ${game.target}시간\n- 목표: ${game.objective||""}\n- 핵심 질문: ${game.question||""}\n${game.goals.map(goal=>`- [${goal.done?"x":" "}] ${goal.text}`).join("\n")}\n\n` : "";
+  const header = game?.id==="example" ? `# ${game.name}\n\n${game.scope}\n\n${cookieStudy.sources.map(([label,url])=>`[${label}](${url})`).join(" · ")}\n\n` : game ? `# ${game.name}\n\n- 버전: ${game.version||""}\n- 플레이 시간: ${game.hours} / ${game.target}시간\n- 목표: ${game.objective||""}\n- 핵심 질문: ${game.question||""}\n${game.goals.map(goal=>`- [${goal.done?"x":" "}] ${goal.text}`).join("\n")}\n\n` : "";
   const chapters = game ? blueprint.map((chapter,index)=>{
     const content = chapter.fields.filter(([key])=>game.blueprint?.[index]?.[key])
       .map(([key,label])=>`### ${label}\n\n${game.blueprint[index][key]}\n\n`).join("");
     const capture=game.id==="example" ? exampleChapterValue(index,"capture") : "";
-    const image=capture ? `### 이미지 계획\n\n${capture}\n\n` : "";
+    const image=capture ? `### 사진\n\n${capture}\n\n` : "";
     return content || image ? `## ${chapter.title}\n\n${content}${image}` : "";
   }).join("") : "";
   return header+chapters+docs.map(doc=>{
@@ -252,10 +252,11 @@ function gamePage(game,example=false){
   const toc = blueprint.map((chapter,index)=>`<a href="#${example ? "example" : "game/"+game.id}/${index}" data-chapter-link="${index}">${index+1}. ${chapter.title}</a>`).join("");
   return `${crumb(example ? "완성 예시" : "연구 대상")}
   <div class="page-head"><h1>${esc(game.name)}</h1><div class="page-actions">
-    ${example ? `<a class="button primary" href="${solitairePlay}" target="_blank" rel="noopener noreferrer">Microsoft 솔리테어 열기</a><a class="button" href="#principles">항목별 작성 원칙</a><button data-action="export-example">Markdown</button><button class="primary" data-action="edit-example">예시 소개 편집</button>` :
+    ${example ? `<a class="button" href="#cookie-study">쿠키런 연구 과정</a><a class="button" href="#principles">항목별 작성 원칙</a><button data-action="export-example">Markdown</button><button class="primary" data-action="edit-example">예시 소개 편집</button>` :
     `<a class="button" href="#research/${game.id}">플레이 메모</a><button data-action="export-game">Markdown</button><button data-action="edit-game">계획 편집</button>`}</div></div>
   <p class="meta">통합 게임 기획서 · ${example ? "완성 예시" : `작성한 항목 ${written} / ${blueprint.length}`}</p>
-  ${example ? `<div class="panel solitaire-scope markdown-body">${renderEssayMarkdown(game.scope)}<a href="${solitaireRules}" target="_blank" rel="noopener noreferrer">Bicycle 규칙 안내</a></div>` : ""}
+  ${example ? `<div class="panel example-scope markdown-body">${renderEssayMarkdown(game.scope)}
+    <p>${cookieStudy.sources.map(([label,url])=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`).join(" · ")}</p></div>` : ""}
   <div class="reading blueprint-layout">
     <article class="panel prose blueprint-article">
       ${blueprint.map((chapter,index)=>chapterPage(game,chapter,index,example)).join("")}
@@ -293,6 +294,12 @@ function principlesPage(){
 }
 function focusChapter(){
   const {page,id,chapter,field}=route();
+  if(page==="cookie-study"){
+    const target=$("cookie-"+id);
+    if(!target) return false;
+    target.scrollIntoView({block:"start"});
+    return true;
+  }
   if(!["game","example","principles"].includes(page)) return false;
   const index=page==="game" ? chapter : id;
   if(!(/^\d+$/.test(index) || index==="appendix" || page==="principles" && ["check","research"].includes(index))) return false;
@@ -320,6 +327,7 @@ function render(){
   else if(page==="research" && gameById(id)) $("main").innerHTML=researchPage(gameById(id),chapter);
   else if(page==="principles") $("main").innerHTML=principlesPage();
   else if(page==="example") $("main").innerHTML=gamePage(currentExample(),true);
+  else if(page==="cookie-study") $("main").innerHTML=cookieStudyPage();
   else $("main").innerHTML=`${crumb("문서를 찾을 수 없음")}<p class="empty">선택한 문서가 없습니다. <a class="button" href="#wiki">전체 문서</a></p>`;
 }
 const dialog = $("dialog");
@@ -352,7 +360,7 @@ function gameEditor(game){
         writingSections([["objective","연구 목표"],["question","핵심 질문"]],data)+
         (goals.length ? `<section><h2>단계별 목표</h2><ul>${goals.map(goal=>`<li>${esc(goal)}</li>`).join("")}</ul></section>` : "");
     },
-    example:()=>({title:"작성 예시 · 연구 계획",body:renderEssayMarkdown(solitairePlanExample)+captureGuide(9)}),
+    example:()=>({title:"작성 예시 · 연구 계획",body:renderEssayMarkdown(cookiePlanExample)}),
     submit:(data,finish)=>{
       const name = fieldValue(data,"name");
       if(!name){notify("게임 이름을 입력해 주세요.");return;}
@@ -405,20 +413,23 @@ function exampleEditor(index){
     context:"완성 예시",
     body:(chapter ? "" : input("name","예시 제목",currentExample().name,'required maxlength="160"'))+
       textFields.map(([key,label,value],fieldIndex)=>{
-        const diagram=chapter?.fields[fieldIndex] ? fieldDiagram(index,chapter.fields[fieldIndex][0],label) :
-          flowDiagram(chapter ? ["기록할 장면","촬영 구도","표시할 차이"] : ["분석 대상","적용할 규칙","가정과 제외 범위"],label+" 작성 도식");
+        if(chapter && key.endsWith("-capture")){
+          return markdownField(key,label,exampleValue(key,value),"업로드 버튼을 누르거나 사진을 이 입력란에 끌어놓으세요.",false,"",true);
+        }
+        const diagram=chapter ? fieldDiagram(index,chapter.fields[fieldIndex][0],label) :
+          flowDiagram(["분석 대상","적용할 규칙","가정과 제외 범위"],label+" 작성 도식");
         return markdownField(key,label,exampleValue(key,value),"",false,diagram);
       }).join(""),
     preview:data=>`<h1>${esc(chapter ? chapter.title : fieldValue(data,"name") || "예시 제목")}</h1>`+writingSections(textFields,data),
     submit:(data,finish)=>{
       if(!chapter && !fieldValue(data,"name")){notify("예시 제목을 입력해 주세요.");return;}
-      const example={...state.example};
+      const example={...state.cookieExample};
       for(const [key,,fallback] of entries){
         const value=fieldValue(data,key);
         if(value===fallback) delete example[key];
         else example[key]=value;
       }
-      if(commit({...state,example},"완성 예시를 저장했습니다.")){
+      if(commit({...state,cookieExample:example},"완성 예시를 저장했습니다.")){
         finish(chapter ? "#example/"+index : "#example");
       }
     },
@@ -529,6 +540,7 @@ function backup(){
   $("save-backup").onclick=()=>download("exp-essay-backup.json",JSON.stringify(state,null,2),"application/json");
 }
 const actions = {
+  "copy-cookie-study":copyCookieStudy,
   "new-observation":()=>observationEditor(gameById(route().id)),
   "edit-observation":()=>observationEditor(gameById(route().id),observationById(route().chapter)),
   "new-finding":()=>findingEditor(observationById(route().chapter)),

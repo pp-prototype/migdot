@@ -120,6 +120,15 @@ function setupImageUpload(form){
     }
   }
   button.onclick=()=>picker.click();
+  form.addEventListener("click",event=>{
+    const trigger=event.target.closest("[data-photo-upload]");
+    if(!trigger || busy) return;
+    const field=form.elements.namedItem(trigger.dataset.photoUpload);
+    if(!field?.matches(writable)) return;
+    lastField=field;
+    field.focus({preventScroll:true});
+    picker.click();
+  });
   picker.onchange=()=>upload([...picker.files],fieldFor(button));
   function fileDrag(event){ return Array.from(event.dataTransfer?.types || []).includes("Files"); }
   form.addEventListener("dragover",event=>{

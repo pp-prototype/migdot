@@ -80,7 +80,7 @@ function readinessGuide(){
     <p>현재 10개 장은 설계의 범위를 설명한다. 같은 게임을 구현하려면 상태 정의, 행동별 전이, 시작·종료 조건, 합격 사례까지 명시해야 한다. 분석 대상의 확인된 규칙과 구현을 위해 직접 정한 가정을 함께 적는다.</p>
     ${flowDiagram(["상태 정의","행동별 전이","재현 가능한 테스트"],"구현 가능성 점검 순서")}
     <dl class="writing-guide">${implementationChecks.map(([question,detail])=>`<dt>${question}</dt><dd>${detail}</dd>`).join("")}</dl>
-    <a class="button" href="#example/9">클론다이크 합격 사례 보기</a>
+    <a class="button" href="#example/9">쿠키런 합격 사례 보기</a>
   </section>`;
 }
 

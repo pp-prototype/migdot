@@ -26,7 +26,7 @@ function editScreen({title,context="",body,preview,submit,example,action="저장
     modal("Markdown 이미지 삽입",
       '<p>편집할 입력란을 선택한 뒤 <strong>이미지 업로드</strong>를 누르거나 이미지 파일을 입력란에 끌어놓으세요. JPG, PNG, WebP, GIF를 올릴 수 있습니다.</p>'+
       '<p>이미지는 문서와 함께 이 브라우저에 저장되며 JSON 백업에 포함됩니다. 큰 JPG·PNG·WebP는 저장할 때 크기를 줄입니다.</p>'+
-      '<p>외부 이미지 주소도 입력할 수 있습니다.</p><pre><code>![이미지 설명](https://example.com/solitaire-board.png)</code></pre>');
+      '<p>외부 이미지 주소도 입력할 수 있습니다.</p><pre><code>![이미지 설명](https://example.com/game-screen.png)</code></pre>');
   };
   const refresh=()=>{
     $("writing-preview").innerHTML=preview(new FormData(form));
@@ -101,8 +101,8 @@ window.addEventListener("beforeunload",event=>{
   event.returnValue="";
 });
 
-function markdownField(name,label,value="",prompt="",fieldExample=false,diagram=""){
-  return `<div class="markdown-field"><div class="field-heading"><label for="write-field-${name}">${label}</label>${fieldExample ? `<button type="button" data-example-field="${name}" aria-label="${label} 작성 예시">예시</button>` : ""}</div>
+function markdownField(name,label,value="",prompt="",fieldExample=false,diagram="",photoUpload=false){
+  return `<div class="markdown-field"><div class="field-heading"><label for="write-field-${name}">${label}</label>${fieldExample ? `<button type="button" data-example-field="${name}" aria-label="${label} 작성 예시">예시</button>` : ""}${photoUpload ? `<button type="button" data-photo-upload="${name}">사진 추가</button>` : ""}</div>
     ${prompt ? `<div class="field-prompt markdown-body" id="write-prompt-${name}">${renderEssayMarkdown(prompt)}</div>` : ""}${diagram}<textarea id="write-field-${name}" name="${name}" ${name==="goals" ? "" : "data-image-target"} ${prompt ? `aria-describedby="write-prompt-${name}"` : ""} spellcheck="false" placeholder="Markdown으로 작성하세요">${esc(value)}</textarea></div>`;
 }
 function writingSections(fields,data){
@@ -114,7 +114,7 @@ function writingSections(fields,data){
 }
 function captureGuide(index){
   const capture=exampleChapterValue(index,"capture");
-  return capture ? `<aside class="capture-guide markdown-body"><strong>이미지 계획</strong>${renderEssayMarkdown(capture)}</aside>` : "";
+  return capture ? `<aside class="capture-guide markdown-body"><strong>사진</strong>${renderEssayMarkdown(capture)}</aside>` : "";
 }
 function chapterExample(index,field){
   const chapter=blueprint[index];
@@ -128,7 +128,7 @@ function chapterExample(index,field){
 }
 function noteExample(kind,category,field){
   const index=kind==="system" ? Number(category)+1 : 9;
-  const content=kind==="system" ? solitaireNoteExamples.system[index-1] : solitaireNoteExamples[kind];
+  const content=kind==="system" ? cookieNoteExamples.system[index-1] : cookieNoteExamples[kind];
   const title=kind==="system" ? blueprint[index].title : kinds[kind];
   const body=fields[kind].map(([name,label],i)=>
     !field || name===field ? `<section><h3>${label}</h3>${renderEssayMarkdown(content[i])}</section>` : "").join("");

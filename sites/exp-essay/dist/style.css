@@ -72,7 +72,7 @@ body.editing{overflow:hidden}.editing>.top,.editing>.shell{display:none}
 .markdown-field small{color:var(--muted);font-size:.85rem}.markdown-field .field-heading button{padding:4px 9px;font-size:.79rem}
 .markdown-body p{white-space:pre-line}
 
-.solitaire-scope{margin-top:16px;padding:12px 16px}.solitaire-scope a{color:var(--green);text-decoration:underline;font-size:.88rem}
+.example-scope{margin-top:16px;padding:12px 16px}.example-scope a{color:var(--green);text-decoration:underline;font-size:.88rem}
 .capture-guide{background:#eeeee1;border:1px solid #dedfce;border-radius:8px;padding:10px 12px;margin-top:16px;color:#3e4935}
 .capture-guide strong{font-size:.85rem}.capture-guide p{font-size:.92rem;margin:3px 0 0}
 .image-help{padding:4px 7px;font-size:.8rem}
@@ -123,3 +123,5 @@ body.editing{overflow:hidden}.editing>.top,.editing>.shell{display:none}
   .diagram-with-compact .diagram-compact{display:block;max-width:305px}
 }
 .diagram-node.decision polygon{fill:#fbf0d9;stroke:#c9aa68;stroke-width:1}
+
+#cookie-scope{scroll-margin-top:88px}

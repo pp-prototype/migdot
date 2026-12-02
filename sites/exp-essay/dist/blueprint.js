@@ -80,7 +80,3 @@ const blueprint = [
     ]
   }
 ];
-
-const exampleGame = {
-  id:"example",name:"클론다이크 솔리테어"
-};
