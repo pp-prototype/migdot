@@ -353,3 +353,12 @@
   border-radius: 10px;
   background: var(--slate);
 }
+
+.scene.executionScene {
+  grid-template-columns: minmax(0, 1fr) minmax(230px, .75fr);
+  background: #251f29;
+  border-color: #624959;
+}
+@media (max-width: 550px) {
+  .scene.executionScene { grid-template-columns: minmax(0, 1fr); }
+}

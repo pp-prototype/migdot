@@ -13,6 +13,7 @@ export const modules: Module[] = [
   { access: 'restricted', kind: 'app', id: 'meta-wallet', title: '메타 월렛', description: '오늘 생활비를 확인하고 지출 일기와 돈 계획을 써 보세요.', path: '/meta-wallet', icon: 'wallet', component: lazy(() => import('../modules/meta-wallet/WalletPage')) },
   { access: 'restricted', kind: 'app', id: 'resolve-launch', title: '결심 출격 관제실', description: '내가 정한 조건을 확인하고 출격 여부를 결정하세요.', path: '/resolve-launch', component: lazy(() => import('../modules/resolve-launch/ResolveLaunchPage')) },
   { access: 'restricted', kind: 'app', id: 'stilla', title: '스틸라', description: '내가 만난 말을 한 방울씩 담고, 문장과 함께 익혀보세요.', path: '/stilla', icon: 'stilla', component: lazy(() => import('../modules/stilla/StillaPage')) },
+  { access: 'restricted', kind: 'app', id: 'exp-essay', title: 'exp=essay', description: '플레이 메모를 모아 게임을 분석하고 위키 기획서를 작성하세요.', path: '/exp-essay', component: lazy(() => import('../modules/exp-essay/EssayPage')) },
 ]
 
 export function availableApps(canAccess: (id: string) => boolean): AppShortcut[] {

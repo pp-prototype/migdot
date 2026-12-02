@@ -1,6 +1,8 @@
 import { tasks, type Task } from './data'
 
-export type Mission = Task & { nextAction: string; originalDate: string; reason?: string }
+import type { TaskSession } from './taskSession'
+
+export type Mission = Task & TaskSession & { nextAction: string; originalDate: string; reason?: string }
 export type Journal = {
   tasks: Mission[]
   activeId: string | null

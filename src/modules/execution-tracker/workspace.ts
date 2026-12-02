@@ -1,6 +1,8 @@
 import { shiftDay, validDay } from './data'
 
-export type CloudTask = {
+import type { TaskSession } from './taskSession'
+
+export type CloudTask = TaskSession & {
   id: string; owner_id: string; title: string; next_action: string
   original_date: string; scheduled_date: string
   status: 'open' | 'completed' | 'paused' | 'cancelled'

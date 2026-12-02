@@ -28,3 +28,8 @@
   .experience .chapter, .experience .characterTag, .experience .characterName { display: none; }
   .dialog :is(input, textarea, select) { font-size: 16px; }
 }
+
+.experience .scene:has([data-strike]) {
+  background: #251f29;
+  border-color: #624959;
+}
