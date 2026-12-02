@@ -146,14 +146,14 @@ function observationEditor(game,item){
       observationFields.map(([key,label,prompt])=>markdownField(key,label,item?.[key],prompt)).join(""),
     preview:data=>`<h1>${esc(researchStage(fieldValue(data,"level")) || "—")}</h1>`+writingSections(observationFields,data),
     example:()=>({title:"작성 예시 · 플레이 메모",body:researchExample(mapleMemoExample)}),
-    submit:(data,finish)=>{
+    submit:async (data,finish)=>{
       const level=fieldValue(data,"level");
       const action=fieldValue(data,"action");
       if(!level || !action){notify("레벨 또는 구간과 한 행동을 적어 주세요.");return;}
       const entry={id:item?.id || gid(),game:game.id,level,updated:new Date().toISOString(),
         ...Object.fromEntries(["version","session",...observationFields.map(([key])=>key)].map(key=>[key,fieldValue(data,key)]))};
       const observations=[entry,...(state.observations ?? []).filter(old=>old.id!==entry.id)];
-      if(commit({...state,observations},"플레이 메모를 저장했습니다.")) finish("#research/"+game.id+"/"+entry.id);
+      if(await commit({...state,observations},"플레이 메모를 저장했습니다.")) finish("#research/"+game.id+"/"+entry.id);
     },
     action:"메모 저장"
   });
@@ -171,7 +171,7 @@ function findingEditor(observation,finding){
       findingFields.map(([key,label,prompt])=>markdownField(key,label,finding?.[key],prompt,false,flowDiagram(findingFlows[key],label+" 작성 도식"))).join(""),
     preview:data=>`<h1>분류 자료</h1>`+writingSections(findingFields,data),
     example:()=>({title:"작성 예시 · 사실 하나 분류",body:researchExample(mapleFindingExample)}),
-    submit:(data,finish)=>{
+    submit:async (data,finish)=>{
       const selected=data.get("chapter");
       const chapter=Number(selected),field=data.get("field"),fact=fieldValue(data,"fact");
       if(selected==="" || !blueprint[chapter]?.fields.some(([key])=>key===field) || !fact){
@@ -180,7 +180,7 @@ function findingEditor(observation,finding){
       const entry={id:finding?.id || gid(),observation:observation.id,chapter,field,
         ...Object.fromEntries(findingFields.map(([key])=>[key,fieldValue(data,key)]))};
       const findings=[entry,...(state.findings ?? []).filter(old=>old.id!==entry.id)];
-      if(commit({...state,findings},"분류 자료를 저장했습니다.")) finish("#research/"+game.id+"/"+observation.id);
+      if(await commit({...state,findings},"분류 자료를 저장했습니다.")) finish("#research/"+game.id+"/"+observation.id);
     },
     action:"분류 저장"
   });

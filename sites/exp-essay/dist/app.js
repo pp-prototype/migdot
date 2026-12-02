@@ -95,14 +95,19 @@ function valid(data){
 }
 const $ = id => document.getElementById(id);
 let state;
-let loadError = false;
-try {
-  const raw = localStorage.getItem(key);
-  state = raw ? JSON.parse(raw) : structuredClone(initial);
-  if (!valid(state)) throw new Error("Invalid data");
-} catch {
-  state = structuredClone(initial);
-  loadError = true;
+let hub;
+let saving=false;
+const embedded=document.body.hasAttribute("data-essay-hub");
+let loadError=false;
+function loadLocal(){
+  try {
+    const raw=localStorage.getItem(key);
+    state=raw ? JSON.parse(raw) : structuredClone(initial);
+    if(!valid(state)) throw new Error("Invalid data");
+  } catch {
+    state=structuredClone(initial);
+    loadError=true;
+  }
 }
 const esc = value => String(value ?? "").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 const gid = () => globalThis.crypto?.randomUUID?.() ?? "item-"+Date.now()+"-"+Math.random().toString(36).slice(2);
@@ -114,11 +119,29 @@ function notify(message){
   clearTimeout(toastTimer);
   toastTimer = setTimeout(()=>$("toast").textContent="",4000);
 }
-function commit(next,message){
+async function commit(next,message){
+  if(saving){notify("저장 중입니다. 잠시 기다려 주세요.");return false;}
   next=savedImages(next);
-  try {localStorage.setItem(key,JSON.stringify(next));}
-  catch {notify("저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.");return false;}
-  state = next;
+  if(hub?.save){
+    saving=true;
+    notify("계정에 저장 중…");
+    try {
+      const result=await hub.save(next);
+      if(result!=="saved"){
+        notify(result==="conflict" ? "다른 창에서 기록이 변경되었습니다. 작성 내용을 복사한 뒤 다시 열어 주세요." : "계정에 저장하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.");
+        return false;
+      }
+    }catch{
+      notify("계정에 저장하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.");
+      return false;
+    }finally{
+      saving=false;
+    }
+  }else if(!embedded){
+    try {localStorage.setItem(key,JSON.stringify(next));}
+    catch {notify("저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.");return false;}
+  }
+  state=next;
   if(message) notify(message);
   return true;
 }
@@ -361,7 +384,7 @@ function gameEditor(game){
         (goals.length ? `<section><h2>단계별 목표</h2><ul>${goals.map(goal=>`<li>${esc(goal)}</li>`).join("")}</ul></section>` : "");
     },
     example:()=>({title:"작성 예시 · 연구 계획",body:renderEssayMarkdown(cookiePlanExample)}),
-    submit:(data,finish)=>{
+    submit:async (data,finish)=>{
       const name = fieldValue(data,"name");
       if(!name){notify("게임 이름을 입력해 주세요.");return;}
       const nextGame = {
@@ -371,7 +394,7 @@ function gameEditor(game){
           .map(text=>({text,done:game?.goals.some(goal=>goal.text===text&&goal.done) ?? false}))
       };
       const games = game ? state.games.map(item=>item.id===game.id ? nextGame : item) : [...state.games,nextGame];
-      if(commit({...state,games},"연구 계획을 저장했습니다.")) finish("#game/"+nextGame.id);
+      if(await commit({...state,games},"연구 계획을 저장했습니다.")) finish("#game/"+nextGame.id);
     }
   });
 }
@@ -389,14 +412,14 @@ function handbookEditor(index){
     }).join(""),
     preview:data=>`<h1>${esc(title)}</h1>`+writingSections(entries,data),
     example:chapter ? ()=>({title:`작성 예시 · ${chapter.title}`,body:chapterExample(index)}) : undefined,
-    submit:(data,finish)=>{
+    submit:async (data,finish)=>{
       const handbook={...state.handbook};
       for(const [key,,fallback] of entries){
         const value=fieldValue(data,key);
         if(value===fallback) delete handbook[key];
         else handbook[key]=value;
       }
-      if(commit({...state,handbook},"연구 원칙서를 저장했습니다.")){
+      if(await commit({...state,handbook},"연구 원칙서를 저장했습니다.")){
         finish(chapter ? "#principles/"+index : "#principles");
       }
     },
@@ -421,7 +444,7 @@ function exampleEditor(index){
         return markdownField(key,label,exampleValue(key,value),"",false,diagram);
       }).join(""),
     preview:data=>`<h1>${esc(chapter ? chapter.title : fieldValue(data,"name") || "예시 제목")}</h1>`+writingSections(textFields,data),
-    submit:(data,finish)=>{
+    submit:async (data,finish)=>{
       if(!chapter && !fieldValue(data,"name")){notify("예시 제목을 입력해 주세요.");return;}
       const example={...state.cookieExample};
       for(const [key,,fallback] of entries){
@@ -429,7 +452,7 @@ function exampleEditor(index){
         if(value===fallback) delete example[key];
         else example[key]=value;
       }
-      if(commit({...state,cookieExample:example},"완성 예시를 저장했습니다.")){
+      if(await commit({...state,cookieExample:example},"완성 예시를 저장했습니다.")){
         finish(chapter ? "#example/"+index : "#example");
       }
     },
@@ -456,14 +479,14 @@ function chapterEditor(game,index,finding){
         markdownField(key,label,values[key],guides[fieldIndex][2],true,fieldDiagram(index,key,label))).join(""),
     preview:data=>`<h1>${chapter.title}</h1>`+writingSections(chapter.fields,data),
     example:(_,field)=>({title:`작성 예시 · ${chapter.title}`,body:chapterExample(index,field)}),
-    submit:(data,finish)=>{
+    submit:async (data,finish)=>{
       const values=Object.fromEntries(chapter.fields.map(([key])=>[key,fieldValue(data,key)]).filter(([,value])=>value));
       const current=gameById(game.id);
       const saved={...current,blueprint:{...current.blueprint,[index]:values},chapterUpdates:{...current.chapterUpdates}};
       if(Object.keys(values).length) saved.chapterUpdates[index]=new Date().toISOString();
       else delete saved.chapterUpdates[index];
       const games=state.games.map(item=>item.id===game.id ? saved : item);
-      if(commit({...state,games},"통합 기획서에 반영했습니다.")) finish("#game/"+game.id+"/"+index+(finding ? "/"+finding.field : ""));
+      if(await commit({...state,games},"통합 기획서에 반영했습니다.")) finish("#game/"+game.id+"/"+index+(finding ? "/"+finding.field : ""));
     },
     action:"기획서에 반영"
   });
@@ -480,7 +503,7 @@ function editor(doc,{game="",kind="system",category=0}={}){
     input("title","문서 제목",draft.title,'required maxlength="160"')+'<div id="editor-fields" class="writing-fields"></div>',
     preview:data=>`<h1>${esc(fieldValue(data,"title") || "문서 제목")}</h1><p class="meta">${esc(gameById(data.get("game"))?.name)} · ${kinds[selected]}</p>`+writingSections(fields[selected],data),
     example:(data,field)=>noteExample(selected,data.get("category") ?? draft.category ?? 0,field),
-    submit:(data,finish)=>{
+    submit:async (data,finish)=>{
       const title = fieldValue(data,"title");
       const selected = doc?.kind || data.get("kind");
       if(!title){notify("문서 제목을 입력해 주세요.");return;}
@@ -489,7 +512,7 @@ function editor(doc,{game="",kind="system",category=0}={}){
       if(selected==="system") item.category=Number(data.get("category"));
       if(selected==="experience") item.type=data.get("type");
       for(const [name] of fields[selected]) item[name]=fieldValue(data,name);
-      if(commit({...state,docs:[item,...state.docs.filter(old=>old.id!==item.id)]},"문서를 저장했습니다.")) finish("#doc/"+item.id);
+      if(await commit({...state,docs:[item,...state.docs.filter(old=>old.id!==item.id)]},"문서를 저장했습니다.")) finish("#doc/"+item.id);
     },
     action:"문서 저장",
     extra:doc ? '<button type="button" class="danger" id="delete">문서 삭제</button>' : ""
@@ -513,10 +536,10 @@ function editor(doc,{game="",kind="system",category=0}={}){
     drawFields(selected);
     refresh();
   });
-  if(doc) $("delete").onclick=()=>{
+  if(doc) $("delete").onclick=async ()=>{
     if(!confirm("이 문서를 삭제할까요?")) return;
     const docs=state.docs.filter(item=>item.id!==doc.id).map(item=>({...item,links:item.links.filter(id=>id!==doc.id)}));
-    if(commit({...state,docs},"문서를 삭제했습니다.")) finish("#game/"+doc.game);
+    if(await commit({...state,docs},"문서를 삭제했습니다.")) finish("#game/"+doc.game);
   };
 }
 function download(filename,body,type){
@@ -527,14 +550,14 @@ function download(filename,body,type){
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function backup(){
-  modal("백업 및 복원",`<p>기록은 현재 브라우저에 저장됩니다. JSON 백업을 내려받거나 이전 백업의 기록으로 교체할 수 있습니다.</p>
+  modal("백업 및 복원",`<p>${hub?.save ? "기록은 MIG DOT 계정에 저장됩니다. 기존 exp=essay의 JSON 백업을 복원하면 이 계정의 기록으로 옮길 수 있습니다." : "JSON 백업을 내려받거나 이전 백업의 기록으로 교체할 수 있습니다."}</p>
     <div><button type="button" id="save-backup">JSON 백업 다운로드</button></div><label>복원할 JSON 파일<input id="restore-file" type="file" accept=".json,application/json" required></label>`,async ()=>{
       const file=$("restore-file").files[0];
       try{
         const restored=JSON.parse(await file.text());
         if(!valid(restored)) throw new Error("Invalid data");
         if(!confirm("현재 기록을 이 백업으로 교체할까요?")) return;
-        if(commit(restored,"백업을 복원했습니다.")){dialog.close();filters={kind:"",game:""};$("search").value="";go("#home");}
+        if(await commit(restored,"백업을 복원했습니다.")){dialog.close();filters={kind:"",game:""};$("search").value="";go("#home");}
       }catch{notify("exp=essay 백업 파일을 선택해 주세요.");}
     },"백업 복원");
   $("save-backup").onclick=()=>download("exp-essay-backup.json",JSON.stringify(state,null,2),"application/json");
@@ -573,10 +596,10 @@ const actions = {
   },
   "log-hours":()=>{
     const game=gameById(route().id);
-    modal("플레이 시간 기록",input("hours","추가 플레이 시간 (시간)","",'type="number" min="0.01" step="0.01" required'),data=>{
+    modal("플레이 시간 기록",input("hours","추가 플레이 시간 (시간)","",'type="number" min="0.01" step="0.01" required'),async data=>{
       const hours=Number((game.hours+Number(data.get("hours"))).toFixed(2));
       const games=state.games.map(item=>item.id===game.id?{...item,hours}:item);
-      if(commit({...state,games},"플레이 시간을 기록했습니다.")){dialog.close();render();}
+      if(await commit({...state,games},"플레이 시간을 기록했습니다.")){dialog.close();render();}
     });
   }
 };
@@ -597,7 +620,7 @@ document.addEventListener("click",event=>{
     heading.scrollIntoView({block:"start"});
   }
 });
-$("main").addEventListener("change",event=>{
+$("main").addEventListener("change",async event=>{
   const input=event.target;
   if(input.id==="kind-filter"){
     filters={...filters,kind:input.value};
@@ -607,7 +630,10 @@ $("main").addEventListener("change",event=>{
     render();
   }else if(input.dataset.goal!==undefined){
     const games=state.games.map(game=>game.id===route().id ? {...game,goals:game.goals.map((goal,index)=>index===Number(input.dataset.goal)?{...goal,done:input.checked}:goal)} : game);
-    if(!commit({...state,games})) input.checked=!input.checked;
+    const checked=input.checked;
+    input.disabled=true;
+    if(!await commit({...state,games})) input.checked=!checked;
+    input.disabled=false;
   }
 });
 let searchOrigin;
@@ -630,6 +656,7 @@ document.addEventListener("click",event=>{
 });
 window.addEventListener("hashchange",()=>{
   if(route().page!=="search") $("search").value="";
+  if(!state) return;
   render();
   if(!focusChapter()) window.scrollTo(0,0);
 });
@@ -640,6 +667,25 @@ document.addEventListener("keydown",event=>{
 });
 $("write").onclick=()=>actions["new-doc"]();
 $("data").onclick=backup;
-render();
-focusChapter();
-if(loadError) notify("이전 기록을 불러오지 못했습니다. 백업 파일이 있다면 복원할 수 있습니다.");
+function startEssay(){
+  render();
+  focusChapter();
+  if(loadError) notify("이전 기록을 불러오지 못했습니다. 백업 파일이 있다면 복원할 수 있습니다.");
+}
+if(embedded){
+  if(window.parent===window) location.replace("/exp-essay");
+  else globalThis.connectEssayHub=connection=>{
+    if(state) return Boolean(hub);
+    const workspace=connection.workspace;
+    if(workspace!==null && !valid(workspace)) return false;
+    hub=connection;
+    state=structuredClone(workspace ?? initial);
+    $("storage-label").textContent=hub.save ? "MIG DOT 계정에 저장" : "로컬 미리보기";
+    document.body.classList.add("hub-connected");
+    startEssay();
+    return true;
+  };
+}else{
+  loadLocal();
+  startEssay();
+}

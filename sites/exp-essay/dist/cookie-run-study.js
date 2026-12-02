@@ -95,7 +95,7 @@ function cookieStudyPage(){
     </nav></div>`;
 }
 
-function copyCookieStudy(){
+async function copyCookieStudy(){
   if(gameById(cookieStudy.id)){go("#game/"+cookieStudy.id);return;}
   const game={
     id:cookieStudy.id,name:cookieStudy.title+" · 연구 예시",version:"공식 소개 기준 · 플레이 버전 미기록",
@@ -112,5 +112,5 @@ function copyCookieStudy(){
   const findings=cookieStudy.findings.map(item=>({...item,id:gid(),observation:observation.id}));
   const next={...state,games:[...state.games,game],observations:[observation,...(state.observations ?? [])],
     findings:[...findings,...(state.findings ?? [])]};
-  if(commit(next,"쿠키런 예시를 내 연구 대상으로 복사했습니다.")) go("#game/"+game.id);
+  if(await commit(next,"쿠키런 예시를 내 연구 대상으로 복사했습니다.")) go("#game/"+game.id);
 }

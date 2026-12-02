@@ -45,7 +45,10 @@ function editScreen({title,context="",body,preview,submit,example,action="저장
       if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
     } else if(trigger?.isConnected) trigger.focus({preventScroll:true});
   }
-  function mayLeave(){return !activeEditor.dirty || confirm("저장하지 않은 변경 사항이 있습니다. 편집을 종료할까요?");}
+  function mayLeave(){
+    if(saving){notify("저장이 끝나면 편집을 종료할 수 있습니다.");return false;}
+    return !activeEditor.dirty || confirm("저장하지 않은 변경 사항이 있습니다. 편집을 종료할까요?");
+  }
   function cancel(){
     if(!mayLeave()) return;
     activeEditor.dirty=false;
@@ -76,9 +79,12 @@ function editScreen({title,context="",body,preview,submit,example,action="저장
     activeEditor.dirty=true;
     refresh();
   });
-  form.onsubmit=event=>{
+  form.onsubmit=async event=>{
     event.preventDefault();
-    submit(new FormData(form),finish);
+    const data=new FormData(form);
+    form.inert=true;
+    try { await submit(data,finish); }
+    finally { form.inert=false; }
   };
   refresh();
   $("source-heading").tabIndex=-1;
@@ -96,7 +102,7 @@ window.addEventListener("popstate",()=>{
   activeEditor.finish();
 });
 window.addEventListener("beforeunload",event=>{
-  if(!activeEditor?.dirty) return;
+  if(!activeEditor?.dirty && !saving) return;
   event.preventDefault();
   event.returnValue="";
 });

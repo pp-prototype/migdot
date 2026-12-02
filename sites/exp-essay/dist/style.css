@@ -125,3 +125,9 @@ body.editing{overflow:hidden}.editing>.top,.editing>.shell{display:none}
 .diagram-node.decision polygon{fill:#fbf0d9;stroke:#c9aa68;stroke-width:1}
 
 #cookie-scope{scroll-margin-top:88px}
+
+.hub-home{display:none;white-space:nowrap}
+body[data-essay-hub]:not(.hub-connected){visibility:hidden}
+.hub-connected .hub-home{display:inline-flex}
+.side-bottom #storage-label{display:inline;margin:0}
+@media(max-width:690px){.hub-home{padding:6px;font-size:.73rem}.hub-home span{display:none}.hub-connected .search input{width:clamp(56px,17vw,125px)}}

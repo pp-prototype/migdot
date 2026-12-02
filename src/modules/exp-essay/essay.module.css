@@ -1,0 +1,9 @@
+.frame {
+  display: block;
+  width: 100%;
+  height: 82dvh;
+  min-height: 500px;
+  border: 1px solid #dfdbc9;
+  border-radius: 14px;
+  background: #f9f7ef;
+}
