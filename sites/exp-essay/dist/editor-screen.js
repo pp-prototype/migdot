@@ -101,9 +101,9 @@ window.addEventListener("beforeunload",event=>{
   event.returnValue="";
 });
 
-function markdownField(name,label,value="",prompt="",fieldExample=false){
+function markdownField(name,label,value="",prompt="",fieldExample=false,diagram=""){
   return `<div class="markdown-field"><div class="field-heading"><label for="write-field-${name}">${label}</label>${fieldExample ? `<button type="button" data-example-field="${name}" aria-label="${label} 작성 예시">예시</button>` : ""}</div>
-    ${prompt ? `<div class="field-prompt markdown-body" id="write-prompt-${name}">${renderEssayMarkdown(prompt)}</div>` : ""}<textarea id="write-field-${name}" name="${name}" ${name==="goals" ? "" : "data-image-target"} ${prompt ? `aria-describedby="write-prompt-${name}"` : ""} spellcheck="false" placeholder="Markdown으로 작성하세요">${esc(value)}</textarea></div>`;
+    ${prompt ? `<div class="field-prompt markdown-body" id="write-prompt-${name}">${renderEssayMarkdown(prompt)}</div>` : ""}${diagram}<textarea id="write-field-${name}" name="${name}" ${name==="goals" ? "" : "data-image-target"} ${prompt ? `aria-describedby="write-prompt-${name}"` : ""} spellcheck="false" placeholder="Markdown으로 작성하세요">${esc(value)}</textarea></div>`;
 }
 function writingSections(fields,data){
   const content=fields.map(([name,label])=>{
@@ -122,7 +122,7 @@ function chapterExample(index,field){
   return (rule ? `<div class="chapter-rule markdown-body">${renderEssayMarkdown(rule)}</div>` : "")+
     chapter.fields.map(([name,label])=>{
       const value=exampleChapterValue(index,name);
-      return value && (!field || name===field) ? `<section><h3>${esc(label)}</h3>${renderEssayMarkdown(value)}</section>` : "";
+      return value && (!field || name===field) ? `<section><h3>${esc(label)}</h3>${fieldDiagram(index,name,label)}${renderEssayMarkdown(value)}</section>` : "";
     }).join("")+
     captureGuide(index);
 }
