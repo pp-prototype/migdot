@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import type { User } from '@supabase/supabase-js'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { availableApps, modules } from './modules'
 import { ModuleBoundary } from '../shared/ModuleBoundary'
@@ -24,7 +25,7 @@ function Home() {
   return <>
     <section className="welcome" aria-labelledby="hub-title">
       <div className="welcome-copy">
-        <p className="eyebrow"><span className="gold-dot" />goldvedio의 작업실</p>
+        <p className="eyebrow"><span className="gold-dot" />{workspaceName(auth.user)}</p>
         <h1 id="hub-title">MIG DOT</h1>
         <p className="welcome-lede">일상을 위한 작은 앱과 그 앱을 만드는 과정의 기록을 한곳에</p>
         <dl className="welcome-meta">
@@ -56,6 +57,13 @@ function Home() {
       <div className="recent-list">{recent.map(doc => <Link key={doc.path} to={`/${doc.category}?${new URLSearchParams({ doc: doc.path })}`}><span className={`record-type ${doc.category}`}>{doc.category === 'meetings' ? '회의록' : '업데이트'}</span><span className="record-title">{doc.title}</span><time dateTime={doc.date}>{doc.date?.replaceAll('-', '.')}</time><Icon name="arrow" /></Link>)}</div>
     </section>}
   </>
+}
+
+/** Google sign-in fills user_metadata with the profile name; fall back to a neutral label. */
+function workspaceName(user: User | null) {
+  const meta = user?.user_metadata ?? {}
+  const name = [meta.nickname, meta.full_name, meta.name].find((value): value is string => typeof value === 'string' && value.trim() !== '')
+  return name ? `${name.trim()}의 작업실` : '나의 작업실'
 }
 
 /** The hub's one rich moment: each permitted app is a star tied to the gold MIG DOT. */
