@@ -8,6 +8,7 @@ import { createJournal, type Mission } from './model'
 import { stopSession } from './taskSession'
 import { TaskReview, TaskSessionDetails } from './TaskSessionDetails'
 import Experience from './Experience'
+import Judgment from './Judgment'
 import { useAuth } from '../../shared/auth/context'
 import CloudTracker from './CloudTracker'
 import TrackerHeader from './TrackerHeader'
@@ -40,7 +41,7 @@ function PreviewTracker() {
   return <div className={styles.tracker}>
     <TrackerHeader day={sampleDay} preview />
     <div className={styles.notice}><Icon name="documentations" /><p>예시 데이터로 체험 중 · 변경 내용은 저장되지 않고 새로고침하거나 모듈을 벗어나면 초기화됩니다</p></div>
-    {subpath !== '' && !isRecords ? <section className={styles.empty}><h2>페이지를 찾을 수 없습니다</h2><Link to={root}>오늘 화면으로 이동</Link></section> : !isRecords ? <Experience journal={journal} setJournal={setJournal} /> : <>
+    {subpath !== '' && !isRecords ? <section className={styles.empty}><h2>페이지를 찾을 수 없습니다</h2><Link to={root}>오늘 화면으로 이동</Link></section> : !isRecords ? journal.judgedOn === sampleDay || journal.closed ? <Experience journal={journal} setJournal={setJournal} /> : <Judgment journal={journal} setJournal={setJournal} today={sampleDay} /> : <>
       <div className={styles.recordHeading}><div><h2>과업 기록</h2><p>날짜별 과업</p></div><span className={styles.period}>{days[0]} ~ {sampleDay}</span></div>
       <section className={styles.panel}><div className={styles.dateBrowser}><button aria-label="이전 날짜" disabled={date <= days[0]} onClick={() => selectDate(shiftDay(date, -1))}><Icon name="chevronLeft" /></button><label>조회 날짜<input type="date" aria-label="조회 날짜" min={days[0]} max={sampleDay} value={date} onChange={event => selectDate(event.target.value)} /></label><button aria-label="다음 날짜" disabled={date >= sampleDay} onClick={() => selectDate(shiftDay(date, 1))}><Icon name="chevronRight" /></button><button onClick={() => selectDate(sampleDay)}>기준일</button></div></section>
       <section className={`${styles.panel} ${styles.history}`}><div className={styles.sectionTitle}><div><h2>{date} 과업</h2><p>예시 기록과 이번 체험에서 바꾼 기준일의 과업</p></div></div><TaskList items={tasks.filter(task => task.date === date)} /></section><p className={styles.footnote}>기록 조회는 완료 상태를 변경하지 않습니다.</p>
