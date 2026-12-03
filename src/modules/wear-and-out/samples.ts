@@ -47,6 +47,6 @@ export const sampleItems: Item[] = [
     color: '#ddd9ce', fit: '', warmth: '보통',
     sourceUrl: uploads + 'e/ee/ReebokPrincesswhite.jpg', photo: '/wear-and-out/white-sneakers.webp',
     boardPhoto: '/wear-and-out/white-sneakers-product.webp',
-    placement: { x: 50, y: 91, width: 28, height: 5.5 },
+    placement: { x: 50, y: 79, width: 34, height: 17 },
   },
 ]

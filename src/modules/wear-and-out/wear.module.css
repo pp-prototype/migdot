@@ -122,6 +122,11 @@
 .photoLayer[data-slot=shoes] { object-position: center bottom; }
 /* Prepared sample cutouts are drawn to fill their boxes; uploads keep their proportions. */
 .photoLayer[data-sample=true] { object-fit: fill; }
+/* Worn over a top, the outer is shown unbuttoned: its front opens so the top shows through. */
+.photoLayer[data-open=true] {
+  -webkit-mask-image: linear-gradient(to right, #000 37.5%, transparent 38.5%, transparent 61.5%, #000 62.5%);
+  mask-image: linear-gradient(to right, #000 37.5%, transparent 38.5%, transparent 61.5%, #000 62.5%);
+}
 .track {
   display: grid;
   grid-auto-flow: column;

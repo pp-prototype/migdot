@@ -29,7 +29,7 @@ export const defaultPlacement: Record<Category, Placement> = {
   top: { x: 50, y: 16, width: 49, height: 30 },
   bottom: { x: 50, y: 43, width: 34, height: 49 },
   outer: { x: 50, y: 15, width: 60, height: 36 },
-  shoes: { x: 50, y: 90, width: 29, height: 6 },
+  shoes: { x: 50, y: 79, width: 34, height: 17 },
 }
 export type Outfit = Partial<Record<Category, Item>>
 export type Shape = 'straight' | 'soft' | 'broad'
@@ -72,9 +72,11 @@ export function readWardrobe(key: string): Wardrobe {
       presets: saved.presets ?? [],
       items: saved.items.map(item => {
         const sample = sampleItems.find(candidate => candidate.id === item.id && candidate.photo === item.photo)
+        // Shoe boxes from the old squashed top-down view are too short for photos kept in proportion.
+        const placement = item.category === 'shoes' && item.placement && item.placement.height < 8 ? undefined : item.placement
         return sample ? {
-          ...item, boardPhoto: sample.boardPhoto, placement: item.placement ?? sample.placement,
-        } : item
+          ...item, boardPhoto: sample.boardPhoto, placement: placement ?? sample.placement,
+        } : { ...item, placement }
       }),
     }
     return { ...saved, presets: saved.presets ?? [], samplesAdded: true, items: [...saved.items, ...sampleItems] }
