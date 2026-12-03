@@ -1,18 +1,22 @@
+/* A pinned paper card. The tilt comes from the cork (--tilt) and straightens on hover. */
 .card {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
-  overflow: hidden;
-  border: 1px solid #dbe6df;
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 2px 6px #2448350d;
-  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+  padding: 12px 12px 0;
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 2px 5px 10px rgba(80, 56, 40, .26);
+  rotate: var(--tilt, 0deg);
+  transition: rotate .2s var(--ease), box-shadow .2s var(--ease);
 }
 
 .image {
   overflow: hidden;
-  background: #edf5ef;
+  border-radius: 2px;
+  background: var(--paper);
 }
 
 .image img {
@@ -20,7 +24,6 @@
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
-  transition: transform .24s ease;
 }
 
 .content {
@@ -28,30 +31,21 @@
   flex: 1;
   grid-template-rows: 1fr auto;
   gap: 16px;
-  padding: 18px 20px;
+  padding: 16px 4px 0;
 }
 
 .content h3 {
-  font-size: 1.0625rem;
+  font-size: 17px;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .content p {
-  margin-top: 6px;
-  color: #526057;
-  font-size: .875rem;
+  margin-top: 4px;
+  color: var(--text-2);
+  font-size: 14px;
   overflow-wrap: anywhere;
-}
-
-.footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid #e5ebe7;
-  color: #526057;
-  font-size: .8125rem;
+  word-break: keep-all;
 }
 
 .titleRow {
@@ -65,10 +59,11 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 6px;
-  color: #526057;
-  font-size: .875rem;
-  font-weight: 650;
+  gap: 8px;
+  padding-top: 2px;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -78,56 +73,47 @@
   border-radius: 3px;
 }
 
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  border-top: 1px dashed var(--line-strong);
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
 .action {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   margin-left: auto;
-  padding: 4px 10px;
-  border-radius: 999px;
-  color: #17694e;
-  background: #edf6ef;
-  font-weight: 650;
-  transition: background-color .18s ease, color .18s ease;
+  color: var(--brass-ink);
+  font-weight: 500;
 }
 
-.arrow {
-  transition: transform .18s ease;
+.action svg {
+  width: 16px;
+  height: 16px;
+  transition: translate .15s var(--ease);
 }
 
 .card:focus-visible {
-  outline: 3px solid #17694e;
-  outline-offset: 3px;
-}
-
-.card:focus-visible .action, .card:active .action {
-  color: #fff;
-  background: #17694e;
+  outline: 3px solid var(--brass-ink);
+  outline-offset: 4px;
 }
 
 @media (hover: hover) {
   .card:hover {
-    border-color: #74a78f;
-    box-shadow: 0 9px 20px #2448351f;
-    transform: translateY(-3px);
+    rotate: 0deg;
+    box-shadow: 3px 8px 14px rgba(80, 56, 40, .3);
   }
 
-  .card:hover .image img {
-    transform: scale(1.035);
-  }
-
-  .card:hover .action {
-    color: #fff;
-    background: #17694e;
-  }
-
-  .card:hover .arrow {
-    transform: translate(2px, -2px);
-  }
+  .card:hover .action svg { translate: 2px 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card:hover, .card:hover .image img, .card:hover .arrow {
-    transform: none;
-  }
+  .card, .action svg { transition: none; }
 }

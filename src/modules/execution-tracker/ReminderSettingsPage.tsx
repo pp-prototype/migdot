@@ -99,7 +99,7 @@ function DeviceControls() {
 }
 
 export default function ReminderSettingsPage({ habit = false }: { habit?: boolean }) {
-  return <div className={base.tracker}>
+  return <div className={habit ? undefined : base.tracker}>
     {!habit && <TrackerHeader />}
     <div className={styles.intro}>
       <h2>알림 설정</h2>

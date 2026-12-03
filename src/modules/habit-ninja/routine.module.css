@@ -1,0 +1,48 @@
+.panel { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.panelHeading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px; }
+.panelHeading h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.panelHeading p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+
+.list { margin: 0; padding: 0; list-style: none; }
+.card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: 16px 40px; padding: 24px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.main, .side { display: grid; align-content: start; gap: 16px; min-width: 0; }
+
+.title { display: grid; gap: 4px; }
+.level { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.level[data-level="2"] { color: var(--accent); }
+.title h3 { margin: 0; font-size: 17px; font-weight: 600; }
+
+.plan { display: grid; gap: 4px; margin: 0; font-size: 14px; }
+.plan > div { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 8px; }
+.plan dt { color: var(--muted); }
+.plan dd { margin: 0; color: var(--text-2); }
+.note { white-space: pre-wrap; }
+
+.suggestion { display: grid; gap: 4px; padding-left: 12px; border-left: 2px solid var(--line-strong); font-size: 14px; line-height: 1.6; }
+.suggestion h4 { margin: 0; font-size: 14px; font-weight: 500; }
+.suggestion p { margin: 0; color: var(--text-2); }
+.textAction { justify-self: start; min-height: 32px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.textAction:disabled { opacity: .45; cursor: default; }
+
+.status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+.status[data-complete="true"] { color: var(--accent); font-weight: 500; }
+.status[data-complete="true"] > i { background: var(--accent); }
+
+/* Seven stepping stones to level 2. */
+.steps { display: grid; gap: 8px; }
+.stones { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.stones i { height: 8px; border-radius: 4px; background: var(--raised); }
+.stones i[data-on] { background: var(--accent); }
+.stepsMeta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.stepsMeta strong { color: var(--text-2); font-weight: 500; }
+.stepsMeta strong[data-complete="true"] { color: var(--accent); }
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.help { padding: 4px 8px; border-top: 1px solid var(--line); font-size: 14px; }
+.help p { margin: 0 12px 12px; color: var(--text-2); line-height: 1.7; }
+.empty { margin: 0; padding: 24px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+
+@media (max-width: 860px) {
+  .card { grid-template-columns: 1fr; padding: 20px; }
+  .panelHeading { padding: 20px; }
+}

@@ -76,3 +76,5 @@
 }
 
 .failure { margin: 0 24px 16px; color: var(--ink); font-size: 14px; }
+
+.device > p { margin: 0; padding: 0 24px 16px; color: var(--muted); font-size: 14px; line-height: 1.6; }

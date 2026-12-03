@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import ActionButton from './ActionButton'
+import { Icon } from '../../shared/Icon'
 import { elapsedTime, formatDuration, type ExecutionStep, type TaskSession } from './taskSession'
 import styles from './executionFlow.module.css'
 
@@ -28,7 +29,7 @@ export function TaskSessionDetails({ task, readOnly, available, changeStep, edit
     {!!steps.length && <ol className={styles.steps} aria-label="실행 단위">{steps.map(step => {
       const running = step.id === task.active_step_id && !!task.step_started_at
       return <li key={step.id} data-done={step.completed} data-running={running}>
-        <div><span>{step.completed ? '✓ ' : ''}{step.title}</span> {(running || step.elapsed_ms > 0) && <time>{formatDuration(elapsedTime(step.elapsed_ms, running ? task.step_started_at : null, now))}</time>}</div>
+        <div>{step.completed && <span role="img" aria-label="완료"><Icon name="check" /></span>}<span>{step.title}</span> {(running || step.elapsed_ms > 0) && <time>{formatDuration(elapsedTime(step.elapsed_ms, running ? task.step_started_at : null, now))}</time>}</div>
         {!step.completed && changeStep && <div className={styles.controls}>
           {!running && <ActionButton icon="play" label={`${step.title} 시작`} visibleLabel="시작" disabled={readOnly || !available} onClick={() => changeStep('start_step', step)} />}
           <ActionButton icon="check" label={`${step.title} 단위 완료`} visibleLabel="단위 완료" disabled={readOnly || !available} onClick={() => changeStep('complete_step', step)} />

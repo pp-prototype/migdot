@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom'
+import { Icon } from '../../shared/Icon'
 import shell from './learner-shell.module.css'
 import styles from './topic-card.module.css'
 
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium' })
 
+/** A topic pinned to the cork: a polaroid-like card with its cover, count and last upload. */
 export default function TopicCard({ to, cover, name, description, noteCount, latestUpload }: {
   to: string
   cover: string
@@ -13,6 +15,7 @@ export default function TopicCard({ to, cover, name, description, noteCount, lat
   latestUpload: string | null
 }) {
   return <Link className={styles.card} to={to}>
+    <span className={shell.pin} aria-hidden="true" />
     <div className={styles.image}><img src={cover} alt="" /></div>
     <div className={styles.content}>
       <div>
@@ -29,7 +32,7 @@ export default function TopicCard({ to, cover, name, description, noteCount, lat
         {latestUpload
           ? <span>최근 업로드 <time dateTime={latestUpload}>{dateFormat.format(new Date(latestUpload))}</time></span>
           : <span>업로드 없음</span>}
-        <span className={styles.action}>보드 열기 <span className={styles.arrow} aria-hidden="true">↗</span></span>
+        <span className={styles.action}>보드 열기<Icon name="arrow" /></span>
       </div>
     </div>
   </Link>
