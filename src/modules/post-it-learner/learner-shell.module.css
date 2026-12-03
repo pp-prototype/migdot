@@ -1,18 +1,34 @@
+/* Post-it Learner — a cork board on a desk. Ink text, warm paper, post-it yellow for the
+   primary action and brass for marks (the same gold family as the MIG DOT hub). */
 .app {
-  background: #f9f4e8;
-  color: #332c24;
+  --paper: #f8f4ea;
+  --surface: #fffdf8;
+  --ink: #2b241b;
+  --text-2: #66594a;
+  --muted: #8f8170;
+  --line: rgba(74, 52, 26, .12);
+  --line-strong: rgba(74, 52, 26, .24);
+  --postit: #f6d86b;
+  --postit-soft: #fbefc4;
+  --brass: #b8892c;
+  --brass-ink: #7a5714;
+  --cork: #c4a17c;
+  --cork-frame: #a9865e;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  background: var(--paper);
+  color: var(--ink);
 }
 
 :global(.main-container):has(> .app) {
   max-width: none;
   padding: 0;
-  background: #f9f4e8;
+  background: #f8f4ea;
 }
 
 .content {
   max-width: 1200px;
   margin-inline: auto;
-  padding: 0 28px 40px;
+  padding: 0 32px 48px;
 }
 
 .header {
@@ -21,49 +37,168 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 4px 16px;
-  padding-block: 14px 12px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid #ddccb1;
+  min-height: 72px;
+  border-bottom: 1px solid var(--line);
 }
 
 .header h1 {
   display: flex;
   align-items: center;
   gap: 12px;
-  font-family: ui-rounded, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
-  font-size: clamp(1.5rem, 4vw, 1.875rem);
-  font-weight: 800;
-  letter-spacing: -.04em;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -.01em;
 }
 
 .logo {
-  width: 32px;
-  height: 32px;
-  border-radius: 5px;
-  background: linear-gradient(135deg, #ffe485 0 77%, #bf812e 78%);
-  box-shadow: 1px 2px 0 #9c6c3444;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, var(--postit) 0 77%, #c9963a 78%);
+  box-shadow: 1px 2px 0 rgba(74, 52, 26, .18);
   rotate: -6deg;
 }
 
-.header a {
+.crumb {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   min-height: 44px;
-  color: #64401c;
-  font-size: .875rem;
+  color: var(--text-2);
+  font-size: 14px;
+  transition: color .15s var(--ease);
+}
+
+.crumb:hover { color: var(--ink); }
+.crumb svg { width: 16px; height: 16px; }
+
+/* The shared cork surface: topic lists, boards and empty states all sit on it. */
+.cork {
+  position: relative;
+  padding: 24px;
+  border: 8px solid var(--cork-frame);
+  border-radius: 12px;
+  background-color: var(--cork);
+  background-image: radial-gradient(rgba(110, 80, 50, .22) .8px, transparent 1px);
+  background-size: 5px 7px;
+  box-shadow: inset 0 2px 8px rgba(80, 56, 32, .28);
+}
+
+.cork > :nth-child(4n + 1) { --tilt: -1.2deg; }
+.cork > :nth-child(4n + 2) { --tilt: .8deg; }
+.cork > :nth-child(4n + 3) { --tilt: -.4deg; }
+.cork > :nth-child(4n + 4) { --tilt: 1.1deg; }
+
+.pin {
+  position: absolute;
+  top: 8px;
+  left: calc(50% - 5px);
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  background: #9f614b;
+  box-shadow: 1px 2px 3px rgba(80, 52, 44, .4);
+}
+
+/* A blank post-it pinned to the cork for empty states. */
+.emptyNote {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  width: min(100%, 320px);
+  margin: 32px auto;
+  padding: 32px 24px 24px;
+  border-radius: 2px;
+  background: var(--postit-soft);
+  box-shadow: 2px 5px 8px rgba(80, 56, 40, .24);
+  rotate: -2deg;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 12px 12px 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.notice a:not(.primaryLink) {
+  color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
+.primaryLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid rgba(122, 87, 20, .4);
+  border-radius: 10px;
+  background: var(--postit);
+  color: var(--ink);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color .15s var(--ease);
+}
+
+.primaryLink:hover { background: #f1cc4f; }
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.sectionHead h2 {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 44px;
+}
+
+.sectionHead h2 span {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.sectionHead p {
+  margin-top: 4px;
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.sectionHead > .tools { justify-items: end; width: auto; }
+
 @media (max-width: 760px) {
   .content { padding-inline: 16px; }
-  .header { padding-block: 12px 8px; margin-bottom: 4px; }
+  .header { min-height: 60px; }
+  .header h1 { font-size: 20px; }
+  .cork { padding: 16px 12px; border-width: 6px; }
+  .sectionHead h2 { font-size: 20px; }
+  .sectionHead > .tools { justify-items: start; width: 100%; }
 }
 
 .tools {
   display: grid;
   gap: 8px;
-  margin-block: 0 2px;
   width: min(100%, 28rem);
 }
 
@@ -79,20 +214,21 @@
   justify-content: center;
   gap: 8px;
   min-height: 44px;
-  border: 1px solid #d8c4a7;
+  border: 1px solid var(--line-strong);
   border-radius: 10px;
-  background: #fffaf0;
-  color: #4c331e;
+  background: var(--surface);
+  color: var(--ink);
   cursor: pointer;
   font-size: .875rem;
-  font-weight: 650;
+  transition: background-color .15s var(--ease), border-color .15s var(--ease);
+  font-weight: 500;
   white-space: nowrap;
 }
 
 .toolRow button.create {
-  padding: 5px 12px 5px 8px;
-  border-color: #d7ad51;
-  background: #fff0bf;
+  padding: 4px 12px 4px 8px;
+  border-color: rgba(122, 87, 20, .4);
+  background: var(--postit);
 }
 
 .createPaper {
@@ -104,7 +240,7 @@
 }
 
 .createPaper svg { width: 16px; height: 16px; }
-.manageActions svg, .detailAction svg { width: 17px; height: 17px; }
+.manageActions svg, .detailAction svg { width: 16px; height: 16px; }
 
 .toolRow button.toolToggle {
   position: relative;
@@ -115,8 +251,8 @@
 }
 
 .toolRow button.toolToggle[aria-expanded="true"], .toolRow button.toolToggle[data-filtered="true"] {
-  background: #f4e4c8;
-  border-color: #a77a43;
+  background: var(--postit-soft);
+  border-color: var(--brass);
 }
 
 .toolRow button.toolToggle[data-filtered="true"]::after {
@@ -125,21 +261,21 @@
   right: 7px;
   width: 6px;
   height: 6px;
-  border-radius: 50%;
-  background: #8d4a20;
+  border-radius: 3px;
+  background: var(--brass);
   content: '';
 }
 
 .tools button:focus-visible, .tools input:focus-visible, button.detailAction.detailAction:focus-visible {
-  outline: 2px solid #85511f;
+  outline: 2px solid var(--brass-ink);
   outline-offset: 2px;
 }
 
 .toolPanel {
   padding: 6px;
-  border: 1px solid #d8c4a7;
+  border: 1px solid var(--line-strong);
   border-radius: 12px;
-  background: #fffcf5;
+  background: var(--surface);
 }
 
 .toolPanel[hidden] { display: none; }
@@ -149,7 +285,7 @@
   align-items: center;
   gap: 8px;
   padding-inline: 8px;
-  color: #795a36;
+  color: var(--text-2);
 }
 
 .searchField svg { flex-shrink: 0; }
@@ -162,24 +298,25 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #332c24;
+  color: var(--ink);
   font-size: 1rem;
 }
 
 .manageActions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .toolPanel .manageActions button { padding-inline: 10px; }
 
 @media (hover: hover) {
-  .toolRow button:hover, .toolPanel .manageActions button:hover, button.detailAction.detailAction:hover { border-color: #a77a43; background: #f8e8c7; }
+  .toolRow button:hover, .toolPanel .manageActions button:hover, button.detailAction.detailAction:hover { border-color: var(--brass); background: var(--postit-soft); }
+  .toolRow button.create:hover { background: #f1cc4f; }
 }
 
 .noteNumber {
-  color: #634727;
+  color: var(--brass-ink);
   font-family: "Marker Felt", "Segoe Print", "Comic Sans MS", cursive;
   font-size: .875rem;
   font-weight: 600;

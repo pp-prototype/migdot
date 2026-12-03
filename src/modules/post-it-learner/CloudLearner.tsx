@@ -126,52 +126,58 @@ function LibraryView({ records, root, trial, topicId, invalid }: { records: Lear
   const visibleTopics = library?.topics.filter(item => matches(`${item.name} ${item.description}`)) ?? []
   const missing = invalid || (topicId && library && !topic)
 
+  const tools = <LearnerTools
+    label={topic ? '포스트잇 검색' : '학습 주제 검색'}
+    query={query}
+    onSearch={value => updateParam('q', value, true)}
+    create={<button ref={topic ? addNote : undefined} className={shell.create} onClick={() => {
+      const id = crypto.randomUUID()
+      setDraft(topic ? { kind: 'note', id, topic: topic.id } : { kind: 'topic', id })
+    }}>
+      <span className={`${shell.logo} ${shell.createPaper}`} aria-hidden="true"><Icon name="plus" /></span>
+      {topic ? '새 포스트잇' : '새 학습 주제'}
+    </button>}
+    management={{ label: topic ? '보드 관리' : '목록 관리', actions: <>
+      {topic && <button onClick={() => setDraft({ kind: 'topic', id: topic.id, record: topic })}><Icon name="edit" />주제 수정</button>}
+      <button onClick={refresh}><Icon name="refresh" />새로고침</button>
+    </> }}
+  />
+  const searching = Boolean(query.trim())
+  const empty = topic ? visibleNotes.length === 0 : visibleTopics.length === 0
+  const emptyMessage = topic
+    ? '아직 포스트잇이 없습니다. 배운 내용을 한 장으로 남겨보세요.'
+    : '아직 학습 주제가 없습니다. 기록할 주제를 먼저 만들어 보세요.'
+
   return <div className={styles.learner}>
     <LearnerHeader root={root} inTopic={Boolean(topicId)} />
-    {library && !missing && (
-      <div className={styles.heading}>
-        <div>
-          <h2 id={topic ? undefined : 'learning-topic-list'}>
-            {topic ? topic.name : <>학습 대상 <span>{visibleTopics.length}개</span></>}
-          </h2>
-          {topic?.description && <p>{topic.description}</p>}
-        </div>
-      </div>
-    )}
 
-    {trial && <div className={styles.feedback}>
-      <p>기록 기능 체험 · 작성한 기록은 이 탭에서만 유지되며 새로고침하면 초기화됩니다.</p>
+    {trial && <div className={shell.notice}>
+      <p>기록 기능 체험 · 작성한 기록은 이 탭에서만 유지되며 새로고침하면 초기화됩니다</p>
       <Link to="/post-it-learner">예시 보드 보기</Link>
     </div>}
-    {status && <p role="status">{status}</p>}
+    {status && <p className={styles.status} role="status">{status}</p>}
     {error && <div className={styles.feedback}>
       <p role="alert">기록을 불러오지 못했습니다. 연결 상태 또는 로그인 상태를 확인해 주세요.</p>
       <button onClick={refresh}>다시 불러오기</button>
     </div>}
-    {missing ? <div className={styles.feedback}><h2>학습 주제를 찾을 수 없습니다.</h2><Link to={root}>학습 주제 목록</Link></div>
-      : !library ? !error && <p role="status">기록을 불러오는 중입니다.</p>
+    {missing ? <div className={shell.cork}><div className={shell.emptyNote}><span className={shell.pin} aria-hidden="true" /><h2>학습 주제를 찾을 수 없습니다</h2><Link to={root}>학습 주제 목록</Link></div></div>
+      : !library ? !error && <p className={styles.status} role="status">기록을 불러오는 중입니다</p>
         : <>
-          <LearnerTools
-            label={topic ? '포스트잇 검색' : '학습 주제 검색'}
-            query={query}
-            onSearch={value => updateParam('q', value, true)}
-            create={<button ref={topic ? addNote : undefined} className={shell.create} onClick={() => {
-              const id = crypto.randomUUID()
-              setDraft(topic ? { kind: 'note', id, topic: topic.id } : { kind: 'topic', id })
-            }}>
-              <span className={`${shell.logo} ${shell.createPaper}`} aria-hidden="true"><Icon name="plus" /></span>
-              {topic ? '새 포스트잇' : '새 학습 주제'}
-            </button>}
-            management={{ label: topic ? '보드 관리' : '목록 관리', actions: <>
-              {topic && <button onClick={() => setDraft({ kind: 'topic', id: topic.id, record: topic })}><Icon name="edit" />주제 수정</button>}
-              <button onClick={refresh}><Icon name="refresh" />새로고침</button>
-            </> }}
-          />
+          <div className={shell.sectionHead}>
+            <div>
+              <h2 id={topic ? undefined : 'learning-topic-list'}>
+                {topic ? topic.name : <>학습 주제 <span>{visibleTopics.length}개</span></>}
+              </h2>
+              {topic?.description && <p>{topic.description}</p>}
+            </div>
+            {tools}
+          </div>
           {noteId && (
             <section key={noteId} ref={detail} id="learning-note-detail" className={styles.detail} aria-label="포스트잇 상세" tabIndex={-1}>
+              <span className={shell.pin} aria-hidden="true" />
               <div className={styles.detailHeading}>
                 {selected && <h2>{selected.title}</h2>}
-                <button className={styles.backToBoard} onClick={() => closeNote()}><span aria-hidden="true">← </span>목록으로</button>
+                <button className={styles.backToBoard} onClick={() => closeNote()}><Icon name="back" />목록으로</button>
               </div>
               {selected ? <>
                 {selected.photo_jpeg && <img className={styles.detailPhoto} src={thumbnailUrl(selected.photo_jpeg)} alt="포스트잇 첨부 사진" />}
@@ -181,48 +187,48 @@ function LibraryView({ records, root, trial, topicId, invalid }: { records: Lear
               </> : <p role="status">포스트잇을 찾을 수 없습니다.</p>}
             </section>
           )}
-          {topic ? visibleNotes.length > 0 && (
-            <ul className={styles.board} aria-label="포스트잇 보드">
-              {visibleNotes.map(note => <li key={note.id}>
-                <button
-                  className={styles.note}
-                  data-tone={paperTones[Number.parseInt(note.id.slice(-1), 16) % paperTones.length]}
-                  aria-current={noteId === note.id ? 'true' : undefined}
-                  aria-controls={noteId === note.id ? 'learning-note-detail' : undefined}
-                  onClick={event => openNote(note.id, event.currentTarget)}
-                >
-                  <span className={styles.pin} aria-hidden="true" />
-                  {note.registration_number && <span className={`${shell.noteNumber} ${shell.noteCorner}`}>#{note.registration_number}</span>}
-                  {note.photo_jpeg && <img className={styles.notePhoto} src={thumbnailUrl(note.photo_jpeg)} alt="" />}
-                  <strong>{note.title}</strong>
-                  {!note.photo_jpeg && <span className={styles.noteExcerpt} aria-hidden="true">{note.body}</span>}
-                  <span className={styles.meta}>{dateFormat.format(new Date(note.created_at))}{note.tag && ` · #${note.tag}`}</span>
-                </button>
-              </li>)}
-            </ul>
+          {empty && searching ? <div className={styles.feedback}>
+            <p role="status">일치하는 검색 결과가 없습니다.</p>
+            <button onClick={() => updateParam('q', '', true)}>검색어 지우기</button>
+          </div> : topic ? (
+            <div className={shell.cork}>
+              {empty ? <p className={shell.emptyNote} role="status"><span className={shell.pin} aria-hidden="true" />{emptyMessage}</p>
+                : <ul className={styles.board} aria-label="포스트잇 보드">
+                  {visibleNotes.map(note => <li key={note.id}>
+                    <button
+                      className={styles.note}
+                      data-tone={paperTones[Number.parseInt(note.id.slice(-1), 16) % paperTones.length]}
+                      aria-current={noteId === note.id ? 'true' : undefined}
+                      aria-controls={noteId === note.id ? 'learning-note-detail' : undefined}
+                      onClick={event => openNote(note.id, event.currentTarget)}
+                    >
+                      <span className={shell.pin} aria-hidden="true" />
+                      {note.registration_number && <span className={`${shell.noteNumber} ${shell.noteCorner}`}>#{note.registration_number}</span>}
+                      {note.photo_jpeg && <img className={styles.notePhoto} src={thumbnailUrl(note.photo_jpeg)} alt="" />}
+                      <strong>{note.title}</strong>
+                      {!note.photo_jpeg && <span className={styles.noteExcerpt} aria-hidden="true">{note.body}</span>}
+                      <span className={styles.meta}>{dateFormat.format(new Date(note.created_at))}{note.tag && ` · #${note.tag}`}</span>
+                    </button>
+                  </li>)}
+                </ul>}
+            </div>
           ) : (
-            <section className={styles.topicList} aria-labelledby="learning-topic-list">
-              <ul className={styles.grid}>
-                {visibleTopics.map(item => <li key={item.id}>
-                  <TopicCard
-                    to={`${root}/topics/${item.id}`}
-                    cover={item.thumbnail_jpeg ? thumbnailUrl(item.thumbnail_jpeg) : defaultCover}
-                    name={item.name}
-                    description={item.description}
-                    noteCount={item.noteCount}
-                    latestUpload={item.latestUpload}
-                  />
-                </li>)}
-              </ul>
+            <section className={shell.cork} aria-labelledby="learning-topic-list">
+              {empty ? <p className={shell.emptyNote} role="status"><span className={shell.pin} aria-hidden="true" />{emptyMessage}</p>
+                : <ul className={styles.grid}>
+                  {visibleTopics.map(item => <li key={item.id}>
+                    <TopicCard
+                      to={`${root}/topics/${item.id}`}
+                      cover={item.thumbnail_jpeg ? thumbnailUrl(item.thumbnail_jpeg) : defaultCover}
+                      name={item.name}
+                      description={item.description}
+                      noteCount={item.noteCount}
+                      latestUpload={item.latestUpload}
+                    />
+                  </li>)}
+                </ul>}
             </section>
           )}
-          {(topic ? visibleNotes.length === 0 : visibleTopics.length === 0) &&
-            <div className={styles.feedback}>
-              <p role="status">{query.trim() ? '일치하는 검색 결과가 없습니다.' : topic
-                ? '아직 포스트잇이 없습니다. 배운 내용을 한 장으로 남겨보세요.'
-                : '아직 학습 주제가 없습니다. 기록할 주제를 먼저 만들어 보세요.'}</p>
-              {query.trim() && <button onClick={() => updateParam('q', '', true)}>검색어 지우기</button>}
-            </div>}
         </>}
     {draft && <RecordEditor key={draft.id} draft={draft} records={records} cancel={() => setDraft(null)} done={finish} />}
   </div>
