@@ -1,9 +1,14 @@
 import { supabase } from '../../shared/lib/supabase'
+import type { PostitSource } from './postits'
 
 export type EssayWorkspace = object
 export type Snapshot = { workspace: EssayWorkspace | null; revision: string | null }
 export type SaveResult = 'saved' | 'conflict' | 'unavailable'
-export type EssayHub = { workspace: EssayWorkspace | null; save?: (workspace: EssayWorkspace) => Promise<SaveResult> }
+export type EssayHub = {
+  workspace: EssayWorkspace | null
+  save?: (workspace: EssayWorkspace) => Promise<SaveResult>
+  postits?: PostitSource
+}
 
 const table = 'exp_essay_workspaces'
 
