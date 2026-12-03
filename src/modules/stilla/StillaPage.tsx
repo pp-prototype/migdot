@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react'
 import Flashcards from './Flashcards'
 import Sentences from './Sentences'
+import { Drops, Ripples } from './Water'
 import { Icon } from '../../shared/Icon'
 import { useAuth } from '../../shared/auth/context'
 import { compareTranslation, empty, emptyWordCells, gapPositions, gradeCard, latestReviews, loadWorkspace, classifyWords, ratings, removeWord, saveWorkspace, shuffledCardIds, studyCards, wordColumns, wordKey, WorkspaceConflict, type Card, type Snapshot, type Word, type WordCells, type Workspace } from './workspace'
@@ -77,16 +78,18 @@ function Stilla({ owner, preview }: { owner?: string; preview?: boolean }) {
 
   return <div className={styles.app}>
     <header className={styles.header}>
-      <div className={styles.brand}><span><Icon name="stilla" /></span><div><h1>스틸라</h1><p lang="en">Stilla</p></div></div>
+      <div className={styles.headerTop}>
+        <div className={styles.brand}><h1>스틸라 <span lang="la">stilla</span></h1><p>라틴어로 ‘한 방울’ · 내가 만난 말을 한 방울씩 담는 단어장</p></div>
+        {workspace && <button type="button" disabled={busy} className={`${styles.primary} ${styles.capture}`} aria-current={view === 'capture' ? 'page' : undefined} onClick={() => open('capture')}><Icon name="plus" /> 단어 담기</button>}
+      </div>
       {workspace && <nav className={styles.tabs} aria-label="스틸라 메뉴">
         <button type="button" disabled={busy} aria-current={view === 'review' ? 'page' : undefined} onClick={() => open('review')}>복습</button>
         <button type="button" disabled={busy} aria-current={view === 'flashcards' ? 'page' : undefined} onClick={() => open('flashcards')}>플래시카드</button>
         <button type="button" disabled={busy} aria-current={view === 'words'  ? 'page' : undefined} onClick={() => open('words')}>단어장</button>
         <button type="button" disabled={busy} aria-current={view === 'sentences' ? 'page' : undefined} onClick={() => open('sentences')}>문장</button>
-        <button type="button" disabled={busy} className={styles.primary} aria-current={view === 'capture' ? 'page' : undefined} onClick={() => open('capture')}><Icon name="plus" /> 단어 담기</button>
       </nav>}
     </header>
-    {preview && <p className={styles.notice}>로컬 체험 중입니다. 새로고침하면 기록이 초기화됩니다.</p>}
+    {preview && <p className={styles.notice}>로컬 체험 중 · 새로고침하면 기록이 초기화됩니다</p>}
     {message && <p className={styles.error} role="alert">{message}</p>}
     {busy && <p className={styles.notice} role="status">저장 중…</p>}
     {!workspace && (loadError ? <section className={styles.panel}><p role="alert">기록을 불러오지 못했습니다.</p><button onClick={() => { setLoadError(false); setAttempt(attempt + 1) }}>다시 불러오기</button></section> : <p role="status">스틸라 기록을 불러오는 중…</p>)}
@@ -97,23 +100,28 @@ function Stilla({ owner, preview }: { owner?: string; preview?: boolean }) {
       {view === 'review' && (current && workspace.session ? <ReviewCard key={current.id} card={current} busy={busy}
         position={position + 1} total={workspace.session.cards.length}
         grade={grade => commit(gradeCard(workspace, current.id, position, grade))} /> : <>
-        <section className={styles.hero}>
-          <div className={styles.ripples} aria-hidden="true"><i /><i /><i /><Icon name="stilla" /></div>
+        <section className={styles.hero} data-state={due.length ? 'due' : 'still'}>
           <div className={styles.heroText}>
-            <p className={styles.eyebrow}>오늘의 복습</p>
-            <h2>{blank ? '내가 만난 말을\n한 방울씩.' : due.length ? `복습할 카드 ${due.length}장` : cards.length ? '지금 복습할 카드가 없어요.' : '뜻이나 해석을 담아보세요.'}</h2>
-            <p>{blank ? '기억하고 싶은 단어부터 담아보세요.' : due.length ? '단어 뜻이나 문장 해석을 떠올려 보세요.' : unfinished ? `뜻을 채울 단어가 ${unfinished}개 있어요.` : '오늘 만난 표현을 또 담아보세요.'}</p>
+            <p className={styles.eyebrow}>{due.length ? '오늘의 복습' : blank ? '첫 한 방울' : '고요한 수면'}</p>
+            <h2>{blank ? '내가 만난 말을\n한 방울씩' : due.length ? `복습할 카드 ${due.length}장` : cards.length ? '오늘의 복습을 마쳤어요' : '뜻이나 해석을 담아보세요'}</h2>
+            <p>{blank ? '기억하고 싶은 단어부터 담아보세요' : due.length ? '단어 뜻이나 문장 해석을 떠올려 보세요' : unfinished ? `뜻을 채울 단어가 ${unfinished}개 있어요` : cards.length ? '다음 카드가 떠오를 때까지 수면은 잔잔해요' : '오늘 만난 표현을 또 담아보세요'}</p>
+            <div className={styles.heroActions}>
             {due.length > 0
               ? <button className={styles.primary} disabled={busy} onClick={() => void commit({ ...workspace, session: { cards: due.slice(0, 5).map(card => card.id), cursor: 0 } })}>{Math.min(5, due.length)}장 복습하기 <Icon name="arrow" /></button>
               : <button className={styles.primary} disabled={busy} onClick={() => open(unfinished ? 'words' : workspace.examples.length ? 'sentences' : 'capture')}>{unfinished ? '단어장 열기' : workspace.examples.length ? '문장 열기' : workspace.words.length ? '단어 담기' : '첫 단어 담기'} <Icon name="arrow" /></button>}
             {cards.length > 0 && <button disabled={busy} onClick={() => void commit({
               ...workspace, session: { cards: shuffledCardIds(cards, 5), cursor: 0 },
             })}>무작위로 공부하기</button>}
+            </div>
+          </div>
+          <div className={styles.pool}>
+            <CardPreview card={due[0] ?? cards[0]} due={due.length > 0} />
+            <Ripples count={due.length} />
           </div>
         </section>
         {workspace.words.length > 0 && <section className={styles.recent}>
           <div className={styles.sectionLine}><h2>최근에 담은 말</h2><button disabled={busy} onClick={() => open('words')}>단어장 보기 <Icon name="arrow" /></button></div>
-          {workspace.words.slice(-4).reverse().map(item => <button className={styles.wordRow} disabled={busy} key={item.id} onClick={() => openWord(item.id)}><strong>{item.text}</strong><span>{item.meaning || '뜻 미정리'}</span><Icon name="arrow" /></button>)}
+          {workspace.words.slice(-4).reverse().map(item => <button className={styles.wordRow} disabled={busy} key={item.id} onClick={() => openWord(item.id)}><strong>{item.text}</strong><Meaning text={item.meaning} /><Icon name="arrow" /></button>)}
         </section>}
       </>)}
       {view === 'words' && <section className={styles.library}>
@@ -122,6 +130,23 @@ function Stilla({ owner, preview }: { owner?: string; preview?: boolean }) {
       </section>}
     </>}
   </div>
+}
+
+function Meaning({ text }: { text: string }) {
+  return <span>{text || <><i className={styles.drop} aria-hidden="true" />뜻 미정리</>}</span>
+}
+
+function CardPreview({ card, due }: { card?: Card; due: boolean }) {
+  if (!card) return <div className={styles.preview} data-empty="" aria-hidden="true">
+    <span className={styles.previewMeta}>복습 카드</span>
+    <p className={styles.previewText}>담은 단어와 문장이 이곳에 카드로 쌓여요</p>
+    <span />
+  </div>
+  return <figure className={styles.preview} aria-label={`${due ? '다음 복습 카드' : '저장된 카드'} 미리보기`}>
+    <span className={styles.previewMeta}><span>{card.kind}</span>{due && <span><i className={styles.drop} aria-hidden="true" /> 복습할 차례</span>}</span>
+    <p className={styles.previewText}>{card.prompt}</p>
+    <figcaption className={styles.previewHint}>답은 복습에서 확인해요</figcaption>
+  </figure>
 }
 
 function Capture({ workspace, busy, commit, onSaved }: { workspace: Workspace; busy: boolean; commit: Commit; onSaved: (id: string) => void }) {
@@ -199,7 +224,7 @@ function Capture({ workspace, busy, commit, onSaved }: { workspace: Workspace; b
       {pasteError && <p className={styles.error} role="alert">{pasteError}</p>}
       {invalid && <p className={styles.error}>발음, 뜻 또는 비고를 입력한 행에 원어를 적어 주세요.</p>}
       {rows.some(row => row.state !== 'empty') && <p className={styles.muted} role="status">새 단어 {fresh.length}개 · 중복 {duplicates}개</p>}
-      <button className={styles.primary} disabled={busy || !language.trim() || !fresh.length || invalid}><Icon name="stilla" />{fresh.length ? `${fresh.length}개 담기` : '저장하기'}</button>
+      <button className={styles.primary} disabled={busy || !language.trim() || !fresh.length || invalid}>{fresh.length ? `${fresh.length}개 담기` : '저장하기'}</button>
     </form>
   </section>
 }
@@ -211,7 +236,7 @@ function WordList({ workspace, selected, select, busy, onAdd }: { workspace: Wor
     <div className={styles.sectionLine}><h2>단어장</h2><span className={styles.muted}>{workspace.words.length}개</span></div>
     {workspace.words.length ? <>
       <label className={styles.search}><Icon name="search" /><input type="search" aria-label="단어 검색" placeholder="원어, 발음, 뜻, 비고 검색" value={query} onChange={event => setQuery(event.target.value)} /></label>
-      {found.map(word => <button className={styles.wordRow} aria-pressed={word.id === selected} type="button" key={word.id} disabled={busy} onClick={() => select(word.id)}><strong>{word.text}</strong><span>{word.meaning || '뜻 미정리'}</span><Icon name="arrow" /></button>)}
+      {found.map(word => <button className={styles.wordRow} aria-pressed={word.id === selected} type="button" key={word.id} disabled={busy} onClick={() => select(word.id)}><strong>{word.text}</strong><Meaning text={word.meaning} /><Icon name="arrow" /></button>)}
       {!found.length && <p role="status">일치하는 단어가 없어요.</p>}
     </> : <><p>아직 담은 단어가 없어요.</p><button className={styles.primary} onClick={onAdd}>첫 단어 담기</button></>}
   </section>
@@ -331,7 +356,7 @@ function ReviewCard({ card, position, total, busy, grade }: { card: Card; positi
   const comparison = revealed && card.kind !== '빈칸 채우기' && answer.trim() ? compareTranslation(answer, card.answer) : null
   return <section className={`${styles.panel} ${styles.review}`}>
     <p className={styles.eyebrow}>{card.kind} · {position} / {total}</p>
-    <progress value={position - 1} max={total} aria-label="복습 진행" />
+    <Drops position={position} total={total} label="복습 진행" />
     <h2>{card.prompt}</h2>
     <form className={styles.form} onSubmit={event => { event.preventDefault(); setRevealed(true) }}>
       {translation ? <label>내 해석<span className={styles.translationInput}><Icon name="search" /><input
