@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Fitting } from './Fitting'
 import PhotoEditor from './PhotoEditor'
 import { autoRemoveBackground, exportCutout, photoURL, readPhoto } from './photo'
+import { basicItems } from './basics'
 import { sampleCredits, sampleItems } from './samples'
 import { categories, colors, defaultPlacement, slots, type Category, type Item, type Outfit, type Profile, type Placement } from './wardrobe'
 import s from './wear.module.css'
@@ -25,7 +26,7 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
   const [link, setLink] = useState('')
   const [original, setOriginal] = useState<{ source: ImageData; initial: ImageData }>()
   const [source, setSource] = useState<ImageData>()
-  const originalPlacement = sampleItems.find(sample => (
+  const originalPlacement = [...sampleItems, ...basicItems].find(sample => (
     sample.id === draft.id && sample.photo === draft.photo && sample.category === draft.category
   ))?.placement ?? defaultPlacement[draft.category]
   const placement = draft.placement ?? originalPlacement
@@ -144,6 +145,10 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
         {categories[draft.category].fits.map(fit => <option key={fit}>{fit}</option>)}
       </select></label>
     </div>
+    <label>상태<select value={draft.status ?? 'owned'} onChange={e => setDraft({ ...draft, status: e.target.value as Item['status'] })}>
+      <option value="owned">보유</option>
+      <option value="planned">구매 예정</option>
+    </select></label>
 
     <details className={s.more}>
       <summary>더 입력하기 (색상 · 온도 · 마네킹 위치)</summary>

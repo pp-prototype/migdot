@@ -3,6 +3,7 @@ import { useAuth } from '../../shared/auth/context'
 import { Fitting, ItemPreview } from './Fitting'
 import ItemEditor from './ItemEditor'
 import OutfitBoard from './OutfitBoard'
+import { basicItems } from './basics'
 import { sampleItems } from './samples'
 import {
   ago, categories, comboKey, dateAtLocation, daysSince, description, feelings, getWeather, outfitName, readWardrobe, recentDays, slots, wearIds,
@@ -136,6 +137,7 @@ function Workspace({ storageKey }: { storageKey: string }) {
   }
   const combination = comboKey(Object.fromEntries(slots.flatMap(slot => outfit[slot] ? [[slot, outfit[slot]!.id]] : [])))
   const hasSelection = Object.keys(outfit).length > 0
+  const plannedInOutfit = slots.flatMap(slot => outfit[slot]?.status === 'planned' ? [outfit[slot]!.name] : [])
   const activeWeather = weather && clock.getTime() - Date.parse(weather.observedAt) < 60 * 60 * 1000
     && weather.date === dateAtLocation(clock, weather.timezone) ? weather : null
   const today = dateAtLocation(clock, activeWeather?.timezone)
@@ -282,8 +284,9 @@ function Workspace({ storageKey }: { storageKey: string }) {
         {hasSelection && recentCombo && <p className={s.warning}>최근 {recentDays}일 안에 입은 조합이에요. 한두 벌을 바꿔 보세요.</p>}
         <div className={s.actions}>
           <button disabled={!hasSelection || savedPreset} onClick={savePreset}>{savedPreset ? '저장한 조합' : '조합 저장'}</button>
-          <button className={s.primary} disabled={!hasSelection} onClick={startReview}>오늘 입었어요</button>
+          <button className={s.primary} disabled={!hasSelection || plannedInOutfit.length > 0} onClick={startReview}>오늘 입었어요</button>
         </div>
+        {plannedInOutfit.length > 0 && <p className={s.muted}>구매 예정인 옷이 있어 입은 기록은 남길 수 없어요({plannedInOutfit.join(', ')}). 사고 나면 편집에서 상태를 '보유'로 바꿔 주세요.</p>}
       </section>
 
       <section className={s.panel} aria-labelledby="wear-wardrobe-title">
@@ -292,6 +295,18 @@ function Workspace({ storageKey }: { storageKey: string }) {
           <button aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>전체</button>
           {slots.map(slot => <button key={slot} aria-pressed={filter === slot} onClick={() => setFilter(slot)}>{categories[slot].label}</button>)}
         </div>
+        {!data.basicsOffered && <div className={s.offer}>
+          <p>기본 옷장 계획의 {basicItems.length}벌(보유 {basicItems.filter(item => item.status === 'owned').length}벌 · 구매 예정 {basicItems.filter(item => item.status === 'planned').length}벌)을 일러스트로 옷장에 넣을 수 있어요.</p>
+          <div className={s.actions}>
+            <button onClick={() => {
+              const ids = new Set(data.items.map(item => item.id))
+              if (!commit({ ...data, basicsOffered: true, items: [...data.items, ...basicItems.filter(item => !ids.has(item.id))] })) {
+                setMessage('기본 옷장을 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.')
+              }
+            }}>기본 옷장 불러오기</button>
+            <button onClick={() => commit({ ...data, basicsOffered: true })}>괜찮아요</button>
+          </div>
+        </div>}
         <label className={s.sort}>정렬<select value={sort} onChange={event => setSort(event.target.value as typeof sort)}>
           <option value="default">등록순</option>
           <option value="rest">오래 안 입은 순</option>
@@ -306,7 +321,7 @@ function Workspace({ storageKey }: { storageKey: string }) {
                 <ItemPreview item={item} />
                 <strong>{item.name}</strong>
               </button>
-              <p>{[item.id.startsWith('sample-') && '샘플', !item.photoEdited && '사진 필요', filter === 'all' && categories[item.category].label, item.fit, last ? `${count}회 · ${ago(daysSince(last, today))}` : '아직 안 입음'].filter(Boolean).join(' · ')}</p>
+              <p>{[item.id.startsWith('sample-') && '샘플', item.status === 'planned' && '구매 예정', !item.photoEdited && '사진 필요', filter === 'all' && categories[item.category].label, item.fit, last ? `${count}회 · ${ago(daysSince(last, today))}` : '아직 안 입음'].filter(Boolean).join(' · ')}</p>
               {outsideRange && <p>오늘 체감온도가 설정 범위를 벗어나요.</p>}
               <div className={s.actions}>
                 <button aria-pressed={relatedId === item.id} onClick={() => showRelated(item.id)}>지난 조합</button>

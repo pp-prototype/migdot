@@ -366,6 +366,14 @@
   .alignment { grid-template-columns: 1fr; }
 }
 
+.offer {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f6ece2;
+}
+.offer p { margin: 0; }
 .workspace .warning {
   padding: 7px 10px;
   border-left: 3px solid var(--accent);

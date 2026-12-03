@@ -132,3 +132,29 @@ test('웨어 앤 아웃: 배경이 있는 옷 사진은 올리자마자 배경�
   if (await mannequin.getAttribute('aria-pressed') !== 'true') await mannequin.click()
   await expect(page.locator('#wear-fitting').getByRole('img', { name: '버건디 셔츠' })).toHaveCSS('object-fit', 'contain')
 })
+
+test('웨어 앤 아웃: 기본 옷장을 불러오고, 구매 예정인 옷은 입혀 보되 입은 기록은 막는다', async ({ page }) => {
+  await page.goto('/wear-and-out')
+  const wardrobe = page.getByRole('region', { name: '옷장' })
+  await wardrobe.getByRole('button', { name: '기본 옷장 불러오기' }).click()
+  await expect(wardrobe.getByRole('button', { name: '기본 옷장 불러오기' })).toBeHidden()
+  await expect(wardrobe.getByText('네이비 크루넥 니트', { exact: true })).toBeVisible()
+
+  const wore = page.getByRole('button', { name: '오늘 입었어요' })
+  await wardrobe.getByRole('button', { name: '소라색 옥스포드 셔츠 소라색 옥스포드 셔츠' }).click()
+  await wardrobe.getByRole('button', { name: '베이지 치노 팬츠 베이지 치노 팬츠' }).click()
+  await expect(wore).toBeEnabled()
+
+  await wardrobe.getByRole('button', { name: '네이비 크루넥 니트 네이비 크루넥 니트' }).click()
+  await expect(wore).toBeDisabled()
+  await expect(page.locator('#wear-fitting')).toContainText('구매 예정인 옷이 있어 입은 기록은 남길 수 없어요(네이비 크루넥 니트)')
+
+  await wardrobe.getByRole('button', { name: '네이비 크루넥 니트 편집' }).click()
+  const dialog = page.getByRole('dialog', { name: '옷 편집' })
+  await dialog.getByLabel('상태').selectOption('owned')
+  await dialog.getByRole('button', { name: '저장' }).click()
+  await expect(wore).toBeEnabled()
+
+  await page.reload()
+  await expect(page.getByRole('button', { name: '기본 옷장 불러오기' })).toBeHidden()
+})

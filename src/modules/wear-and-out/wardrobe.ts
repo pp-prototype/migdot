@@ -24,6 +24,8 @@ export type Item = {
   sourceUrl?: string
   photoEdited?: boolean
   placement?: Placement
+  /** Not bought yet: can be tried on the mannequin but not recorded as worn. */
+  status?: 'owned' | 'planned'
 }
 export const defaultPlacement: Record<Category, Placement> = {
   top: { x: 50, y: 16, width: 49, height: 30 },
@@ -55,7 +57,7 @@ export type Wear = {
 }
 export type Selection = Partial<Record<Category, string>>
 export type Preset = { id: string; outfit: Selection; createdAt: string }
-export type Wardrobe = { items: Item[]; wears: Wear[]; presets: Preset[]; profile: Profile; samplesAdded?: boolean }
+export type Wardrobe = { items: Item[]; wears: Wear[]; presets: Preset[]; profile: Profile; samplesAdded?: boolean; basicsOffered?: boolean }
 
 export const emptyWardrobe: Wardrobe = {
   items: sampleItems, wears: [], presets: [], samplesAdded: true, profile: { shape: 'straight', face: 'oval' },
