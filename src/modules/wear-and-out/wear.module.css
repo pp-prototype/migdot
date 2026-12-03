@@ -50,7 +50,7 @@
 .weather a { text-decoration: underline; }
 .workbench {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.25fr) minmax(0, 1fr);
   gap: 14px;
   align-items: stretch;
 }
@@ -114,9 +114,23 @@
 .photoLayer {
   position: absolute;
   left: 50%;
-  object-fit: fill;
+  object-fit: contain;
+  object-position: center top;
   transform: translateX(-50%) scaleX(calc(var(--fit) * var(--body-width, 1)));
   pointer-events: none;
+}
+.photoLayer[data-slot=shoes] { object-position: center bottom; }
+/* Prepared sample cutouts are drawn to fill their boxes; uploads keep their proportions. */
+.photoLayer[data-sample=true] { object-fit: fill; }
+/* The inner is drawn a little wider and longer so its collar, cuffs and hem show around the top. */
+.photoLayer[data-slot=inner] {
+  transform-origin: center top;
+  transform: translateX(-50%) scale(calc(var(--fit) * var(--body-width, 1) * 1.04), 1.08);
+}
+/* Worn over a top, the outer is shown unbuttoned: its front opens so the top shows through. */
+.photoLayer[data-open=true] {
+  -webkit-mask-image: linear-gradient(to right, #000 37.5%, transparent 38.5%, transparent 61.5%, #000 62.5%);
+  mask-image: linear-gradient(to right, #000 37.5%, transparent 38.5%, transparent 61.5%, #000 62.5%);
 }
 .track {
   display: grid;
@@ -195,9 +209,7 @@
   font: inherit;
 }
 .form .actions { justify-content: end; }
-.photoField, .palette { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.photoField .itemImage { width: 86px; height: 86px; }
-.photoField input { max-width: 100%; }
+.palette { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .palette button { width: 27px; min-height: 27px; border-radius: 50%; }
 .palette button[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -276,7 +288,10 @@
   padding: 14px;
 }
 .outfitBoard[data-outer=true] { grid-template-areas: "outer top" "bottom shoes"; }
+.outfitBoard[data-inner=true] { grid-template-areas: "top inner" "bottom shoes"; }
+.outfitBoard[data-outer=true][data-inner=true] { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "outer top inner" "bottom bottom shoes"; }
 .board-top { grid-area: top; }
+.board-inner { grid-area: inner; }
 .board-outer { grid-area: outer; }
 .board-bottom { grid-area: bottom; }
 .board-shoes { grid-area: shoes; }
@@ -294,3 +309,101 @@
 .catalogBoard .outfitBoard, .catalogBoard .boardEmpty { min-height: 125px; height: 160px; padding: 8px; gap: 4px; }
 .catalogBoard figcaption { display: none; }
 .catalogBoard .boardPiece { grid-template-rows: minmax(0, 1fr); }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 8px;
+}
+.gridCard {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fffdf9;
+  font-size: .8rem;
+  overflow-wrap: anywhere;
+}
+.gridCard > p { color: var(--muted-wear); font-size: .72rem; }
+.gridCard .actions { margin-top: auto; gap: 4px; }
+.gridCard .actions button { flex: 1 1 auto; min-height: 30px; padding: 3px 5px; font-size: .72rem; }
+.gridCard .itemImage { height: 96px; }
+.gridCard .itemButton { border: 0; padding: 0; background: none; }
+.gridCard:has(.itemButton[aria-pressed=true]) { border-color: var(--accent); background: #f8eae2; }
+.workspace .gridCard .itemButton[aria-pressed=true] { background: none; }
+
+.photoPicker {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.photoPicker > .itemImage { height: 132px; }
+.photoEmpty { border: 1px dashed var(--line); text-align: center; padding: 10px; }
+.photoActions { display: grid; gap: 8px; align-content: start; }
+.upload {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: white;
+  font-weight: 650;
+  cursor: pointer;
+}
+.upload:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.upload[data-busy=true] { opacity: .6; cursor: progress; }
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.linkImport summary, .more summary { cursor: pointer; color: var(--muted-wear); font-size: .8rem; }
+.linkRow { display: flex; gap: 6px; margin-top: 6px; }
+.linkRow input { flex: 1; }
+.more { border-top: 1px solid var(--line); padding-top: 10px; }
+.more > .form { margin-top: 10px; }
+@media (max-width: 420px) {
+  .photoPicker { grid-template-columns: 1fr; }
+  .alignment { grid-template-columns: 1fr; }
+}
+
+.offer {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f6ece2;
+}
+.offer p { margin: 0; }
+.workspace .warning {
+  padding: 7px 10px;
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  background: #f6e6dc;
+  color: var(--accent);
+  font-size: .78rem;
+  font-weight: 600;
+}
+.sort { display: flex; align-items: center; gap: 6px; font-size: .76rem; color: var(--muted-wear); }
+.sort select {
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink);
+}
+.gridCard .actions button[aria-pressed=true] { border-color: var(--accent); background: #f2dfd4; }
+.related {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: #f2dfd4;
+  font-size: .78rem;
+}

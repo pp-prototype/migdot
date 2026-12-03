@@ -9,6 +9,11 @@ export const categories = {
 
 export type Category = keyof typeof categories
 export const slots = Object.keys(categories) as Category[]
+/** Outfit positions. The inner is a second top worn under the top (e.g. a shirt under a knit). */
+export type Slot = Category | 'inner'
+export const wearSlots: Slot[] = ['outer', 'top', 'inner', 'bottom', 'shoes']
+export const slotCategory = (slot: Slot): Category => slot === 'inner' ? 'top' : slot
+export const slotLabel = (slot: Slot) => slot === 'inner' ? '이너 상의' : categories[slot].label
 export type Placement = { x: number; y: number; width: number; height: number }
 export type Item = {
   id: string
@@ -24,14 +29,16 @@ export type Item = {
   sourceUrl?: string
   photoEdited?: boolean
   placement?: Placement
+  /** Not bought yet: can be tried on the mannequin but not recorded as worn. */
+  status?: 'owned' | 'planned'
 }
 export const defaultPlacement: Record<Category, Placement> = {
   top: { x: 50, y: 16, width: 49, height: 30 },
   bottom: { x: 50, y: 43, width: 34, height: 49 },
   outer: { x: 50, y: 15, width: 60, height: 36 },
-  shoes: { x: 50, y: 90, width: 29, height: 6 },
+  shoes: { x: 50, y: 79, width: 34, height: 17 },
 }
-export type Outfit = Partial<Record<Category, Item>>
+export type Outfit = Partial<Record<Slot, Item>>
 export type Shape = 'straight' | 'soft' | 'broad'
 export type Profile = { shape: Shape; face: 'round' | 'oval' }
 export type Weather = {
@@ -53,10 +60,12 @@ export type Wear = {
   feel: string
   note: string
 }
-export type Wardrobe = { items: Item[]; wears: Wear[]; profile: Profile; samplesAdded?: boolean }
+export type Selection = Partial<Record<Slot, string>>
+export type Preset = { id: string; outfit: Selection; createdAt: string }
+export type Wardrobe = { items: Item[]; wears: Wear[]; presets: Preset[]; profile: Profile; samplesAdded?: boolean; basicsOffered?: boolean }
 
 export const emptyWardrobe: Wardrobe = {
-  items: sampleItems, wears: [], samplesAdded: true, profile: { shape: 'straight', face: 'oval' },
+  items: sampleItems, wears: [], presets: [], samplesAdded: true, profile: { shape: 'straight', face: 'oval' },
 }
 export const feelings = ['추웠어요', '적당했어요', '더웠어요']
 export const colors = ['#f4efe3', '#ccb69b', '#775343', '#853c49', '#8f9b78', '#3b566f', '#24272c']
@@ -67,14 +76,17 @@ export function readWardrobe(key: string): Wardrobe {
     if (!saved) return emptyWardrobe
     if (saved.samplesAdded) return {
       ...saved,
+      presets: saved.presets ?? [],
       items: saved.items.map(item => {
         const sample = sampleItems.find(candidate => candidate.id === item.id && candidate.photo === item.photo)
+        // Shoe boxes from the old squashed top-down view are too short for photos kept in proportion.
+        const placement = item.category === 'shoes' && item.placement && item.placement.height < 8 ? undefined : item.placement
         return sample ? {
-          ...item, boardPhoto: sample.boardPhoto, placement: item.placement ?? sample.placement,
-        } : item
+          ...item, boardPhoto: sample.boardPhoto, placement: placement ?? sample.placement,
+        } : { ...item, placement }
       }),
     }
-    return { ...saved, samplesAdded: true, items: [...saved.items, ...sampleItems] }
+    return { ...saved, presets: saved.presets ?? [], samplesAdded: true, items: [...saved.items, ...sampleItems] }
   } catch {
     return emptyWardrobe
   }
@@ -84,8 +96,28 @@ export function dateAtLocation(date: Date, timezone?: string) {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: timezone }).format(date)
 }
 
+export const recentDays = 7
+
+export function comboKey(ids: Selection) {
+  return wearSlots.map(slot => ids[slot] ?? '').join('|')
+}
+
+export function wearIds(wear: Wear): Selection {
+  return Object.fromEntries(wearSlots.flatMap(slot => wear.outfit[slot] ? [[slot, wear.outfit[slot]!.id]] : []))
+}
+
+export function daysSince(date: string, today: string) {
+  return Math.round((Date.parse(today) - Date.parse(date)) / 86400000)
+}
+
+export function ago(days: number) {
+  if (days <= 0) return '오늘'
+  if (days === 1) return '어제'
+  return `${days}일 전`
+}
+
 export function outfitName(outfit: Outfit) {
-  return slots.flatMap(slot => outfit[slot]?.name ?? []).join(' · ')
+  return wearSlots.flatMap(slot => outfit[slot]?.name ?? []).join(' · ')
 }
 
 export function description(code: number) {
