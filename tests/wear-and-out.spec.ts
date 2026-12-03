@@ -91,3 +91,44 @@ test('웨어 앤 아웃: 조합을 저장하고, 입은 날을 기준으로 겹�
   await expect(catalog.getByRole('button', { name: '저장한 조합 0' })).toBeVisible()
   await expect(fitting.getByRole('button', { name: '조합 저장' })).toBeEnabled()
 })
+
+test('웨어 앤 아웃: 배경이 있는 옷 사진은 올리자마자 배경을 지우고 옷만 잘라 마네킹에 입힌다', async ({ page }) => {
+  await page.goto('/wear-and-out')
+  const backdrop = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 400
+    canvas.height = 500
+    const ctx = canvas.getContext('2d')!
+    const gradient = ctx.createLinearGradient(0, 0, 0, 500)
+    gradient.addColorStop(0, '#f1f0ec')
+    gradient.addColorStop(1, '#dcdad4')
+    ctx.fillStyle = gradient
+    ctx.fillRect(0, 0, 400, 500)
+    ctx.fillStyle = '#853c49'
+    ctx.fillRect(100, 100, 200, 250)
+    return canvas.toDataURL('image/png').split(',')[1]
+  })
+
+  await page.getByRole('button', { name: '+ 옷 추가' }).click()
+  const dialog = page.getByRole('dialog', { name: '옷 추가' })
+  await dialog.getByLabel('사진 선택').setInputFiles({ name: 'shirt.png', mimeType: 'image/png', buffer: Buffer.from(backdrop, 'base64') })
+  const preview = dialog.getByRole('img', { name: '선택한 사진' })
+  await expect(preview).toBeVisible()
+  const cutout = await preview.evaluate(async (image: HTMLImageElement) => {
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.naturalWidth
+    canvas.height = image.naturalHeight
+    const ctx = canvas.getContext('2d')!
+    ctx.drawImage(image, 0, 0)
+    return { width: image.naturalWidth, height: image.naturalHeight, center: ctx.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3] }
+  })
+  expect(cutout).toEqual({ width: 200, height: 250, center: 255 })
+
+  await dialog.getByLabel('옷 이름').fill('버건디 셔츠')
+  await dialog.getByRole('button', { name: '저장' }).click()
+  await page.getByRole('button', { name: /버건디 셔츠/ }).first().click()
+  const mannequin = page.getByRole('button', { name: '마네킹 보기' })
+  if (await mannequin.getAttribute('aria-pressed') !== 'true') await mannequin.click()
+  await expect(page.locator('#wear-fitting').getByRole('img', { name: '버건디 셔츠' })).toHaveCSS('object-fit', 'contain')
+})

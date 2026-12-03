@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { drawMannequin } from './mannequin'
+import { sampleItems } from './samples'
 import { defaultPlacement, type Category, type Item, type Outfit, type Profile } from './wardrobe'
 import s from './wear.module.css'
 
@@ -17,7 +18,8 @@ export function Fitting({ outfit, profile }: { outfit: Outfit; profile: Profile 
       const item = outfit[category]
       const placement = item?.placement ?? defaultPlacement[category]
       return item?.photo && item.photoEdited && <img key={category} alt={item.name} src={item.photo}
-        className={s.photoLayer}
+        className={s.photoLayer} data-slot={category}
+        data-sample={sampleItems.some(sample => sample.id === item.id && sample.photo === item.photo)}
         style={{
           '--fit': fitWidths[item.fit] ?? 1,
           left: `${placement.x}%`, top: `${placement.y}%`,

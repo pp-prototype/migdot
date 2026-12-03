@@ -114,10 +114,14 @@
 .photoLayer {
   position: absolute;
   left: 50%;
-  object-fit: fill;
+  object-fit: contain;
+  object-position: center top;
   transform: translateX(-50%) scaleX(calc(var(--fit) * var(--body-width, 1)));
   pointer-events: none;
 }
+.photoLayer[data-slot=shoes] { object-position: center bottom; }
+/* Prepared sample cutouts are drawn to fill their boxes; uploads keep their proportions. */
+.photoLayer[data-sample=true] { object-fit: fill; }
 .track {
   display: grid;
   grid-auto-flow: column;

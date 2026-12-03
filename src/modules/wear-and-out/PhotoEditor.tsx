@@ -1,21 +1,21 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
-import { exportCutout, removeBackground } from './photo'
+import { autoRemoveBackground, exportCutout } from './photo'
 import s from './wear.module.css'
 
-export default function PhotoEditor({ original, onApply }: {
+export default function PhotoEditor({ original, initial = original, onApply }: {
   original: ImageData
+  initial?: ImageData
   onApply: (cutout: string) => void
 }) {
   const ref = useRef<HTMLCanvasElement>(null)
-  const [tolerance, setTolerance] = useState(26)
   const [radius, setRadius] = useState(16)
   const [restore, setRestore] = useState(false)
   const [error, setError] = useState('')
   const point = useRef<{ x: number; y: number } | null>(null)
 
   useLayoutEffect(() => {
-    ref.current?.getContext('2d')?.putImageData(original, 0, 0)
-  }, [original])
+    ref.current?.getContext('2d')?.putImageData(initial, 0, 0)
+  }, [initial])
 
   function paint(event: PointerEvent<HTMLCanvasElement>) {
     const canvas = event.currentTarget
@@ -52,7 +52,7 @@ export default function PhotoEditor({ original, onApply }: {
 
   return <fieldset className={s.photoEditor}>
     <legend>배경 편집</legend>
-    <p>단색 배경은 가장자리부터 제거할 수 있어요. 남은 배경이나 아우터의 안감을 브러시로 지워 주세요.</p>
+    <p>배경은 자동으로 지웠어요. 남은 배경이나 아우터 안감은 지우개로, 잘못 지워진 부분은 복원 브러시로 고쳐 주세요.</p>
     <canvas ref={ref} width={original.width} height={original.height} aria-label="배경 편집 미리보기"
       onPointerDown={event => {
         event.currentTarget.setPointerCapture(event.pointerId)
@@ -60,9 +60,8 @@ export default function PhotoEditor({ original, onApply }: {
       }}
       onPointerMove={event => { if (point.current) paint(event) }}
       onLostPointerCapture={() => { point.current = null }} />
-    <label>배경색 허용 범위 <input type="range" min="4" max="100" value={tolerance} onChange={e => setTolerance(e.target.valueAsNumber)} /></label>
     <div className={s.actions}>
-      <button type="button" onClick={() => ref.current?.getContext('2d')?.putImageData(removeBackground(original, tolerance), 0, 0)}>배경 자동 제거</button>
+      <button type="button" onClick={() => ref.current?.getContext('2d')?.putImageData(autoRemoveBackground(original), 0, 0)}>배경 자동 제거</button>
       <button type="button" onClick={() => ref.current?.getContext('2d')?.putImageData(original, 0, 0)}>원본으로</button>
     </div>
     <label>브러시 크기 <input type="range" min="3" max="65" value={radius} onChange={e => setRadius(e.target.valueAsNumber)} /></label>

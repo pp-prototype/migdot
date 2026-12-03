@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Fitting } from './Fitting'
 import PhotoEditor from './PhotoEditor'
-import { exportCutout, photoURL, readPhoto } from './photo'
+import { autoRemoveBackground, exportCutout, photoURL, readPhoto } from './photo'
 import { sampleCredits, sampleItems } from './samples'
 import { categories, colors, defaultPlacement, slots, type Category, type Item, type Outfit, type Profile, type Placement } from './wardrobe'
 import s from './wear.module.css'
@@ -23,7 +23,8 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
   const [busy, setBusy] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [link, setLink] = useState('')
-  const [original, setOriginal] = useState<ImageData>()
+  const [original, setOriginal] = useState<{ source: ImageData; initial: ImageData }>()
+  const [source, setSource] = useState<ImageData>()
   const originalPlacement = sampleItems.find(sample => (
     sample.id === draft.id && sample.photo === draft.photo && sample.category === draft.category
   ))?.placement ?? defaultPlacement[draft.category]
@@ -44,8 +45,10 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
     setBusy(true)
     setError('')
     try {
-      const photo = exportCutout(await readPhoto(source))
+      const raw = await readPhoto(source)
+      const photo = exportCutout(autoRemoveBackground(raw))
       if (!photo) throw new Error('빈 사진')
+      setSource(raw)
       setDraft(current => ({ ...current, photo, sourceUrl, boardPhoto: undefined, photoEdited: true, placement: undefined }))
       setOriginal(undefined)
       setLink('')
@@ -79,7 +82,7 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
     setBusy(true)
     setError('')
     try {
-      setOriginal(await readPhoto(draft.photo))
+      setOriginal(source ? { source, initial: autoRemoveBackground(source) } : await readPhoto(draft.photo).then(image => ({ source: image, initial: image })))
     } catch {
       setError('사진을 편집용으로 열지 못했어요. 사진을 다시 선택해 주세요.')
     } finally {
@@ -102,7 +105,7 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
     <h2>{item ? '옷 편집' : '옷 추가'}</h2>
 
     {original ? <>
-      <PhotoEditor original={original} onApply={photo => {
+      <PhotoEditor original={original.source} initial={original.initial} onApply={photo => {
         setDraft(current => ({ ...current, photo, boardPhoto: undefined, photoEdited: true }))
         setOriginal(undefined)
       }} />
@@ -119,7 +122,7 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
             if (file) void chooseFile(file)
           }} />
         </label>
-        {ready && <button type="button" disabled={busy} onClick={() => void editBackground()}>배경 지우기 (선택)</button>}
+        {ready && <button type="button" disabled={busy} onClick={() => void editBackground()}>배경 다듬기</button>}
         <details className={s.linkImport}>
           <summary>이미지 주소로 가져오기</summary>
           <div className={s.linkRow}>
