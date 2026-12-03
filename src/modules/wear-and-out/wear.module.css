@@ -356,3 +356,29 @@
   .photoPicker { grid-template-columns: 1fr; }
   .alignment { grid-template-columns: 1fr; }
 }
+
+.workspace .warning {
+  padding: 7px 10px;
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  background: #f6e6dc;
+  color: var(--accent);
+  font-size: .78rem;
+  font-weight: 600;
+}
+.sort { display: flex; align-items: center; gap: 6px; font-size: .76rem; color: var(--muted-wear); }
+.sort select {
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink);
+}
+.gridCard .actions button[aria-pressed=true] { border-color: var(--accent); background: #f2dfd4; }
+.related {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: #f2dfd4;
+  font-size: .78rem;
+}

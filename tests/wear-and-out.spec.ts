@@ -44,3 +44,50 @@ test('웨어 앤 아웃: 사진 없이 저장하면 사진 선택을 안내한�
   await dialog.getByRole('button', { name: '저장' }).click()
   await expect(dialog.getByRole('alert')).toHaveText('옷 사진을 선택해 주세요.')
 })
+
+test('웨어 앤 아웃: 조합을 저장하고, 입은 날을 기준으로 겹치지 않게 고른다', async ({ page }) => {
+  await page.goto('/wear-and-out')
+  const wardrobe = page.getByRole('region', { name: '옷장' })
+  const fitting = page.locator('#wear-fitting')
+  const catalog = page.getByRole('region', { name: '카탈로그' })
+
+  await wardrobe.getByRole('button', { name: '그래픽 반팔 티셔츠 그래픽 반팔 티셔츠' }).click()
+  await wardrobe.getByRole('button', { name: '블루 스트레이트 데님 블루 스트레이트 데님' }).click()
+  await expect(fitting.getByText('아직 입은 적 없는 조합이에요.')).toBeVisible()
+
+  await fitting.getByRole('button', { name: '조합 저장' }).click()
+  await expect(fitting.getByRole('button', { name: '저장한 조합' })).toBeDisabled()
+  await expect(catalog.getByRole('button', { name: '저장한 조합 1' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(catalog.getByText('아직 입지 않은 조합')).toBeVisible()
+
+  await fitting.getByRole('button', { name: '오늘 입었어요' }).click()
+  await page.getByRole('dialog', { name: '착용 기록' }).getByRole('button', { name: '기록 저장' }).click()
+  await expect(fitting.getByText('이 조합 1회 착용 · 마지막 오늘')).toBeVisible()
+  await expect(fitting.getByText('최근 7일 안에 입은 조합이에요. 한두 벌을 바꿔 보세요.')).toBeVisible()
+  await expect(catalog.getByRole('button', { name: '착용 기록 1' })).toHaveAttribute('aria-pressed', 'true')
+
+  await catalog.getByRole('button', { name: '저장한 조합 1' }).click()
+  await expect(catalog.getByText(/마지막 착용 .* \(오늘\)/)).toBeVisible()
+
+  await wardrobe.getByLabel('정렬').selectOption('rest')
+  const names = await wardrobe.locator('article strong').allTextContents()
+  expect(names.slice(0, 2).sort()).toEqual(['다크 블레이저', '화이트 스니커즈'])
+  await expect(wardrobe.locator('article').filter({ hasText: '다크 블레이저' }).getByText(/아직 안 입음/)).toBeVisible()
+
+  const jacket = wardrobe.locator('article').filter({ hasText: '다크 블레이저' })
+  await jacket.getByRole('button', { name: '지난 조합' }).click()
+  await expect(jacket.getByRole('button', { name: '지난 조합' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(catalog.getByText('이 들어간 조합만 보는 중')).toBeVisible()
+  await expect(catalog.getByText('이 옷이 들어간 저장 조합이 없어요.')).toBeVisible()
+  await catalog.getByRole('button', { name: '전체 보기' }).click()
+
+  await wardrobe.getByRole('button', { name: '그래픽 반팔 티셔츠 그래픽 반팔 티셔츠' }).click()
+  await expect(fitting.getByText('그래픽 반팔 티셔츠')).toBeHidden()
+  await catalog.getByRole('button', { name: '입혀보기' }).click()
+  await expect(fitting.getByText('그래픽 반팔 티셔츠 · 블루 스트레이트 데님')).toBeVisible()
+
+  await catalog.getByRole('button', { name: '삭제' }).click()
+  await catalog.getByRole('button', { name: '삭제 확인' }).click()
+  await expect(catalog.getByRole('button', { name: '저장한 조합 0' })).toBeVisible()
+  await expect(fitting.getByRole('button', { name: '조합 저장' })).toBeEnabled()
+})

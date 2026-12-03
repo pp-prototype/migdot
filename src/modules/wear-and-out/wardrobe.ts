@@ -53,10 +53,12 @@ export type Wear = {
   feel: string
   note: string
 }
-export type Wardrobe = { items: Item[]; wears: Wear[]; profile: Profile; samplesAdded?: boolean }
+export type Selection = Partial<Record<Category, string>>
+export type Preset = { id: string; outfit: Selection; createdAt: string }
+export type Wardrobe = { items: Item[]; wears: Wear[]; presets: Preset[]; profile: Profile; samplesAdded?: boolean }
 
 export const emptyWardrobe: Wardrobe = {
-  items: sampleItems, wears: [], samplesAdded: true, profile: { shape: 'straight', face: 'oval' },
+  items: sampleItems, wears: [], presets: [], samplesAdded: true, profile: { shape: 'straight', face: 'oval' },
 }
 export const feelings = ['추웠어요', '적당했어요', '더웠어요']
 export const colors = ['#f4efe3', '#ccb69b', '#775343', '#853c49', '#8f9b78', '#3b566f', '#24272c']
@@ -67,6 +69,7 @@ export function readWardrobe(key: string): Wardrobe {
     if (!saved) return emptyWardrobe
     if (saved.samplesAdded) return {
       ...saved,
+      presets: saved.presets ?? [],
       items: saved.items.map(item => {
         const sample = sampleItems.find(candidate => candidate.id === item.id && candidate.photo === item.photo)
         return sample ? {
@@ -74,7 +77,7 @@ export function readWardrobe(key: string): Wardrobe {
         } : item
       }),
     }
-    return { ...saved, samplesAdded: true, items: [...saved.items, ...sampleItems] }
+    return { ...saved, presets: saved.presets ?? [], samplesAdded: true, items: [...saved.items, ...sampleItems] }
   } catch {
     return emptyWardrobe
   }
@@ -82,6 +85,26 @@ export function readWardrobe(key: string): Wardrobe {
 
 export function dateAtLocation(date: Date, timezone?: string) {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: timezone }).format(date)
+}
+
+export const recentDays = 7
+
+export function comboKey(ids: Selection) {
+  return slots.map(slot => ids[slot] ?? '').join('|')
+}
+
+export function wearIds(wear: Wear): Selection {
+  return Object.fromEntries(slots.flatMap(slot => wear.outfit[slot] ? [[slot, wear.outfit[slot]!.id]] : []))
+}
+
+export function daysSince(date: string, today: string) {
+  return Math.round((Date.parse(today) - Date.parse(date)) / 86400000)
+}
+
+export function ago(days: number) {
+  if (days <= 0) return '오늘'
+  if (days === 1) return '어제'
+  return `${days}일 전`
 }
 
 export function outfitName(outfit: Outfit) {
