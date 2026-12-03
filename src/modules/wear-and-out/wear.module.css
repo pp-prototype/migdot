@@ -50,7 +50,7 @@
 .weather a { text-decoration: underline; }
 .workbench {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.25fr) minmax(0, 1fr);
   gap: 14px;
   align-items: stretch;
 }
@@ -195,9 +195,7 @@
   font: inherit;
 }
 .form .actions { justify-content: end; }
-.photoField, .palette { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.photoField .itemImage { width: 86px; height: 86px; }
-.photoField input { max-width: 100%; }
+.palette { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .palette button { width: 27px; min-height: 27px; border-radius: 50%; }
 .palette button[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -294,3 +292,67 @@
 .catalogBoard .outfitBoard, .catalogBoard .boardEmpty { min-height: 125px; height: 160px; padding: 8px; gap: 4px; }
 .catalogBoard figcaption { display: none; }
 .catalogBoard .boardPiece { grid-template-rows: minmax(0, 1fr); }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 8px;
+}
+.gridCard {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fffdf9;
+  font-size: .8rem;
+  overflow-wrap: anywhere;
+}
+.gridCard > p { color: var(--muted-wear); font-size: .72rem; }
+.gridCard .actions { margin-top: auto; gap: 4px; }
+.gridCard .actions button { flex: 1 1 auto; min-height: 30px; padding: 3px 5px; font-size: .72rem; }
+.gridCard .itemImage { height: 96px; }
+.gridCard .itemButton { border: 0; padding: 0; background: none; }
+.gridCard:has(.itemButton[aria-pressed=true]) { border-color: var(--accent); background: #f8eae2; }
+.workspace .gridCard .itemButton[aria-pressed=true] { background: none; }
+
+.photoPicker {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.photoPicker > .itemImage { height: 132px; }
+.photoEmpty { border: 1px dashed var(--line); text-align: center; padding: 10px; }
+.photoActions { display: grid; gap: 8px; align-content: start; }
+.upload {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: white;
+  font-weight: 650;
+  cursor: pointer;
+}
+.upload:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.upload[data-busy=true] { opacity: .6; cursor: progress; }
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.linkImport summary, .more summary { cursor: pointer; color: var(--muted-wear); font-size: .8rem; }
+.linkRow { display: flex; gap: 6px; margin-top: 6px; }
+.linkRow input { flex: 1; }
+.more { border-top: 1px solid var(--line); padding-top: 10px; }
+.more > .form { margin-top: 10px; }
+@media (max-width: 420px) {
+  .photoPicker { grid-template-columns: 1fr; }
+  .alignment { grid-template-columns: 1fr; }
+}

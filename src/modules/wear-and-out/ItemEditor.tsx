@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Fitting, ItemPreview } from './Fitting'
+import { Fitting } from './Fitting'
 import PhotoEditor from './PhotoEditor'
-import { photoURL, readPhoto } from './photo'
+import { exportCutout, photoURL, readPhoto } from './photo'
 import { sampleCredits, sampleItems } from './samples'
 import { categories, colors, defaultPlacement, slots, type Category, type Item, type Outfit, type Profile, type Placement } from './wardrobe'
 import s from './wear.module.css'
@@ -22,9 +22,8 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [link, setLink] = useState(item?.sourceUrl ?? '')
+  const [link, setLink] = useState('')
   const [original, setOriginal] = useState<ImageData>()
-  const [positionOpen, setPositionOpen] = useState(false)
   const originalPlacement = sampleItems.find(sample => (
     sample.id === draft.id && sample.photo === draft.photo && sample.category === draft.category
   ))?.placement ?? defaultPlacement[draft.category]
@@ -38,20 +37,52 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
     { key: 'width', label: '너비', min: 8, max: 95 },
     { key: 'height', label: '높이', min: 3, max: 60 },
   ]
-  const credits = item && sampleCredits[item.id]
+  const credits = item && item.photo === draft.photo && sampleCredits[item.id]
+  const ready = Boolean(draft.photo && draft.photoEdited)
 
-  async function openPhoto(file?: File, useSaved = false) {
-    const localUrl = file ? URL.createObjectURL(file) : ''
+  async function loadPhoto(source: string, sourceUrl?: string) {
     setBusy(true)
     setError('')
     try {
-      const url = photoURL(link)
-      const image = await readPhoto(localUrl || (useSaved ? draft.photo : url))
-      setOriginal(image)
+      const photo = exportCutout(await readPhoto(source))
+      if (!photo) throw new Error('빈 사진')
+      setDraft(current => ({ ...current, photo, sourceUrl, boardPhoto: undefined, photoEdited: true, placement: undefined }))
+      setOriginal(undefined)
+      setLink('')
+      return true
     } catch {
-      setError('사진을 열 수 없어요. HTTPS 이미지 직접 링크를 사용해 주세요. 사이트에서 사진 읽기를 막으면 그 링크의 사진을 내려받아 선택할 수 있어요.')
+      return false
     } finally {
-      if (localUrl) URL.revokeObjectURL(localUrl)
+      setBusy(false)
+    }
+  }
+
+  async function chooseFile(file: File) {
+    const url = URL.createObjectURL(file)
+    if (!await loadPhoto(url)) setError('이 사진을 열 수 없어요. JPG, PNG, WEBP 사진을 선택해 주세요.')
+    URL.revokeObjectURL(url)
+  }
+
+  async function chooseLink() {
+    let url: string
+    try {
+      url = photoURL(link)
+    } catch {
+      return setError('https://로 시작하는 이미지 주소를 입력해 주세요.')
+    }
+    if (!await loadPhoto(url, url)) {
+      setError('이 사이트는 사진을 직접 읽지 못하게 막아 두었어요. 사진을 기기에 저장한 뒤 "사진 선택"으로 올려 주세요.')
+    }
+  }
+
+  async function editBackground() {
+    setBusy(true)
+    setError('')
+    try {
+      setOriginal(await readPhoto(draft.photo))
+    } catch {
+      setError('사진을 편집용으로 열지 못했어요. 사진을 다시 선택해 주세요.')
+    } finally {
       setBusy(false)
     }
   }
@@ -60,41 +91,46 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
     event.preventDefault()
     const name = draft.name.trim()
     if (!name) return setError('옷 이름을 입력해 주세요.')
-    if (!draft.photo || !draft.photoEdited || !draft.sourceUrl) return setError('사진의 배경을 편집한 뒤 적용해 주세요.')
-    try {
-      if (photoURL(link) !== draft.sourceUrl) return setError('변경한 링크의 사진을 불러와 적용해 주세요.')
-    } catch {
-      return setError('HTTPS 이미지 링크를 입력해 주세요.')
-    }
+    if (!ready) return setError('옷 사진을 선택해 주세요.')
     if (draft.min !== null && draft.max !== null && draft.min > draft.max) {
       return setError('최저 체감온도는 최고 체감온도 이하여야 합니다.')
     }
-    if (!onSave({ ...draft, name })) setError('저장 공간이 부족합니다. 사진을 제거한 뒤 다시 시도해 주세요.')
+    if (!onSave({ ...draft, name })) setError('저장 공간이 부족합니다. 사용하지 않는 옷을 삭제한 뒤 다시 시도해 주세요.')
   }
 
   return <form className={s.form} onSubmit={save}>
     <h2>{item ? '옷 편집' : '옷 추가'}</h2>
-    <label>이미지 직접 링크<input type="url" value={link} disabled={busy || Boolean(original)} onChange={e => setLink(e.target.value)} placeholder="https://…/photo.jpg" /></label>
-    <div className={s.actions}>
-      <button type="button" disabled={busy || !!original || !link.trim()} onClick={() => void openPhoto()}>{busy ? '불러오는 중…' : '링크 사진 불러오기'}</button>
-      {draft.photo && draft.sourceUrl && <button type="button" disabled={busy || !!original || link !== draft.sourceUrl} onClick={() => void openPhoto(undefined, true)}>저장한 사진 다시 편집</button>}
-    </div>
-    {(!original && (!draft.photoEdited || error)) && <label>링크에서 내려받은 사진 선택
-      <input type="file" accept="image/*" disabled={busy || !link.trim()} onChange={e => {
-        const file = e.target.files?.[0]
-        if (file) void openPhoto(file)
+
+    {original ? <>
+      <PhotoEditor original={original} onApply={photo => {
+        setDraft(current => ({ ...current, photo, boardPhoto: undefined, photoEdited: true }))
+        setOriginal(undefined)
       }} />
-    </label>}
-    {original ? <><PhotoEditor key={link} original={original} onApply={photo => {
-      const sourceUrl = photoURL(link)
-      setDraft(current => ({
-        ...current, sourceUrl, photo, boardPhoto: undefined, photoEdited: true,
-        placement: current.sourceUrl === sourceUrl ? current.placement : undefined,
-      }))
-      setOriginal(undefined)
-      setError('')
-    }} /><button type="button" onClick={() => setOriginal(undefined)}>배경 편집 닫기</button></> : draft.photo && <div className={s.photoField}><ItemPreview item={draft} /></div>}
-    {credits && <p><a href={credits.page} target="_blank" rel="noreferrer">{credits.author}의 원본 사진</a> · <a href={credits.licenseUrl} target="_blank" rel="noreferrer">{credits.license}</a> · 배경 및 여백 편집</p>}
+      <button type="button" onClick={() => setOriginal(undefined)}>배경 편집 취소</button>
+    </> : <div className={s.photoPicker}>
+      {ready ? <div className={s.itemImage}><img src={draft.boardPhoto ?? draft.photo} alt="선택한 사진" /></div>
+        : <div className={`${s.itemImage} ${s.photoEmpty}`}><span>옷 사진을 선택해 주세요</span></div>}
+      <div className={s.photoActions}>
+        <label className={s.upload} data-busy={busy}>
+          {busy ? '불러오는 중…' : ready ? '사진 바꾸기' : '사진 선택'}
+          <input className={s.visuallyHidden} type="file" accept="image/*" aria-label="사진 선택" disabled={busy} onChange={event => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (file) void chooseFile(file)
+          }} />
+        </label>
+        {ready && <button type="button" disabled={busy} onClick={() => void editBackground()}>배경 지우기 (선택)</button>}
+        <details className={s.linkImport}>
+          <summary>이미지 주소로 가져오기</summary>
+          <div className={s.linkRow}>
+            <input type="url" aria-label="이미지 주소" value={link} disabled={busy} onChange={event => setLink(event.target.value)} placeholder="https://…/photo.jpg" />
+            <button type="button" disabled={busy || !link.trim()} onClick={() => void chooseLink()}>가져오기</button>
+          </div>
+        </details>
+      </div>
+    </div>}
+    {credits && <p className={s.muted}><a href={credits.page} target="_blank" rel="noreferrer">{credits.author}의 원본 사진</a> · <a href={credits.licenseUrl} target="_blank" rel="noreferrer">{credits.license}</a> · 배경 및 여백 편집</p>}
+
     <label>옷 이름<input autoFocus required maxLength={60} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
     <div className={s.fields}>
       <label>카테고리<select value={draft.category} onChange={e => setDraft({ ...draft, category: e.target.value as Category, fit: '', placement: undefined })}>
@@ -105,31 +141,35 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
         {categories[draft.category].fits.map(fit => <option key={fit}>{fit}</option>)}
       </select></label>
     </div>
-    {draft.photoEdited && !original && <>
-      <button type="button" aria-expanded={positionOpen} onClick={() => setPositionOpen(!positionOpen)}>마네킹에서 위치 맞추기</button>
-      {positionOpen && <div className={s.alignment}>
-        <div className={s.alignmentStage}><Fitting outfit={previewOutfit} profile={profile} /></div>
-        <div className={s.alignmentControls}>
-          {controls.map(({ key, label, min, max }) => <label key={key}>
-            <span>{label} <span className={s.alignmentValue} aria-hidden="true">{placement[key]}%</span></span>
-            <input type="range" aria-label={label} min={min} max={max} step=".5" value={placement[key]}
-              onChange={event => setDraft({ ...draft, placement: { ...placement, [key]: event.target.valueAsNumber } })} />
-          </label>)}
-          <button type="button" onClick={() => setDraft({ ...draft, placement: originalPlacement })}>기본 위치로</button>
+
+    <details className={s.more}>
+      <summary>더 입력하기 (색상 · 온도 · 마네킹 위치)</summary>
+      <div className={s.form}>
+        <div className={s.palette}>
+          <label>대표 색상<input type="color" value={draft.color} onChange={e => setDraft({ ...draft, color: e.target.value })} /></label>
+          {colors.map(color => <button key={color} type="button" style={{ background: color }} aria-label={color} aria-pressed={draft.color === color} onClick={() => setDraft({ ...draft, color })} />)}
         </div>
-      </div>}
-    </>}
-    <div className={s.palette}>
-      <label>대표 색상<input type="color" value={draft.color} onChange={e => setDraft({ ...draft, color: e.target.value })} /></label>
-      {colors.map(color => <button key={color} type="button" style={{ background: color }} aria-label={color} aria-pressed={draft.color === color} onClick={() => setDraft({ ...draft, color })} />)}
-    </div>
-    <label>예상 온도감<select value={draft.warmth} onChange={e => setDraft({ ...draft, warmth: e.target.value })}>
-      <option value="">선택 안 함</option><option>시원함</option><option>보통</option><option>따뜻함</option>
-    </select></label>
-    <div className={s.fields}>
-      <label>최저 체감온도 °C<input type="number" value={draft.min ?? ''} onChange={e => setDraft({ ...draft, min: e.target.value === '' ? null : e.target.valueAsNumber })} /></label>
-      <label>최고 체감온도 °C<input type="number" value={draft.max ?? ''} onChange={e => setDraft({ ...draft, max: e.target.value === '' ? null : e.target.valueAsNumber })} /></label>
-    </div>
+        <label>예상 온도감<select value={draft.warmth} onChange={e => setDraft({ ...draft, warmth: e.target.value })}>
+          <option value="">선택 안 함</option><option>시원함</option><option>보통</option><option>따뜻함</option>
+        </select></label>
+        <div className={s.fields}>
+          <label>최저 체감온도 °C<input type="number" value={draft.min ?? ''} onChange={e => setDraft({ ...draft, min: e.target.value === '' ? null : e.target.valueAsNumber })} /></label>
+          <label>최고 체감온도 °C<input type="number" value={draft.max ?? ''} onChange={e => setDraft({ ...draft, max: e.target.value === '' ? null : e.target.valueAsNumber })} /></label>
+        </div>
+        {ready && !original && <div className={s.alignment}>
+          <div className={s.alignmentStage}><Fitting outfit={previewOutfit} profile={profile} /></div>
+          <div className={s.alignmentControls}>
+            {controls.map(({ key, label, min, max }) => <label key={key}>
+              <span>{label} <span className={s.alignmentValue} aria-hidden="true">{placement[key]}%</span></span>
+              <input type="range" aria-label={label} min={min} max={max} step=".5" value={placement[key]}
+                onChange={event => setDraft({ ...draft, placement: { ...placement, [key]: event.target.valueAsNumber } })} />
+            </label>)}
+            <button type="button" onClick={() => setDraft({ ...draft, placement: originalPlacement })}>기본 위치로</button>
+          </div>
+        </div>}
+      </div>
+    </details>
+
     {error && <p role="alert">{error}</p>}
     {deleting && <p>옷장에서 삭제할까요? 지난 착장에는 당시의 옷 이름과 색상이 남아요.</p>}
     <div className={s.actions}>

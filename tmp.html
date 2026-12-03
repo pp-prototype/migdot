@@ -1,0 +1,61 @@
+<div class="viz-dotted-background" id="language-style-preview">
+  <section class="study-shell" aria-label="어학 노트 화면 시안">
+    <div class="study-brand"><span aria-hidden="true">가</span> 어학 노트</div>
+    <div class="study-tools">
+      <button type="button" data-review>복습</button>
+      <button type="button" data-add>단어 담기</button>
+    </div>
+    <div class="study-content" data-home>
+      <h2>오늘의 복습</h2>
+      <p>복습할 카드 8장</p>
+      <button type="button" class="study-primary" data-start>5장 복습하기</button>
+    </div>
+    <div class="study-content" data-card hidden>
+      <p>1 / 5 · 뜻 떠올리기</p>
+      <h2 lang="en">come across</h2>
+      <button type="button" class="study-primary" data-reveal aria-expanded="false" aria-controls="study-answer">뜻 보기</button>
+      <div id="study-answer" hidden>
+        <strong>우연히 발견하다</strong>
+        <p lang="en">I came across an old photo.</p>
+      </div>
+    </div>
+    <div class="study-content" data-entry hidden>
+      <h2>단어 담기</h2>
+      <label for="study-words">여러 줄을 한 번에 붙여넣기</label>
+      <textarea id="study-words" rows="3" placeholder="come across&#10;look into"></textarea>
+    </div>
+  </section>
+</div>
+<style>
+  #language-style-preview {padding:24px 12px;font:15px/1.5 system-ui,sans-serif;color-scheme:light dark}
+  #language-style-preview .study-shell {max-width:380px;margin:auto;padding:20px;border:1px solid light-dark(#d8d6cc,#44483f);border-radius:18px;background:light-dark(#fcfaf4,#252921);color:light-dark(#202d25,#edf0e7)}
+  #language-style-preview .study-brand {display:flex;align-items:center;gap:10px;font-weight:700}
+  #language-style-preview .study-brand span {background:light-dark(#dfecdf,#364c3d);border-radius:8px;padding:4px 9px}
+  #language-style-preview .study-tools {display:flex;justify-content:space-between;border-bottom:1px solid light-dark(#d8d6cc,#44483f);padding:8px 0}
+  #language-style-preview .study-content {padding-top:22px}
+  #language-style-preview h2 {font-size:28px;line-height:1.2;margin:0 0 8px}
+  #language-style-preview p {margin:0 0 14px}
+  #language-style-preview button {font:inherit;min-height:44px;padding:6px 12px;color:inherit;background:transparent;border:0;border-radius:8px}
+  #language-style-preview .study-primary {background:light-dark(#305745,#a8d8b7);color:light-dark(#fff,#122b20);width:100%}
+  #language-style-preview textarea {display:block;box-sizing:border-box;width:100%;font:inherit;margin-top:8px;padding:8px;border-radius:8px;color:inherit;background:light-dark(#fff,#30352d)}
+  #language-style-preview #study-answer {margin-top:12px}
+</style>
+<script>
+  {
+    const preview = document.getElementById('language-style-preview');
+    const screens = ['home', 'card', 'entry'];
+    const show = name => screens.forEach(screen => {
+      preview.querySelector('[data-' + screen + ']').hidden = screen !== name;
+    });
+    preview.querySelector('[data-review]').addEventListener('click', () => show('home'));
+    preview.querySelector('[data-add]').addEventListener('click', () => show('entry'));
+    preview.querySelector('[data-start]').addEventListener('click', () => show('card'));
+    const reveal = preview.querySelector('[data-reveal]');
+    reveal.addEventListener('click', () => {
+      const answer = preview.querySelector('#study-answer');
+      answer.hidden = !answer.hidden;
+      reveal.textContent = answer.hidden ? '뜻 보기' : '뜻 가리기';
+      reveal.setAttribute('aria-expanded', String(!answer.hidden));
+    });
+  }
+</script>

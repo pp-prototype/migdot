@@ -80,7 +80,8 @@ function WeatherSummary({ weather }: { weather: Weather }) {
 
 function Workspace({ storageKey }: { storageKey: string }) {
   const [data, setData] = useState(() => readWardrobe(storageKey))
-  const [category, setCategory] = useState<Category>('top')
+  const [filter, setFilter] = useState<Category | 'all'>('all')
+  const category: Category = filter === 'all' ? 'top' : filter
   const [selected, setSelected] = useState<Partial<Record<Category, string>>>({})
   const [relatedId, setRelatedId] = useState<string>()
   const [editor, setEditor] = useState<{ item?: Item }>()
@@ -104,6 +105,7 @@ function Workspace({ storageKey }: { storageKey: string }) {
     const item = data.items.find(candidate => candidate.category === slot && candidate.id === selected[slot] && candidate.photoEdited)
     if (item) outfit[slot] = item
   }
+  const shown = data.items.filter(item => filter === 'all' || item.category === filter)
   const combination = slots.map(slot => outfit[slot]?.id ?? '').join('|')
   const hasSelection = Object.keys(outfit).length > 0
   const activeWeather = weather && clock.getTime() - Date.parse(weather.observedAt) < 60 * 60 * 1000
@@ -226,18 +228,19 @@ function Workspace({ storageKey }: { storageKey: string }) {
       <section className={s.panel} aria-labelledby="wear-wardrobe-title">
         <div className={s.heading}><h2 id="wear-wardrobe-title">옷장</h2><button onClick={() => setEditor({})}>+ 옷 추가</button></div>
         <div className={s.filters} aria-label="옷 카테고리">
-          {slots.map(slot => <button key={slot} aria-pressed={category === slot} onClick={() => setCategory(slot)}>{categories[slot].label}</button>)}
+          <button aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>전체</button>
+          {slots.map(slot => <button key={slot} aria-pressed={filter === slot} onClick={() => setFilter(slot)}>{categories[slot].label}</button>)}
         </div>
-        {data.items.some(item => item.category === category) ? <Carousel key={category} label={categories[category].label}>
-          {data.items.filter(item => item.category === category).map(item => {
+        {shown.length ? <div className={s.grid}>
+          {shown.map(item => {
             const count = data.wears.filter(wear => slots.some(slot => wear.outfit[slot]?.id === item.id)).length
             const outsideRange = activeWeather && ((item.min !== null && activeWeather.feels < item.min) || (item.max !== null && activeWeather.feels > item.max))
-            return <article key={item.id} className={s.catalogCard}>
-              <button className={s.itemButton} aria-pressed={selected[category] === item.id} onClick={() => choose(item)}>
+            return <article key={item.id} className={s.gridCard}>
+              <button className={s.itemButton} aria-pressed={selected[item.category] === item.id} onClick={() => choose(item)}>
                 <ItemPreview item={item} />
-                <strong>{item.name}</strong>{item.id.startsWith("sample-") && <span className={s.muted}>테스트용</span>}
+                <strong>{item.name}</strong>
               </button>
-              <p>{[!item.photoEdited && '배경 편집 필요', item.fit, item.warmth, `${count}회 착용`].filter(Boolean).join(' · ')}</p>
+              <p>{[item.id.startsWith('sample-') && '샘플', !item.photoEdited && '사진 필요', filter === 'all' && categories[item.category].label, item.fit, `${count}회 착용`].filter(Boolean).join(' · ')}</p>
               {outsideRange && <p>오늘 체감온도가 설정 범위를 벗어나요.</p>}
               <div className={s.actions}>
                 <button onClick={() => setRelatedId(item.id)}>지난 조합</button>
@@ -245,7 +248,7 @@ function Workspace({ storageKey }: { storageKey: string }) {
               </div>
             </article>
           })}
-        </Carousel> : <p className={s.empty}>등록한 {categories[category].label}이 아직 없어요.</p>}
+        </div> : <p className={s.empty}>{filter === 'all' ? '아직 등록한 옷이 없어요. 사진 한 장으로 첫 옷을 추가해 보세요.' : `등록한 ${categories[filter].label}이 아직 없어요.`}</p>}
       </section>
 
       <section className={s.panel} aria-labelledby="wear-catalog-title">
@@ -284,7 +287,7 @@ function Workspace({ storageKey }: { storageKey: string }) {
         if (editor.item && editor.item.category !== item.category && selected[editor.item.category] === item.id) {
           setSelected({ ...selected, [editor.item.category]: undefined, [item.category]: item.id })
         }
-        setCategory(item.category)
+        if (filter !== 'all') setFilter(item.category)
         setEditor(undefined)
         return true
       }} onDelete={id => {
