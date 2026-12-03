@@ -9,6 +9,11 @@ export const categories = {
 
 export type Category = keyof typeof categories
 export const slots = Object.keys(categories) as Category[]
+/** Outfit positions. The inner is a second top worn under the top (e.g. a shirt under a knit). */
+export type Slot = Category | 'inner'
+export const wearSlots: Slot[] = ['outer', 'top', 'inner', 'bottom', 'shoes']
+export const slotCategory = (slot: Slot): Category => slot === 'inner' ? 'top' : slot
+export const slotLabel = (slot: Slot) => slot === 'inner' ? '이너 상의' : categories[slot].label
 export type Placement = { x: number; y: number; width: number; height: number }
 export type Item = {
   id: string
@@ -33,7 +38,7 @@ export const defaultPlacement: Record<Category, Placement> = {
   outer: { x: 50, y: 15, width: 60, height: 36 },
   shoes: { x: 50, y: 79, width: 34, height: 17 },
 }
-export type Outfit = Partial<Record<Category, Item>>
+export type Outfit = Partial<Record<Slot, Item>>
 export type Shape = 'straight' | 'soft' | 'broad'
 export type Profile = { shape: Shape; face: 'round' | 'oval' }
 export type Weather = {
@@ -55,7 +60,7 @@ export type Wear = {
   feel: string
   note: string
 }
-export type Selection = Partial<Record<Category, string>>
+export type Selection = Partial<Record<Slot, string>>
 export type Preset = { id: string; outfit: Selection; createdAt: string }
 export type Wardrobe = { items: Item[]; wears: Wear[]; presets: Preset[]; profile: Profile; samplesAdded?: boolean; basicsOffered?: boolean }
 
@@ -94,11 +99,11 @@ export function dateAtLocation(date: Date, timezone?: string) {
 export const recentDays = 7
 
 export function comboKey(ids: Selection) {
-  return slots.map(slot => ids[slot] ?? '').join('|')
+  return wearSlots.map(slot => ids[slot] ?? '').join('|')
 }
 
 export function wearIds(wear: Wear): Selection {
-  return Object.fromEntries(slots.flatMap(slot => wear.outfit[slot] ? [[slot, wear.outfit[slot]!.id]] : []))
+  return Object.fromEntries(wearSlots.flatMap(slot => wear.outfit[slot] ? [[slot, wear.outfit[slot]!.id]] : []))
 }
 
 export function daysSince(date: string, today: string) {
@@ -112,7 +117,7 @@ export function ago(days: number) {
 }
 
 export function outfitName(outfit: Outfit) {
-  return slots.flatMap(slot => outfit[slot]?.name ?? []).join(' · ')
+  return wearSlots.flatMap(slot => outfit[slot]?.name ?? []).join(' · ')
 }
 
 export function description(code: number) {

@@ -122,6 +122,11 @@
 .photoLayer[data-slot=shoes] { object-position: center bottom; }
 /* Prepared sample cutouts are drawn to fill their boxes; uploads keep their proportions. */
 .photoLayer[data-sample=true] { object-fit: fill; }
+/* The inner is drawn a little wider and longer so its collar, cuffs and hem show around the top. */
+.photoLayer[data-slot=inner] {
+  transform-origin: center top;
+  transform: translateX(-50%) scale(calc(var(--fit) * var(--body-width, 1) * 1.04), 1.08);
+}
 /* Worn over a top, the outer is shown unbuttoned: its front opens so the top shows through. */
 .photoLayer[data-open=true] {
   -webkit-mask-image: linear-gradient(to right, #000 37.5%, transparent 38.5%, transparent 61.5%, #000 62.5%);
@@ -283,7 +288,10 @@
   padding: 14px;
 }
 .outfitBoard[data-outer=true] { grid-template-areas: "outer top" "bottom shoes"; }
+.outfitBoard[data-inner=true] { grid-template-areas: "top inner" "bottom shoes"; }
+.outfitBoard[data-outer=true][data-inner=true] { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "outer top inner" "bottom bottom shoes"; }
 .board-top { grid-area: top; }
+.board-inner { grid-area: inner; }
 .board-outer { grid-area: outer; }
 .board-bottom { grid-area: bottom; }
 .board-shoes { grid-area: shoes; }

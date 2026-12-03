@@ -158,3 +158,28 @@ test('웨어 앤 아웃: 기본 옷장을 불러오고, 구매 예정인 옷은 
   await page.reload()
   await expect(page.getByRole('button', { name: '기본 옷장 불러오기' })).toBeHidden()
 })
+
+test('웨어 앤 아웃: 상의 아래에 이너 상의를 겹쳐 입히고 조합으로 저장한다', async ({ page }) => {
+  await page.goto('/wear-and-out')
+  const wardrobe = page.getByRole('region', { name: '옷장' })
+  await wardrobe.getByRole('button', { name: '기본 옷장 불러오기' }).click()
+
+  await wardrobe.getByRole('button', { name: '소라색 옥스포드 셔츠 이너로 입기' }).click()
+  await wardrobe.getByRole('button', { name: '그레이 맨투맨 그레이 맨투맨' }).click()
+  await wardrobe.getByRole('button', { name: '베이지 치노 팬츠 베이지 치노 팬츠' }).click()
+  const fitting = page.locator('#wear-fitting')
+  await expect(fitting).toContainText('그레이 맨투맨 · 소라색 옥스포드 셔츠 · 베이지 치노 팬츠')
+  await expect(fitting.getByText('이너 상의')).toBeVisible()
+
+  await page.getByRole('button', { name: '마네킹 보기' }).click()
+  const layers = fitting.locator('img[data-slot]')
+  await expect(layers).toHaveCount(3)
+  expect(await layers.evaluateAll(images => images.map(image => image.getAttribute('data-slot')))).toEqual(['bottom', 'inner', 'top'])
+
+  await page.getByRole('button', { name: '조합 저장' }).click()
+  await wardrobe.getByRole('button', { name: '소라색 옥스포드 셔츠 이너로 입기' }).click()
+  await expect(fitting).not.toContainText('소라색 옥스포드 셔츠')
+  await page.getByRole('region', { name: '저장한 조합' }).getByRole('button', { name: '입혀보기' }).click()
+  await expect(fitting).toContainText('그레이 맨투맨 · 소라색 옥스포드 셔츠 · 베이지 치노 팬츠')
+  await expect(page.getByRole('button', { name: '오늘 입었어요' })).toBeEnabled()
+})

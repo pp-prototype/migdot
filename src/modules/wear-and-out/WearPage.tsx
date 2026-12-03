@@ -6,7 +6,7 @@ import OutfitBoard from './OutfitBoard'
 import { basicItems } from './basics'
 import { sampleItems } from './samples'
 import {
-  ago, categories, comboKey, dateAtLocation, daysSince, description, feelings, getWeather, outfitName, readWardrobe, recentDays, slots, wearIds,
+  ago, categories, comboKey, dateAtLocation, daysSince, description, feelings, getWeather, outfitName, readWardrobe, recentDays, slotCategory, slots, wearIds, wearSlots,
   type Category, type Item, type Outfit, type Preset, type Profile, type Selection, type Wardrobe, type Wear, type Weather,
 } from './wardrobe'
 import s from './wear.module.css'
@@ -88,7 +88,7 @@ function PresetCard({ preset, items, lastWorn, onApply, onDelete }: {
 }) {
   const [deleting, setDeleting] = useState(false)
   const outfit: Outfit = {}
-  for (const slot of slots) {
+  for (const slot of wearSlots) {
     const item = items.find(candidate => candidate.id === preset.outfit[slot])
     if (item) outfit[slot] = item
   }
@@ -131,13 +131,13 @@ function Workspace({ storageKey }: { storageKey: string }) {
   useEffect(() => () => request.current?.abort(), [])
 
   const outfit: Outfit = {}
-  for (const slot of slots) {
-    const item = data.items.find(candidate => candidate.category === slot && candidate.id === selected[slot] && candidate.photoEdited)
+  for (const slot of wearSlots) {
+    const item = data.items.find(candidate => candidate.category === slotCategory(slot) && candidate.id === selected[slot] && candidate.photoEdited)
     if (item) outfit[slot] = item
   }
-  const combination = comboKey(Object.fromEntries(slots.flatMap(slot => outfit[slot] ? [[slot, outfit[slot]!.id]] : [])))
+  const combination = comboKey(Object.fromEntries(wearSlots.flatMap(slot => outfit[slot] ? [[slot, outfit[slot]!.id]] : [])))
   const hasSelection = Object.keys(outfit).length > 0
-  const plannedInOutfit = slots.flatMap(slot => outfit[slot]?.status === 'planned' ? [outfit[slot]!.name] : [])
+  const plannedInOutfit = wearSlots.flatMap(slot => outfit[slot]?.status === 'planned' ? [outfit[slot]!.name] : [])
   const activeWeather = weather && clock.getTime() - Date.parse(weather.observedAt) < 60 * 60 * 1000
     && weather.date === dateAtLocation(clock, weather.timezone) ? weather : null
   const today = dateAtLocation(clock, activeWeather?.timezone)
@@ -159,7 +159,7 @@ function Workspace({ storageKey }: { storageKey: string }) {
   const shown = sort === 'default' ? filtered : [...filtered].sort((a, b) => (itemLastWorn.get(a.id) ?? '').localeCompare(itemLastWorn.get(b.id) ?? ''))
   const presets = data.presets.filter(preset => !relatedId || Object.values(preset.outfit).includes(relatedId))
   const itemIds = new Set(data.items.filter(item => item.photoEdited).map(item => item.id))
-  const matchingWears = data.wears.filter(wear => !relatedId || slots.some(slot => wear.outfit[slot]?.id === relatedId))
+  const matchingWears = data.wears.filter(wear => !relatedId || wearSlots.some(slot => wear.outfit[slot]?.id === relatedId))
   const distance = (wear: Wear) => activeWeather && wear.weather
     ? Math.abs(activeWeather.feels - wear.weather.feels)
     : Infinity
@@ -211,17 +211,28 @@ function Workspace({ storageKey }: { storageKey: string }) {
       setEditor({ item })
       return
     }
-    const removing = selected[item.category] === item.id
-    setSelected({ ...selected, [item.category]: removing ? undefined : item.id })
+    if (selected.inner === item.id) {
+      setSelected({ ...selected, inner: undefined })
+    } else {
+      const removing = selected[item.category] === item.id
+      setSelected({ ...selected, [item.category]: removing ? undefined : item.id })
+    }
+    setReturnLink(true)
+    setMessage('')
+  }
+
+  function wearInner(item: Item) {
+    const removing = selected.inner === item.id
+    setSelected({ ...selected, inner: removing ? undefined : item.id, top: selected.top === item.id ? undefined : selected.top })
     setReturnLink(true)
     setMessage('')
   }
 
   function apply(ids: Selection) {
     const next: Selection = {}
-    for (const slot of slots) {
+    for (const slot of wearSlots) {
       const item = data.items.find(candidate => candidate.id === ids[slot])
-      if (item?.photoEdited) next[item.category] = item.id
+      if (item?.photoEdited && item.category === slotCategory(slot)) next[slot] = item.id
     }
     setSelected(next)
     setReturnLink(true)
@@ -230,7 +241,7 @@ function Workspace({ storageKey }: { storageKey: string }) {
   }
 
   function savePreset() {
-    const preset: Preset = { id: crypto.randomUUID(), outfit: Object.fromEntries(slots.flatMap(slot => outfit[slot] ? [[slot, outfit[slot]!.id]] : [])), createdAt: new Date().toISOString() }
+    const preset: Preset = { id: crypto.randomUUID(), outfit: Object.fromEntries(wearSlots.flatMap(slot => outfit[slot] ? [[slot, outfit[slot]!.id]] : [])), createdAt: new Date().toISOString() }
     if (!commit({ ...data, presets: [preset, ...data.presets] })) return setMessage('조합을 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.')
     setView('presets')
     setMessage('조합을 저장했어요.')
@@ -243,7 +254,7 @@ function Workspace({ storageKey }: { storageKey: string }) {
 
   function startReview() {
     const snapshot: Outfit = {}
-    for (const slot of slots) {
+    for (const slot of wearSlots) {
       const item = outfit[slot]
       if (item) snapshot[slot] = { ...item }
     }
@@ -313,17 +324,18 @@ function Workspace({ storageKey }: { storageKey: string }) {
         </select></label>
         {shown.length ? <div className={s.grid}>
           {shown.map(item => {
-            const count = data.wears.filter(wear => slots.some(slot => wear.outfit[slot]?.id === item.id)).length
+            const count = data.wears.filter(wear => wearSlots.some(slot => wear.outfit[slot]?.id === item.id)).length
             const last = itemLastWorn.get(item.id)
             const outsideRange = activeWeather && ((item.min !== null && activeWeather.feels < item.min) || (item.max !== null && activeWeather.feels > item.max))
             return <article key={item.id} className={s.gridCard}>
-              <button className={s.itemButton} aria-pressed={selected[item.category] === item.id} onClick={() => choose(item)}>
+              <button className={s.itemButton} aria-pressed={selected[item.category] === item.id || selected.inner === item.id} onClick={() => choose(item)}>
                 <ItemPreview item={item} />
                 <strong>{item.name}</strong>
               </button>
               <p>{[item.id.startsWith('sample-') && '샘플', item.status === 'planned' && '구매 예정', !item.photoEdited && '사진 필요', filter === 'all' && categories[item.category].label, item.fit, last ? `${count}회 · ${ago(daysSince(last, today))}` : '아직 안 입음'].filter(Boolean).join(' · ')}</p>
               {outsideRange && <p>오늘 체감온도가 설정 범위를 벗어나요.</p>}
               <div className={s.actions}>
+                {item.category === 'top' && item.photoEdited && <button aria-pressed={selected.inner === item.id} aria-label={`${item.name} 이너로 입기`} onClick={() => wearInner(item)}>이너로</button>}
                 <button aria-pressed={relatedId === item.id} onClick={() => showRelated(item.id)}>지난 조합</button>
                 <button aria-label={`${item.name} 편집`} onClick={() => setEditor({ item })}>편집</button>
               </div>
@@ -384,6 +396,7 @@ function Workspace({ storageKey }: { storageKey: string }) {
         if (editor.item && editor.item.category !== item.category && selected[editor.item.category] === item.id) {
           setSelected({ ...selected, [editor.item.category]: undefined, [item.category]: item.id })
         }
+        if (item.category !== 'top' && selected.inner === item.id) setSelected(current => ({ ...current, inner: undefined }))
         if (filter !== 'all') setFilter(item.category)
         setEditor(undefined)
         return true
