@@ -6,7 +6,7 @@ self.addEventListener('push', event => {
   const tasks = data.kind === 'tasks'
   event.waitUntil(self.registration.showNotification(tasks ? '익스큐셔너 · 미완료 과업' : 'Habit Ninja · 루틴 실천', {
     body: tasks ? `아직 마치지 않은 과업이 ${data.count}개 있어요.` : `오늘 실천 기록이 없는 루틴이 ${data.count}개 있어요.`,
-    icon: '/apple-touch-icon.png',
+    icon: tasks ? '/executioner/icon-192.png' : '/apple-touch-icon.png',
     data: { kind: data.kind },
     tag: `execution-${data.kind}-${data.day}`,
   }))

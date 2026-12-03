@@ -1,21 +1,15 @@
-/* The research workspace is a full app with its own sidebar, so it takes the whole width
-   and the viewport height below the sticky app tabs, like 포스트잇 러너 and 결심 출격. */
-:global(.main-container):has(> .frame) {
-  max-width: none;
-  padding: 0;
-  min-height: 0;
-}
+/* exp=essay is a full workspace: it takes the whole width and the height left under the MIG DOT headers. */
+:global(.main-container):has(> .frame) { max-width: none; min-height: 0; padding: 0; }
 
 .frame {
   display: block;
   width: 100%;
-  height: calc(100dvh - 64px);
-  min-height: 500px;
+  height: calc(100dvh - 114px);
+  min-height: 480px;
   border: 0;
-  border-top: 1px solid #dfdbc9;
-  background: #f9f7ef;
+  background: #f7f6f3;
 }
 
 @media (max-width: 760px) {
-  .frame { height: calc(100dvh - 104px); }
+  .frame { height: calc(100dvh - 172px); min-height: 420px; }
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../../shared/Icon'
 import { gradeCard, ratings, shuffledCardIds, type Card, type Grade, type Workspace } from './workspace'
 import styles from './stilla.module.css'
+import { Drops } from './Water'
 
 type Props = {
   workspace: Workspace
@@ -34,7 +35,7 @@ export default function Flashcards({ workspace, cards, due, busy, commit, onCapt
 
   const pool = (scope === 'due' ? due : cards).filter(card => kind === 'all' || card.kind === kind)
   return <section className={`${styles.panel} ${styles.review}`}>
-    <div className={styles.flashHeading}><Icon name="stilla" /><h2>플래시카드</h2></div>
+    <div className={styles.flashHeading}><h2>플래시카드</h2></div>
     {Boolean(session?.cards.length) && <p className={styles.flashDone} role="status">{session?.cursor}장 공부를 마쳤어요.</p>}
     {cards.length ? <>
       <div className={styles.flashOptions}>
@@ -88,7 +89,7 @@ function FlipCard({ card, position, total, busy, rate }: {
 
   return <section className={styles.flashStudy} aria-label="플래시카드 공부">
     <div className={styles.sectionLine}><h2>{card.kind}</h2><span>{position} / {total}장</span></div>
-    <progress value={position - 1} max={total} aria-label="플래시카드 진행" />
+    <Drops position={position} total={total} label="플래시카드 진행" />
     <button ref={surface} type="button" className={styles.flashSurface} data-side={revealed ? 'back' : 'front'}
       aria-label={revealed ? '앞면으로 돌아가기' : '카드 뒤집기'} aria-describedby="stilla-flash-content" aria-keyshortcuts="Space"
       aria-expanded={revealed} onClick={() => setRevealed(value => !value)}>

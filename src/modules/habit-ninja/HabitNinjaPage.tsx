@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../../shared/auth/context'
+import { Icon } from '../../shared/Icon'
 import { days, records, routines as examples, sampleDay, validDay } from '../execution-tracker/data'
 import { effortLabels, FIRST_LEVEL_DAYS, routineProgress, type Routine, type RoutineCheck, type Workspace } from '../execution-tracker/workspace'
 import { useWorkspace } from '../execution-tracker/useWorkspace'
@@ -9,6 +10,9 @@ import Dialog from '../execution-tracker/WorkspaceDialog'
 import base from '../execution-tracker/workspace.module.css'
 import RoutinePanel, { RoutineCheckDetails } from './RoutinePanel'
 import styles from './habit.module.css'
+
+/** Drop a pixel sprite path here once the ninja art exists (see the executioner sprite pipeline). */
+const NINJA_SPRITE: string | null = null
 
 type Editor = { kind: 'routine'; routine?: Routine } | { kind: 'check'; routine: Routine; check?: RoutineCheck }
 type Change = ReturnType<typeof useWorkspace>['change']
@@ -57,7 +61,7 @@ function Preview({ editor, setEditor }: EditorProps) {
     setNotice(message)
     return true
   }
-  return <><p>예시 데이터로 체험 중입니다. 체험 기록은 새로고침하면 초기화됩니다.</p><Practice workspace={workspace} change={change} notice={notice} editor={editor} setEditor={setEditor} /></>
+  return <><p className={styles.notice}><Icon name="documentations" />예시 데이터로 체험 중 · 체험 기록은 새로고침하면 초기화됩니다</p><Practice workspace={workspace} change={change} notice={notice} editor={editor} setEditor={setEditor} /></>
 }
 
 type EditorProps = { editor: Editor | null; setEditor: (editor: Editor | null) => void }
@@ -79,6 +83,7 @@ function Practice({ workspace, change, notice, editor, setEditor, busy = false, 
   const { '*': subpath } = useParams()
   const [date, setDate] = useState('')
   const [run, setRun] = useState(0)
+  const [landed, setLanded] = useState<string | null>(null)
   const { today } = workspace
   const selectedDay = validDay(date) && date <= today ? date : today
   const routines = routineProgress(workspace)
@@ -89,9 +94,9 @@ function Practice({ workspace, change, notice, editor, setEditor, busy = false, 
     const newPractice = command === 'check_routine' && payload.checked && !workspace.checks.some(check =>
       check.routine_id === payload.id && check.day === payload.day)
     const routine = newPractice ? routines.find(entry => entry.routine.id === payload.id) : undefined
-    const feedback = routine?.count === FIRST_LEVEL_DAYS - 1 ? `${routine.routine.title} · 레벨 2 달성! 첫 7일을 채웠어요.` : message
+    const feedback = routine?.count === FIRST_LEVEL_DAYS - 1 ? `${routine.routine.title} · 레벨 2 달성 · 첫 7일을 채웠어요` : message
     const saved = await change(command, payload, feedback)
-    if (saved && newPractice) setRun(value => value + 1)
+    if (saved && newPractice) { setRun(value => value + 1); setLanded(String(payload.id)) }
     return saved
   }
 
@@ -101,27 +106,35 @@ function Practice({ workspace, change, notice, editor, setEditor, busy = false, 
     const data = new FormData(event.currentTarget)
     const fields = Object.fromEntries([...data].map(([key, value]) => [key, String(value).trim()]))
     const saved = editor.kind === 'routine'
-      ? await record(editor.routine ? 'edit_routine' : 'create_routine', { ...fields, id: editor.routine?.id }, '루틴을 저장했어요.')
-      : await record('check_routine', { ...fields, id: editor.routine.id, day: today, checked: true }, '오늘의 실천을 기록했어요.')
+      ? await record(editor.routine ? 'edit_routine' : 'create_routine', { ...fields, id: editor.routine?.id }, '루틴을 저장했어요')
+      : await record('check_routine', { ...fields, id: editor.routine.id, day: today, checked: true }, '오늘의 실천을 기록했어요')
     if (saved) setEditor(null)
   }
 
   if (subpath === 'reminders') return <ReminderSettingsPage habit />
-  if (subpath && subpath !== 'records') return <p>페이지를 찾을 수 없습니다. <Link to="/habit-ninja">오늘로 이동</Link></p>
+  if (subpath && subpath !== 'records') return <p className={styles.notice}>페이지를 찾을 수 없습니다 · <Link to="/habit-ninja">오늘로 이동</Link></p>
   return <>
-    <div className={styles.track} data-dashes={run} aria-hidden="true">
-      <div key={run} className={run ? styles.dash : styles.runner}>
-        <div className={styles.ninja}><i className={styles.scarf} /><i className={styles.head} /><i className={styles.body} /><i className={styles.arm} /><i className={styles.leg} /><i className={styles.leg} /></div>
+    {subpath !== 'records' && <section className={styles.stage} data-dashes={run} aria-label="오늘 실천">
+      <div className={styles.stageCopy}>
+        <span><time dateTime={today}>{today}</time> · 오늘 실천</span>
+        <strong>{checked}<small>/ {routines.length}</small></strong>
+        <p className={styles.status} role="status">{busy ? '저장 중…' : notice || (routines.length ? (checked === routines.length ? '오늘의 루틴을 모두 실천했어요' : `남은 루틴 ${routines.length - checked}개`) : '작은 실천 하나로 출발해요')}</p>
       </div>
-    </div>
-    <p className={styles.status} role="status">{busy ? '저장 중…' : notice || (routines.length ? `오늘 실천 ${checked} / ${routines.length}` : '작은 실천 하나로 출발해요.')}</p>
-    {subpath === 'records' ? <section className={styles.history}>
-      <h2>실천 기록</h2>
-      <label>조회 날짜 <input type="date" value={selectedDay} max={today} onChange={event => setDate(event.target.value)} /></label>
+      {routines.length > 0 && <ul className={styles.marks} aria-hidden="true">{routines.map(({ routine, checked: lit }) => <li key={routine.id} data-lit={lit || undefined} data-new={(lit && landed === routine.id) || undefined}>
+        <i key={lit && landed === routine.id ? run : 0} className={styles.star} />{routine.title}
+      </li>)}</ul>}
+      {NINJA_SPRITE && <img className={styles.sprite} src={NINJA_SPRITE} width={108} height={126} alt="" />}
+    </section>}
+    {subpath === 'records' ? <section className={styles.history} aria-labelledby="history-title">
+      <div className={styles.historyHead}>
+        <div><h2 id="history-title">실천 기록</h2><p>{selectedDay} · 실천 {historicalChecks.length}개</p></div>
+        <label>조회 날짜<input type="date" value={selectedDay} max={today} onChange={event => setDate(event.target.value)} /></label>
+      </div>
       {historicalChecks.length ? <ul>{historicalChecks.map(check => <li key={check.routine_id}>
+          <i className={styles.star} />
           <strong>{workspace.routines.find(routine => routine.id === check.routine_id)?.title}</strong>
           <RoutineCheckDetails check={check} />
-        </li>)}</ul> : <p>이 날짜에 남긴 실천 기록이 없어요.</p>}
+        </li>)}</ul> : <p className={styles.historyEmpty}>이 날짜에 남긴 실천 기록이 없어요</p>}
     </section> : <RoutinePanel routines={routines} readOnly={locked} today={today} change={record}
       edit={routine => setEditor({ kind: 'routine', routine })} editCheck={(routine, check) => setEditor({ kind: 'check', routine, check })} />}
     {editor && <Dialog title={editor.kind === 'check' ? '실천 기록' : editor.routine ? '루틴 수정' : '작은 루틴 등록'} busy={busy} close={() => setEditor(null)}>
@@ -153,8 +166,8 @@ export default function HabitNinjaPage() {
   const { '*': subpath } = useParams()
   const [editor, setEditor] = useState<Editor | null>(null)
   return <section className={styles.page}>
-    <header className={styles.header}><h1>Habit Ninja</h1><p>작은 실천이 쌓이면 습관이 돼요.</p>
-      <nav aria-label="Habit Ninja 메뉴">
+    <header className={styles.header}><div><h1>Habit Ninja</h1><p>작은 실천이 쌓이면 습관이 돼요</p></div>
+      <nav className={styles.tabs} aria-label="Habit Ninja 메뉴">
         <Link to="/habit-ninja" aria-current={!subpath ? 'page' : undefined}>오늘</Link>
         <Link to="/habit-ninja/records" aria-current={subpath === 'records' ? 'page' : undefined}>실천 기록</Link>
         <Link to="/habit-ninja/reminders" aria-current={subpath === 'reminders' ? 'page' : undefined}>알림 설정</Link>

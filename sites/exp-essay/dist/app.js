@@ -7,6 +7,25 @@ const categories = [
   ["경제·보상","◉","#f3e9cb"],["UI·연출·피드백","▣","#deebed"],
   ["경쟁·협력·운영","♜","#ede2d5"],["서사·세계관","☾","#e6e2ef"]
 ];
+const iconPaths = {
+  plus:"M5 12h14M12 5v14",
+  home:"M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
+  files:"M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+  compass:"M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36z",
+  book:"M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z",
+  bookmark:"m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z",
+  search:"M3 11a8 8 0 1 0 16 0a8 8 0 1 0-16 0M21 21l-4.3-4.3",
+  download:"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3",
+  back:"M19 12H5M12 19l-7-7 7-7",
+  note:"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8",
+  pen:"M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
+  play:"m7 4 12 8-12 8z",
+  game:"M6 12h4M8 10v4M15 13h.01M18 11h.01M17.32 5H6.68a4 4 0 0 0-3.98 3.59L2 15a3 3 0 0 0 5.2 2l1.3-1.5h7l1.3 1.5A3 3 0 0 0 22 15l-.7-6.41A4 4 0 0 0 17.32 5z"
+};
+function ico(name){
+  return `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${iconPaths[name]}"/></svg>`;
+}
+function num(index){return String(index+1).padStart(2,"0");}
 const kinds = {system:"기획 요소", experience:"경험 기록", essay:"경험해석록", video:"영상 시놉시스"};
 const types = ["재미","불편함","호불호","특색"];
 const principles = [
@@ -146,8 +165,8 @@ function displayDate(date){
   const parsed = new Date(date);
   return Number.isNaN(+parsed) ? "" : new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"short",day:"numeric"}).format(parsed);
 }
-function badge(icon,tone){
-  return `<span class="badge" aria-hidden="true" style="--tone:${tone || "#e5ead8"}">${icon}</span>`;
+function badge(content){
+  return `<span class="badge" aria-hidden="true">${content}</span>`;
 }
 function crumb(text){return `<div class="crumb"><a href="#home">홈</a> &nbsp;/&nbsp; ${text}</div>`;}
 function options(entries,selected){
@@ -208,7 +227,7 @@ function home(){
   const recent=[...state.cards].sort((a,b)=>b.created.localeCompare(a.created)).slice(0,8);
   return `<div class="page-head"><div><div class="eyebrow">EXP=ESSAY</div><h1>게임 연구 작업실</h1></div></div>
     <p class="lead">방송 뒤 남긴 포스트잇에서 발견을 뽑고, 발견이 쌓여 기획서·영상 콘티·주제연구가 됩니다.</p>
-    <section class="block"><div class="section-head"><h2>연구 대상</h2><button data-action="new-game">＋ 게임 추가</button></div>
+    <section class="block"><div class="section-head"><h2>연구 대상</h2><button data-action="new-game">${ico("plus")} 게임 추가</button></div>
     <div class="game-grid">${state.games.map(game=>{
       const cards=cardsOf(game.id);
       const covered=blueprint.filter((_,index)=>cards.some(card=>card.chapter===index)).length;
@@ -225,7 +244,7 @@ const gameTabs = [["review","세션 회고"],["plan","기획서"],["video","영�
 function gameHead(game,tab){
   const cards=cardsOf(game.id);
   return `${crumb(esc(game.name))}<div class="page-head"><h1>${esc(game.name)}</h1><div class="page-actions">
-      <button data-action="log-hours">＋ 플레이 시간</button><button data-action="edit-game">연구 계획</button></div></div>
+      <button data-action="log-hours">${ico("plus")} 플레이 시간</button><button data-action="edit-game">연구 계획</button></div></div>
     <p class="meta">${game.hours} / ${game.target}시간 · 발견 ${cards.length}${game.postitTopic ? ` · 포스트잇 주제: ${esc(topicName(game.postitTopic) ?? "연결됨")}` : ""}</p>
     <nav class="tabs" aria-label="연구 보기">${gameTabs.map(([key,label])=>
       `<a href="#game/${game.id}/${key}"${key===tab ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>`;
@@ -369,7 +388,7 @@ function studiesTab(game,studyId){
   }
   const studies=state.studies.filter(item=>item.game===game.id);
   return `<div class="section-head block"><p class="lead">기획서의 한 부분이 왜 재미있고 왜 불편한지 따로 파고드는 곳입니다.</p>
-      <button class="primary" data-action="new-study">＋ 주제연구</button></div>
+      <button class="primary" data-action="new-study">${ico("plus")} 주제연구</button></div>
     <div class="panel">${studies.length ? studies.map(item=>`<a class="row" href="#game/${game.id}/studies/${item.id}"><span><strong>${esc(item.title)}</strong>
       <small>${esc(item.question || "질문 없음")} · 발견 ${item.cards.length} · ${displayDate(item.updated)}</small></span></a>`).join("") :
       '<p class="empty">아직 주제연구가 없습니다. 발견의 ‘수정’에서 바로 주제연구를 시작할 수도 있습니다.</p>'}</div>`;
@@ -480,8 +499,8 @@ function focusChapter(){
 }
 function render(){
   const {page,id,chapter,field}=route();
-  $("games").innerHTML = `<div class="nav-label">연구 대상 <button data-action="new-game" aria-label="연구 대상 추가">＋</button></div>`+
-    state.games.map(game=>`<a data-nav="game/${game.id}" href="#game/${game.id}"><i aria-hidden="true">◇</i> ${esc(game.name)}</a>`).join("");
+  $("games").innerHTML = `<div class="nav-label">연구 대상 <button data-action="new-game" aria-label="연구 대상 추가">${ico("plus")}</button></div>`+
+    state.games.map(game=>`<a data-nav="game/${game.id}" href="#game/${game.id}"><i aria-hidden="true"></i> ${esc(game.name)}</a>`).join("");
   const nav = page==="game" ? "game/"+id : page;
   document.querySelectorAll("[data-nav]").forEach(link=>{
     const active = link.dataset.nav===nav;

@@ -124,7 +124,7 @@ export default function Sentences({ workspace, busy, commit, openWord }: Props) 
           </li>)}</ul>}
         </fieldset>
         {pendingWord && <p className={styles.muted}>새로 입력한 단어를 먼저 담거나 입력을 지워 주세요.</p>}
-        <button className={styles.primary} disabled={busy || !language.trim() || !text.trim() || pendingWord}><Icon name="stilla" /> 문장 저장</button>
+        <button className={styles.primary} disabled={busy || !language.trim() || !text.trim() || pendingWord}>문장 저장</button>
         {saved && <p role="status">문장을 저장했어요.</p>}
       </form>
     </section>

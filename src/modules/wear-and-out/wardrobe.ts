@@ -1,0 +1,121 @@
+import { sampleItems } from './samples'
+
+export const categories = {
+  top: { label: '상의', fits: ['슬림', '레귤러', '오버'] },
+  bottom: { label: '하의', fits: ['슬림', '스트레이트', '와이드'] },
+  outer: { label: '아우터', fits: ['슬림', '레귤러', '오버'] },
+  shoes: { label: '신발', fits: [] },
+} as const
+
+export type Category = keyof typeof categories
+export const slots = Object.keys(categories) as Category[]
+export type Placement = { x: number; y: number; width: number; height: number }
+export type Item = {
+  id: string
+  name: string
+  category: Category
+  color: string
+  fit: string
+  warmth: string
+  min: number | null
+  max: number | null
+  photo: string
+  boardPhoto?: string
+  sourceUrl?: string
+  photoEdited?: boolean
+  placement?: Placement
+}
+export const defaultPlacement: Record<Category, Placement> = {
+  top: { x: 50, y: 16, width: 49, height: 30 },
+  bottom: { x: 50, y: 43, width: 34, height: 49 },
+  outer: { x: 50, y: 15, width: 60, height: 36 },
+  shoes: { x: 50, y: 90, width: 29, height: 6 },
+}
+export type Outfit = Partial<Record<Category, Item>>
+export type Shape = 'straight' | 'soft' | 'broad'
+export type Profile = { shape: Shape; face: 'round' | 'oval' }
+export type Weather = {
+  temp: number
+  feels: number
+  low: number
+  high: number
+  rain: number
+  code: number
+  date: string
+  observedAt: string
+  timezone: string
+}
+export type Wear = {
+  id: string
+  date: string
+  outfit: Outfit
+  weather: Weather | null
+  feel: string
+  note: string
+}
+export type Wardrobe = { items: Item[]; wears: Wear[]; profile: Profile; samplesAdded?: boolean }
+
+export const emptyWardrobe: Wardrobe = {
+  items: sampleItems, wears: [], samplesAdded: true, profile: { shape: 'straight', face: 'oval' },
+}
+export const feelings = ['추웠어요', '적당했어요', '더웠어요']
+export const colors = ['#f4efe3', '#ccb69b', '#775343', '#853c49', '#8f9b78', '#3b566f', '#24272c']
+
+export function readWardrobe(key: string): Wardrobe {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as Wardrobe | null
+    if (!saved) return emptyWardrobe
+    if (saved.samplesAdded) return {
+      ...saved,
+      items: saved.items.map(item => {
+        const sample = sampleItems.find(candidate => candidate.id === item.id && candidate.photo === item.photo)
+        return sample ? {
+          ...item, boardPhoto: sample.boardPhoto, placement: item.placement ?? sample.placement,
+        } : item
+      }),
+    }
+    return { ...saved, samplesAdded: true, items: [...saved.items, ...sampleItems] }
+  } catch {
+    return emptyWardrobe
+  }
+}
+
+export function dateAtLocation(date: Date, timezone?: string) {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: timezone }).format(date)
+}
+
+export function outfitName(outfit: Outfit) {
+  return slots.flatMap(slot => outfit[slot]?.name ?? []).join(' · ')
+}
+
+export function description(code: number) {
+  if (code === 0) return '맑음'
+  if (code <= 2) return '구름 조금'
+  if (code === 3) return '흐림'
+  if (code <= 48) return '안개'
+  if ((code >= 71 && code <= 77) || (code >= 85 && code <= 86)) return '눈'
+  if (code >= 95) return '뇌우'
+  return '비'
+}
+
+export async function getWeather(latitude: number, longitude: number, signal: AbortSignal): Promise<Weather> {
+  const query = new URLSearchParams({
+    latitude: latitude.toFixed(2), longitude: longitude.toFixed(2),
+    current: 'temperature_2m,apparent_temperature,weather_code',
+    daily: 'temperature_2m_min,temperature_2m_max,precipitation_probability_max',
+    timezone: 'auto', forecast_days: '1',
+  })
+  const response = await fetch(`https://api.open-meteo.com/v1/forecast?${query}`, { signal })
+  if (!response.ok) throw new Error('날씨 응답 오류')
+  const { current, daily, timezone } = await response.json()
+  const result = {
+    temp: current.temperature_2m, feels: current.apparent_temperature,
+    low: daily.temperature_2m_min[0], high: daily.temperature_2m_max[0],
+    rain: daily.precipitation_probability_max[0], code: current.weather_code,
+    date: daily.time[0], observedAt: new Date().toISOString(), timezone,
+  }
+  if (![result.temp, result.feels, result.low, result.high, result.rain, result.code].every(Number.isFinite)) {
+    throw new Error('날씨 데이터 누락')
+  }
+  return result
+}

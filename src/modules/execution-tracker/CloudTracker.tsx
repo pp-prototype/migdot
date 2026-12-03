@@ -7,6 +7,7 @@ import TaskDraft from './TaskDraft'
 import { TaskReview, TaskSessionDetails } from './TaskSessionDetails'
 import { sessionAt, type ExecutionStep } from './taskSession'
 import ActionButton from './ActionButton'
+import { Icon } from '../../shared/Icon'
 import TrackerHeader from './TrackerHeader'
 import TrackerDisclosure from './TrackerDisclosure'
 import Dialog from './WorkspaceDialog'
@@ -97,7 +98,7 @@ export default function CloudTracker() {
   return <div className={`${base.tracker} ${styles.workspace}`}>
     <TrackerHeader day={today} />
     {errorPanel}
-    {subpath !== '' && !isRecords ? <p>페이지를 찾을 수 없습니다. <Link to="/execution-tracker">오늘로 이동</Link></p> : <>
+    {subpath !== '' && !isRecords ? <p className={styles.note}>페이지를 찾을 수 없습니다 · <Link to="/execution-tracker">오늘로 이동</Link></p> : <>
       {!isRecords ? <>
         <div className={styles.toolbar} role="group" aria-label="오늘의 작업">
           <ActionButton icon="plus" label="과업 등록" visibleLabel="과업 등록" tone="primary" disabled={readOnly} onClick={() => setEditor({ kind: 'task' })} />
@@ -108,7 +109,7 @@ export default function CloudTracker() {
         </div>
         <section className={`${scene.scene} ${styles.scene} ${styles.executionScene}`}>
           <div className={scene.sceneCopy}>
-            <h2>{closed ? '오늘의 집행은 여기까지.' : current ? '하나의 과업에 집중하자.' : carried.length ? '이어온 일부터 하나씩.' : '작은 과업 하나로 시작하자.'}</h2>
+            <h2>{closed ? '오늘의 집행은 여기까지' : current ? '하나의 과업에 집중하자' : carried.length ? '이어온 일부터 하나씩' : '작은 과업 하나로 시작하자'}</h2>
             {current && <p>지금 집중 · {current.title}</p>}
             <ul className={styles.daySummary}>
               <li>오늘 과업 <strong>{open.length + completed.length}</strong></li>
@@ -120,7 +121,7 @@ export default function CloudTracker() {
         </section>
         {!closed && <TaskDraft initialOpen={open.length + completed.length === 0} disabled={locked}
           save={titles => change('create_tasks', { titles }, `오늘 과업 ${titles.length}개를 추가했습니다.`)} />}
-        {closed && <div className={styles.closed}><h2>오늘을 정리했습니다.</h2><p>남은 일은 완료로 바뀌지 않습니다. 다음 날 자동으로 이어집니다.</p><p>오늘 알게 된 것 · {dayJournal?.reflection || '남긴 회고가 없습니다.'}</p><p>내일의 첫 행동 · {dayJournal?.tomorrow || '아직 정하지 않았습니다.'}</p></div>}
+        {closed && <div className={styles.closed}><h2>오늘을 정리했습니다</h2><p>남은 일은 완료로 바뀌지 않습니다. 다음 날 자동으로 이어집니다.</p><p>오늘 알게 된 것 · {dayJournal?.reflection || '남긴 회고가 없습니다.'}</p><p>내일의 첫 행동 · {dayJournal?.tomorrow || '아직 정하지 않았습니다.'}</p></div>}
         <div className={styles.todayLayout}>
           <div>
             {current && taskGroup('집중 중인 과업', [current], '')}
@@ -139,11 +140,11 @@ export default function CloudTracker() {
           </div>
         </div>
       </> : <>
-        <section className={styles.panel}><div className={base.dateBrowser}><button disabled={date <= '2000-01-01'} aria-label="이전 날짜" onClick={() => setParams({ date: shiftDay(date, -1) })}>←</button><label>조회 날짜<input type="date" min="2000-01-01" max={today} value={date} onChange={e => { if (validDay(e.target.value)) setParams({ date: e.target.value }) }} /></label><button disabled={date >= today} aria-label="다음 날짜" onClick={() => setParams({ date: shiftDay(date, 1) })}>→</button><button onClick={() => setParams({ date: today })}>오늘</button></div><div className={styles.panelHeading}><div><h2>{date} 계획과 결과</h2><p>당일 완료 {rows.filter(r => r.completed).length} / 당시 대상 {rows.length} · 이어짐 {rows.filter(r => r.carried).length} · 일정 조정 {rows.filter(r => r.moved).length}</p><p className={styles.note}>과업 수는 작업량이 아닙니다. 이후 완료는 과거 당일 완료율을 바꾸지 않습니다.</p></div></div><ul className={styles.taskList}>{rows.map(row => <li key={row.task.id} className={styles.task}><div><h3>{row.task.title}</h3><p>{row.completed ? '당일 완료' : row.moved ? `일정 조정 → ${row.task.scheduled_date}` : row.task.status === 'paused' ? '보류' : row.task.status === 'cancelled' ? '취소' : '미완료 · 다음 날로 이어짐'}</p>{!row.completed && row.current.status === 'completed' && row.current.completed_at && seoulDay(row.current.completed_at) > date && <p>이후 {seoulDay(row.current.completed_at)} 완료</p>}<TaskSessionDetails task={sessionAt(row.task, date)} /><TaskReview task={row.completed && row.current.completed_at === row.task.completed_at ? row.current : row.task} />{row.completed && row.current.status === 'completed' && row.current.completed_at === row.task.completed_at && <ActionButton icon="edit" label="과업 회고" visibleLabel="과업 회고" disabled={locked} onClick={() => setEditor({ kind: 'review', task: row.current })} />}</div></li>)}</ul>{!rows.length && <p className={styles.empty}>이 날짜의 과업 기록이 없습니다.</p>}</section>
+        <section className={styles.panel}><div className={base.dateBrowser}><button disabled={date <= '2000-01-01'} aria-label="이전 날짜" onClick={() => setParams({ date: shiftDay(date, -1) })}><Icon name="chevronLeft" /></button><label>조회 날짜<input type="date" min="2000-01-01" max={today} value={date} onChange={e => { if (validDay(e.target.value)) setParams({ date: e.target.value }) }} /></label><button disabled={date >= today} aria-label="다음 날짜" onClick={() => setParams({ date: shiftDay(date, 1) })}><Icon name="chevronRight" /></button><button onClick={() => setParams({ date: today })}>오늘</button></div><div className={styles.panelHeading}><div><h2>{date} 계획과 결과</h2><p>당일 완료 {rows.filter(r => r.completed).length} / 당시 대상 {rows.length} · 이어짐 {rows.filter(r => r.carried).length} · 일정 조정 {rows.filter(r => r.moved).length}</p><p className={styles.note}>과업 수는 작업량이 아닙니다. 이후 완료는 과거 당일 완료율을 바꾸지 않습니다.</p></div></div><ul className={styles.taskList}>{rows.map(row => <li key={row.task.id} className={styles.task}><div><h3>{row.task.title}</h3><p>{row.completed ? '당일 완료' : row.moved ? `일정 조정 → ${row.task.scheduled_date}` : row.task.status === 'paused' ? '보류' : row.task.status === 'cancelled' ? '취소' : '미완료 · 다음 날로 이어짐'}</p>{!row.completed && row.current.status === 'completed' && row.current.completed_at && seoulDay(row.current.completed_at) > date && <p>이후 {seoulDay(row.current.completed_at)} 완료</p>}<TaskSessionDetails task={sessionAt(row.task, date)} /><TaskReview task={row.completed && row.current.completed_at === row.task.completed_at ? row.current : row.task} />{row.completed && row.current.status === 'completed' && row.current.completed_at === row.task.completed_at && <ActionButton icon="edit" label="과업 회고" visibleLabel="과업 회고" disabled={locked} onClick={() => setEditor({ kind: 'review', task: row.current })} />}</div></li>)}</ul>{!rows.length && <p className={styles.empty}>이 날짜의 과업 기록이 없습니다.</p>}</section>
         <section className={styles.closed}><h2>하루의 회고 · {dayJournal?.closed ? '마감됨' : '열려 있음'}</h2><p>오늘 알게 된 것 · {dayJournal?.reflection || '남긴 회고가 없습니다.'}</p><p>내일의 첫 행동 · {dayJournal?.tomorrow || '남긴 내용이 없습니다.'}</p>{dayJournal?.closed ? <ActionButton icon="unlock" label="마감 다시 열기" visibleLabel="마감 다시 열기" disabled={locked} onClick={() => void change('reopen_day', { day: date }, '선택한 날짜의 마감을 다시 열었습니다.')} /> : <ActionButton icon="edit" label="회고 수정·마감" visibleLabel="회고 수정·마감" disabled={locked} onClick={() => setEditor({ kind: 'journal', day: date })} />}<p className={styles.note}>과거 회고를 수정해도 과업 완료 시각을 과거로 바꾸지 않습니다.</p></section>
       </>}
     </>}
-    <div className={base.bottom}><Link to="/">← MIG DOT 메인</Link><Link to="/documentations?doc=%2Fdocs%2Fdocumentations%2Fexecution-tracker%2Foverview.md">사용 안내 →</Link></div>
+    <div className={base.bottom}><Link to="/documentations?doc=%2Fdocs%2Fdocumentations%2Fexecution-tracker%2Foverview.md">사용 안내<Icon name="arrow" /></Link></div>
     {editor && <Dialog title={editor.kind === 'task' ? editor.task ? '과업 수정' : '과업 등록' : editor.kind === 'schedule' ? '일정 조정' : editor.kind === 'step' ? editor.step ? '실행 단위 수정' : '실행 단위 추가' : editor.kind === 'review' ? '과업 회고' : `${editor.day} 하루 마감`} busy={busy} close={() => setEditor(null)}>
       <form onSubmit={async e => {
         e.preventDefault()

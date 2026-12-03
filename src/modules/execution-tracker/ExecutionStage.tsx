@@ -2,6 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import styles from './executionFlow.module.css'
 
+/** Pixel sprites live in public/executioner; each pose is 54×63, the emblem 28×28. */
+export type Pose = 'idle' | 'question' | 'stamp-ready' | 'stamp' | 'rest'
+const base = `${import.meta.env.BASE_URL}executioner/`
+
+export function Sprite({ pose, scale = 2, className }: { pose: Pose; scale?: number; className?: string }) {
+  return <img className={`${styles.sprite} ${className ?? ''}`} src={`${base}${pose}.png`} width={54 * scale} height={63 * scale} alt="" draggable={false} />
+}
+
 export default function ExecutionStage({ run, resting = false }: { run: number; resting?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const [floating, setFloating] = useState(0)
@@ -21,23 +29,14 @@ export default function ExecutionStage({ run, resting = false }: { run: number; 
   </div>
 }
 
+/** Frame swap only: stamp-ready, then the stamp lands together with the seal text. */
 function Stage({ strike, resting = false }: { strike: boolean; resting?: boolean }) {
   return <div className={styles.stage} data-strike={strike} data-resting={resting} aria-hidden="true">
-    <div className={styles.moon} />
-    <div className={styles.arch} />
-    <Fighter />
-    <div className={styles.seal}><i /><i /></div>
-    <span className={styles.slash} />
+    {resting ? <Sprite pose="rest" /> : strike ? <><Sprite pose="stamp-ready" className={styles.ready} /><Sprite pose="stamp" className={styles.landed} /></> : <Sprite pose="idle" />}
     {strike && <span className={styles.stamp}>집행 완료</span>}
   </div>
 }
 
-function Fighter() {
-  return <div className={styles.fighter}>
-    <i className={styles.cloak} /><i className={styles.helmet} /><i className={styles.visor} /><i className={styles.armor} /><i className={styles.boots} /><i className={styles.blade} />
-  </div>
-}
-
 export function ExecutionEmblem() {
-  return <div className={styles.emblem} aria-hidden="true"><Fighter /></div>
+  return <img className={styles.emblem} src={`${base}emblem.png`} width={28} height={28} alt="" draggable={false} />
 }
