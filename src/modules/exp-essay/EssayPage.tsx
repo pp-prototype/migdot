@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../shared/auth/context'
 import { EssayConflict, loadEssayWorkspace, saveEssayWorkspace, type EssayHub, type Snapshot } from './workspace'
+import { postitSource } from './postits'
 import styles from './essay.module.css'
 
 type FrameWindow = Window & { connectEssayHub?: (hub: EssayHub) => boolean }
@@ -44,6 +45,7 @@ function EssayFrame({ owner, preview }: { owner?: string; preview: boolean }) {
           return error instanceof EssayConflict ? 'conflict' : 'unavailable'
         }
       } : undefined,
+      postits: owner ? postitSource(owner) : undefined,
     })) setLoadError(true)
   }
 

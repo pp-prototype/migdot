@@ -97,20 +97,22 @@ function cookieStudyPage(){
 
 async function copyCookieStudy(){
   if(gameById(cookieStudy.id)){go("#game/"+cookieStudy.id);return;}
+  const now=new Date().toISOString();
   const game={
     id:cookieStudy.id,name:cookieStudy.title+" · 연구 예시",version:"공식 소개 기준 · 플레이 버전 미기록",
     target:1,hours:0,objective:cookieStudy.focus,question:"통과와 젤리 획득을 분리해 같은 구간에서 비교할 수 있는가?",
     goals:[{text:"버전, 모드, 쿠키와 위치가 보이는 영상 기록",done:false},{text:"동일 배치에서 점프 시점 세 조건 비교",done:false}],
-    blueprint:{
-      0:{identity:"점프와 슬라이드로 장애물을 피하고 젤리를 모으는 횡스크롤 러너.",scope:"짧은 한 구간 연구 예시. 공식 확인과 실측, 연습 설계 가정을 구별한다."},
-      2:{transitions:"**직접 정한 연습 규칙**\n\n"+cookieStudy.design},
-      5:{rewards:cookieStudy.findings[1].sentence},
-      9:{acceptance:"| 입력 | 기대 상태 | 합격 결과 |\n| --- | --- | --- |\n"+cookieStudy.trials.map(row=>"| "+row.join(" | ")+" |").join("\n")}
+    chapters:{
+      0:{summary:"점프와 슬라이드로 장애물을 피하고 젤리를 모으는 횡스크롤 러너. 짧은 한 구간만 분석하며 공식 확인과 실측, 연습 설계 가정을 구별한다.",updated:now},
+      2:{summary:"**직접 정한 연습 규칙**\n\n"+cookieStudy.design,updated:now},
+      9:{summary:"| 입력 | 기대 상태 | 합격 결과 |\n| --- | --- | --- |\n"+cookieStudy.trials.map(row=>"| "+row.join(" | ")+" |").join("\n"),updated:now}
     }
   };
-  const observation={...cookieStudy.memo,id:gid(),game:game.id,updated:new Date().toISOString()};
-  const findings=cookieStudy.findings.map(item=>({...item,id:gid(),observation:observation.id}));
-  const next={...state,games:[...state.games,game],observations:[observation,...(state.observations ?? [])],
-    findings:[...findings,...(state.findings ?? [])]};
-  if(await commit(next,"쿠키런 예시를 내 연구 대상으로 복사했습니다.")) go("#game/"+game.id);
+  const card=(text,stage,chapter,feeling="")=>({id:gid(),game:game.id,text,stage,feeling,chapter,source:null,hours:0,created:now,updated:now});
+  const cards=[
+    ...cookieStudy.findings.flatMap(item=>[card(item.fact,"observed",item.chapter),card(item.interpretation,"hypothesis",item.chapter)]),
+    card(cookieStudy.findings[1].sentence,"design",5),
+    card(cookieStudy.memo.friction,"observed",null,"불편함")
+  ];
+  if(await commit({...state,games:[...state.games,game],cards:[...cards,...state.cards]},"쿠키런 예시를 내 연구 대상으로 복사했습니다.")) go("#game/"+game.id+"/plan");
 }

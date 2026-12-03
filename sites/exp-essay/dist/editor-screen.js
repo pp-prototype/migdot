@@ -132,11 +132,3 @@ function chapterExample(index,field){
     }).join("")+
     captureGuide(index);
 }
-function noteExample(kind,category,field){
-  const index=kind==="system" ? Number(category)+1 : 9;
-  const content=kind==="system" ? cookieNoteExamples.system[index-1] : cookieNoteExamples[kind];
-  const title=kind==="system" ? blueprint[index].title : kinds[kind];
-  const body=fields[kind].map(([name,label],i)=>
-    !field || name===field ? `<section><h3>${label}</h3>${renderEssayMarkdown(content[i])}</section>` : "").join("");
-  return {title:`작성 예시 · ${title}`,body:body+captureGuide(index)};
-}

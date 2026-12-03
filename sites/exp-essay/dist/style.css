@@ -131,3 +131,58 @@ body[data-essay-hub]:not(.hub-connected){visibility:hidden}
 .hub-connected .hub-home{display:inline-flex}
 .side-bottom #storage-label{display:inline;margin:0}
 @media(max-width:690px){.hub-home{padding:6px;font-size:.73rem}.hub-home span{display:none}.hub-connected .search input{width:clamp(56px,17vw,125px)}}
+
+/* v2: 발견 카드 중심 화면 */
+.lead{color:#4b4d3d;font-size:.98rem;line-height:1.7;margin-top:6px}
+.pad{padding:18px 20px}.pad h2{font-size:1.1rem;margin-bottom:6px}.pad p+p,.pad p+form{margin-top:10px}
+button.link{border:0;background:transparent;padding:2px 4px;color:var(--green);font-size:.8rem;text-decoration:underline;text-underline-offset:.15em}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:18px 0 4px;overflow-x:auto}
+.tabs a{padding:10px 14px;font-weight:650;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tabs a:hover{color:var(--ink)}.tabs a[aria-current]{color:var(--green);border-bottom-color:var(--green)}
+.game-tile{display:grid;gap:6px;padding:14px;background:var(--white);border:1px solid var(--line);border-radius:10px}
+.game-tile:hover{border-color:#87927b}.game-tile small{color:var(--muted);font-size:.8rem}
+.game-tile .progress{height:6px;margin:4px 0 0;display:block}.game-tile .progress span{display:block;height:100%;background:var(--green)}
+.cards{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.card{background:var(--white);border:1px solid var(--line);border-left:3px solid #a8b796;border-radius:8px;padding:10px 13px;scroll-margin-top:90px}
+.card-text p{margin:0}.card-text{font-size:.95rem}
+.card-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:6px;font-size:.78rem;color:var(--muted)}
+.card-meta a{color:var(--green);text-decoration:underline;text-underline-offset:.15em}
+.chip{display:inline-block;padding:1px 8px;border-radius:99px;background:var(--pale);color:#3a4733;font-weight:700;font-size:.75rem}
+.chip.stage-observed{background:#e1ead6;color:#33492b}.chip.stage-hypothesis{background:#f4e9c9;color:#6a5218}.chip.stage-design{background:#e3e2f1;color:#433d74}
+.review{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:20px;margin-top:18px;align-items:start}
+.postit-list{position:sticky;top:88px;max-height:calc(100vh - 110px);overflow:auto}
+.postit-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line);font-size:.9rem}
+.postit-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.postit-row:hover{background:#f1f2e7}.postit-row.active{background:#fbf3d0}
+.postit-row strong{display:block;font-size:.88rem}.postit-row small{color:var(--muted);font-size:.76rem}
+.postit-row b{flex:none;font-size:.72rem;color:var(--green);background:var(--pale);border-radius:99px;padding:2px 7px}.postit-row b.zero{color:var(--muted);background:transparent}
+.postit{background:#fdf6cf;border:1px solid #eadf9f;border-radius:4px 4px 14px 4px;padding:18px 20px;box-shadow:0 2px 0 #e6d98f}
+.postit h2{font-size:1.25rem;margin:4px 0 8px}.postit-body{white-space:pre-wrap;line-height:1.75}.postit img{display:block;max-height:320px;margin-top:12px;border-radius:6px}
+.capture{margin-top:14px;display:grid;gap:10px}
+.capture textarea{width:100%;resize:vertical;font-size:1rem;line-height:1.6}
+.capture-row{display:flex;flex-wrap:wrap;align-items:end;gap:10px 14px}.capture-row label{display:grid;gap:4px;font-size:.8rem;font-weight:650;color:var(--muted)}
+.capture-row .primary{margin-left:auto}
+.segmented{display:inline-flex;border:1px solid var(--line);border-radius:8px;padding:2px;gap:2px;margin:0;background:var(--paper)}
+.segmented legend{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.segmented label,.segmented button{display:flex;align-items:center;padding:6px 10px;border-radius:6px;font-size:.82rem;font-weight:650;cursor:pointer;border:0;background:transparent;color:var(--muted)}
+.segmented input{position:absolute;opacity:0;pointer-events:none}
+.segmented label:has(input:checked),.segmented button[aria-pressed=true]{background:var(--white);color:var(--green);box-shadow:0 0 0 1px var(--line)}
+.segmented label:has(input:focus-visible){outline:2px solid #607d51}
+.review-main details summary,.chapter-cards summary{cursor:pointer;font-weight:700;color:var(--green);padding:6px 0}
+.plan-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:16px}.plan-bar .meta{margin-left:auto}
+.unassigned .card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+.assign{display:grid;gap:3px;font-size:.75rem;color:var(--muted);font-weight:650}
+.summary-text{margin:6px 0 10px}.chapter-cards{margin-top:8px}
+.blueprint-side small{color:var(--muted);font-size:.75rem;margin-left:4px}
+.video-form{display:grid;gap:12px}
+.video-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+.video-script{padding:16px 18px;display:grid;gap:8px}.video-script label{display:grid;gap:2px}.video-script small{color:var(--muted);font-size:.8rem}
+.video-script textarea{width:100%;resize:vertical;line-height:1.6}
+.video-material{padding:16px 18px;background:var(--paper);border-left:1px solid var(--line);font-size:.9rem}
+.video-material h3{font-size:.8rem;color:var(--muted);margin-bottom:6px}
+.sticky-actions{position:sticky;bottom:12px;justify-self:end;background:#f9f7efe6;padding:8px;border-radius:10px}
+.pick-cards{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:grid;gap:6px;max-height:260px;overflow:auto}
+.pick-cards legend{font-weight:700;font-size:.92rem;padding:0 4px}
+#writing-input .pick-cards label{display:flex;gap:8px;align-items:flex-start;font-weight:400;font-size:.88rem}
+.source-review .cards{margin-top:8px}
+@media(max-width:800px){.review{grid-template-columns:1fr}.postit-list{position:static;max-height:240px}.video-row{grid-template-columns:1fr}.video-material{border-left:0;border-top:1px solid var(--line)}.unassigned .card{grid-template-columns:1fr}}
