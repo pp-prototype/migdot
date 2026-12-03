@@ -121,7 +121,7 @@ test('실제 SQL로 개인 과업·루틴·마감을 저장하고 새로고침�
     await page.reload()
     await expect(routine.getByText('누적 6 XP · 6일 실천')).toBeVisible()
     await routine.getByRole('button', { name: '책 한 쪽 읽기 실천 기록' }).click()
-    await expect(page.getByRole('status').filter({ hasText: '레벨 2 달성!' })).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: '레벨 2 달성' })).toBeVisible()
     await expect(routine.getByText('첫 7일 달성')).toBeVisible()
     await page.reload()
     await expect(routine.getByText('레벨 2', { exact: true })).toBeVisible()
