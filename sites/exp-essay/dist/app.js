@@ -6,6 +6,25 @@ const categories = [
   ["경제·보상","◉","#f3e9cb"],["UI·연출·피드백","▣","#deebed"],
   ["경쟁·협력·운영","♜","#ede2d5"],["서사·세계관","☾","#e6e2ef"]
 ];
+const iconPaths = {
+  plus:"M5 12h14M12 5v14",
+  home:"M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
+  files:"M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+  compass:"M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36z",
+  book:"M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z",
+  bookmark:"m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z",
+  search:"M3 11a8 8 0 1 0 16 0a8 8 0 1 0-16 0M21 21l-4.3-4.3",
+  download:"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3",
+  back:"M19 12H5M12 19l-7-7 7-7",
+  note:"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8",
+  pen:"M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
+  play:"m7 4 12 8-12 8z",
+  game:"M6 12h4M8 10v4M15 13h.01M18 11h.01M17.32 5H6.68a4 4 0 0 0-3.98 3.59L2 15a3 3 0 0 0 5.2 2l1.3-1.5h7l1.3 1.5A3 3 0 0 0 22 15l-.7-6.41A4 4 0 0 0 17.32 5z"
+};
+function ico(name){
+  return `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${iconPaths[name]}"/></svg>`;
+}
+function num(index){return String(index+1).padStart(2,"0");}
 const kinds = {system:"기획 요소", experience:"경험 기록", essay:"경험해석록", video:"영상 시놉시스"};
 const fields = {
   system:[["role","역할"],["cost","입력·비용"],["result","결과"],["intent","추정 기획 의도"]],
@@ -157,27 +176,27 @@ function displayDate(date){
   const parsed = new Date(date);
   return Number.isNaN(+parsed) ? "" : new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"short",day:"numeric"}).format(parsed);
 }
-function badge(icon,tone){
-  return `<span class="badge" aria-hidden="true" style="--tone:${tone || "#e5ead8"}">${icon}</span>`;
+function badge(content){
+  return `<span class="badge" aria-hidden="true">${content}</span>`;
 }
 function crumb(text){return `<div class="crumb"><a href="#home">위키 홈</a> &nbsp;/&nbsp; ${text}</div>`;}
 function section(title,body,id){return `<section${id ? ` id="${id}"` : ""}><h2>${esc(title)}</h2><p>${esc(body)}</p></section>`;}
 function row(doc){
-  const icon = doc.kind === "system" ? categories[doc.category] : [null,{experience:"◌",essay:"▤",video:"▷"}[doc.kind],"#eee5d6"];
-  return `<a class="row" href="#doc/${doc.id}">${badge(icon[1],icon[2])}<span><strong>${esc(doc.title)}</strong><small>${esc(gameById(doc.game)?.name)} · ${kinds[doc.kind]}${doc.sample ? " · 예시" : doc.updated ? " · "+displayDate(doc.updated) : ""}</small></span></a>`;
+  const mark = doc.kind === "system" ? `<span class="num">${num(doc.category)}</span>` : ico({experience:"note",essay:"pen",video:"play"}[doc.kind]);
+  return `<a class="row" href="#doc/${doc.id}">${badge(mark)}<span><strong>${esc(doc.title)}</strong><small>${esc(gameById(doc.game)?.name)} · ${kinds[doc.kind]}${doc.sample ? " · 예시" : doc.updated ? " · "+displayDate(doc.updated) : ""}</small></span></a>`;
 }
 function rows(docs,empty="아직 등록된 문서가 없습니다."){
   return docs.length ? docs.map(row).join("") : `<p class="empty">${empty}</p>`;
 }
 function home(){
   return `${crumb("연구 아카이브")}
-    <section class="hero"><div><div class="eyebrow">EXPERIENCE STUDY WIKI</div><h1>게임 경험 연구 위키</h1><p>플레이에서 발견한 기획 요소를 기록하고,<br>경험을 나만의 언어로 해석하는 연구 작업실.</p><div class="page-actions"><a class="button" href="#example">완성 예시 읽기</a><a class="button" href="#cookie-study">쿠키런 연구 예시</a><a class="button" href="#principles">작성 원칙 보기</a></div></div></section>
+    <section class="hero"><div><div class="eyebrow">플레이 연구 노트</div><h1>게임 경험 연구 위키</h1><p>플레이에서 발견한 기획 요소를 기록하고,<br>경험을 나만의 언어로 해석하는 연구 작업실</p><div class="page-actions"><a class="button" href="#example">완성 예시 읽기</a><a class="button" href="#cookie-study">쿠키런 연구 예시</a><a class="button" href="#principles">작성 원칙 보기</a></div></div></section>
     <div class="summary">${Object.entries(kinds).map(([kind,label])=>`<a class="panel" href="#kind/${kind}"><strong>${state.docs.filter(doc=>doc.kind===kind).length}</strong> ${label}</a>`).join("")}</div>
     <div class="overview block"><section><div class="section-head"><h2>기획 요소 색인</h2><a href="#kind/system">기획 요소 전체</a></div><div class="panel grid">
-    ${categories.map(([label,icon,tone],index)=>`<a class="catalog" href="#category/${index}">${badge(icon,tone)}<span><strong>${label}</strong><small>${state.docs.filter(doc=>doc.kind==="system"&&doc.category===index).length}개 문서</small></span></a>`).join("")}</div></section>
+    ${categories.map(([label],index)=>`<a class="catalog" href="#category/${index}">${badge(`<span class="num">${num(index)}</span>`)}<span><strong>${label}</strong><small>${state.docs.filter(doc=>doc.kind==="system"&&doc.category===index).length}개 문서</small></span></a>`).join("")}</div></section>
     <section><div class="section-head"><h2>최근 기획서 업데이트</h2></div><div class="panel">${recentUpdates()}</div></section></div>
-    <section class="block"><div class="section-head"><h2>연구 대상</h2><button data-action="new-game">＋ 게임 추가</button></div><div class="game-grid">
-    ${state.games.map(game=>`<a class="catalog" href="#game/${game.id}">${badge("◇")}<span><strong>${esc(game.name)}</strong><small>${game.hours} / ${game.target}시간</small></span></a>`).join("")}</div></section>`;
+    <section class="block"><div class="section-head"><h2>연구 대상</h2><button data-action="new-game">${ico("plus")} 게임 추가</button></div><div class="game-grid">
+    ${state.games.map(game=>`<a class="catalog" href="#game/${game.id}">${badge(ico("game"))}<span><strong>${esc(game.name)}</strong><small>${game.hours} / ${game.target}시간</small></span></a>`).join("")}</div></section>`;
 }
 function documentChapter(doc){
   return doc.kind==="system" ? doc.category+1 : doc.kind==="experience" ? 9 : "appendix";
@@ -192,7 +211,7 @@ function recentUpdates(){
     ).map(([index,updated])=>({game,index,title:blueprint[index].title,updated})))
   ].sort((a,b)=>b.updated.localeCompare(a.updated)).slice(0,5);
   return changes.length ? changes.map(({game,index,title,updated})=>
-    `<a class="row" href="#game/${game.id}/${index}">${badge("▤")}<span><strong>${esc(title)}</strong><small>${esc(game.name)} · ${index==="appendix" ? "부록" : blueprint[index].title} · ${displayDate(updated)}</small></span></a>`
+    `<a class="row" href="#game/${game.id}/${index}">${badge(ico("files"))}<span><strong>${esc(title)}</strong><small>${esc(game.name)} · ${index==="appendix" ? "부록" : blueprint[index].title} · ${displayDate(updated)}</small></span></a>`
   ).join("") : '<p class="empty">작성한 항목이 여기에 표시됩니다. 선택하면 해당 게임 기획서의 항목을 열 수 있습니다.</p>';
 }
 
@@ -212,7 +231,7 @@ function wiki(page,id){
   const guide = query && (!kind || kind==="") && !filters.game && !category &&
     ["연구 원칙서","플레이 메모 분류 연구 방법",...mapleWalkthrough.map(step=>step.title+" "+step.body),...handbookOverview.flatMap(([key,label,value])=>[label,handbookValue(key,value)]),
       ...blueprint.flatMap((chapter,index)=>[chapter.title,...chapterGuidance(index).flatMap(([,label,value])=>[label,value])])].join(" ").toLowerCase().includes(query);
-  return `${crumb(esc(title))}<div class="page-head"><h1>${esc(title)}</h1><button data-action="new-doc" class="primary">＋ 문서 작성</button></div>
+  return `${crumb(esc(title))}<div class="page-head"><h1>${esc(title)}</h1><button data-action="new-doc" class="primary">${ico("plus")} 문서 작성</button></div>
     <div class="filters"><select id="kind-filter" aria-label="문서 유형">${options([["","모든 문서 유형"],...Object.entries(kinds)],category ? "system" : kind)}</select>
     <select id="game-filter" aria-label="연구 대상">${options([["","모든 게임"],...state.games.map(game=>[game.id,game.name])],filters.game)}</select></div>
     <p class="meta">${docs.length + Number(guide)}개 문서</p><div class="panel block">${guide ? '<a class="row" href="#principles"><strong>연구 원칙서</strong></a>' : ""}${guide && !docs.length ? "" : rows(docs,query ? "검색어와 일치하는 문서가 없습니다." : "이 분류에 등록된 문서가 없습니다.")}</div>`;
@@ -283,10 +302,10 @@ function gamePage(game,example=false){
   <div class="reading blueprint-layout">
     <article class="panel prose blueprint-article">
       ${blueprint.map((chapter,index)=>chapterPage(game,chapter,index,example)).join("")}
-      ${example ? "" : `<section class="wiki-chapter" id="chapter-appendix"><div class="section-head"><h2>부록 · 경험해석록과 영상</h2><button data-action="new-doc" data-kind="essay">＋ 결과물 작성</button></div><div class="panel">${rows(appendix)}</div></section>`}
+      ${example ? "" : `<section class="wiki-chapter" id="chapter-appendix"><div class="section-head"><h2>부록 · 경험해석록과 영상</h2><button data-action="new-doc" data-kind="essay">${ico("plus")} 결과물 작성</button></div><div class="panel">${rows(appendix)}</div></section>`}
     </article>
     <aside class="blueprint-side"><nav class="panel facts" aria-label="기획서 목차"><h2>목차</h2>${toc}${example ? "" : `<a href="#game/${game.id}/appendix" data-chapter-link="appendix">부록 · 경험해석록과 영상</a>`}</nav>
-    ${example ? "" : `<div class="panel facts research-plan"><h2>연구 계획</h2><p><strong>${game.hours}</strong> / ${game.target}시간</p><div class="progress" role="progressbar" aria-label="목표 시간 진행률" aria-valuenow="${progress}"><div style="width:${progress}%"></div></div><button data-action="log-hours">＋ 플레이 시간</button>
+    ${example ? "" : `<div class="panel facts research-plan"><h2>연구 계획</h2><p><strong>${game.hours}</strong> / ${game.target}시간</p><div class="progress" role="progressbar" aria-label="목표 시간 진행률" aria-valuenow="${progress}"><div style="width:${progress}%"></div></div><button data-action="log-hours">${ico("plus")} 플레이 시간</button>
       <dl>${game.version ? `<dt>연구 버전</dt><dd>${esc(game.version)}</dd>` : ""}${game.objective ? `<dt>연구 목표</dt><dd class="markdown-body">${renderEssayMarkdown(game.objective)}</dd>` : ""}${game.question ? `<dt>핵심 질문</dt><dd class="markdown-body">${renderEssayMarkdown(game.question)}</dd>` : ""}</dl>
       <div class="checks">${game.goals.map((goal,index)=>`<label><input type="checkbox" data-goal="${index}"${goal.done ? " checked" : ""}>${esc(goal.text)}</label>`).join("")}</div></div>`}
     </aside>
@@ -334,8 +353,8 @@ function focusChapter(){
 }
 function render(){
   const {page,id,chapter}=route();
-  $("games").innerHTML = `<div class="nav-label">연구 대상 <button data-action="new-game" aria-label="연구 대상 추가">＋</button></div>`+
-    state.games.map(game=>`<a data-nav="game/${game.id}" href="#game/${game.id}"><i aria-hidden="true">◇</i> ${esc(game.name)}</a>`).join("");
+  $("games").innerHTML = `<div class="nav-label">연구 대상 <button data-action="new-game" aria-label="연구 대상 추가">${ico("plus")}</button></div>`+
+    state.games.map(game=>`<a data-nav="game/${game.id}" href="#game/${game.id}"><i aria-hidden="true"></i> ${esc(game.name)}</a>`).join("");
   const nav = ["wiki","category","kind","search","doc"].includes(page) ? "wiki" : ["game","research"].includes(page) ? "game/"+id : page;
   document.querySelectorAll("[data-nav]").forEach(link=>{
     const active = link.dataset.nav===nav;

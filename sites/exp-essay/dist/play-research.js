@@ -90,7 +90,7 @@ function sourceTitle(item){
   return researchStage(item.level)+" · "+(item.place || item.encounter || "플레이 메모");
 }
 function sourceCard(item,extra=""){
-  return `<a class="row" href="#research/${item.game}/${item.id}">${badge("▤")}<span><strong>${esc(sourceTitle(item))}</strong><small>${esc([item.session,item.version,extra].filter(Boolean).join(" · "))}</small></span></a>`;
+  return `<a class="row" href="#research/${item.game}/${item.id}">${badge(ico("note"))}<span><strong>${esc(sourceTitle(item))}</strong><small>${esc([item.session,item.version,extra].filter(Boolean).join(" · "))}</small></span></a>`;
 }
 function researchPage(game,observationId){
   const observation=observationById(observationId);
@@ -110,7 +110,7 @@ function researchPage(game,observationId){
       }).join("")}</details>`;
   }).join("");
   return `${crumb(`<a href="#game/${game.id}">${esc(game.name)}</a> &nbsp;/&nbsp; 플레이 메모`)}
-  <div class="page-head"><h1>플레이 메모</h1><div class="page-actions"><a class="button" href="#principles/research">연구 방법</a><button class="primary" data-action="new-observation">＋ 메모 추가</button></div></div>
+  <div class="page-head"><h1>플레이 메모</h1><div class="page-actions"><a class="button" href="#principles/research">연구 방법</a><button class="primary" data-action="new-observation">${ico("plus")} 메모 추가</button></div></div>
   <p class="meta">${esc(game.name)} · ${memos.length}개 메모</p>
   ${flowDiagram(["레벨·장면 메모","사실 분류","기획서 입력란 연결"],"플레이 메모 활용 흐름")}
   <div class="panel block">${memos.length ? memos.map(item=>sourceCard(item,findingsFor(item.id).length+"개 분류")).join("") :
@@ -120,7 +120,7 @@ function researchPage(game,observationId){
 function observationPage(game,item){
   const findings=findingsFor(item.id);
   return `${crumb(`<a href="#game/${game.id}">${esc(game.name)}</a> &nbsp;/&nbsp; <a href="#research/${game.id}">플레이 메모</a>`)}
-  <div class="page-head"><h1>${esc(sourceTitle(item))}</h1><div class="page-actions"><button data-action="edit-observation">메모 편집</button><button class="primary" data-action="new-finding">＋ 사실 하나 분류</button></div></div>
+  <div class="page-head"><h1>${esc(sourceTitle(item))}</h1><div class="page-actions"><button data-action="edit-observation">메모 편집</button><button class="primary" data-action="new-finding">${ico("plus")} 사실 하나 분류</button></div></div>
   <p class="meta">${esc([item.session,item.version].filter(Boolean).join(" · "))}</p>
   <article class="panel prose block">${observationFields.filter(([key])=>item[key]).map(([key,label])=>
     `<section class="markdown-body"><h2>${label}</h2>${renderEssayMarkdown(item[key])}</section>`).join("")}</article>

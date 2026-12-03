@@ -7,13 +7,13 @@ function editScreen({title,context="",body,preview,submit,example,action="저장
   const origin=location.hash || "#home";
   const trigger=document.activeElement;
   screen.innerHTML=`<form class="writing-form"><header class="writing-top"><div class="writing-heading">
-    <button type="button" id="exit-editor" aria-label="편집 화면 나가기">← <span>나가기</span></button>
+    <button type="button" id="exit-editor" aria-label="편집 화면 나가기">${ico("back")} <span>나가기</span></button>
     <div><p class="meta">${esc(context)}</p><h1>${esc(title)}</h1></div></div>
     <div class="writing-actions">${extra}${example ? '<button type="button" id="editor-example">작성 예시</button>' : ""}<button type="submit" class="primary">${action}</button></div>
     </header>
     <div class="image-upload">
       <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden aria-label="업로드할 이미지 선택">
-      <button type="button" class="button"><span aria-hidden="true">＋</span> 이미지 업로드</button>
+      <button type="button" class="button">${ico("plus")} 이미지 업로드</button>
       <span class="drop-label">또는 이미지 파일을 여기에 끌어놓기</span><span class="upload-status" role="status" aria-live="polite"></span>
     </div>
     <div class="writing-tabs" aria-label="편집기 보기"><button type="button" data-pane="input" aria-pressed="true">Markdown 작성</button><button type="button" data-pane="preview" aria-pressed="false">미리보기</button></div>
