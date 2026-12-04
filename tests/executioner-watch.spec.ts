@@ -241,7 +241,7 @@ test.describe('집행 창 (체험 모드)', () => {
     await page.context().clock.fastForward('01:05')
     await expect(watch.locator('[data-action="peek"]')).toHaveCount(1)
     await expect(watch.locator('img[data-frame]')).toHaveAttribute('data-frame', PEEK)
-    await expect(watch.locator('img[data-frame]')).toHaveAttribute('src', /glare\.png$/)
+    await expect(watch.locator('img[data-frame]')).toHaveAttribute('src', /peek-[a-z]+\.png$/)
   })
 
   test('감시 중에는 다른 동작으로 바뀌지 않는다', async ({ page }) => {

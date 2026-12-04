@@ -11,8 +11,8 @@
 
 마우스를 올렸을 때 나타나는 제목·버튼 오버레이가 집행관 클릭을 가로채지 않도록 오버레이 영역은 클릭을 통과시키고 버튼만 받게 했다.
 
-**그림은 아직 대체 표시다.** 돋보기 시트(`src/modules/execution-tracker/executioner_watch_peek.png`, 설계 5절 7프레임)가 오면 `scripts/executioner-watch-sprites.mjs`로 정리하고 `WatchStage.tsx`의 `ART_READY`를 채운다. 그전까지 감시는 `glare`, 진정은 `ledger-2`로 보인다.
+그림은 사용자가 생성한 시트 `src/modules/execution-tracker/executioner_watch_peek.png`(7프레임)를 `scripts/executioner-watch-sprites.mjs`로 54×63·기존 16색에 맞춰 정리했다(`public/executioner/peek-raise·left·center·right·glint·lower.png`, `calm-nod.png`). 원본의 「!」 효과선은 정리 과정에서 대부분 지워졌고, `peek-glint`의 반짝임은 희미하게 남았다. 빠진 그림이 생기면 `WatchStage.tsx`의 대체 표시(`glare`, `ledger-2`)가 쓰인다.
 
 ## 검증 결과
 
-`tests/executioner-watch.spec.ts`에 단위 테스트 1개와 집행 창 테스트 8개(29분/30분 경계, 감시 유지, 진정 뒤 재감시, 키보드, 오버레이 너머 클릭, 넘침 확인 우선, 과업 변경 시 초기화, 움직임 줄이기)를 추가했다. `tests/executioner-watch.spec.ts`와 `tests/execution-cloud.spec.ts` 39개를 통과했다. 220×170 창에서 감시·키보드 포커스·진정 상태를 스크린샷으로 확인했다.
+`tests/executioner-watch.spec.ts`에 단위 테스트 1개와 집행 창 테스트 8개(29분/30분 경계, 감시 유지, 진정 뒤 재감시, 키보드, 오버레이 너머 클릭, 넘침 확인 우선, 과업 변경 시 초기화, 움직임 줄이기)를 추가했다. `tests/executioner-watch.spec.ts`와 `tests/execution-cloud.spec.ts` 39개를 통과했다. 220×170 창에서 기웃거리기(왼쪽·오른쪽)·번뜩임·진정 프레임과 키보드 포커스를 스크린샷으로 확인했고, 새 프레임을 기존 포즈와 한 줄로 놓아 발 높이와 색을 비교했다.

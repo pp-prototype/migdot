@@ -1,6 +1,6 @@
 /* global URL, console, document, Image, Buffer */
 // Turns the generated watch-window sheets into grid-aligned pixel frames.
-// Run: node scripts/executioner-watch-sprites.mjs  → public/executioner/{run-1..4,polish-1..2,breathe,glare,ledger-1..2}.png
+// Run: node scripts/executioner-watch-sprites.mjs  → public/executioner/{run-1..4,polish-1..2,breathe,glare,ledger-1..2,peek-*,calm-nod}.png
 // Each sheet is resampled so hood tip to feet matches idle.png (54 rows), reduced to the
 // 16 colours already used by the existing poses, and placed on the same 54×63 canvas with
 // feet on idle's baseline. Frames inside one sheet keep their relative height (run bob).
@@ -9,7 +9,7 @@ import { chromium } from '@playwright/test'
 
 const root = new URL('../', import.meta.url)
 const read = path => 'data:image/png;base64,' + readFileSync(new URL(path, root)).toString('base64')
-const sheets = { run: ['run-1', 'run-2', 'run-3', 'run-4'], polish: ['polish-1', 'polish-2'], breathe: ['breathe'], glare: ['glare'], ledger: ['ledger-1', 'ledger-2'] }
+const sheets = { run: ['run-1', 'run-2', 'run-3', 'run-4'], polish: ['polish-1', 'polish-2'], breathe: ['breathe'], glare: ['glare'], ledger: ['ledger-1', 'ledger-2'], peek: ['peek-raise', 'peek-left', 'peek-center', 'peek-right', 'peek-glint', 'peek-lower', 'calm-nod'] }
 const poses = ['idle', 'question', 'stamp-ready', 'stamp', 'rest'].map(name => read(`public/executioner/${name}.png`))
 const sources = Object.fromEntries(Object.keys(sheets).map(name => [name, read(`src/modules/execution-tracker/executioner_watch_${name}.png`)]))
 

@@ -23,8 +23,8 @@ const FRAMES: Record<Pose, { frames: string[]; ms: number; loopFrom?: number }> 
 }
 const CALM_MS = 1000
 
-/** Peek frames drawn so far; the rest show a stand-in until the magnifier sheet arrives (peek design, section 5). */
-const ART_READY: ReadonlySet<string> = new Set<string>()
+/** Peek frames drawn so far; any missing one shows a stand-in (peek design, section 5). */
+const ART_READY: ReadonlySet<string> = new Set(['peek-raise', 'peek-left', 'peek-center', 'peek-right', 'peek-glint', 'peek-lower', 'calm-nod'])
 const STAND_IN: Record<string, string> = {
   'peek-raise': 'glare', 'peek-left': 'glare', 'peek-center': 'glare', 'peek-right': 'glare', 'peek-glint': 'glare',
   'peek-lower': 'ledger-2', 'calm-nod': 'ledger-2',

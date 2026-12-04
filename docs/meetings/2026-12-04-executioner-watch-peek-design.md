@@ -1,7 +1,7 @@
 # 익스큐셔너 집행 창 돋보기 감시 설계
 
 - 작성일 2026-12-04 (Asia/Seoul)
-- 상태 사용자 승인(2026-12-04) · 로직 구현 완료, 돋보기 그림 대기
+- 상태 사용자 승인(2026-12-04) · 구현 완료(그림 포함)
 - 관련 문서: [집행 창 설계](2026-12-04-executioner-watch-window-design.md) · [집행 창 스프라이트 제작 요청서](2026-12-04-executioner-watch-sprite-brief.md) · [캐릭터 제작 안내서](2026-12-03-executioner-character-art-brief.md)
 
 ## 배경
