@@ -10,12 +10,20 @@ import { chromium } from '@playwright/test'
 const root = new URL('../', import.meta.url)
 const read = path => 'data:image/png;base64,' + readFileSync(new URL(path, root)).toString('base64')
 const sheets = { run: ['run-1', 'run-2', 'run-3', 'run-4'], polish: ['polish-1', 'polish-2'], breathe: ['breathe'], glare: ['glare'], ledger: ['ledger-1', 'ledger-2'], peek: ['peek-raise', 'peek-left', 'peek-center', 'peek-right', 'peek-glint', 'peek-lower', 'calm-nod'] }
+// Hand touch-ups applied after slicing, in final canvas pixels: [x, y, colour] (null clears). Keeps re-runs reproducible.
+const CREAM = 'd9bfa6', GOLD = 'f3bd5f'
+const star = (cx, cy) => [[cx, cy, CREAM], [cx - 1, cy, CREAM], [cx + 1, cy, CREAM], [cx, cy - 1, CREAM], [cx, cy + 1, CREAM],
+  [cx - 2, cy, GOLD], [cx + 2, cy, GOLD], [cx, cy - 2, GOLD], [cx, cy + 2, GOLD], [cx - 3, cy, GOLD], [cx + 3, cy, GOLD], [cx, cy - 3, GOLD], [cx, cy + 3, GOLD]]
+const touchUps = {
+  // the sheet's sparkle melts into the grid: drop the stray speck, draw a clear four-point glint and eye highlights
+  'peek-glint': [[12, 13, null], [13, 13, null], [12, 14, null], [13, 14, null], ...star(38, 17), [18, 36, CREAM], [33, 36, CREAM]],
+}
 const poses = ['idle', 'question', 'stamp-ready', 'stamp', 'rest'].map(name => read(`public/executioner/${name}.png`))
 const sources = Object.fromEntries(Object.keys(sheets).map(name => [name, read(`src/modules/execution-tracker/executioner_watch_${name}.png`)]))
 
 const browser = await chromium.launch({ channel: 'chrome' })
 const page = await browser.newPage()
-const frames = await page.evaluate(async ({ poses, sources, sheets }) => {
+const frames = await page.evaluate(async ({ poses, sources, sheets, touchUps }) => {
   const load = async src => {
     const img = new Image(); img.src = src; await img.decode()
     const c = document.createElement('canvas'); c.width = img.width; c.height = img.height
@@ -102,12 +110,16 @@ const frames = await page.evaluate(async ({ poses, sources, sheets }) => {
         const v = px[j * w + i]; if (v < 0) continue
         data.data.set([...colours[v], 255], ((oy + j - b0) * c.width + ox + i - a0) * 4)
       }
+      for (const [x, y, hex] of touchUps[names[index]] ?? []) {
+        const at = (y * c.width + x) * 4
+        data.data.set(hex ? [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4), 16), 255] : [0, 0, 0, 0], at)
+      }
       g.putImageData(data, 0, 0)
       out[names[index]] = { png: c.toDataURL('image/png'), size: `${fw}×${fh}`, lift }
     })
   }
   return out
-}, { poses, sources, sheets })
+}, { poses, sources, sheets, touchUps })
 await browser.close()
 
 for (const [name, frame] of Object.entries(frames)) {

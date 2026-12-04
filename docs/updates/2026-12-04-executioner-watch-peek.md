@@ -11,7 +11,7 @@
 
 마우스를 올렸을 때 나타나는 제목·버튼 오버레이가 집행관 클릭을 가로채지 않도록 오버레이 영역은 클릭을 통과시키고 버튼만 받게 했다.
 
-그림은 사용자가 생성한 시트 `src/modules/execution-tracker/executioner_watch_peek.png`(7프레임)를 `scripts/executioner-watch-sprites.mjs`로 54×63·기존 16색에 맞춰 정리했다(`public/executioner/peek-raise·left·center·right·glint·lower.png`, `calm-nod.png`). 원본의 「!」 효과선은 정리 과정에서 대부분 지워졌고, `peek-glint`의 반짝임은 희미하게 남았다. 빠진 그림이 생기면 `WatchStage.tsx`의 대체 표시(`glare`, `ledger-2`)가 쓰인다.
+그림은 사용자가 생성한 시트 `src/modules/execution-tracker/executioner_watch_peek.png`(7프레임)를 `scripts/executioner-watch-sprites.mjs`로 54×63·기존 16색에 맞춰 정리했다(`public/executioner/peek-raise·left·center·right·glint·lower.png`, `calm-nod.png`). 원본의 「!」 효과선은 정리 과정에서 대부분 지워졌다. 격자에 뭉개진 `peek-glint`의 반짝임은 스크립트의 보정 단계(`touchUps`)에서 다시 그렸다: 떨어진 노란 점을 지우고, 렌즈 테 오른쪽 위에 크림·금색 십자 반짝임과 두 눈의 하이라이트를 찍는다. 스크립트를 다시 돌려도 같은 결과가 나온다. 빠진 그림이 생기면 `WatchStage.tsx`의 대체 표시(`glare`, `ledger-2`)가 쓰인다.
 
 ## 검증 결과
 
