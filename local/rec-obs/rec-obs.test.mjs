@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
 import { STYLES, UsageMeter, fromPlayRecData, parseArgs, toOverlay } from './core.mjs'
 import { startServer } from './server.mjs'
+import { DRAWINGS, PALETTES, png } from './state-art.mjs'
 import { CANVAS, PRESETS, overlaySettings, transform } from './studio/layout.mjs'
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
@@ -41,6 +42,20 @@ describe('core', () => {
     const latest = (await readdir(dir)).filter(name => /rec_obs.*styles.sql$/.test(name)).sort().at(-1)
     const migration = await readFile(new URL(latest, dir), 'utf8')
     assert.ok(migration.includes(`style in (${STYLES.map(id => `'${id}'`).join(', ')})`), `${latest} must list the same styles as STYLES`)
+  })
+
+  test('every style shows the state badge and the BREAK/AFK art made by state-art.mjs', async () => {
+    const root = new URL('../../public/_rec-obs/', import.meta.url)
+    for (const style of STYLES) {
+      const html = await readFile(new URL(`styles/${style}/overlay.html`, root), 'utf8')
+      assert.match(html, /class="(?:[\w-]+ )*state-badge"><i><\/i><\w+ data-field="broadcast"/, `${style} needs a state badge`)
+      for (const state of Object.keys(DRAWINGS)) {
+        assert.ok(html.includes(`class="state-art" data-art="${state}" src="/_rec-obs/state/${style}-${state}.png"`), `${style} needs ${state} art`)
+        // The committed PNG must be what the generator draws now; rerun npm run rec-obs:art after changing it.
+        const file = await readFile(new URL(`state/${style}-${state}.png`, root))
+        assert.deepEqual(file, png(DRAWINGS[state](), PALETTES[style]), `${style}-${state}.png is stale`)
+      }
+    }
   })
 
   test('reads PlayREC Studio data.json', () => {
@@ -170,6 +185,7 @@ describe('local server with a fake Supabase', () => {
       assert.match(await overlay.text(), /data-style="journal"/)
       assert.equal((await fetch(`${base}/_rec-obs/styles/journal/style.css`)).status, 200)
       assert.equal((await fetch(`${base}/_rec-obs/runtime.js`)).headers.get('content-type'), 'text/javascript; charset=utf-8')
+      assert.equal((await fetch(`${base}/_rec-obs/state/journal-break.png`)).headers.get('content-type'), 'image/png')
       assert.match(await (await fetch(`${base}/chat.css`)).text(), /yt-live-chat/)
       assert.equal((await fetch(`${base}/_rec-obs/..%2F..%2Flocal%2Frec-obs%2Fserver.mjs`)).status, 404)
       assert.equal((await fetch(`${base}/_rec-obs/styles/%2E%2E/%2E%2E/%2E%2E/local/rec-obs/server.mjs`)).status, 404)

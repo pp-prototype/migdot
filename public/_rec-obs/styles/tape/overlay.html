@@ -4,7 +4,7 @@
   <div class="slot-game" id="frame"><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></div>
 
   <div class="slot-head osd" id="top">
-    <div class="rec"><b class="rec-dot"></b><span data-field="broadcast" data-labels='{"PLAYING":"REC","BREAK":"PAUSE","AFK":"STOP"}'></span></div>
+    <span class="state-badge"><i></i><span data-field="broadcast" data-labels='{"PLAYING":"REC","BREAK":"PAUSE","AFK":"STOP"}'></span></span>
     <div class="cam">PLAYREC <span>CAM-1 · SP</span></div>
     <div class="tc"><small>TC</small><span data-field="elapsed"></span></div>
   </div>
@@ -39,6 +39,7 @@
   <img class="chat-sticker" src="/_rec-obs/watermark.png" alt="">
 
   <div class="slot-game state-screen osd" id="bluescreen" data-for="break afk">
+    <img class="state-art" data-art="break" src="/_rec-obs/state/tape-break.png" alt=""><img class="state-art" data-art="afk" src="/_rec-obs/state/tape-afk.png" alt="">
     <div class="osd-big" data-field="broadcast" data-labels='{"BREAK":"❚❚ PAUSE","AFK":"■ STOP"}'></div>
     <div class="osd-sub" data-field="broadcast" data-labels='{"BREAK":"잠시 쉬는 중 · 곧 돌아옵니다","AFK":"자리 비움"}'></div>
     <div class="osd-tc"><span data-field="date" data-format="vhs"></span><span>TC <span data-field="elapsed"></span></span></div>

@@ -33,3 +33,25 @@ html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:transpa
    It hangs over the top edge of the chat panel and stays above the chat source (70px down). */
 .chat-sticker{position:absolute;z-index:30;right:26px;top:calc(var(--cy) - 44px);width:208px;height:auto;pointer-events:none;transform:rotate(-2.5deg);image-rendering:pixelated;filter:drop-shadow(5px 5px 0 var(--sticker-shadow,rgba(0,0,0,.55)))}
 #stage.retro .chat-sticker{width:272px;top:calc(var(--cy) - 68px);right:20px}
+/* Broadcast state badge in the top bar. Styles restyle it through --badge-* variables. */
+.state-badge{
+  --b-bg:var(--badge-play,#e5483b);
+  display:inline-flex;align-items:center;gap:.5em;flex:none;height:var(--badge-h,50px);padding:0 .85em;
+  font:var(--badge-weight,800) var(--badge-size,26px)/1 var(--badge-font,'Malgun Gothic',sans-serif);letter-spacing:var(--badge-track,.04em);
+  white-space:nowrap;color:var(--badge-play-fg,#fff);background:var(--b-bg);
+  border:var(--badge-border,0);border-radius:var(--badge-radius,6px);box-shadow:var(--badge-shadow,none);clip-path:var(--badge-clip,none)
+}
+.state-badge i{flex:none;width:.5em;height:.5em;border-radius:var(--badge-dot-radius,50%);background:currentColor}
+#stage[data-state=playing] .state-badge i{animation:rec-obs-blink 1.4s steps(1) infinite}
+#stage[data-state=break] .state-badge{--b-bg:var(--badge-break,#f5b42f);color:var(--badge-break-fg,#1d1b18)}
+#stage[data-state=afk] .state-badge{--b-bg:var(--badge-afk,#6b7180);color:var(--badge-afk-fg,#fff)}
+#stage.retro .state-badge{--badge-h:var(--badge-h-retro,28px);--badge-size:var(--badge-size-retro,16px)}
+@keyframes rec-obs-blink{50%{opacity:.15}}
+/* Runs once when the state changes, so viewers notice the switch. */
+@keyframes rec-obs-flash{0%{transform:scale(1)}18%{transform:scale(1.22)}40%{transform:scale(.96)}65%{transform:scale(1.06)}100%{transform:scale(1)}}
+.state-badge.flash{animation:rec-obs-flash .9s ease-out}
+/* BREAK/AFK pixel art (public/_rec-obs/state/, made by local/rec-obs/state-art.mjs). */
+.state-art{display:block;flex:none;width:var(--art-size,256px);height:auto;aspect-ratio:1;image-rendering:pixelated;pointer-events:none}
+#stage.retro .state-art{width:var(--art-size-retro,var(--art-size,256px))}
+#stage:not([data-state=break]) .state-art[data-art=break],
+#stage:not([data-state=afk]) .state-art[data-art=afk]{display:none}

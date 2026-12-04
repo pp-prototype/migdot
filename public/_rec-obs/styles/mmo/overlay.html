@@ -9,6 +9,7 @@
       <b>PlayREC Online</b><span class="server">방송 1채널</span>
     </div>
     <div class="client-right">
+      <span class="state-badge"><i></i><span data-field="broadcast" data-labels='{"PLAYING":"접속 중","BREAK":"휴식 중","AFK":"자리 비움"}'></span></span>
       <span class="time">접속 시간 <span data-field="elapsed"></span></span>
       <span class="btns" aria-hidden="true"><i>_</i><i>□</i><i>×</i></span>
     </div>
@@ -49,6 +50,7 @@
     <div class="win dialog">
       <div class="win-title"><span>알림</span></div>
       <div class="dialog-body">
+        <img class="state-art" data-art="break" src="/_rec-obs/state/mmo-break.png" alt=""><img class="state-art" data-art="afk" src="/_rec-obs/state/mmo-afk.png" alt="">
         <p data-field="broadcast" data-labels='{"BREAK":"잠시 휴식 중입니다.","AFK":"자리 비움 상태입니다."}'></p>
         <p class="sub">곧 돌아옵니다 · 접속 시간 <span data-field="elapsed"></span></p>
         <span class="ok">확인</span>

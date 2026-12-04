@@ -50,11 +50,9 @@
 .brand b{font-size:52px;font-weight:700;line-height:1;letter-spacing:1px;transform:skewX(-10deg);text-shadow:5px 5px 0 var(--pink)}
 .tape{width:180px;height:22px;background:repeating-linear-gradient(-45deg,var(--acid) 0 12px,var(--ink) 12px 24px);transform:skewX(-10deg)}
 .top-right{display:flex;align-items:center;gap:18px}
-.live{display:flex;align-items:center;gap:12px;height:46px;padding:0 20px 0 16px;font-size:26px;font-weight:700;letter-spacing:1px;color:var(--ink);background:var(--paper);clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
-.live i{width:14px;height:14px;background:var(--pink);transform:rotate(45deg)}
-#stage[data-state=break] .live i{background:#ff9d2e}
-#stage[data-state=afk] .live i{background:var(--mute)}
-.live .t{font-variant-numeric:tabular-nums;color:#55556a}
+.live{gap:12px;padding:0 20px 0 16px;letter-spacing:1px}
+.live i{border-radius:0;transform:rotate(45deg)}
+.live .t{font-variant-numeric:tabular-nums;opacity:.72}
 .no{display:flex;align-items:baseline;gap:4px;transform:skewX(-10deg)}
 .no small{font-size:24px;font-weight:700;color:var(--acid)}
 .no b{font-size:64px;line-height:.9;color:var(--acid);text-shadow:4px 4px 0 var(--ink)}
@@ -111,8 +109,7 @@
 #stage.retro .brand b{font-size:26px;text-shadow:3px 3px 0 var(--pink)}
 #stage.retro .tape{width:110px;height:12px}
 #stage.retro .top-right{gap:12px}
-#stage.retro .live{height:28px;font-size:17px;gap:8px;padding:0 14px 0 12px}
-#stage.retro .live i{width:9px;height:9px}
+#stage.retro .live{gap:8px;padding:0 14px 0 12px}
 #stage.retro .no small{font-size:15px}
 #stage.retro .no b{font-size:30px;text-shadow:2px 2px 0 var(--ink)}
 #stage.retro .tk-tag{font-size:15px;padding:0 20px 0 22px;margin:3px 0 3px 3px}
@@ -144,3 +141,10 @@
 #stage.retro #file .card-in{padding-bottom:68px}
 /* Long notes fade out instead of cutting a line in half */
 .memo{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
+
+/* REC-OBS: the LIVE tag is the state badge; BREAK/AFK art sits above BE RIGHT BACK. */
+#stage{--badge-font:var(--cond);--badge-weight:700;--badge-size:28px;--badge-h:50px;--badge-radius:0;--badge-dot-radius:0;
+  --badge-clip:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);
+  --badge-play:var(--pink);--badge-break:var(--acid);--badge-break-fg:var(--ink);--badge-afk:var(--mute);--badge-afk-fg:var(--ink);
+  --badge-h-retro:28px;--badge-size-retro:17px}
+#brb .state-art{--art-size:176px;--art-size-retro:208px;filter:drop-shadow(8px 8px 0 var(--pink))}
