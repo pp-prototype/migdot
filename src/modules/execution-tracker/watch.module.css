@@ -12,3 +12,12 @@
 @keyframes hop { 40% { translate: 0 -12px; } 100% { translate: 0 0; } }
 @keyframes seal-in { to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .seal { animation: none; opacity: 1; } .actor { animation: none !important; } }
+.window { box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; height: 100vh; padding: 8px 10px; background: #17161a; color: #f2eee6; font: 13px/1.35 system-ui, sans-serif; }
+.header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.titles { display: grid; min-width: 0; }
+.titles strong, .titles span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.titles span { color: #b098a2; font-size: 12px; }
+.clock { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; }
+.clock[data-over] { color: #e2b65c; }
+.error { margin: 0; color: #f2a7a7; font-size: 12px; }
+.actions { display: flex; justify-content: flex-end; gap: 6px; }
