@@ -171,6 +171,18 @@ test.describe('방치 타이머 SQL', () => {
     expect(Number(task.elapsed_ms)).toBe(90 * MIN)
   })
 
+  test('자동 정지된 과업을 취소하면 안내도 사라진다', async () => {
+    const s = await freshDb()
+    const t0 = Date.now() - 3 * 60 * MIN
+    const id = await s.create('취소할 일')
+    await s.startAt(id, t0)
+    await s.claim(t0 + 91 * MIN)
+    await s.claim(t0 + 121 * MIN)
+    expect((await s.task('취소할 일')).auto_stopped_at).not.toBeNull()
+    await s.command('cancel_task', { id })
+    expect((await s.task('취소할 일')).auto_stopped_at).toBeNull()
+  })
+
   test('confirm_running은 집행 중이 아닌 과업을 거부한다', async () => {
     const s = await freshDb()
     const id = await s.create('대기 중')

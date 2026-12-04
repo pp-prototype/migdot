@@ -146,7 +146,7 @@ begin
       if t.status<>'paused' then raise exception 'Task not paused' using errcode='22023'; end if;
       update public.execution_tasks set status='open',scheduled_date=today where id=t.id returning * into t;
     elsif command='cancel_task' then
-      update public.execution_tasks set status='cancelled' where id=t.id returning * into t;
+      update public.execution_tasks set status='cancelled', auto_stopped_at=null where id=t.id returning * into t;
     end if;
     if command in ('complete_task','reopen_task','schedule_task','pause_task','resume_task','cancel_task') then
       update public.execution_workspaces set active_id=null where owner_id=u and active_id=t.id;
@@ -219,13 +219,16 @@ declare
   t public.execution_tasks;
   deadline timestamptz;
 begin
+  -- Lock the workspace row first, like change_execution_workspace does, so a user command
+  -- racing the stop never deadlocks with it; a workspace busy with a user command is skipped
+  -- and picked up by the next run.
   for t in
-    select x.* from public.execution_tasks x
-    join public.execution_workspaces w on w.owner_id = x.owner_id and w.active_id = x.id
+    select x.* from public.execution_workspaces w
+    join public.execution_tasks x on x.owner_id = w.owner_id and x.id = w.active_id
     where x.running_since is not null and x.overrun_warned_at is not null
       and x.overrun_warned_at <= check_at - interval '30 minutes'
-    order by x.id
-    for update of x skip locked
+    order by w.owner_id
+    for update of w skip locked
   loop
     deadline := greatest(t.running_since, public.execution_overrun_deadline(t));
     if t.step_started_at is not null then
