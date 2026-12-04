@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, before, describe, test } from 'node:test'
+import { UsageMeter, fromPlayRecData, parseArgs, toOverlay } from './core.mjs'
+import { startServer } from './server.mjs'
+
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+async function until(check, timeout = 3000) {
+  const end = Date.now() + timeout
+  while (Date.now() < end) { if (await check()) return; await wait(20) }
+  throw new Error('timed out')
+}
+
+describe('core', () => {
+  test('converts a database row to overlay values and clamps unexpected input', () => {
+    assert.deepEqual(toOverlay({ mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(50), goal: 'goal', run: '3', best: '10 F', logo: false, current: 2, total: 5, notes: 'n' }), {
+      mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(40), goal: 'goal', run: '3', best: '10 F', logo: 'off', current: 2, total: 5, notes: 'n',
+    })
+    assert.equal(toOverlay({ mode: 'x', broadcast: 'LIVE', current: -1 }).mode, 'wide')
+    assert.equal(toOverlay({ broadcast: 'LIVE' }).broadcast, 'PLAYING')
+    assert.equal(toOverlay({ current: -1 }).current, '')
+    assert.equal(toOverlay(null).game, '')
+  })
+
+  test('reads PlayREC Studio data.json', () => {
+    const data = fromPlayRecData({ mode: 'wide', logo: 'off', game: '거상', current: '196', total: '200' })
+    assert.equal(data.logo, 'off')
+    assert.equal(data.current, 196)
+    assert.equal(data.total, 200)
+  })
+
+  test('projects measured traffic to a 4-hour broadcast and a month', () => {
+    const meter = new UsageMeter({ startedAt: new Date('2026-12-04T00:00:00Z'), intervalSeconds: 5 })
+    meter.record({ ok: true, changed: true, sentBytes: 300, receivedBytes: 1000 })
+    meter.record({ ok: true, sentBytes: 300, receivedBytes: 500 })
+    meter.record({ ok: false, sentBytes: 300 })
+    const snapshot = meter.snapshot(new Date('2026-12-04T00:00:15Z'))
+    assert.equal(snapshot.durationSeconds, 15)
+    assert.deepEqual([snapshot.requests, snapshot.changed, snapshot.unchanged, snapshot.failures], [3, 1, 1, 1])
+    assert.equal(snapshot.projection.broadcastRequests, 2880)
+    assert.equal(snapshot.projection.broadcastReceivedBytes, 2880 * 500)
+    assert.equal(snapshot.projection.monthReceivedBytes, 2880 * 500 * 30)
+  })
+
+  test('parses arguments', () => {
+    assert.deepEqual(parseArgs(['--demo', '--port', '9000', '--interval=3']), { demo: true, port: '9000', interval: '3' })
+  })
+})
+
+describe('local server with a fake Supabase', () => {
+  let supabase, supabaseUrl, home, calls = [], reply
+  before(async () => {
+    home = await mkdtemp(join(tmpdir(), 'rec-obs-test-'))
+    supabase = createServer((request, response) => {
+      let body = ''
+      request.on('data', chunk => { body += chunk })
+      request.on('end', () => {
+        calls.push({ path: request.url, apikey: request.headers.apikey, body: JSON.parse(body) })
+        const [status, value] = reply(calls.at(-1))
+        response.writeHead(status, { 'content-type': 'application/json' })
+        response.end(JSON.stringify(value))
+      })
+    })
+    await new Promise(resolve => supabase.listen(0, '127.0.0.1', resolve))
+    supabaseUrl = `http://127.0.0.1:${supabase.address().port}`
+  })
+  after(async () => {
+    supabase.close()
+    await rm(home, { recursive: true, force: true })
+  })
+
+  const row = { mode: 'retro', broadcast: 'PLAYING', game: '천하제일상 거상', goal: '레벨 200', run: '13', best: '기린 전직', logo: true, current: 196, total: 200, notes: '- 메모' }
+  const config = () => ({ supabaseUrl, publishableKey: 'sb_publishable_test', deviceKey: 'recobs_test' })
+
+  test('pulls once, then sends known_updated_at and counts unchanged polls', async () => {
+    calls = []
+    reply = ({ body }) => body.known_updated_at === '2026-12-04T01:00:00+00:00'
+      ? [200, { updated_at: '2026-12-04T01:00:00+00:00', changed: false }]
+      : [200, { updated_at: '2026-12-04T01:00:00+00:00', changed: true, overlay: row }]
+    const server = await startServer({ port: 0, intervalSeconds: 0.05, home, config: config(), log: () => {} })
+    try {
+      await until(() => calls.length >= 3)
+      assert.equal(calls[0].path, '/rest/v1/rpc/rec_obs_pull')
+      assert.equal(calls[0].apikey, 'sb_publishable_test')
+      assert.deepEqual(calls[0].body, { device_key: 'recobs_test', known_updated_at: null })
+      assert.equal(calls[1].body.known_updated_at, '2026-12-04T01:00:00+00:00')
+
+      const data = await (await fetch(`http://127.0.0.1:${server.port}/data`)).json()
+      assert.equal(data.game, '천하제일상 거상')
+      assert.equal(data.mode, 'retro')
+      assert.equal(data.logo, 'on')
+
+      const status = await (await fetch(`http://127.0.0.1:${server.port}/status`)).json()
+      assert.equal(status.app, 'rec-obs')
+      assert.equal(status.usage.changed, 1)
+      assert.ok(status.usage.unchanged >= 1)
+      assert.ok(status.usage.receivedBytes > 0 && status.usage.sentBytes > 0)
+    } finally {
+      const snapshot = await server.stop()
+      const saved = JSON.parse(await readFile(server.usageFile, 'utf8'))
+      assert.equal(saved.requests, snapshot.requests)
+    }
+  })
+
+  test('keeps the last overlay when Supabase fails, and restores it from cache on the next run', async () => {
+    calls = []
+    reply = () => [503, { message: 'unavailable' }]
+    const server = await startServer({ port: 0, intervalSeconds: 0.05, home, config: config(), log: () => {} })
+    try {
+      await until(() => server.meter.failures >= 2)
+      const data = await (await fetch(`http://127.0.0.1:${server.port}/data`)).json()
+      assert.equal(data.game, '천하제일상 거상', 'cached overlay must stay on air')
+      assert.equal(server.state.source, 'cache')
+      assert.match(server.state.lastError, /503/)
+    } finally { await server.stop() }
+  })
+
+  test('reports an unlinked computer when the key is revoked', async () => {
+    reply = () => [200, null]
+    const server = await startServer({ port: 0, intervalSeconds: 0.05, home, config: config(), log: () => {} })
+    try {
+      await until(() => server.state.linked === false)
+    } finally { await server.stop() }
+  })
+
+  test('serves only overlay assets and refuses writes', async () => {
+    const server = await startServer({ port: 0, intervalSeconds: 10, home, demo: true, log: () => {} })
+    const base = `http://127.0.0.1:${server.port}`
+    try {
+      const overlay = await fetch(`${base}/overlay?mode=wide&chat`)
+      assert.equal(overlay.status, 200)
+      assert.match(await overlay.text(), /_rec-obs\/theme\.css/)
+      assert.equal((await fetch(`${base}/_rec-obs/theme.css`)).status, 200)
+      assert.equal((await fetch(`${base}/chat.css`)).status, 200)
+      assert.equal((await fetch(`${base}/_rec-obs/..%2F..%2Flocal%2Frec-obs%2Fserver.mjs`)).status, 404)
+      assert.equal((await fetch(`${base}/data`, { method: 'POST', body: '{}' })).status, 405)
+      assert.equal((await (await fetch(`${base}/data`)).json()).game, 'REC-OBS 체험')
+    } finally { await server.stop() }
+  })
+})
