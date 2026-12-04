@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+import { runInNewContext } from 'node:vm'
 import { PGlite } from '@electric-sql/pglite'
 import { isOverrun, overrunAt } from '../src/modules/execution-tracker/overrun'
 import { parseWorkspace } from '../src/modules/execution-tracker/workspace'
@@ -213,5 +214,59 @@ test.describe('방치 타이머 클라이언트', () => {
     expect(() => parseWorkspace(workspace([task]), owner)).not.toThrow()
     expect(() => parseWorkspace(workspace([{ ...task, checked_at: null, overrun_warned_at: at(t0), auto_stopped_at: at(t0) }]), owner)).not.toThrow()
     expect(() => parseWorkspace(workspace([{ ...task, auto_stopped_at: 'yesterday' }]), owner)).toThrow()
+  })
+})
+
+test.describe('방치 타이머 서비스 워커', () => {
+  type Shown = { title: string; options: { body: string; tag: string; data: { kind: string } } }
+  /** Runs public/execution-reminders-sw.js against a fake service worker scope and returns what it showed. */
+  async function push(data: unknown) {
+    const listeners: Record<string, (event: unknown) => void> = {}
+    const shown: Shown[] = []
+    const waits: Promise<unknown>[] = []
+    const self = {
+      addEventListener: (type: string, listener: (event: unknown) => void) => { listeners[type] = listener },
+      registration: { showNotification: (title: string, options: Shown['options']) => { shown.push({ title, options }); return Promise.resolve() } },
+      location: { origin: 'https://example.invalid' },
+    }
+    runInNewContext(await readFile('public/execution-reminders-sw.js', 'utf8'), { self, URL })
+    listeners.push({ data: { json: () => data }, waitUntil: (promise: Promise<unknown>) => waits.push(promise) })
+    await Promise.all(waits)
+    return shown
+  }
+  const id = '7b0c2f5e-1111-4222-8333-444455556666'
+
+  test('서비스 워커: 방치 경고 알림', async () => {
+    const [shown] = await push({ kind: 'overrun', task_id: id, title: '보고서 쓰기', minutes: 90 })
+    expect(shown.title).toBe('익스큐셔너 · 아직 집행 중인가?')
+    expect(shown.options.body).toBe('‘보고서 쓰기’를 1시간 30분째 집행 중이에요. 계속하려면 앱에서 확인하세요. 30분 뒤 자동으로 멈춥니다.')
+    expect(shown.options.tag).toBe(`execution-overrun-${id}`)
+    expect(shown.options.data.kind).toBe('tasks')
+    expect((await push({ kind: 'overrun', task_id: id, title: '짧은 일', minutes: 45 }))[0].options.body).toContain('‘짧은 일’을 45분째')
+    expect((await push({ kind: 'overrun', task_id: id, title: '긴 일', minutes: 120 }))[0].options.body).toContain('‘긴 일’을 2시간째')
+  })
+
+  test('서비스 워커: 자동 정지 알림', async () => {
+    const [shown] = await push({ kind: 'auto_stopped', task_id: id, title: '보고서 쓰기', elapsed_ms: 5_412_000 })
+    expect(shown.title).toBe('익스큐셔너 · 타이머를 멈췄어요')
+    expect(shown.options.body).toBe('‘보고서 쓰기’를 반응이 없어 멈췄어요. 기록된 시간 1:30:12')
+    expect(shown.options.tag).toBe(`execution-overrun-${id}`)
+  })
+
+  test('서비스 워커: 잘못된 방치 알림은 무시한다', async () => {
+    for (const bad of [
+      { kind: 'overrun', task_id: id, title: 'x'.repeat(101), minutes: 90 },
+      { kind: 'overrun', task_id: id, title: '', minutes: 90 },
+      { kind: 'overrun', task_id: id, title: '일', minutes: 0 },
+      { kind: 'overrun', title: '일', minutes: 90 },
+      { kind: 'auto_stopped', task_id: id, title: '일', elapsed_ms: -1 },
+      { kind: 'auto_stopped', task_id: id, title: '일', elapsed_ms: 1.5 },
+    ]) expect(await push(bad)).toHaveLength(0)
+  })
+
+  test('서비스 워커: 기존 미완료 알림은 그대로', async () => {
+    const [shown] = await push({ kind: 'tasks', day: '2026-12-04', count: 2 })
+    expect(shown.title).toBe('익스큐셔너 · 미완료 과업')
+    expect(shown.options.body).toBe('아직 마치지 않은 과업이 2개 있어요.')
   })
 })
