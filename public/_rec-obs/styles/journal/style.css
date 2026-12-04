@@ -238,9 +238,9 @@ small{display:block;font-size:17px;margin-bottom:5px;letter-spacing:1px}
   letter-spacing:.5px;
 }
 
-/* Sticker logo */
+/* Sticker logo above the chat: always shown, not tied to the logo setting */
 #sticker{
-  display:none;
+  display:block;
   position:absolute;
   z-index:30;
   right:26px;
@@ -253,12 +253,11 @@ small{display:block;font-size:17px;margin-bottom:5px;letter-spacing:1px}
   filter:drop-shadow(5px 5px 0 var(--shadow));
 }
 #sticker::before{content:none}
-#stage.logo-on #sticker{display:block}
 #stage.retro #sticker{width:272px;top:calc(var(--cy) - 68px);right:20px}
-#stage.logo-on #chat h2{padding-right:220px;white-space:nowrap}
-#stage.retro.logo-on #chat h2{padding-right:290px}
-#stage.logo-on #log{padding-bottom:40px}
-#stage.retro.logo-on #log{padding-bottom:54px}
+#stage #chat h2{padding-right:220px;white-space:nowrap}
+#stage.retro #chat h2{padding-right:290px}
+#stage #log{padding-bottom:40px}
+#stage.retro #log{padding-bottom:54px}
 
 /* Empty chat badge */
 #stage #chat p::before{
