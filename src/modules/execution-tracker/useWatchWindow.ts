@@ -16,7 +16,11 @@ function copyStyles(target: Document) {
   target.body.style.cssText = 'margin:0;background:#17161a;color:#f2eee6;overflow:hidden'
 }
 
-export function useWatchWindow() {
+/**
+ * `watching` is whether a task is shown in the window. The window closes when that turns from true to false;
+ * a window opened before the start is saved stays open while it waits for the task.
+ */
+export function useWatchWindow(watching: boolean) {
   const [win, setWin] = useState<Window | null>(null)
   const current = useRef<Window | null>(null)
   const pending = useRef<Promise<Window | null> | null>(null)
@@ -46,6 +50,14 @@ export function useWatchWindow() {
     pending.current = request
     return request
   }, [])
+
+  const watched = useRef(false)
+  useEffect(() => {
+    if (watching) { watched.current = true; return }
+    if (!watched.current) return
+    watched.current = false
+    if (current.current) close()
+  }, [watching, close])
 
   useEffect(() => () => current.current?.close(), [])
   return { supported, win, open, close }

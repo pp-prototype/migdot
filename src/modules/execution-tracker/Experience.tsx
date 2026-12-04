@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { sampleDay, shiftDay, taskProgress } from './data'
 import type { Journal, Mission } from './model'
 import ExecutionStage from './ExecutionStage'
@@ -36,12 +36,11 @@ export default function Experience({ journal, setJournal }: { journal: Journal; 
   const postponed = journal.tasks.filter(task => task.originalDate === sampleDay && task.date && task.date !== sampleDay && !task.closedAs)
   const progress = taskProgress(todayTasks)
   const current = todayTasks.find(task => task.id === journal.activeId && !task.done)
-  const watch = useWatchWindow()
   /** Keeps the just-completed task in the watch window while its stamp plays. */
   const [sealing, setSealing] = useState<Mission | null>(null)
   const watched = current ?? sealing
-  const { win: watchWin, close: closeWatch } = watch
-  useEffect(() => { if (!watched && watchWin) closeWatch() }, [watched, watchWin, closeWatch])
+  const watch = useWatchWindow(!!watched)
+  const closeWatch = watch.close
   const [line, setLine] = useState(current ? `다시 돌아왔군. ‘${current.title}’부터 이어가자.` : '오늘의 집행 목록을 확인하겠다. 첫 과업부터 시작하지.')
   function change(next: Journal, message: string, speech: string) {
     const active = next.activeId

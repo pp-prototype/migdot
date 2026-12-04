@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 import { dayRows, elapsedDays, parseWorkspace, seoulDay, type Workspace } from '../src/modules/execution-tracker/workspace'
+import { stubPip } from './helpers/pip'
 
 test.use({ baseURL: 'http://127.0.0.1:5176' })
 const uid = '22222222-2222-4222-8222-222222222222'
@@ -403,5 +404,59 @@ test('확정한 과업만 일괄 저장하고 단위별 타이머와 회고를 �
     expect(stored.step_ms).toBeGreaterThan(paused.step_ms)
     expect(stored.elapsed_ms).toBeGreaterThanOrEqual(stored.step_ms)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  } finally { await db.close() }
+})
+
+async function addCloudTask(page: Page, title: string) {
+  await page.goto('/execution-tracker')
+  await page.getByLabel('나는 오늘…').fill(title)
+  await page.getByRole('button', { name: '과업으로 나누기' }).click()
+  await page.getByRole('button', { name: '오늘 과업에 추가' }).click()
+  const task = page.locator('li').filter({ has: page.getByRole('heading', { name: title }) })
+  await expect(task).toBeVisible()
+  return task
+}
+
+test('집행 창에서 완료를 저장하고 실패하면 창을 유지한다', async ({ page }) => {
+  await stubPip(page)
+  const { db, controls } = await setup(page)
+  try {
+    const task = await addCloudTask(page, '보고서 쓰기')
+    const popup = page.waitForEvent('popup')
+    await task.getByRole('button', { name: '시작하기', exact: true }).click()
+    const watch = await popup
+    await expect(watch.getByText('보고서 쓰기', { exact: true })).toBeVisible()
+    await expect(task.getByRole('button', { name: '잠시 멈추기' })).toBeVisible()
+    controls.conflict = true
+    await watch.getByRole('button', { name: '완료', exact: true }).click()
+    await expect(watch.getByRole('alert')).toHaveText('저장하지 못했습니다. 메인 화면을 확인하세요.')
+    expect(watch.isClosed()).toBe(false)
+    await expect(watch.getByRole('button', { name: '완료', exact: true })).toBeEnabled()
+    await page.getByRole('button', { name: '최신 기록 불러오기' }).click()
+    await expect(page.getByRole('button', { name: '최신 기록 불러오기' })).toHaveCount(0)
+    const closed = watch.waitForEvent('close')
+    await watch.getByRole('button', { name: '완료', exact: true }).click()
+    await closed
+    await expect.poll(async () => (await db.query<{ status: string }>('select status from public.execution_tasks where title=$1', ['보고서 쓰기'])).rows[0].status).toBe('completed')
+  } finally { await db.close() }
+})
+
+test('새로고침 뒤 집행 중이면 창은 열리지 않고 집행 창 열기만 보인다', async ({ page }) => {
+  await stubPip(page)
+  const { db } = await setup(page)
+  try {
+    const task = await addCloudTask(page, '자료 조사')
+    const popup = page.waitForEvent('popup')
+    await task.getByRole('button', { name: '시작하기', exact: true }).click()
+    await (await popup).close()
+    let popups = 0
+    page.on('popup', () => { popups++ })
+    await page.reload()
+    await expect(task.getByRole('button', { name: '잠시 멈추기' })).toBeVisible()
+    await expect(task.getByRole('button', { name: '집행 창 열기', exact: true })).toBeVisible()
+    expect(popups).toBe(0)
+    const reopen = page.waitForEvent('popup')
+    await task.getByRole('button', { name: '집행 창 열기', exact: true }).click()
+    await expect((await reopen).getByText('자료 조사', { exact: true })).toBeVisible()
   } finally { await db.close() }
 })
