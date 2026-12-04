@@ -1,0 +1,57 @@
+<!doctype html><html lang="ko" data-style="fancy"><meta charset="utf-8"><title>REC-OBS · 팬시 유니버스</title>
+<link rel="stylesheet" href="/_rec-obs/base.css"><link rel="stylesheet" href="/_rec-obs/styles/fancy/style.css">
+<div id="stage">
+  <div class="backdrop" id="dots"></div>
+  <div class="slot-game" id="frame"><i class="bk b1"></i><i class="bk b2"></i><i class="bk b3"></i><i class="bk b4"></i><i class="gem-top"></i></div>
+
+  <div class="slot-head" id="top">
+    <div class="brand"><img class="brand-logo" data-logo src="/_rec-obs/watermark.png" alt="PlayREC"><b>PLAYREC</b><span class="tape" aria-hidden="true"></span></div>
+    <div class="top-right">
+      <span class="live"><i></i><span data-field="broadcast" data-labels='{"PLAYING":"LIVE","BREAK":"BREAK","AFK":"AWAY"}'></span><span class="t" data-field="elapsed"></span></span>
+      <span class="no"><small>NO.</small><b data-field="run" data-bump></b></span>
+    </div>
+  </div>
+
+  <div class="slot-foot" id="ticker">
+    <span class="tk-tag">NOW PLAYING</span>
+    <span class="tk-text"><span data-field="game"></span><i class="dia"></i><span data-field="goal"></span></span>
+  </div>
+
+  <div class="slot-log card" id="file">
+    <div class="card-in">
+      <div class="file-head"><span class="tag">MISSION FILE</span><span class="code">FILE.<span data-field="run"></span></span></div>
+      <h1 data-field="game"></h1>
+      <p class="goal" data-field="goal"></p>
+      <div class="rule"></div>
+      <div class="stats">
+        <div class="run"><small>RUN</small><strong data-field="run" data-bump></strong></div>
+        <div class="best-box"><small>BEST RECORD</small><strong class="best" data-field="best" data-bump data-fit="80" data-fit-retro="70" data-fit-number="34" data-fit-text="24"></strong></div>
+      </div>
+      <div class="prog" data-progress>
+        <div class="prog-row"><small>PROGRESS</small><span data-field="progress"></span><b data-field="percent" data-digits="1" data-bump></b></div>
+        <div class="slashbar"><i data-progress-fill></i></div>
+      </div>
+      <div class="memo"><small>MEMO</small><p data-field="notes"></p></div>
+    </div>
+  </div>
+
+  <div class="slot-chat card" id="chat">
+    <div class="card-in">
+      <div class="file-head"><span class="tag">LIVE CHAT</span><span class="onair">● ON AIR</span></div>
+      <p class="chat-placeholder">WAITING FOR SIGNAL</p>
+    </div>
+  </div>
+
+  <img class="chat-sticker" src="/_rec-obs/watermark.png" alt="">
+
+  <div class="slot-game state-screen" id="brb" data-for="break afk">
+    <div class="band band-a" aria-hidden="true">STAND BY ◆ STAND BY ◆ STAND BY ◆ STAND BY ◆ STAND BY ◆ STAND BY ◆ STAND BY ◆ STAND BY ◆ STAND BY ◆ STAND BY ◆</div>
+    <div class="band band-b" aria-hidden="true">PLAYREC ◆ PLAYREC ◆ PLAYREC ◆ PLAYREC ◆ PLAYREC ◆ PLAYREC ◆ PLAYREC ◆ PLAYREC ◆ PLAYREC ◆ PLAYREC ◆ PLAYREC ◆</div>
+    <div class="brb-main">
+      <strong data-field="broadcast" data-labels='{"BREAK":"BE RIGHT BACK","AFK":"AWAY"}'></strong>
+      <span class="sticker" data-field="broadcast" data-labels='{"BREAK":"잠시 쉬는 중 · 곧 돌아옵니다","AFK":"자리 비움 · 조금만 기다려 주세요"}'></span>
+      <p><span data-field="game"></span><i class="dia"></i><span data-field="elapsed"></span></p>
+    </div>
+  </div>
+</div>
+<script src="/_rec-obs/runtime.js"></script></html>

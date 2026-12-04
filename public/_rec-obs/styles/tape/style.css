@@ -1,0 +1,98 @@
+/* Tape REC — camcorder viewfinder and a cassette label. VHS on-screen display type, no glows. */
+#stage{
+  --black:#111113;--edge:#2a2a2e;--osd:#f4f2ea;--osd-dim:#b9b7ae;--rec:#ff3b30;--date:#ffa630;
+  --label:#efe7d4;--label-ink:#1d1b18;--label-mute:#756a58;--label-rule:#bcae93;--tape:#3b2a1e;--vcr:#1537c4;
+  font-family:'Malgun Gothic',sans-serif;color:var(--osd);
+}
+.osd{font-family:Consolas,'Malgun Gothic',monospace;font-weight:700;text-shadow:2px 2px 0 #000}
+
+/* Viewfinder */
+#frame{box-shadow:0 0 0 3000px var(--black),0 0 0 2px var(--edge);pointer-events:none}
+.corner{position:absolute;width:58px;height:58px;border:0 solid var(--osd);filter:drop-shadow(2px 2px 0 rgba(0,0,0,.7))}
+.tl{top:18px;left:18px;border-top-width:5px;border-left-width:5px}
+.tr{top:18px;right:18px;border-top-width:5px;border-right-width:5px}
+.bl{bottom:18px;left:18px;border-bottom-width:5px;border-left-width:5px}
+.br{bottom:18px;right:18px;border-bottom-width:5px;border-right-width:5px}
+
+#top{display:flex;align-items:center;gap:32px;padding:0 6px;font-size:32px;letter-spacing:2px}
+.rec{display:flex;align-items:center;gap:14px;min-width:170px}
+.rec-dot{width:24px;height:24px;border-radius:50%;background:var(--rec);animation:rec-blink 1.6s steps(1) infinite}
+#stage:not([data-state=playing]) .rec-dot{animation:none;background:var(--osd-dim)}
+@keyframes rec-blink{50%{opacity:.12}}
+.cam{font-size:22px;color:var(--osd-dim);letter-spacing:3px}
+.cam span{margin-left:10px}
+.tc{margin-left:auto;display:flex;align-items:baseline;gap:14px;font-size:46px;font-variant-numeric:tabular-nums}
+.tc small{font-size:20px;color:var(--osd-dim)}
+
+#bottom{display:flex;align-items:center;gap:32px;padding:0 6px;font-size:26px}
+.datestamp{color:var(--date);letter-spacing:2px;white-space:nowrap}
+.title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:'Malgun Gothic',sans-serif;font-weight:700;color:var(--osd-dim)}
+.transport{letter-spacing:3px;white-space:nowrap}
+#stage[data-state=break] .transport{color:#ffd34d}
+#stage[data-state=afk] .transport{color:#ff7b70}
+
+/* Cassette label */
+#label{
+  display:flex;flex-direction:column;gap:10px;padding:16px 18px;overflow:hidden;
+  background:var(--label);color:var(--label-ink);border-radius:14px;
+  box-shadow:0 0 0 3px var(--edge),6px 6px 0 #000;
+}
+#label small{display:block;margin:0 0 3px;font:700 13px Consolas,monospace;letter-spacing:2px;color:var(--label-mute)}
+.label-top{display:flex;justify-content:space-between;align-items:center;font:700 14px Consolas,monospace;letter-spacing:2px;color:var(--label-mute)}
+.side{background:var(--label-ink);color:var(--label);padding:2px 9px;border-radius:4px}
+.stripes{display:grid;gap:3px;margin:0 -18px}
+.stripes i{display:block;height:8px}
+.stripes i:nth-child(1){background:#d9452b}.stripes i:nth-child(2){background:#ee8a2a}.stripes i:nth-child(3){background:#f2c14b}
+#label h1{margin:0;font-size:30px;line-height:1.2;max-height:72px;overflow:hidden;overflow-wrap:anywhere;padding-bottom:5px;border-bottom:2px solid var(--label-rule)}
+.goal{margin:0;font-size:21px;line-height:1.35;max-height:57px;overflow:hidden;overflow-wrap:anywhere}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:14px;padding:8px 0;border-block:2px solid var(--label-rule);flex-shrink:0}
+.pair>div{min-width:0}
+.pair strong{display:block;font-size:30px;line-height:1.15;overflow:hidden;overflow-wrap:anywhere}
+.best{color:#b23a22}
+.counter{flex-shrink:0}
+.counter-row{display:flex;align-items:center;gap:10px}
+.counter-row small{margin:0!important}
+.counter-row b{margin-left:auto;font:700 22px Consolas,monospace;letter-spacing:2px;background:var(--label-ink);color:var(--label);padding:2px 9px;border-radius:4px}
+.counter-row span{font:700 18px Consolas,monospace;color:var(--label-mute);min-width:52px;text-align:right}
+.tape-bar{margin-top:8px;height:12px;border-radius:6px;overflow:hidden;background:#dcd0b6;box-shadow:inset 0 0 0 2px var(--label-rule)}
+.tape-bar i{display:block;height:100%;background:var(--tape)}
+.tracks{flex:1;min-height:0;overflow:hidden}
+.tracks p{margin:0;font-size:20px;line-height:30px;white-space:pre-wrap;overflow-wrap:anywhere;background:repeating-linear-gradient(transparent 0 28px,#d6cab0 28px 30px)}
+.label-brand{display:flex;align-items:center;gap:8px}
+.label-logo{height:24px;width:auto}
+
+/* Chat monitor */
+#chat{background:#18181b;border-radius:10px;box-shadow:0 0 0 3px var(--edge),6px 6px 0 #000}
+.chat-head{height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:20px;letter-spacing:3px;border-bottom:2px solid #2f2f34}
+.onair{color:var(--rec);font-size:16px}
+#stage:not([data-state=playing]) .onair{color:var(--osd-dim)}
+.chat-placeholder{margin:130px 0 0;text-align:center;font-size:22px;letter-spacing:5px;color:#55545a;text-shadow:none}
+
+/* Break / away: VCR blue screen */
+#bluescreen{flex-direction:column;align-items:flex-start;gap:20px;padding:70px 84px 60px;background:var(--vcr);text-shadow:3px 3px 0 #0b1c6e}
+.osd-big{font-size:104px;letter-spacing:8px;line-height:1}
+.osd-sub{font-family:'Malgun Gothic',sans-serif;font-size:44px}
+.osd-tc{margin-top:auto;width:100%;display:flex;justify-content:space-between;font-size:38px;letter-spacing:2px;font-variant-numeric:tabular-nums}
+
+/* 4:3: header and footer are 36px tall */
+#stage.retro #top{font-size:19px;gap:22px}
+#stage.retro .rec{gap:9px;min-width:100px}
+#stage.retro .rec-dot{width:13px;height:13px}
+#stage.retro .cam{font-size:15px}
+#stage.retro .tc{font-size:24px;gap:8px}
+#stage.retro .tc small{font-size:13px}
+#stage.retro #bottom{font-size:17px;gap:22px}
+#stage.retro #label{padding:18px 24px;gap:12px}
+#stage.retro .stripes{margin:0 -24px}
+#stage.retro #label h1{font-size:34px;max-height:82px}
+#stage.retro .goal{font-size:23px;max-height:62px}
+
+/* Chat logo sticker */
+#stage{--sticker-shadow:#000}
+/* 16:9 chat is 360px wide: the sticker covers the right side, so the side mark is hidden there */
+#stage.wide #chat .onair{display:none}
+#stage.retro .chat-head{padding-right:310px}
+#label{padding-bottom:40px}
+#stage.retro #label{padding-bottom:62px}
+/* Long notes fade out instead of cutting a line in half */
+.tracks{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}

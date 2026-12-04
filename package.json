@@ -11,7 +11,11 @@
     "lint": "eslint .",
     "check": "npm run lint && npm run build",
     "test:ui": "playwright test",
-    "test:access": "node scripts/test-access-db.mjs"
+    "test:access": "node scripts/test-access-db.mjs",
+    "test:rec-obs": "node --test local/rec-obs/",
+    "rec-obs": "node local/rec-obs/server.mjs",
+    "rec-obs:setup": "node local/rec-obs/setup.mjs",
+    "rec-obs:usage": "node local/rec-obs/usage.mjs"
   },
   "type": "module",
   "dependencies": {

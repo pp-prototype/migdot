@@ -1,0 +1,47 @@
+<!doctype html><html lang="ko" data-style="tape"><meta charset="utf-8"><title>REC-OBS · Tape REC</title>
+<link rel="stylesheet" href="/_rec-obs/base.css"><link rel="stylesheet" href="/_rec-obs/styles/tape/style.css">
+<div id="stage">
+  <div class="slot-game" id="frame"><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></div>
+
+  <div class="slot-head osd" id="top">
+    <div class="rec"><b class="rec-dot"></b><span data-field="broadcast" data-labels='{"PLAYING":"REC","BREAK":"PAUSE","AFK":"STOP"}'></span></div>
+    <div class="cam">PLAYREC <span>CAM-1 · SP</span></div>
+    <div class="tc"><small>TC</small><span data-field="elapsed"></span></div>
+  </div>
+
+  <div class="slot-foot osd" id="bottom">
+    <span class="datestamp" data-field="date" data-format="vhs"></span>
+    <span class="title"><span data-field="game"></span></span>
+    <span class="transport" data-field="broadcast" data-labels='{"PLAYING":"PLAY ▶","BREAK":"PAUSE ❚❚","AFK":"STOP ■"}'></span>
+  </div>
+
+  <div class="slot-log" id="label">
+    <div class="label-top"><span class="label-brand"><img class="label-logo" data-logo src="/_rec-obs/watermark.png" alt="PlayREC">PLAYREC · C-90</span><span class="side">SIDE A</span></div>
+    <div class="stripes"><i></i><i></i><i></i></div>
+    <div><small>TITLE</small><h1 data-field="game"></h1></div>
+    <div><small>MISSION</small><p class="goal" data-field="goal"></p></div>
+    <div class="pair">
+      <div><small>TAPE No.</small><strong data-field="run" data-bump></strong></div>
+      <div><small>BEST TAKE</small><strong class="best" data-field="best" data-bump data-fit="76" data-fit-retro="64" data-fit-number="34" data-fit-text="24"></strong></div>
+    </div>
+    <div class="counter" data-progress>
+      <div class="counter-row"><small>COUNTER</small><b data-field="progress" data-bump></b><span data-field="percent"></span></div>
+      <div class="tape-bar"><i data-progress-fill></i></div>
+    </div>
+    <div class="tracks"><small>TRACK LIST</small><p data-field="notes"></p></div>
+  </div>
+
+  <div class="slot-chat" id="chat">
+    <div class="chat-head osd"><span>LIVE CHAT</span><span class="onair">● ON AIR</span></div>
+    <p class="chat-placeholder osd">NO SIGNAL</p>
+  </div>
+
+  <img class="chat-sticker" src="/_rec-obs/watermark.png" alt="">
+
+  <div class="slot-game state-screen osd" id="bluescreen" data-for="break afk">
+    <div class="osd-big" data-field="broadcast" data-labels='{"BREAK":"❚❚ PAUSE","AFK":"■ STOP"}'></div>
+    <div class="osd-sub" data-field="broadcast" data-labels='{"BREAK":"잠시 쉬는 중 · 곧 돌아옵니다","AFK":"자리 비움"}'></div>
+    <div class="osd-tc"><span data-field="date" data-format="vhs"></span><span>TC <span data-field="elapsed"></span></span></div>
+  </div>
+</div>
+<script src="/_rec-obs/runtime.js"></script></html>

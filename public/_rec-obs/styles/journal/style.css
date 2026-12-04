@@ -1,0 +1,289 @@
+/* Pixel Journal — PlayREC v0.4.2 layout rules (from overlay.html), then the Pixel Journal Plus theme. */
+#stage{color:#e8e4da;font:24px 'Malgun Gothic',sans-serif}
+.panel{position:absolute;background:#243140;border:2px solid #46596a;border-radius:5px;overflow:hidden}
+#header,#footer{display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+#header strong{font-size:34px;letter-spacing:4px}
+#header span,small{color:#8cafc5}
+#footer>span:last-child{color:#9dc7b1}
+#log{padding:20px;display:flex;flex-direction:column;gap:14px}
+#chat h2{margin:0;height:58px;background:#304252;padding:13px 20px;font-size:23px;letter-spacing:2px}
+#chat p{text-align:center;color:#8cafc5;font-size:18px;margin-top:110px}
+#brand{color:#8cafc5;font-size:17px;letter-spacing:2px;border-bottom:1px solid #46596a;padding-bottom:10px}
+b.dot{color:#e66e68}
+h1{font-size:32px;margin:0;overflow-wrap:anywhere;line-height:1.2;max-height:78px;overflow:hidden}
+small{display:block;font-size:17px;margin-bottom:5px;letter-spacing:1px}
+.value{font-size:23px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;max-height:65px;overflow:hidden}
+.stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.6fr);gap:12px;border-block:1px solid #46596a;padding:10px 0;flex-shrink:0}
+.stats>div{min-width:0}
+.stats strong{display:block;font-size:32px;color:#e7c888;overflow-wrap:anywhere;line-height:1.15;max-height:76px;overflow:hidden}
+.stats #best{white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.2;max-height:100px}
+#run{font-size:32px}
+.track{height:8px;background:#151d27}.fill{height:100%;background:#9dc7b1}
+#noteBlock{flex:1;min-height:0;overflow:hidden}
+#notes{max-height:none;font-size:21px}
+#log>div:not(#noteBlock),#log>h1{flex-shrink:0}
+#frame{box-shadow:0 0 0 3000px #151d27;pointer-events:none}
+#footerGame{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:75%}
+#headerLogo{height:78px;width:auto;max-width:300px;object-fit:contain;display:block}
+#sideLogo{display:none;width:auto;height:78px;max-width:100%;object-fit:contain;margin:0 auto;flex-shrink:0}
+#stage.retro.logo-on #sideLogo{display:block}
+#stage.retro.logo-on #brand{display:none}
+#stage.logo-on:not(.retro) #headerText{display:none}
+#stage:not(.logo-on) #headerLogo,#stage.retro #headerLogo{display:none}
+#stage.retro.logo-on #log{gap:9px;padding:16px 20px}
+#stage.retro.logo-on h1{font-size:28px}
+#stage.retro.logo-on .value{font-size:21px}
+#stage.retro.logo-on #notes{font-size:20px}
+#stage.retro.logo-on .stats{padding:6px 0}
+#stage.retro.logo-on small{margin-bottom:3px}
+#stage.retro.logo-on #goal{max-height:56px}
+#stage.retro .stats #best{max-height:78px}
+
+/* PlayREC v0.4.2 — Pixel Journal Plus */
+:root{
+  --ink:#2c241d;
+  --night:#1f2330;
+  --night-2:#2a3142;
+  --paper:#f1dfbc;
+  --paper-light:#faefcf;
+  --paper-line:#ead3a8;
+  --wood:#7a5034;
+  --wood-dark:#5b3925;
+  --wood-light:#bc8951;
+  --gold:#9a6029;
+  --teal:#427f73;
+  --teal-light:#85b8a3;
+  --red:#f45140;
+  --muted:#745941;
+  --shadow:#15171f;
+  --shadow-soft:#2a2230aa;
+  --cut:10px;
+}
+
+#stage{color:var(--ink)}
+#stage,#stage *{text-rendering:geometricPrecision}
+#stage #frame,
+#stage .panel,
+#stage #sticker{
+  image-rendering:auto;
+}
+
+/* Pixel-ish capture frame */
+#frame{
+  clip-path:polygon(0 var(--cut),var(--cut) var(--cut),var(--cut) 0,calc(100% - var(--cut)) 0,calc(100% - var(--cut)) var(--cut),100% var(--cut),100% calc(100% - var(--cut)),calc(100% - var(--cut)) calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,var(--cut) 100%,var(--cut) calc(100% - var(--cut)),0 calc(100% - var(--cut)));
+  box-shadow:
+    0 0 0 3000px var(--night),
+    0 0 0 4px var(--wood-dark),
+    0 0 0 8px var(--wood-light),
+    6px 6px 0 var(--shadow);
+  background:transparent;
+  outline:none;
+}
+
+/* Shared panel treatment */
+#stage .panel{
+  position:absolute;
+  background:var(--paper);
+  border:4px solid var(--wood-dark);
+  border-radius:0;
+  overflow:visible;
+  clip-path:polygon(0 var(--cut),var(--cut) var(--cut),var(--cut) 0,calc(100% - var(--cut)) 0,calc(100% - var(--cut)) var(--cut),100% var(--cut),100% calc(100% - var(--cut)),calc(100% - var(--cut)) calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,var(--cut) 100%,var(--cut) calc(100% - var(--cut)),0 calc(100% - var(--cut)));
+  box-shadow:
+    inset 0 0 0 3px var(--wood-light),
+    inset 0 0 0 6px var(--paper-line),
+    4px 4px 0 var(--shadow),
+    8px 8px 0 var(--shadow-soft);
+}
+#stage .panel::before,
+#stage .panel::after{
+  content:"";
+  position:absolute;
+  pointer-events:none;
+}
+/* Pixel corner ticks */
+#stage .panel::before{
+  inset:0;
+  background:
+    linear-gradient(var(--paper-light),var(--paper-light)) left 14px top 8px/18px 3px no-repeat,
+    linear-gradient(var(--paper-light),var(--paper-light)) right 14px top 8px/18px 3px no-repeat,
+    linear-gradient(var(--paper-light),var(--paper-light)) left 14px bottom 8px/18px 3px no-repeat,
+    linear-gradient(var(--paper-light),var(--paper-light)) right 14px bottom 8px/18px 3px no-repeat,
+    linear-gradient(var(--paper-light),var(--paper-light)) left 8px top 14px/3px 18px no-repeat,
+    linear-gradient(var(--paper-light),var(--paper-light)) right 8px top 14px/3px 18px no-repeat,
+    linear-gradient(var(--paper-light),var(--paper-light)) left 8px bottom 14px/3px 18px no-repeat,
+    linear-gradient(var(--paper-light),var(--paper-light)) right 8px bottom 14px/3px 18px no-repeat;
+  opacity:.8;
+}
+/* Outer decorative studs */
+#stage .panel::after{
+  width:6px;height:6px;background:var(--wood-dark);
+  box-shadow:
+    calc(100% - 6px) 0 0 var(--wood-dark),
+    0 calc(100% - 6px) 0 var(--wood-dark),
+    calc(100% - 6px) calc(100% - 6px) 0 var(--wood-dark);
+  top:-1px;left:-1px;
+}
+
+/* Header/footer as pixel signboards */
+#stage #header,
+#stage #footer{
+  background:linear-gradient(#f4ddb1 0 48%, #ebd1a0 48% 100%);
+  color:var(--ink);
+  box-shadow:
+    inset 0 0 0 3px var(--wood-light),
+    inset 0 0 0 6px #f7e8c8,
+    4px 4px 0 var(--shadow),
+    8px 8px 0 var(--shadow-soft);
+}
+#stage #header::before,
+#stage #footer::before{
+  inset:7px 14px auto 14px;
+  height:4px;
+  background:#fff2d8;
+  opacity:.85;
+}
+#stage #header::after,
+#stage #footer::after{
+  width:8px;height:8px;left:12px;top:12px;background:var(--red);
+  border-radius:50%;
+  box-shadow:none;
+}
+#stage #header strong{font-weight:900;color:var(--night);letter-spacing:3px;text-shadow:2px 2px 0 #f7e8c8}
+#stage #header span,
+#stage small,
+#stage #brand{color:var(--muted)}
+#stage #footer span:last-child{color:#2d7366;font-weight:800;text-shadow:1px 1px 0 #e7efd8}
+#stage .dot{color:var(--red)}
+#stage #headerText{padding-left:18px}
+
+/* Main side log */
+#stage #log{
+  background:
+    repeating-linear-gradient(0deg,#f3dfbc 0 23px,#efd7ae 23px 25px),
+    linear-gradient(#f6e6c5,#eed8b1);
+  padding:20px 22px 18px;
+  gap:11px;
+}
+#stage #brand{
+  display:block;
+  border-bottom:3px solid #c7a371;
+  padding:0 0 8px;
+  font-weight:900;
+  letter-spacing:1px;
+  text-shadow:1px 1px 0 #f8edcf;
+}
+#stage h1{color:var(--ink);text-shadow:1px 1px 0 #f9edd0}
+#stage .stats{
+  border-block:3px solid #c7a371;
+  padding:10px 0 8px;
+}
+/* Divider sits on the BEST column edge so it never crosses the text. */
+#stage .stats>div+div{border-left:3px solid #d9c09a;padding-left:12px}
+#stage .stats strong{color:var(--gold);text-shadow:1px 1px 0 #f8edcf}
+#stage #best{line-height:1.12}
+
+/* Pixel HUD progress */
+#stage .track{
+  position:relative;
+  background:#c6b087;
+  border:3px solid #8f6c46;
+  height:16px;
+  box-shadow:inset 0 2px 0 #e6d3b4;
+  overflow:hidden;
+}
+#stage .track::before{
+  content:"";
+  position:absolute;
+  inset:2px;
+  background:repeating-linear-gradient(90deg,#cbb895 0 20px,#bca57d 20px 22px);
+  opacity:.75;
+}
+#stage .fill{
+  position:relative;
+  background:repeating-linear-gradient(90deg,var(--teal) 0 18px,#4d8f81 18px 20px);
+  box-shadow:inset 0 3px 0 var(--teal-light);
+}
+#stage .fill::after{
+  content:"";
+  position:absolute;
+  top:0;bottom:0;right:0;width:5px;
+  background:#2f5f57;
+}
+
+/* Chat box */
+#stage #chat{
+  background:linear-gradient(#f0ddb8,#ecdbb7);
+}
+#stage #chat h2{
+  position:relative;
+  background:linear-gradient(#bb8246,#a86f39);
+  color:#fff2d4;
+  border-bottom:4px solid var(--wood-dark);
+  height:58px;
+  padding:10px 18px;
+  font-weight:900;
+  text-shadow:2px 2px 0 #6b472a;
+  letter-spacing:1px;
+}
+#stage #chat h2::before{
+  content:"";
+  position:absolute;
+  inset:6px 10px auto 10px;
+  height:3px;
+  background:#d9a96b;
+}
+#stage #chat p{
+  color:var(--muted);
+  text-shadow:1px 1px 0 #faf0d6;
+  letter-spacing:.5px;
+}
+
+/* Sticker logo above the chat: always shown, not tied to the logo setting */
+#sticker{
+  display:block;
+  position:absolute;
+  z-index:30;
+  right:26px;
+  top:calc(var(--cy) - 44px);
+  width:208px;
+  height:auto;
+  pointer-events:none;
+  transform:rotate(-2.5deg);
+  image-rendering:pixelated;
+  filter:drop-shadow(5px 5px 0 var(--shadow));
+}
+#sticker::before{content:none}
+#stage.retro #sticker{width:272px;top:calc(var(--cy) - 68px);right:20px}
+#stage #chat h2{padding-right:220px;white-space:nowrap}
+#stage.retro #chat h2{padding-right:290px}
+#stage #log{padding-bottom:40px}
+#stage.retro #log{padding-bottom:54px}
+
+/* Empty chat badge */
+#stage #chat p::before{
+  content:"◇";
+  display:block;
+  font-size:20px;
+  margin-bottom:8px;
+  color:#b27d46;
+}
+
+/* Retro size trims */
+#stage.retro #header strong{font-size:22px}
+#stage.retro #header,#stage.retro #footer{padding-inline:16px}
+#stage.retro #log{padding:18px 20px 16px}
+#stage.retro .track{height:14px}
+#stage.retro #chat h2{height:54px;padding-top:9px}
+
+/* REC-OBS: 4:3 bars are 36px tall, so their text must fit about 26px inside the border. */
+#stage.retro #header strong{font-size:17px;line-height:1;letter-spacing:2px}
+#stage.retro #header span,#stage.retro #footer{font-size:16px;line-height:1}
+#stage.retro #header::before,#stage.retro #footer::before{display:none}
+#stage.retro #header::after,#stage.retro #footer::after{top:10px;width:7px;height:7px}
+
+/* REC-OBS: break / away screen over the game area. */
+.state-screen{align-items:center;justify-content:center;background:var(--night);pointer-events:none}
+#stage .state-screen .pause-card{position:relative;display:grid;justify-items:center;gap:14px;padding:44px 72px;min-width:560px;text-align:center}
+.pause-card small{margin:0;font-size:20px;font-weight:900;letter-spacing:3px}
+.pause-card strong{font-size:64px;font-weight:900;color:var(--ink);letter-spacing:2px;text-shadow:3px 3px 0 #f9edd0}
+.pause-card p{margin:0;font-size:24px;color:var(--muted);font-variant-numeric:tabular-nums}

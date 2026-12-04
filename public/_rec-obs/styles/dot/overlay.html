@@ -1,0 +1,57 @@
+<!doctype html><html lang="ko" data-style="dot"><meta charset="utf-8"><title>REC-OBS · 도트 해피니스</title>
+<link rel="stylesheet" href="/_rec-obs/base.css"><link rel="stylesheet" href="/_rec-obs/styles/dot/style.css">
+<div id="stage">
+  <div class="backdrop" id="field"></div>
+  <div class="slot-game" id="frame"></div>
+
+  <div class="slot-head wood" id="top">
+    <div class="sign"><img class="sign-logo" data-logo src="/_rec-obs/watermark.png" alt="PlayREC"><b>PLAYREC</b><span>오늘의 플레이</span></div>
+    <div class="clock">
+      <span class="chip"><i class="px px-sun"></i><span data-field="date" data-format="ko"></span></span>
+      <span class="chip"><i class="px px-clock"></i><span data-field="elapsed"></span></span>
+      <span class="chip day"><i class="px px-heart"></i><span data-field="run" data-bump></span><small>회차</small></span>
+    </div>
+  </div>
+
+  <div class="slot-foot wood" id="bar">
+    <div class="slots" aria-hidden="true">
+      <i class="slot on"><i class="px px-sprout"></i></i><i class="slot"><i class="px px-heart"></i></i><i class="slot"><i class="px px-star"></i></i><i class="slot"><i class="px px-sun"></i></i><i class="slot"></i>
+    </div>
+    <span class="bar-title"><span data-field="game"></span></span>
+    <span class="mood" data-field="broadcast" data-labels='{"PLAYING":"플레이 중","BREAK":"쉬는 중","AFK":"자리 비움"}'></span>
+  </div>
+
+  <div class="slot-log wood" id="board">
+    <div class="plaque">오늘의 할 일</div>
+    <h1><i class="px px-sprout"></i><span data-field="game"></span></h1>
+    <div class="todo"><i class="box"></i><p data-field="goal"></p></div>
+    <div class="stats">
+      <div><small><i class="px px-heart"></i>회차</small><strong data-field="run" data-bump></strong></div>
+      <div><small><i class="px px-star"></i>최고 기록</small><strong class="best" data-field="best" data-bump data-fit="72" data-fit-retro="64" data-fit-number="32" data-fit-text="24"></strong></div>
+    </div>
+    <div class="harvest" data-progress>
+      <div class="harvest-row"><small>진행</small><b data-field="progress" data-bump></b></div>
+      <div class="energy"><i data-progress-fill></i></div>
+    </div>
+    <div class="memo"><small>메모</small><p data-field="notes"></p></div>
+  </div>
+
+  <div class="slot-chat wood" id="chat">
+    <div class="chat-title"><span>마을 수다</span><i class="px px-heart"></i></div>
+    <p class="chat-placeholder">아직 조용해요</p>
+  </div>
+
+  <img class="chat-sticker" src="/_rec-obs/watermark.png" alt="">
+
+  <div class="slot-game state-screen" id="night" data-for="break afk">
+    <i class="stars"></i><i class="px px-moon big"></i><i class="hills"></i>
+    <div class="dialog wood">
+      <div class="who"><div class="face"><img src="/_rec-obs/watermark.png" alt=""></div><b>PLAYREC</b></div>
+      <div class="say">
+        <p data-field="broadcast" data-labels='{"BREAK":"잠깐 쉬었다 올게요! 금방 돌아와요.","AFK":"잠시 자리를 비웠어요. 조금만 기다려 주세요."}'></p>
+        <small><span data-field="game"></span> · <span data-field="elapsed"></span></small>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/_rec-obs/runtime.js"></script></html>

@@ -1,0 +1,107 @@
+/* 고전 MMO — 2000s online game window chrome. A shared visual language, not any single game's UI. */
+#stage{
+  --bg:#16120d;--bronze-dark:#2b1e0e;--bronze:#7a5a2c;--bronze-light:#d2ad62;
+  --win:rgba(12,15,26,.95);--title-a:#3d2e18;--title-b:#22180b;
+  --text:#f2efe6;--gold:#ffd75e;--green:#86e07a;--orange:#ff9b3d;--sys:#ffe56a;--sky:#9fd8ff;
+  font-family:'돋움',Dotum,'Malgun Gothic',sans-serif;color:var(--text);
+  text-shadow:-1px 0 #000,1px 0 #000,0 -1px #000,0 1px #000,1px 1px #000;
+}
+.title-font,.win-title,#client b,.exp-label{font-family:'굴림',Gulim,'Malgun Gothic',sans-serif;font-weight:700}
+
+/* Game window: bronze bevel and corner gems */
+#frame{pointer-events:none;box-shadow:0 0 0 3000px var(--bg),0 0 0 3px var(--bronze-dark),0 0 0 6px var(--bronze-light),0 0 0 9px var(--bronze),0 0 0 12px var(--bronze-dark)}
+.gem{position:absolute;width:18px;height:18px;background:var(--gold);border:3px solid var(--bronze-dark);transform:rotate(45deg)}
+.g1{top:-15px;left:-15px}.g2{top:-15px;right:-15px}.g3{bottom:-15px;left:-15px}.g4{bottom:-15px;right:-15px}
+
+/* Shared window */
+.win{
+  display:flex;flex-direction:column;background:var(--win);border:2px solid var(--bronze-dark);
+  box-shadow:inset 0 0 0 2px var(--bronze-light),inset 0 0 0 3px var(--bronze),5px 5px 0 rgba(0,0,0,.6);
+}
+.win-title{
+  flex-shrink:0;height:34px;margin:3px 3px 0;padding:0 8px 0 14px;display:flex;align-items:center;justify-content:space-between;
+  background:linear-gradient(var(--title-a),var(--title-b));border-bottom:2px solid var(--bronze);font-size:18px;color:var(--gold);
+}
+.x{font-style:normal;width:22px;height:22px;display:grid;place-items:center;border:1px solid var(--bronze-light);background:#3a2a14;color:var(--text);font-size:15px;line-height:1}
+
+/* Client title bar (header) */
+#client{
+  display:flex;align-items:center;justify-content:space-between;padding:0 16px 0 20px;
+  background:linear-gradient(var(--title-a),var(--title-b));border:2px solid var(--bronze-dark);
+  box-shadow:inset 0 0 0 2px var(--bronze-light),inset 0 0 0 3px var(--bronze),5px 5px 0 rgba(0,0,0,.6);
+}
+.client-title{display:flex;align-items:center;gap:16px;min-width:0}
+.client-logo{height:62px;width:auto}
+#client b{font-size:32px;color:var(--gold);letter-spacing:1px}
+.server{font-size:20px;color:var(--sky)}
+.client-right{display:flex;align-items:center;gap:22px;font-size:20px}
+.time{font-variant-numeric:tabular-nums}
+.btns{display:flex;gap:6px}
+.btns i{font-style:normal;width:30px;height:30px;display:grid;place-items:center;border:1px solid var(--bronze-light);background:#3a2a14;font-size:17px;line-height:1}
+
+/* HUD (footer): level + EXP bar */
+#hud{flex-direction:row;align-items:center;gap:18px;padding:0 18px}
+.lv{font-size:22px;white-space:nowrap;color:var(--sky)}
+.lv b{color:var(--text);font-size:28px;margin-left:4px;display:inline-block}
+.exp{flex:1;min-width:0;display:flex;align-items:center;gap:12px}
+.exp-label{font-size:22px;color:var(--gold)}
+.exp-bar{position:relative;flex:1;height:30px;background:#1a1a1a;border:2px solid #000;box-shadow:inset 0 0 0 1px #4a4a4a}
+.exp-bar i{display:block;height:100%;background:linear-gradient(#ffe97a 0 50%,#e0b234 50%)}
+.exp-bar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),rgba(0,0,0,.6) calc(10% - 2px) 10%)}
+.exp-text{position:absolute;inset:0;z-index:1;display:grid;place-items:center;white-space:nowrap;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.hud-game{display:none;flex:1;min-width:0;font-size:22px;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stage:not(.has-progress) .hud-game{display:block}
+.status{font-size:20px;white-space:nowrap;color:var(--green)}
+#stage[data-state=break] .status{color:var(--sys)}
+#stage[data-state=afk] .status{color:var(--orange)}
+
+/* Quest window (side log) */
+.win-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:14px 16px;overflow:hidden}
+#quest small,#chat small{display:block;margin-bottom:3px;font-size:15px;color:var(--sky)}
+#quest h1{margin:0;font-family:'굴림',Gulim,'Malgun Gothic',sans-serif;font-size:28px;color:var(--gold);line-height:1.25;max-height:70px;overflow:hidden;overflow-wrap:anywhere}
+.quest .tag{font-size:17px;font-weight:700;color:var(--green)}
+.quest p{margin:4px 0 0;font-size:21px;line-height:1.35;max-height:57px;overflow:hidden;overflow-wrap:anywhere}
+.slots{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:10px;flex-shrink:0}
+.slot{min-width:0;padding:8px 10px;background:#090b12;border:1px solid #000;box-shadow:inset 0 0 0 1px var(--bronze)}
+.slot strong{display:block;font-size:28px;line-height:1.15;overflow:hidden;overflow-wrap:anywhere}
+.rare{box-shadow:inset 0 0 0 1px var(--orange)}
+.rare strong{color:var(--orange)}
+.memo{flex:1;min-height:0;overflow:hidden}
+.memo p{margin:0;font-size:19px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Chat window: title 34 + tabs 32 keeps the chat source at 70px from the top */
+.tabs{flex-shrink:0;height:30px;margin:0 3px;padding:0 8px;display:flex;align-items:flex-end;gap:3px;border-bottom:2px solid var(--bronze)}
+.tabs>*{font-style:normal;font-size:14px;padding:4px 12px;background:#241a0c;border:1px solid var(--bronze);border-bottom:0;color:#bdb39a}
+.tabs b{background:#3a2a14;color:var(--gold)}
+.chat-placeholder{margin:110px 20px 0;text-align:center;font-size:18px;color:#8f8a7c}
+
+/* Break / away: notice dialog over a dimmed game */
+#notice{align-items:center;justify-content:center;background:rgba(5,6,10,.82)}
+.dialog{width:640px}
+.dialog-body{display:grid;justify-items:center;gap:14px;padding:36px 30px 28px;text-align:center}
+.dialog-body p{margin:0;font-size:34px}
+.dialog-body .sub{font-size:20px;color:var(--sky);font-variant-numeric:tabular-nums}
+.ok{margin-top:10px;padding:8px 44px;border:2px solid var(--bronze-light);background:linear-gradient(#4a3618,#2b1e0e);color:var(--gold);font-size:20px;font-weight:700}
+
+/* 4:3: header and footer are 36px tall */
+#stage.retro #client{padding:0 8px 0 12px}
+#stage.retro .client-logo{height:28px}
+#stage.retro #client b{font-size:18px}
+#stage.retro .server,#stage.retro .client-right{font-size:15px}
+#stage.retro .btns i{width:20px;height:20px;font-size:12px}
+#stage.retro #hud{gap:12px;padding:0 10px}
+#stage.retro .lv{font-size:15px}
+#stage.retro .lv b{font-size:17px}
+#stage.retro .exp-label{font-size:15px}
+#stage.retro .exp-bar{height:20px}
+#stage.retro .exp-text{font-size:13px}
+#stage.retro .status,#stage.retro .hud-game{font-size:15px}
+#stage.retro #quest h1{font-size:32px;max-height:80px}
+#stage.retro .quest p{font-size:23px;max-height:62px}
+
+/* Chat logo sticker: the close button and the extra tabs would sit under it */
+#stage{--sticker-shadow:rgba(0,0,0,.7)}
+#chat .x{visibility:hidden}
+#stage.wide .tabs>:nth-child(n+3){display:none}
+#quest .win-body{padding-bottom:36px}
+#stage.retro #quest .win-body{padding-bottom:58px}

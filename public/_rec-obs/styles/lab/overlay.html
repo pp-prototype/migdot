@@ -1,0 +1,52 @@
+<!doctype html><html lang="ko" data-style="lab"><meta charset="utf-8"><title>REC-OBS · 관측 기록지</title>
+<link rel="stylesheet" href="/_rec-obs/base.css"><link rel="stylesheet" href="/_rec-obs/styles/lab/style.css">
+<div id="stage">
+  <div id="paper"></div>
+  <div class="slot-game" id="frame"><i class="ruler top"></i><i class="ruler left"></i><i class="crop c1"></i><i class="crop c2"></i><i class="crop c3"></i><i class="crop c4"></i></div>
+
+  <div class="slot-head" id="sheet-head">
+    <div class="lab-name"><img data-logo class="lab-logo" src="/_rec-obs/watermark.png" alt="PlayREC"><b>PLAYREC LAB</b><span>관측 일지</span></div>
+    <div class="sheet">SHEET No. <b data-field="run"></b></div>
+    <div class="clock"><span data-field="date"></span><b>T+ <span data-field="elapsed"></span></b></div>
+  </div>
+
+  <div class="slot-foot" id="sheet-foot">
+    <span class="fig">FIG. 1</span>
+    <span class="subject">SUBJECT · <span data-field="game"></span></span>
+    <span class="chip" data-field="broadcast" data-labels='{"PLAYING":"관측 중","BREAK":"휴식","AFK":"부재"}'></span>
+  </div>
+
+  <div class="slot-log card" id="log">
+    <div class="card-tab">OBS. LOG</div>
+    <dl>
+      <dt>SUBJECT</dt><dd class="subject-name" data-field="game"></dd>
+      <dt>OBJECTIVE</dt><dd class="objective" data-field="goal"></dd>
+    </dl>
+    <div class="figures">
+      <div><span class="k">TRIAL</span><strong data-field="run" data-bump></strong></div>
+      <div><span class="k">BEST</span><strong class="best"><mark data-field="best" data-bump data-fit="72" data-fit-retro="64" data-fit-number="34" data-fit-text="22"></mark></strong></div>
+    </div>
+    <div class="measure" data-progress>
+      <div class="measure-head"><span class="k">PROGRESS</span><span><b data-field="progress"></b> · <span data-field="percent" data-digits="1"></span></span></div>
+      <div class="scale"><i data-progress-fill></i></div>
+    </div>
+    <div class="notes"><span class="k">NOTES</span><p data-field="notes"></p></div>
+  </div>
+
+  <div class="slot-chat card" id="chat">
+    <div class="card-tab">COMMENTS</div>
+    <div class="chat-head">시청자 기록</div>
+    <p class="chat-placeholder">기록된 의견이 없습니다.</p>
+  </div>
+
+  <div class="slot-game state-screen" id="intermission" data-for="break afk">
+    <div class="report">
+      <span class="k">FIG. 1 — 관측 중단</span>
+      <div class="stamp" data-field="broadcast" data-labels='{"BREAK":"INTERMISSION","AFK":"AWAY"}'></div>
+      <p data-field="broadcast" data-labels='{"BREAK":"잠시 쉬는 중 · 곧 관측을 재개합니다","AFK":"자리 비움"}'></p>
+      <p class="t">T+ <span data-field="elapsed"></span></p>
+    </div>
+  </div>
+  <img class="chat-sticker" src="/_rec-obs/watermark.png" alt="">
+</div>
+<script src="/_rec-obs/runtime.js"></script></html>

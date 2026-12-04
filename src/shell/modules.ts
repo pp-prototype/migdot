@@ -17,6 +17,7 @@ export const modules: Module[] = [
   { access: 'restricted', kind: 'app', id: 'stilla', title: '스틸라', description: '내가 만난 말을 한 방울씩 담고, 문장과 함께 익혀보세요.', path: '/stilla', icon: 'stilla', component: lazy(() => import('../modules/stilla/StillaPage')) },
   { access: 'restricted', kind: 'app', id: 'exp-essay', title: 'exp=essay', description: '플레이 메모를 모아 게임을 분석하고 위키 기획서를 작성하세요.', path: '/exp-essay', icon: 'gamepad', component: lazy(() => import('../modules/exp-essay/EssayPage')) },
   { access: 'restricted', kind: 'app', id: 'wear-and-out', title: '웨어 앤 아웃', description: '내 옷을 조합하고 오늘 입은 착장을 기록하세요.', path: '/wear-and-out', icon: 'shirt', component: lazy(() => import('../modules/wear-and-out/WearPage')) },
+  { access: 'restricted', kind: 'app', id: 'rec-obs', title: 'REC-OBS', description: '방송 오버레이 기록을 고치고, 방송 컴퓨터에서 로컬 서버를 실행하세요.', path: '/rec-obs', icon: 'rec', component: lazy(() => import('../modules/rec-obs/RecObsPage')) },
 ]
 
 export function availableApps(canAccess: (id: string) => boolean): AppShortcut[] {

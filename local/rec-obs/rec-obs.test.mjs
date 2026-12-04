@@ -1,0 +1,198 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, before, describe, test } from 'node:test'
+import { STYLES, UsageMeter, fromPlayRecData, parseArgs, toOverlay } from './core.mjs'
+import { startServer } from './server.mjs'
+import { CANVAS, PRESETS, overlaySettings, transform } from './studio/layout.mjs'
+
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+async function until(check, timeout = 3000) {
+  const end = Date.now() + timeout
+  while (Date.now() < end) { if (await check()) return; await wait(20) }
+  throw new Error('timed out')
+}
+
+describe('core', () => {
+  test('converts a database row to overlay values and clamps unexpected input', () => {
+    assert.deepEqual(toOverlay({ style: 'mmo', mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(50), goal: 'goal', run: '3', best: '10 F', logo: false, current: 2, total: 5, notes: 'n' }), {
+      style: 'mmo', mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(40), goal: 'goal', run: '3', best: '10 F', logo: 'off', current: 2, total: 5, notes: 'n',
+    })
+    assert.equal(toOverlay({ mode: 'x', broadcast: 'LIVE', current: -1 }).mode, 'wide')
+    assert.equal(toOverlay({ broadcast: 'LIVE' }).broadcast, 'PLAYING')
+    assert.equal(toOverlay({ current: -1 }).current, '')
+    assert.equal(toOverlay(null).game, '')
+    assert.equal(toOverlay({ style: 'neon' }).style, 'journal')
+  })
+
+  test('style list matches the style folders and the database check', async () => {
+    const root = new URL('../../public/_rec-obs/styles/', import.meta.url)
+    assert.deepEqual((await readdir(root)).sort(), [...STYLES].sort())
+    for (const style of STYLES) {
+      const files = await readdir(new URL(`${style}/`, root))
+      for (const name of ['overlay.html', 'style.css', 'chat.css']) assert.ok(files.includes(name), `${style}/${name}`)
+      // The runtime compares this id with /data to reload when the chosen style changes.
+      assert.ok((await readFile(new URL(`${style}/overlay.html`, root), 'utf8')).includes(`data-style="${style}"`), `${style} must declare its id`)
+    }
+    // The newest migration that touches the style check must list exactly STYLES.
+    const dir = new URL('../../supabase/migrations/', import.meta.url)
+    const latest = (await readdir(dir)).filter(name => /rec_obs.*styles.sql$/.test(name)).sort().at(-1)
+    const migration = await readFile(new URL(latest, dir), 'utf8')
+    assert.ok(migration.includes(`style in (${STYLES.map(id => `'${id}'`).join(', ')})`), `${latest} must list the same styles as STYLES`)
+  })
+
+  test('reads PlayREC Studio data.json', () => {
+    const data = fromPlayRecData({ mode: 'wide', logo: 'off', game: '거상', current: '196', total: '200' })
+    assert.equal(data.logo, 'off')
+    assert.equal(data.current, 196)
+    assert.equal(data.total, 200)
+  })
+
+  test('projects measured traffic to a 4-hour broadcast and a month', () => {
+    const meter = new UsageMeter({ startedAt: new Date('2026-12-04T00:00:00Z'), intervalSeconds: 5 })
+    meter.record({ ok: true, changed: true, sentBytes: 300, receivedBytes: 1000 })
+    meter.record({ ok: true, sentBytes: 300, receivedBytes: 500 })
+    meter.record({ ok: false, sentBytes: 300 })
+    const snapshot = meter.snapshot(new Date('2026-12-04T00:00:15Z'))
+    assert.equal(snapshot.durationSeconds, 15)
+    assert.deepEqual([snapshot.requests, snapshot.changed, snapshot.unchanged, snapshot.failures], [3, 1, 1, 1])
+    assert.equal(snapshot.projection.broadcastRequests, 2880)
+    assert.equal(snapshot.projection.broadcastReceivedBytes, 2880 * 500)
+    assert.equal(snapshot.projection.monthReceivedBytes, 2880 * 500 * 30)
+  })
+
+  test('parses arguments', () => {
+    assert.deepEqual(parseArgs(['--demo', '--port', '9000', '--interval=3']), { demo: true, port: '9000', interval: '3' })
+  })
+})
+
+describe('studio layout', () => {
+  const inside = ([x, y, w, h], [bx, by, bw, bh]) => x >= bx && y >= by && x + w <= bx + bw && y + h <= by + bh
+  test('keeps the game area at its ratio and every rect on the canvas', () => {
+    assert.equal(PRESETS.retro.game[2] / PRESETS.retro.game[3], 4 / 3)
+    assert.ok(Math.abs(PRESETS.wide.game[2] / PRESETS.wide.game[3] - 16 / 9) < 0.01)
+    for (const preset of Object.values(PRESETS)) {
+      for (const key of ['game', 'chat', 'log', 'chatBox', 'head', 'foot']) assert.ok(inside(preset[key], [0, 0, CANVAS.width, CANVAS.height]), key)
+      assert.ok(inside(preset.chat, preset.chatBox), 'chat must sit inside its panel')
+    }
+  })
+  test('builds OBS transforms and overlay settings', () => {
+    assert.deepEqual(transform([24, 72, 1248, 936]), { positionX: 24, positionY: 72, rotation: 0, alignment: 5, boundsType: 'OBS_BOUNDS_SCALE_INNER', boundsAlignment: 0, boundsWidth: 1248, boundsHeight: 936, scaleX: 1, scaleY: 1, cropTop: 0, cropBottom: 0, cropLeft: 0, cropRight: 0 })
+    assert.equal(overlaySettings('http://127.0.0.1:8765', 'retro', true).url, 'http://127.0.0.1:8765/overlay?mode=retro&chat')
+    assert.equal(overlaySettings('http://127.0.0.1:8765', 'wide', false).url, 'http://127.0.0.1:8765/overlay?mode=wide')
+  })
+})
+
+describe('local server with a fake Supabase', () => {
+  let supabase, supabaseUrl, home, calls = [], reply
+  before(async () => {
+    home = await mkdtemp(join(tmpdir(), 'rec-obs-test-'))
+    supabase = createServer((request, response) => {
+      let body = ''
+      request.on('data', chunk => { body += chunk })
+      request.on('end', () => {
+        calls.push({ path: request.url, apikey: request.headers.apikey, body: JSON.parse(body) })
+        const [status, value] = reply(calls.at(-1))
+        response.writeHead(status, { 'content-type': 'application/json' })
+        response.end(JSON.stringify(value))
+      })
+    })
+    await new Promise(resolve => supabase.listen(0, '127.0.0.1', resolve))
+    supabaseUrl = `http://127.0.0.1:${supabase.address().port}`
+  })
+  after(async () => {
+    supabase.close()
+    await rm(home, { recursive: true, force: true })
+  })
+
+  const row = { mode: 'retro', broadcast: 'PLAYING', game: '천하제일상 거상', goal: '레벨 200', run: '13', best: '기린 전직', logo: true, current: 196, total: 200, notes: '- 메모' }
+  const config = () => ({ supabaseUrl, publishableKey: 'sb_publishable_test', deviceKey: 'recobs_test' })
+
+  test('pulls once, then sends known_updated_at and counts unchanged polls', async () => {
+    calls = []
+    reply = ({ body }) => body.known_updated_at === '2026-12-04T01:00:00+00:00'
+      ? [200, { updated_at: '2026-12-04T01:00:00+00:00', changed: false }]
+      : [200, { updated_at: '2026-12-04T01:00:00+00:00', changed: true, overlay: row }]
+    const server = await startServer({ port: 0, intervalSeconds: 0.05, home, config: config(), log: () => {} })
+    try {
+      await until(() => calls.length >= 3)
+      assert.equal(calls[0].path, '/rest/v1/rpc/rec_obs_pull')
+      assert.equal(calls[0].apikey, 'sb_publishable_test')
+      assert.deepEqual(calls[0].body, { device_key: 'recobs_test', known_updated_at: null })
+      assert.equal(calls[1].body.known_updated_at, '2026-12-04T01:00:00+00:00')
+
+      const data = await (await fetch(`http://127.0.0.1:${server.port}/data`)).json()
+      assert.equal(data.game, '천하제일상 거상')
+      assert.equal(data.mode, 'retro')
+      assert.equal(data.logo, 'on')
+
+      const status = await (await fetch(`http://127.0.0.1:${server.port}/status`)).json()
+      assert.equal(status.app, 'rec-obs')
+      assert.equal(status.usage.changed, 1)
+      assert.ok(status.usage.unchanged >= 1)
+      assert.ok(status.usage.receivedBytes > 0 && status.usage.sentBytes > 0)
+    } finally {
+      const snapshot = await server.stop()
+      const saved = JSON.parse(await readFile(server.usageFile, 'utf8'))
+      assert.equal(saved.requests, snapshot.requests)
+    }
+  })
+
+  test('keeps the last overlay when Supabase fails, and restores it from cache on the next run', async () => {
+    calls = []
+    reply = () => [503, { message: 'unavailable' }]
+    const server = await startServer({ port: 0, intervalSeconds: 0.05, home, config: config(), log: () => {} })
+    try {
+      await until(() => server.meter.failures >= 2)
+      const data = await (await fetch(`http://127.0.0.1:${server.port}/data`)).json()
+      assert.equal(data.game, '천하제일상 거상', 'cached overlay must stay on air')
+      assert.equal(server.state.source, 'cache')
+      assert.match(server.state.lastError, /503/)
+    } finally { await server.stop() }
+  })
+
+  test('reports an unlinked computer when the key is revoked', async () => {
+    reply = () => [200, null]
+    const server = await startServer({ port: 0, intervalSeconds: 0.05, home, config: config(), log: () => {} })
+    try {
+      await until(() => server.state.linked === false)
+    } finally { await server.stop() }
+  })
+
+  test('serves only overlay assets and refuses writes', async () => {
+    const server = await startServer({ port: 0, intervalSeconds: 10, home, demo: true, log: () => {} })
+    const base = `http://127.0.0.1:${server.port}`
+    try {
+      const overlay = await fetch(`${base}/overlay?mode=wide&chat`)
+      assert.equal(overlay.status, 200)
+      assert.match(await overlay.text(), /data-style="journal"/)
+      assert.equal((await fetch(`${base}/_rec-obs/styles/journal/style.css`)).status, 200)
+      assert.equal((await fetch(`${base}/_rec-obs/runtime.js`)).headers.get('content-type'), 'text/javascript; charset=utf-8')
+      assert.match(await (await fetch(`${base}/chat.css`)).text(), /yt-live-chat/)
+      assert.equal((await fetch(`${base}/_rec-obs/..%2F..%2Flocal%2Frec-obs%2Fserver.mjs`)).status, 404)
+      assert.equal((await fetch(`${base}/_rec-obs/styles/%2E%2E/%2E%2E/%2E%2E/local/rec-obs/server.mjs`)).status, 404)
+      assert.equal((await fetch(`${base}/_rec-obs/styles/.hidden`)).status, 404)
+      assert.equal((await fetch(`${base}/_rec-obs/styles`)).status, 404, 'folders are not served')
+      assert.equal((await fetch(`${base}/data`, { method: 'POST', body: '{}' })).status, 405)
+      assert.match(await (await fetch(`${base}/studio`)).text(), /OBS 자동 배치 Studio/)
+      assert.equal((await fetch(`${base}/studio/studio.mjs`)).headers.get('content-type'), 'text/javascript; charset=utf-8')
+      assert.equal((await fetch(`${base}/studio/layout.mjs`)).status, 200)
+      assert.equal((await fetch(`${base}/studio/..%2Fserver.mjs`)).status, 404)
+      const data = await (await fetch(`${base}/data`)).json()
+      assert.equal(data.game, 'REC-OBS 체험')
+      assert.ok(Date.parse(data.liveSince) <= Date.now(), 'liveSince is the server start time')
+    } finally { await server.stop() }
+  })
+
+  test('serves the overlay and chat CSS of the chosen style on the same URLs', async () => {
+    const server = await startServer({ port: 0, intervalSeconds: 10, home, demo: true, style: 'tape', log: () => {} })
+    const base = `http://127.0.0.1:${server.port}`
+    try {
+      assert.equal((await (await fetch(`${base}/data`)).json()).style, 'tape')
+      assert.match(await (await fetch(`${base}/overlay?mode=retro&chat`)).text(), /data-style="tape"/)
+      assert.match(await (await fetch(`${base}/chat.css`)).text(), /REC-OBS tape/)
+    } finally { await server.stop() }
+  })
+})
