@@ -31,6 +31,7 @@ do $$ declare modified int; begin
   update public.rec_obs_overlays set game='x' where owner_id='11111111-1111-4111-8111-111111111111';
   get diagnostics modified=row_count; assert modified=0, 'another account can overwrite owner overlay';
   insert into public.rec_obs_overlays(game,goal,run,best,notes,mode) values ('member game','m','2','20 F','m','retro');
+  update public.rec_obs_overlays set style='fancy';
   update public.rec_obs_overlays set style='tape';
   begin
     update public.rec_obs_overlays set style='neon';

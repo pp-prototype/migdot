@@ -36,8 +36,11 @@ describe('core', () => {
       // The runtime compares this id with /data to reload when the chosen style changes.
       assert.ok((await readFile(new URL(`${style}/overlay.html`, root), 'utf8')).includes(`data-style="${style}"`), `${style} must declare its id`)
     }
-    const migration = await readFile(new URL('../../supabase/migrations/202612040002_rec_obs_styles.sql', import.meta.url), 'utf8')
-    assert.ok(migration.includes(`style in (${STYLES.map(id => `'${id}'`).join(', ')})`), 'database check must list the same styles')
+    // The newest migration that touches the style check must list exactly STYLES.
+    const dir = new URL('../../supabase/migrations/', import.meta.url)
+    const latest = (await readdir(dir)).filter(name => /rec_obs.*styles.sql$/.test(name)).sort().at(-1)
+    const migration = await readFile(new URL(latest, dir), 'utf8')
+    assert.ok(migration.includes(`style in (${STYLES.map(id => `'${id}'`).join(', ')})`), `${latest} must list the same styles as STYLES`)
   })
 
   test('reads PlayREC Studio data.json', () => {

@@ -1,0 +1,8 @@
+/* REC-OBS dot — OBS YouTube pop-out chat custom CSS; may need adjustment after YouTube updates. */
+html, body, yt-live-chat-app, yt-live-chat-renderer, yt-live-chat-item-list-renderer, #items, #item-scroller {background:transparent !important; color:#4a2a10 !important; overflow:hidden !important;}
+yt-live-chat-header-renderer, yt-live-chat-message-input-renderer, yt-live-chat-banner-manager, yt-live-chat-ticker-renderer, yt-live-chat-viewer-engagement-message-renderer, #panel-pages, #separator, #show-more {display:none !important;}
+yt-live-chat-text-message-renderer {background:transparent !important; padding:9px 10px !important; border-bottom:3px dashed #e8c482 !important;}
+yt-live-chat-text-message-renderer #author-name {color:#2f7d25 !important; font:700 17px 'Malgun Gothic',sans-serif !important; display:block !important;}
+yt-live-chat-text-message-renderer #message {color:#4a2a10 !important; font:700 21px/1.4 'Malgun Gothic',sans-serif !important; overflow-wrap:anywhere !important;}
+#timestamp {display:none !important;}
+yt-live-chat-text-message-renderer #message, yt-live-chat-text-message-renderer #author-name {text-shadow:none !important;}

@@ -1,6 +1,6 @@
 import { supabase } from '../../shared/lib/supabase'
 
-export type StyleId = 'journal' | 'tape' | 'mmo' | 'lab'
+export type StyleId = 'journal' | 'tape' | 'mmo' | 'lab' | 'rts' | 'dot' | 'fancy'
 export type Overlay = {
   style: StyleId
   mode: 'wide' | 'retro'
@@ -23,6 +23,9 @@ export const styles: { id: StyleId; name: string; description: string }[] = [
   { id: 'tape', name: 'Tape REC', description: '캠코더 화면과 카세트 라벨. 휴식은 VCR 파란 화면' },
   { id: 'mmo', name: '고전 MMO', description: '2000년대 온라인게임 창. 진행은 EXP 바, 휴식은 알림 창' },
   { id: 'lab', name: '관측 기록지', description: '모눈종이 연구 노트. 분석·공략 방송용, 휴식은 도장' },
+  { id: 'rts', name: '사이버 RTS', description: '금속 콘솔과 초록 계기판. 자원 카운터와 유닛 정보, 휴식은 작전 정지' },
+  { id: 'dot', name: '도트 해피니스', description: '나무 틀과 양피지의 픽셀 농장 일지. 휴식은 밤하늘 대화 상자' },
+  { id: 'fancy', name: '팬시 유니버스', description: '흰 외곽선과 형광 라임의 액션 게임 UI. 휴식은 BE RIGHT BACK' },
 ]
 export const emptyOverlay: Overlay = { style: 'journal', mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: true, current: null, total: null, notes: '' }
 export const sampleOverlay: Overlay = { ...emptyOverlay, game: 'REC-OBS 체험', goal: '오버레이 표시 확인', run: '1', best: '첫 방송', current: 1, total: 4, notes: '- 체험 모드에서는 저장되지 않습니다' }

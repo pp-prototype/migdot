@@ -6,7 +6,7 @@ export const VERSION = '0.1.0'
 export const DEFAULT_PORT = 8765
 export const DEFAULT_INTERVAL_SECONDS = 5
 /** Overlay styles; each has public/_rec-obs/styles/<id>/{overlay.html,style.css,chat.css}. Keep in sync with the DB check. */
-export const STYLES = Object.freeze(['journal', 'tape', 'mmo', 'lab'])
+export const STYLES = Object.freeze(['journal', 'tape', 'mmo', 'lab', 'rts', 'dot', 'fancy'])
 
 /** Settings, cached overlay and usage logs live outside the repository. */
 export function homeDir(env = process.env) {

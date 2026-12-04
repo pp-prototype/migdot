@@ -4,7 +4,7 @@
  *   data-labels='{"PLAYING":"..."}'  (broadcast text per state)
  *   data-progress (hidden when there is no total) · data-progress-fill (width = percent)
  *   data-fit="maxHeight" data-fit-retro="maxHeight" data-fit-number="40" data-fit-text="26" (shrink to fit)
- *   data-bump (short pulse when the value changes) · data-format="vhs" on date
+ *   data-bump (short pulse when the value changes) · data-format="vhs|ko" on date
  * Local server: polls /data every second and reloads when the chosen style changes.
  * MIG DOT preview (?embed): receives data by postMessage from the parent page.
  */
@@ -13,6 +13,7 @@
   const embed = q.has('embed')
   const stage = document.getElementById('stage')
   const ownStyle = document.documentElement.dataset.style
+  const DAYS = ['일', '월', '화', '수', '목', '금', '토']
   const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
   const pad = n => String(n).padStart(2, '0')
   let current = null
@@ -26,7 +27,9 @@
   }
   function date(format) {
     const d = new Date()
-    return format === 'vhs' ? `${MONTHS[d.getMonth()]}. ${d.getDate()} ${d.getFullYear()}` : `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`
+    if (format === 'vhs') return `${MONTHS[d.getMonth()]}. ${d.getDate()} ${d.getFullYear()}`
+    if (format === 'ko') return `${d.getMonth() + 1}월 ${d.getDate()}일 (${DAYS[d.getDay()]})`
+    return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`
   }
   function fit(el) {
     const retro = stage.classList.contains('retro')

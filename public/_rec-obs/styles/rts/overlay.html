@@ -1,0 +1,53 @@
+<!doctype html><html lang="ko" data-style="rts"><meta charset="utf-8"><title>REC-OBS · 사이버 RTS</title>
+<link rel="stylesheet" href="/_rec-obs/base.css"><link rel="stylesheet" href="/_rec-obs/styles/rts/style.css">
+<div id="stage">
+  <div class="slot-game" id="frame"><i class="sel s1"></i><i class="sel s2"></i><i class="sel s3"></i><i class="sel s4"></i></div>
+
+  <div class="slot-head plate" id="res">
+    <div class="op"><img class="op-logo" data-logo src="/_rec-obs/watermark.png" alt="PlayREC"><b>PLAYREC</b><span>TACTICAL FEED</span></div>
+    <div class="counters">
+      <span class="ctr"><i class="ic ic-run"></i><small>회차</small><b data-field="run" data-bump></b></span>
+      <span class="ctr" data-progress><i class="ic ic-prog"></i><small>진행</small><b data-field="progress" data-bump></b></span>
+      <span class="ctr"><i class="ic ic-time"></i><small>작전 시간</small><b data-field="elapsed"></b></span>
+    </div>
+  </div>
+
+  <div class="slot-foot plate" id="console">
+    <span class="prompt">&gt;</span>
+    <span class="feed"><span data-field="game"></span><span class="sep">//</span><span data-field="goal"></span></span>
+    <span class="status" data-field="broadcast" data-labels='{"PLAYING":"ENGAGED","BREAK":"STANDBY","AFK":"OFFLINE"}'></span>
+  </div>
+
+  <div class="slot-log plate" id="unit">
+    <div class="sec-title"><span>UNIT INFO</span><i class="led"></i></div>
+    <div class="portrait-row">
+      <div class="portrait"><img data-logo src="/_rec-obs/watermark.png" alt=""><span>NO FEED</span></div>
+      <div class="unit-name"><small>TARGET</small><h1 data-field="game"></h1></div>
+    </div>
+    <div><small>MISSION OBJECTIVE</small><p class="goal" data-field="goal"></p></div>
+    <div class="stats">
+      <div><small>WAVE</small><strong data-field="run" data-bump></strong></div>
+      <div><small>HIGH SCORE</small><strong class="best" data-field="best" data-bump data-fit="72" data-fit-retro="64" data-fit-number="32" data-fit-text="24"></strong></div>
+    </div>
+    <div class="build" data-progress>
+      <div class="build-row"><small>PROGRESS</small><b><span data-field="progress"></span> · <span data-field="percent" data-digits="1"></span></b></div>
+      <div class="segbar"><i data-progress-fill></i></div>
+    </div>
+    <div class="notes"><small>BRIEFING</small><p data-field="notes"></p></div>
+  </div>
+
+  <div class="slot-chat plate" id="chat">
+    <div class="sec-title"><span>TRANSMISSION</span><span class="freq">CH.01</span></div>
+    <div class="chat-screen"><p class="chat-placeholder">— NO TRANSMISSION —</p></div>
+  </div>
+
+  <div class="slot-game state-screen" id="standby" data-for="break afk">
+    <div class="brief">
+      <small data-field="broadcast" data-labels='{"BREAK":"// OPERATION PAUSED","AFK":"// SIGNAL LOST"}'></small>
+      <strong data-field="broadcast" data-labels='{"BREAK":"작전 일시 정지","AFK":"통신 두절"}'></strong>
+      <p><span data-field="broadcast" data-labels='{"BREAK":"지휘관이 곧 복귀합니다","AFK":"지휘관이 자리를 비웠습니다"}'></span><b class="cursor">_</b></p>
+      <dl><dt>TARGET</dt><dd data-field="game"></dd><dt>ELAPSED</dt><dd data-field="elapsed"></dd></dl>
+    </div>
+  </div>
+</div>
+<script src="/_rec-obs/runtime.js"></script></html>

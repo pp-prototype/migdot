@@ -1,0 +1,139 @@
+/* 사이버 RTS — a sci-fi command console: riveted gunmetal plates, phosphor-green readouts,
+   resource counters, a unit info card with a monochrome portrait, a transmission log.
+   Genre language of late-90s RTS consoles; no faction names, icons or art from any one game. */
+#stage{
+  --hull:#0a0d10;--plate:#1a2126;--plate-top:#252e35;--plate-hi:#56646c;--plate-lo:#05080a;--rivet:#8a989f;
+  --ph:#5dff86;--ph-dim:#35a85a;--ph-text:#d6ffe0;--amber:#ffc23d;--red:#ff5a45;--cyan:#6fd8ff;--screen:#03120a;--screen-line:#1d5a33;
+  font-family:'Malgun Gothic',sans-serif;color:var(--ph-text);
+}
+#res b,.op span,.ctr small,.status,.sec-title,#unit small,.build-row b,.prompt,.sep,.chat-placeholder,.brief small,.brief dl{font-family:Consolas,'Malgun Gothic',monospace}
+
+/* Plates: chamfered corners, bevel and rivets */
+.plate{
+  --cut:14px;
+  background:
+    radial-gradient(circle at 13px 13px,var(--rivet) 0 3px,var(--plate-lo) 3.5px 4.5px,transparent 5px),
+    radial-gradient(circle at calc(100% - 13px) 13px,var(--rivet) 0 3px,var(--plate-lo) 3.5px 4.5px,transparent 5px),
+    radial-gradient(circle at 13px calc(100% - 13px),var(--rivet) 0 3px,var(--plate-lo) 3.5px 4.5px,transparent 5px),
+    radial-gradient(circle at calc(100% - 13px) calc(100% - 13px),var(--rivet) 0 3px,var(--plate-lo) 3.5px 4.5px,transparent 5px),
+    repeating-linear-gradient(0deg,transparent 0 5px,rgba(255,255,255,.018) 5px 6px),
+    linear-gradient(var(--plate-top),var(--plate));
+  box-shadow:inset 3px 3px 0 var(--plate-hi),inset -3px -3px 0 var(--plate-lo),inset 0 0 0 6px rgba(0,0,0,.25);
+  clip-path:polygon(var(--cut) 0,calc(100% - var(--cut)) 0,100% var(--cut),100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,var(--cut) 100%,0 calc(100% - var(--cut)),0 var(--cut));
+}
+
+/* Game view: hull around it and a green selection box */
+#frame{pointer-events:none;box-shadow:0 0 0 3px var(--plate-hi),0 0 0 6px var(--plate-lo),0 0 0 3000px var(--hull)}
+.sel{position:absolute;width:44px;height:44px;border:0 solid var(--ph)}
+.s1{top:-14px;left:-14px;border-top-width:4px;border-left-width:4px}
+.s2{top:-14px;right:-14px;border-top-width:4px;border-right-width:4px}
+.s3{bottom:-14px;left:-14px;border-bottom-width:4px;border-left-width:4px}
+.s4{bottom:-14px;right:-14px;border-bottom-width:4px;border-right-width:4px}
+
+/* Header: operator plate and resource counters */
+#res{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:0 34px 0 30px}
+.op{display:flex;align-items:center;gap:14px;min-width:0}
+.op-logo{height:58px;width:auto}
+.op b{font-size:30px;letter-spacing:4px;color:var(--ph);text-shadow:2px 2px 0 #000}
+.op span{font-size:16px;font-weight:700;letter-spacing:3px;color:var(--ph-dim)}
+.counters{display:flex;align-items:center;gap:34px}
+.ctr{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.ctr small{font-size:16px;font-weight:700;color:var(--ph-dim)}
+.ctr b{font-size:32px;color:var(--ph-text);font-variant-numeric:tabular-nums;text-shadow:2px 2px 0 #000}
+.ic{display:block;flex:none;width:24px;height:24px}
+.ic-run{background:var(--cyan);clip-path:polygon(50% 0,100% 38%,80% 100%,20% 100%,0 38%)}
+.ic-prog{background:var(--ph);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
+.ic-time{position:relative;border:4px solid var(--amber);border-radius:50%}
+.ic-time::after{content:"";position:absolute;left:6px;top:2px;width:4px;height:7px;background:var(--amber);box-shadow:3px 5px 0 -0px var(--amber)}
+
+/* Footer: command console line */
+#console{display:flex;align-items:center;gap:16px;padding:0 30px;font-size:24px}
+.prompt{font-size:28px;font-weight:700;color:var(--ph)}
+.feed{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;color:var(--ph-text)}
+.sep{margin:0 14px;color:var(--ph-dim)}
+.status{flex:none;font-size:20px;font-weight:700;letter-spacing:3px;color:var(--ph);padding:3px 14px;border:3px solid currentColor;background:var(--screen)}
+#stage[data-state=break] .status{color:var(--amber)}
+#stage[data-state=afk] .status{color:var(--red)}
+
+/* Unit info card */
+#unit{display:flex;flex-direction:column;gap:12px;padding:20px 24px;overflow:hidden}
+.sec-title{flex-shrink:0;display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:700;letter-spacing:4px;color:var(--ph-dim);padding:0 4px 7px;border-bottom:2px solid #2d383f}
+.led{display:block;width:13px;height:13px;background:var(--ph);box-shadow:0 0 0 2px #072813}
+#stage[data-state=break] .led{background:var(--amber)}
+#stage[data-state=afk] .led{background:var(--red)}
+#unit small{display:block;font-size:13px;font-weight:700;letter-spacing:2px;color:var(--ph-dim);margin-bottom:3px}
+.portrait-row{flex-shrink:0;display:flex;align-items:center;gap:14px}
+.portrait{position:relative;flex:none;width:92px;height:92px;display:grid;place-items:center;overflow:hidden;background:var(--screen);box-shadow:inset 0 0 0 2px var(--ph-dim),0 0 0 3px var(--plate-lo)}
+.portrait::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(transparent 0 2px,rgba(0,0,0,.5) 2px 4px)}
+.portrait img{width:82px;height:auto;filter:grayscale(1) sepia(1) hue-rotate(75deg) saturate(4) brightness(.95)}
+.portrait span{display:none;font:700 13px Consolas,monospace;letter-spacing:1px;color:var(--ph-dim)}
+#stage:not(.logo-on) .portrait span{display:block}
+.unit-name{min-width:0}
+#unit h1{margin:0;font-size:28px;line-height:1.2;max-height:68px;overflow:hidden;overflow-wrap:anywhere;color:#fff;text-shadow:2px 2px 0 #000}
+.goal{margin:0;font-size:20px;line-height:1.35;max-height:54px;overflow:hidden;overflow-wrap:anywhere}
+.stats{flex-shrink:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);background:var(--screen);box-shadow:inset 0 0 0 2px var(--screen-line)}
+.stats>div{min-width:0;padding:8px 12px}
+.stats>div+div{border-left:2px solid var(--screen-line)}
+.stats strong{display:block;font-size:30px;line-height:1.15;overflow:hidden;overflow-wrap:anywhere;color:var(--ph)}
+.stats .best{color:var(--amber)}
+.build{flex-shrink:0}
+.build-row{display:flex;justify-content:space-between;align-items:baseline}
+.build-row b{font-size:17px;color:var(--ph-text)}
+.segbar{height:20px;padding:4px;background:var(--screen);box-shadow:inset 0 0 0 2px var(--screen-line)}
+.segbar i{display:block;height:100%;background:repeating-linear-gradient(90deg,var(--ph) 0 10px,transparent 10px 14px)}
+.notes{flex:1;min-height:0;overflow:hidden}
+.notes p{margin:0;font-size:19px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+#stage.logo-on .portrait span{display:none}
+
+/* Chat: a transmission screen; the YouTube chat source sits 70px from the top */
+#chat .sec-title{position:absolute;left:24px;right:24px;top:20px}
+.freq{color:var(--cyan)}
+.chat-screen{position:absolute;left:14px;right:14px;top:60px;bottom:12px;background:var(--screen);box-shadow:inset 0 0 0 2px var(--screen-line)}
+.chat-screen::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(transparent 0 3px,rgba(0,0,0,.28) 3px 4px);pointer-events:none}
+.chat-placeholder{margin:120px 0 0;text-align:center;font-size:18px;font-weight:700;letter-spacing:3px;color:var(--ph-dim)}
+
+/* Break / away: briefing terminal over a tactical grid */
+#standby{align-items:center;justify-content:center;background:
+  linear-gradient(rgba(93,255,134,.09) 2px,transparent 2px) 0 0/64px 64px,
+  linear-gradient(90deg,rgba(93,255,134,.09) 2px,transparent 2px) 0 0/64px 64px,
+  var(--screen)}
+.brief{width:min(860px,82%);padding:44px 52px;background:rgba(2,10,6,.94);box-shadow:inset 0 0 0 3px var(--ph-dim),0 0 0 4px var(--plate-lo),0 0 0 10px var(--plate),0 0 0 13px var(--plate-hi)}
+.brief small{font-size:24px;font-weight:700;letter-spacing:4px;color:var(--amber)}
+#stage[data-state=afk] .brief small{color:var(--red)}
+.brief strong{display:block;margin:14px 0 10px;font-size:78px;line-height:1.1;color:#fff;text-shadow:4px 4px 0 #000}
+.brief p{margin:0 0 30px;font-size:32px;color:var(--ph)}
+.cursor{margin-left:6px;animation:rts-cursor 1s steps(1) infinite}
+@keyframes rts-cursor{50%{opacity:0}}
+.brief dl{display:grid;grid-template-columns:auto 1fr;gap:8px 26px;margin:0;padding-top:20px;border-top:2px solid var(--screen-line);font-size:26px;font-weight:700}
+.brief dt{color:var(--ph-dim)}
+.brief dd{margin:0;color:var(--ph-text);min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+
+/* 4:3: header and footer are 36px tall */
+#stage.retro .slot-head.plate,#stage.retro .slot-foot.plate{--cut:8px;background:linear-gradient(var(--plate-top),var(--plate));box-shadow:inset 2px 2px 0 var(--plate-hi),inset -2px -2px 0 var(--plate-lo)}
+#stage.retro #res{padding:0 18px}
+#stage.retro .op{gap:9px}
+#stage.retro .op-logo{height:28px}
+#stage.retro .op b{font-size:18px;letter-spacing:3px}
+#stage.retro .op span{font-size:12px}
+#stage.retro .counters{gap:22px}
+#stage.retro .ctr{gap:7px}
+#stage.retro .ctr small{font-size:12px}
+#stage.retro .ctr b{font-size:20px}
+#stage.retro .ic{width:15px;height:15px}
+#stage.retro .ic-time{border-width:3px}
+#stage.retro .ic-time::after{left:3px;top:1px;width:3px;height:4px;box-shadow:none}
+#stage.retro #console{padding:0 18px;gap:10px;font-size:17px}
+#stage.retro .prompt{font-size:18px}
+#stage.retro .status{font-size:13px;padding:0 8px;border-width:2px}
+#stage.retro #unit{padding:22px 28px;gap:14px}
+#stage.retro .portrait{width:108px;height:108px}
+#stage.retro .portrait img{width:98px}
+#stage.retro #unit h1{font-size:34px;max-height:82px}
+#stage.retro .goal{font-size:23px;max-height:62px}
+#stage.retro .notes p{font-size:21px}
+#stage.retro #chat .sec-title{left:28px;right:28px}
+#stage.retro .sel{width:32px;height:32px;border-width:0}
+#stage.retro .s1{top:-9px;left:-9px;border-top-width:3px;border-left-width:3px}
+#stage.retro .s2{top:-9px;right:-9px;border-top-width:3px;border-right-width:3px}
+#stage.retro .s3{bottom:-9px;left:-9px;border-bottom-width:3px;border-left-width:3px}
+#stage.retro .s4{bottom:-9px;right:-9px;border-bottom-width:3px;border-right-width:3px}

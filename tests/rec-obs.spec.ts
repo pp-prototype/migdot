@@ -94,6 +94,13 @@ test.describe('REC-OBS with an account', () => {
     await page.getByRole('radio', { name: /고전 MMO/ }).check()
     await expect(preview.locator('#stage')).toHaveClass(/retro/)
     await expect(preview.locator('.exp-text')).toHaveText('196 / 200 (98.00%)')
+    for (const [name, id] of [['사이버 RTS', 'rts'], ['도트 해피니스', 'dot'], ['팬시 유니버스', 'fancy']]) {
+      await page.getByRole('radio', { name: new RegExp(name) }).check()
+      await expect(preview.locator('html')).toHaveAttribute('data-style', id)
+      await expect(preview.locator('h1[data-field=game], h1 [data-field=game]').first()).toHaveText('PokeRogue')
+      await expect(preview.locator('#stage')).toHaveAttribute('data-state', 'break')
+      await expect(preview.locator('.state-screen')).toBeVisible()
+    }
   })
 
   test('Launch is enabled only in the browser that linked the computer', async ({ page, context }) => {

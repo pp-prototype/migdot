@@ -1,0 +1,136 @@
+/* 팬시 유니버스 — a stylish anime action UI: ink panels with white outlines and cut corners,
+   one acid-lime accent plus hot pink, halftone dots, slanted bars, caution tape, and thin rules
+   with diamond marks. Flat colour and hard offsets, no glows.
+   Genre language of recent urban/sci-fi action games; no characters, logos or art from any one game. */
+#stage{
+  --ink:#0d0d12;--ink-2:#17171f;--paper:#f6f6f0;--mute:#9a9aa8;--acid:#d4ff2a;--pink:#ff3e8a;--cyan:#3ad6ff;
+  --cond:Bahnschrift,'Arial Narrow','Malgun Gothic',sans-serif;
+  font-family:'Malgun Gothic',sans-serif;color:var(--paper);
+}
+.brand b,.no,.tag,.code,.tk-tag,#file small,#chat small,.run strong,.prog-row,.onair,.live,.chat-placeholder,#brb strong,.band{font-family:var(--cond);font-stretch:condensed}
+
+/* Halftone around the game window (the window itself is a hole) */
+.backdrop{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(circle,#2b2b38 2.2px,transparent 2.8px) 0 0/14px 14px,
+    linear-gradient(115deg,transparent 0 78%,rgba(212,255,42,.07) 78% 86%,transparent 86%),
+    var(--ink);
+  clip-path:polygon(evenodd,
+    0 0,100% 0,100% 100%,0 100%,0 0,
+    var(--gx) var(--gy),calc(var(--gx) + var(--gw)) var(--gy),calc(var(--gx) + var(--gw)) calc(var(--gy) + var(--gh)),var(--gx) calc(var(--gy) + var(--gh)),var(--gx) var(--gy));
+}
+#frame{pointer-events:none;box-shadow:0 0 0 2px var(--paper)}
+.bk{position:absolute;width:40px;height:40px;border:0 solid var(--acid)}
+.b1{top:-10px;left:-10px;border-top-width:5px;border-left-width:5px}
+.b2{top:-10px;right:-10px;border-top-width:5px;border-right-width:5px}
+.b3{bottom:-10px;left:-10px;border-bottom-width:5px;border-left-width:5px}
+.b4{bottom:-10px;right:-10px;border-bottom-width:5px;border-right-width:5px}
+.gem-top{position:absolute;left:50%;top:-8px;width:14px;height:14px;margin-left:-7px;background:var(--ink);border:2px solid var(--paper);transform:rotate(45deg)}
+
+/* Cards: white outline with cut corners (outer white shape, inner ink shape) */
+.card{
+  --cut:30px;
+  background:var(--paper);
+  clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)));
+}
+.card-in{
+  position:absolute;inset:3px;display:flex;flex-direction:column;overflow:hidden;
+  background:radial-gradient(circle at 100% 100%,rgba(255,255,255,.05) 1.6px,transparent 2px) 0 0/10px 10px,var(--ink-2);
+  clip-path:polygon(0 0,calc(100% - var(--cut) + 1px) 0,100% calc(var(--cut) - 1px),100% 100%,calc(var(--cut) - 1px) 100%,0 calc(100% - var(--cut) + 1px));
+}
+.file-head{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.tag{display:inline-block;padding:4px 22px 4px 16px;font-size:20px;font-weight:700;letter-spacing:1px;color:var(--ink);background:var(--acid);clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)}
+.code{font-size:18px;font-weight:700;letter-spacing:2px;color:var(--mute);padding-right:34px}
+
+/* Header: brand with caution tape, LIVE timer, big run number */
+#top{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 4px}
+.brand{display:flex;align-items:center;gap:16px;min-width:0}
+.brand-logo{height:60px;width:auto}
+.brand b{font-size:52px;font-weight:700;line-height:1;letter-spacing:1px;transform:skewX(-10deg);text-shadow:5px 5px 0 var(--pink)}
+.tape{width:180px;height:22px;background:repeating-linear-gradient(-45deg,var(--acid) 0 12px,var(--ink) 12px 24px);transform:skewX(-10deg)}
+.top-right{display:flex;align-items:center;gap:18px}
+.live{display:flex;align-items:center;gap:12px;height:46px;padding:0 20px 0 16px;font-size:26px;font-weight:700;letter-spacing:1px;color:var(--ink);background:var(--paper);clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+.live i{width:14px;height:14px;background:var(--pink);transform:rotate(45deg)}
+#stage[data-state=break] .live i{background:#ff9d2e}
+#stage[data-state=afk] .live i{background:var(--mute)}
+.live .t{font-variant-numeric:tabular-nums;color:#55556a}
+.no{display:flex;align-items:baseline;gap:4px;transform:skewX(-10deg)}
+.no small{font-size:24px;font-weight:700;color:var(--acid)}
+.no b{font-size:64px;line-height:.9;color:var(--acid);text-shadow:4px 4px 0 var(--ink)}
+
+/* Footer: slanted ticker */
+#ticker{display:flex;align-items:stretch;gap:0;clip-path:polygon(16px 0,100% 0,calc(100% - 16px) 100%,0 100%);background:var(--acid);color:var(--ink)}
+.tk-tag{flex:none;display:flex;align-items:center;padding:0 30px 0 34px;font-size:24px;font-weight:700;letter-spacing:2px;color:var(--acid);background:var(--ink);clip-path:polygon(0 0,100% 0,calc(100% - 18px) 100%,0 100%);margin:6px 0 6px 6px}
+.tk-text{flex:1;min-width:0;display:flex;align-items:center;gap:18px;padding:0 34px 0 18px;font-size:27px;font-weight:700;white-space:nowrap;overflow:hidden}
+.tk-text>span{overflow:hidden;text-overflow:ellipsis}
+.tk-text>span:last-child{font-weight:400}
+.dia{flex:none;display:inline-block;width:11px;height:11px;background:currentColor;transform:rotate(45deg)}
+
+/* Mission file */
+#file .card-in{gap:12px;padding:20px 22px 22px}
+#file small,#chat small{display:block;font-size:15px;font-weight:700;letter-spacing:2px;color:var(--mute);margin-bottom:2px}
+#file h1{margin:4px 0 0;font-size:30px;line-height:1.2;max-height:72px;overflow:hidden;overflow-wrap:anywhere;flex-shrink:0}
+.goal{margin:0;font-size:20px;line-height:1.35;color:#d6d6de;max-height:54px;overflow:hidden;overflow-wrap:anywhere;flex-shrink:0}
+.rule{position:relative;flex-shrink:0;height:2px;background:linear-gradient(90deg,var(--paper) 0 44%,transparent 44% 56%,var(--paper) 56%);opacity:.7}
+.rule::after{content:"";position:absolute;left:50%;top:-5px;width:10px;height:10px;margin-left:-5px;background:var(--acid);transform:rotate(45deg)}
+.stats{flex-shrink:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
+.run strong{display:block;font-size:58px;line-height:.95;color:var(--acid);transform:skewX(-10deg);text-shadow:3px 3px 0 #000}
+.best-box{min-width:0;padding:8px 14px 10px;background:var(--pink);color:#fff;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+.best-box small{color:rgba(255,255,255,.8)!important}
+.best{display:block;font-size:28px;line-height:1.15;overflow:hidden;overflow-wrap:anywhere}
+.prog{flex-shrink:0}
+.prog-row{display:flex;align-items:baseline;gap:10px;font-size:18px;font-weight:700;color:var(--mute)}
+.prog-row small{margin:0 auto 0 0!important}
+.prog-row b{font-size:30px;color:var(--paper)}
+.slashbar{height:20px;margin-top:4px;background:repeating-linear-gradient(105deg,#2c2c38 0 12px,transparent 12px 17px)}
+.slashbar i{display:block;height:100%;background:repeating-linear-gradient(105deg,var(--acid) 0 12px,transparent 12px 17px)}
+.memo{flex:1;min-height:0;overflow:hidden}
+.memo p{margin:0;font-size:19px;line-height:1.45;color:#d6d6de;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Chat card; the YouTube chat source sits 70px from the top */
+#chat .card-in{padding:18px 20px}
+.onair{font-size:17px;font-weight:700;letter-spacing:2px;color:var(--pink);padding-right:32px}
+#stage:not([data-state=playing]) .onair{color:var(--mute)}
+.chat-placeholder{margin:120px 0 0;text-align:center;font-size:22px;font-weight:700;letter-spacing:4px;color:#4a4a5a}
+
+/* Break / away: halftone, crossing tapes, a huge slanted title */
+#brb{align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle,#2b2b38 2.6px,transparent 3.2px) 0 0/16px 16px,var(--ink)}
+.band{position:absolute;left:-10%;width:120%;padding:10px 0;font-size:34px;font-weight:700;letter-spacing:4px;white-space:nowrap;overflow:hidden}
+.band-a{top:9%;transform:rotate(-6deg);background:var(--acid);color:var(--ink)}
+.band-b{bottom:10%;transform:rotate(4deg);background:var(--pink);color:#fff}
+.brb-main{position:relative;display:grid;justify-items:center;gap:22px;text-align:center}
+#brb strong{font-size:150px;line-height:.9;font-weight:700;letter-spacing:2px;transform:skewX(-10deg);color:var(--paper);text-shadow:8px 8px 0 var(--acid)}
+#stage[data-state=afk] #brb strong{text-shadow:8px 8px 0 var(--pink)}
+.sticker{padding:10px 26px;font-size:34px;font-weight:700;color:var(--ink);background:var(--paper);transform:rotate(-2deg);box-shadow:6px 6px 0 var(--pink)}
+#brb p{display:flex;align-items:center;gap:16px;margin:0;font-size:26px;color:var(--mute);font-variant-numeric:tabular-nums}
+
+/* 4:3: header and footer are 36px tall */
+#stage.retro .brand{gap:10px}
+#stage.retro .brand-logo{height:28px}
+#stage.retro .brand b{font-size:26px;text-shadow:3px 3px 0 var(--pink)}
+#stage.retro .tape{width:110px;height:12px}
+#stage.retro .top-right{gap:12px}
+#stage.retro .live{height:28px;font-size:17px;gap:8px;padding:0 14px 0 12px}
+#stage.retro .live i{width:9px;height:9px}
+#stage.retro .no small{font-size:15px}
+#stage.retro .no b{font-size:30px;text-shadow:2px 2px 0 var(--ink)}
+#stage.retro .tk-tag{font-size:15px;padding:0 20px 0 22px;margin:3px 0 3px 3px}
+#stage.retro .tk-text{font-size:18px;gap:12px}
+#stage.retro .dia{width:8px;height:8px}
+#stage.retro #file .card-in{padding:22px 28px 24px;gap:14px}
+#stage.retro #file h1{font-size:36px;max-height:86px}
+#stage.retro .goal{font-size:23px;max-height:62px}
+#stage.retro .run strong{font-size:66px}
+#stage.retro .memo p{font-size:21px}
+#stage.retro .gem-top{top:-7px}
+#stage.retro .bk{width:32px;height:32px}
+#stage.retro .b1,#stage.retro .b2{top:-8px}
+#stage.retro .b3,#stage.retro .b4{bottom:-8px}
+#stage.retro .b1,#stage.retro .b3{left:-8px}
+#stage.retro .b2,#stage.retro .b4{right:-8px}
+#stage.retro .bk{border-width:0}
+#stage.retro .b1{border-top-width:4px;border-left-width:4px}
+#stage.retro .b2{border-top-width:4px;border-right-width:4px}
+#stage.retro .b3{border-bottom-width:4px;border-left-width:4px}
+#stage.retro .b4{border-bottom-width:4px;border-right-width:4px}

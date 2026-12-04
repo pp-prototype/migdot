@@ -1,0 +1,120 @@
+/* 도트 해피니스 — a cozy pixel farm diary: wooden frames with stepped corners, parchment,
+   a date-and-time widget, a toolbar of item slots, and a night-time dialogue box for breaks.
+   Genre language of pixel farming games; no characters, items or art from any one game. */
+#stage{
+  --wood-dk:#4a2410;--wood:#9b5a25;--wood-hi:#d68b3f;--parch:#fde7b0;--parch-dk:#e8c482;--parch-line:#e9cd92;
+  --ink:#4a2a10;--ink-2:#8a5a2b;--green:#5bbf3a;--green-dk:#2f7d25;--gold:#ffcd36;--red:#e2483d;
+  --grass-a:#5ea845;--grass-b:#54993d;
+  --notch:polygon(4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px),0 4px,4px 4px);
+  font-family:'Malgun Gothic',sans-serif;font-weight:700;color:var(--ink);
+}
+
+/* Grass tiles around the game window (the window itself is a hole) */
+.backdrop{
+  position:absolute;inset:0;
+  background:repeating-conic-gradient(var(--grass-a) 0 25%,var(--grass-b) 0 50%) 0 0/32px 32px;
+  clip-path:polygon(evenodd,
+    0 0,100% 0,100% 100%,0 100%,0 0,
+    var(--gx) var(--gy),calc(var(--gx) + var(--gw)) var(--gy),calc(var(--gx) + var(--gw)) calc(var(--gy) + var(--gh)),var(--gx) calc(var(--gy) + var(--gh)),var(--gx) var(--gy));
+}
+#frame{pointer-events:none;box-shadow:0 0 0 4px var(--wood-dk),0 0 0 8px var(--wood-hi),0 0 0 12px var(--wood),0 0 0 16px var(--wood-dk)}
+
+/* Wooden panel with stepped pixel corners */
+.wood{
+  background:var(--parch);border:4px solid var(--wood-dk);clip-path:var(--notch);
+  box-shadow:inset 0 0 0 4px var(--wood-hi),inset 0 0 0 9px var(--wood),inset 0 0 0 12px var(--wood-dk),inset 0 4px 0 12px var(--parch-dk);
+}
+
+/* Pixel icons: one 4px pixel drawn many times with box-shadow */
+.px{position:relative;display:inline-block;flex:none;vertical-align:middle}
+.px::before{content:"";position:absolute;left:-4px;top:-4px;width:4px;height:4px}
+.px-sun{width:28px;height:28px}.px-sun::before{box-shadow:16px 4px 0 #ffcd36,8px 8px 0 #ffcd36,16px 8px 0 #ffcd36,24px 8px 0 #ffcd36,12px 12px 0 #ffcd36,16px 12px 0 #ffcd36,20px 12px 0 #ffcd36,4px 16px 0 #ffcd36,8px 16px 0 #ffcd36,12px 16px 0 #ffcd36,16px 16px 0 #f08a24,20px 16px 0 #ffcd36,24px 16px 0 #ffcd36,28px 16px 0 #ffcd36,12px 20px 0 #ffcd36,16px 20px 0 #ffcd36,20px 20px 0 #ffcd36,8px 24px 0 #ffcd36,16px 24px 0 #ffcd36,24px 24px 0 #ffcd36,16px 28px 0 #ffcd36}
+.px-heart{width:28px;height:24px}.px-heart::before{box-shadow:8px 4px 0 #e2483d,12px 4px 0 #e2483d,20px 4px 0 #e2483d,24px 4px 0 #e2483d,4px 8px 0 #e2483d,8px 8px 0 #fff6dc,12px 8px 0 #e2483d,16px 8px 0 #e2483d,20px 8px 0 #e2483d,24px 8px 0 #e2483d,28px 8px 0 #e2483d,4px 12px 0 #e2483d,8px 12px 0 #e2483d,12px 12px 0 #e2483d,16px 12px 0 #e2483d,20px 12px 0 #e2483d,24px 12px 0 #e2483d,28px 12px 0 #a8282a,8px 16px 0 #e2483d,12px 16px 0 #e2483d,16px 16px 0 #e2483d,20px 16px 0 #e2483d,24px 16px 0 #a8282a,12px 20px 0 #e2483d,16px 20px 0 #e2483d,20px 20px 0 #a8282a,16px 24px 0 #a8282a}
+.px-sprout{width:28px;height:28px}.px-sprout::before{box-shadow:4px 4px 0 #2f7d25,8px 4px 0 #2f7d25,24px 4px 0 #2f7d25,28px 4px 0 #2f7d25,4px 8px 0 #2f7d25,8px 8px 0 #5bbf3a,12px 8px 0 #2f7d25,20px 8px 0 #2f7d25,24px 8px 0 #5bbf3a,28px 8px 0 #2f7d25,8px 12px 0 #2f7d25,12px 12px 0 #5bbf3a,16px 12px 0 #2f7d25,20px 12px 0 #5bbf3a,24px 12px 0 #2f7d25,16px 16px 0 #2f7d25,16px 20px 0 #2f7d25,8px 24px 0 #9b5a25,12px 24px 0 #9b5a25,16px 24px 0 #9b5a25,20px 24px 0 #9b5a25,24px 24px 0 #9b5a25,4px 28px 0 #9b5a25,8px 28px 0 #4a2410,12px 28px 0 #4a2410,16px 28px 0 #4a2410,20px 28px 0 #4a2410,24px 28px 0 #4a2410,28px 28px 0 #9b5a25}
+.px-star{width:28px;height:24px}.px-star::before{box-shadow:16px 4px 0 #ffcd36,12px 8px 0 #ffcd36,16px 8px 0 #ffcd36,20px 8px 0 #ffcd36,4px 12px 0 #ffcd36,8px 12px 0 #ffcd36,12px 12px 0 #ffcd36,16px 12px 0 #fff2a8,20px 12px 0 #ffcd36,24px 12px 0 #ffcd36,28px 12px 0 #ffcd36,8px 16px 0 #ffcd36,12px 16px 0 #ffcd36,16px 16px 0 #ffcd36,20px 16px 0 #ffcd36,24px 16px 0 #ffcd36,8px 20px 0 #ffcd36,12px 20px 0 #ffcd36,20px 20px 0 #ffcd36,24px 20px 0 #ffcd36,4px 24px 0 #ffcd36,8px 24px 0 #f08a24,24px 24px 0 #f08a24,28px 24px 0 #ffcd36}
+.px-moon{width:28px;height:28px}.px-moon::before{box-shadow:12px 4px 0 #fff0b8,16px 4px 0 #fff0b8,20px 4px 0 #fff0b8,8px 8px 0 #fff0b8,12px 8px 0 #fff0b8,16px 8px 0 #d9c88a,20px 8px 0 #fff0b8,4px 12px 0 #fff0b8,8px 12px 0 #fff0b8,12px 12px 0 #fff0b8,4px 16px 0 #fff0b8,8px 16px 0 #fff0b8,12px 16px 0 #d9c88a,4px 20px 0 #fff0b8,8px 20px 0 #fff0b8,12px 20px 0 #fff0b8,8px 24px 0 #fff0b8,12px 24px 0 #fff0b8,16px 24px 0 #d9c88a,20px 24px 0 #fff0b8,12px 28px 0 #fff0b8,16px 28px 0 #fff0b8,20px 28px 0 #fff0b8}
+.px-clock{width:28px;height:28px}.px-clock::before{box-shadow:8px 4px 0 #4a2410,12px 4px 0 #4a2410,16px 4px 0 #4a2410,20px 4px 0 #4a2410,24px 4px 0 #4a2410,4px 8px 0 #4a2410,8px 8px 0 #fff6dc,12px 8px 0 #fff6dc,16px 8px 0 #4a2410,20px 8px 0 #fff6dc,24px 8px 0 #fff6dc,28px 8px 0 #4a2410,4px 12px 0 #4a2410,8px 12px 0 #fff6dc,12px 12px 0 #fff6dc,16px 12px 0 #4a2410,20px 12px 0 #fff6dc,24px 12px 0 #fff6dc,28px 12px 0 #4a2410,4px 16px 0 #4a2410,8px 16px 0 #fff6dc,12px 16px 0 #fff6dc,16px 16px 0 #4a2410,20px 16px 0 #4a2410,24px 16px 0 #fff6dc,28px 16px 0 #4a2410,4px 20px 0 #4a2410,8px 20px 0 #fff6dc,12px 20px 0 #fff6dc,16px 20px 0 #fff6dc,20px 20px 0 #fff6dc,24px 20px 0 #fff6dc,28px 20px 0 #4a2410,4px 24px 0 #4a2410,8px 24px 0 #fff6dc,12px 24px 0 #fff6dc,16px 24px 0 #fff6dc,20px 24px 0 #fff6dc,24px 24px 0 #fff6dc,28px 24px 0 #4a2410,8px 28px 0 #4a2410,12px 28px 0 #4a2410,16px 28px 0 #4a2410,20px 28px 0 #4a2410,24px 28px 0 #4a2410}
+
+/* Header: farm sign and the date/time widget */
+#top{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 26px}
+.sign{display:flex;align-items:center;gap:14px;min-width:0}
+.sign-logo{height:56px;width:auto;image-rendering:pixelated}
+.sign b{font-size:30px;letter-spacing:1px;color:var(--wood-dk)}
+.sign span{font-size:18px;color:var(--ink-2)}
+.clock{display:flex;align-items:center;gap:12px}
+.chip{display:flex;align-items:center;gap:10px;height:46px;padding:0 16px;background:#fff3cf;box-shadow:inset 0 0 0 3px var(--wood),inset 0 -6px 0 3px var(--parch-dk);font-size:24px;white-space:nowrap;font-variant-numeric:tabular-nums;clip-path:var(--notch)}
+.chip small{font-size:17px;color:var(--ink-2)}
+.day{color:var(--red)}
+
+/* Footer: toolbar with item slots */
+#bar{display:flex;align-items:center;gap:20px;padding:0 22px}
+.slots{display:flex;gap:6px;flex:none}
+.slot{display:grid;place-items:center;width:46px;height:46px;background:#f6d79a;box-shadow:inset 0 0 0 3px var(--wood),inset 3px 3px 0 3px #e2b874}
+.slot.on{box-shadow:inset 0 0 0 3px var(--red),inset 3px 3px 0 3px #e2b874}
+.bar-title{flex:1;min-width:0;font-size:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mood{flex:none;font-size:20px;color:#fff;background:var(--green-dk);padding:5px 14px;clip-path:var(--notch)}
+#stage[data-state=break] .mood{background:#c2702a}
+#stage[data-state=afk] .mood{background:#7a6a5a}
+
+/* Side board: today's to-do note */
+#board{display:flex;flex-direction:column;gap:10px;padding:56px 26px 22px;overflow:visible}
+.plaque{position:absolute;left:50%;top:14px;transform:translateX(-50%);padding:5px 22px;font-size:20px;color:#fff3cf;background:var(--wood);box-shadow:inset 0 0 0 3px var(--wood-dk),inset 0 4px 0 3px var(--wood-hi);clip-path:var(--notch);white-space:nowrap}
+#board small{display:flex;align-items:center;gap:6px;font-size:15px;color:var(--ink-2);margin-bottom:3px}
+#board h1{display:flex;align-items:center;gap:12px;margin:0;font-size:28px;line-height:1.2;max-height:68px;overflow:hidden;overflow-wrap:anywhere;flex-shrink:0}
+.todo{display:flex;gap:10px;align-items:flex-start;flex-shrink:0}
+.box{flex:none;width:20px;height:20px;margin-top:3px;background:#fff8e2;box-shadow:inset 0 0 0 3px var(--wood)}
+.todo p{margin:0;font-size:20px;font-weight:400;line-height:1.35;max-height:54px;overflow:hidden;overflow-wrap:anywhere}
+.stats{flex-shrink:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);padding:8px 0;border-block:3px dashed var(--parch-dk)}
+.stats>div{min-width:0}
+.stats>div+div{border-left:3px dashed var(--parch-dk);padding-left:12px}
+.stats strong{display:block;font-size:30px;line-height:1.15;overflow:hidden;overflow-wrap:anywhere}
+.stats .best{color:var(--green-dk)}
+.harvest{flex-shrink:0}
+.harvest-row{display:flex;justify-content:space-between;align-items:baseline}
+.harvest-row b{font-size:20px;font-variant-numeric:tabular-nums}
+.energy{height:24px;padding:4px;background:var(--wood-dk);clip-path:var(--notch)}
+.energy i{display:block;height:100%;background:linear-gradient(var(--green) 0 50%,#4aa62e 50%);box-shadow:inset 0 3px 0 #9be36f}
+.memo{flex:1;min-height:0;overflow:hidden}
+.memo p{margin:0;font-size:19px;font-weight:400;line-height:30px;white-space:pre-wrap;overflow-wrap:anywhere;background:repeating-linear-gradient(transparent 0 28px,var(--parch-line) 28px 30px)}
+
+/* Chat: wooden board; the YouTube chat source sits 70px from the top */
+.chat-title{position:absolute;left:16px;right:16px;top:16px;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:21px;color:#fff3cf;background:var(--wood);box-shadow:inset 0 -4px 0 var(--wood-dk),inset 0 3px 0 var(--wood-hi)}
+.chat-placeholder{margin:150px 0 0;text-align:center;font-size:20px;color:var(--ink-2)}
+
+/* Break / away: night over the farm with a dialogue box */
+#night{flex-direction:column;justify-content:flex-end;align-items:center;padding:0 0 48px;overflow:hidden;background:linear-gradient(#141a3f 0 30%,#262c66 30% 60%,#353a7a 60%)}
+.stars{position:absolute;left:0;top:0;width:4px;height:4px;color:#fff6dc}
+.stars{box-shadow:0px 480px 0 2px #ffe9a0,544px 108px 0 0px currentColor,1372px 276px 0 0px currentColor,620px 392px 0 0px currentColor,1420px 284px 0 0px currentColor,1288px 332px 0 0px #ffe9a0,1536px 124px 0 0px currentColor,704px 368px 0 2px currentColor,1312px 28px 0 0px currentColor,1284px 244px 0 0px currentColor,1736px 420px 0 0px #ffe9a0,232px 268px 0 0px currentColor,1736px 360px 0 0px currentColor,1212px 300px 0 0px currentColor,1716px 472px 0 2px currentColor,700px 176px 0 0px #ffe9a0,1572px 172px 0 0px currentColor,288px 156px 0 0px currentColor,804px 152px 0 0px currentColor,1764px 288px 0 0px currentColor,1372px 456px 0 0px #ffe9a0,112px 144px 0 2px currentColor,1052px 264px 0 0px currentColor,792px 100px 0 0px currentColor,1708px 28px 0 0px currentColor,688px 180px 0 0px #ffe9a0,1248px 480px 0 0px currentColor,968px 88px 0 0px currentColor,764px 148px 0 2px currentColor,684px 220px 0 0px currentColor,624px 276px 0 0px #ffe9a0,1156px 120px 0 0px currentColor,1704px 240px 0 0px currentColor,1624px 332px 0 0px currentColor,1192px 268px 0 0px currentColor,948px 360px 0 2px #ffe9a0,1768px 208px 0 0px currentColor,1332px 132px 0 0px currentColor,1104px 184px 0 0px currentColor,620px 204px 0 0px currentColor,1496px 456px 0 0px #ffe9a0,208px 424px 0 0px currentColor,148px 212px 0 2px currentColor,288px 40px 0 0px currentColor,1872px 116px 0 0px currentColor,1188px 76px 0 0px #ffe9a0,860px 308px 0 0px currentColor,260px 480px 0 0px currentColor,1664px 464px 0 0px currentColor,1664px 472px 0 2px currentColor,1432px 144px 0 0px #ffe9a0,20px 128px 0 0px currentColor,144px 0px 0 0px currentColor,1160px 120px 0 0px currentColor,1392px 256px 0 0px currentColor,1292px 124px 0 0px #ffe9a0,1660px 124px 0 2px currentColor,704px 464px 0 0px currentColor,224px 256px 0 0px currentColor,4px 476px 0 0px currentColor,1196px 480px 0 0px #ffe9a0,40px 468px 0 0px currentColor,352px 504px 0 0px currentColor,1064px 352px 0 2px currentColor,500px 116px 0 0px currentColor,392px 292px 0 0px #ffe9a0,100px 400px 0 0px currentColor,1316px 372px 0 0px currentColor,936px 16px 0 0px currentColor,208px 476px 0 0px currentColor,244px 356px 0 2px #ffe9a0,1680px 20px 0 0px currentColor,1660px 448px 0 0px currentColor,1868px 496px 0 0px currentColor,1436px 220px 0 0px currentColor,468px 380px 0 0px #ffe9a0,1660px 208px 0 0px currentColor,440px 212px 0 2px currentColor,1668px 292px 0 0px currentColor,660px 324px 0 0px currentColor,1380px 176px 0 0px #ffe9a0,1364px 220px 0 0px currentColor,372px 164px 0 0px currentColor,1852px 516px 0 0px currentColor,1188px 452px 0 2px currentColor,1728px 104px 0 0px #ffe9a0,1212px 72px 0 0px currentColor,936px 288px 0 0px currentColor,1452px 492px 0 0px currentColor,908px 96px 0 0px currentColor}
+.big{position:absolute;right:12%;top:12%;transform:scale(3);transform-origin:top right}
+.hills{position:absolute;left:0;right:0;bottom:0;height:34%;background:
+  repeating-conic-gradient(#2d5a36 0 25%,#274f2f 0 50%) 0 0/32px 32px;
+  clip-path:polygon(0 30%,8% 22%,18% 26%,30% 12%,42% 20%,55% 8%,68% 18%,80% 10%,92% 20%,100% 14%,100% 100%,0 100%)}
+.dialog{position:relative;z-index:1;display:flex;gap:22px;align-items:stretch;width:min(1100px,86%);padding:26px 30px}
+.who{flex:none;display:grid;justify-items:center;gap:8px}
+.face{width:150px;height:150px;display:grid;place-items:center;background:#8fd3ff;box-shadow:inset 0 0 0 4px var(--wood),inset 0 0 0 7px var(--wood-dk)}
+.face img{width:132px;height:auto;image-rendering:pixelated}
+.who b{font-size:20px;color:#fff3cf;background:var(--wood);padding:3px 14px;clip-path:var(--notch)}
+.say{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:14px}
+.say p{margin:0;font-size:44px;line-height:1.3}
+.say small{font-size:22px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+
+/* 4:3: header and footer are 36px tall */
+#stage.retro .slot-head.wood,#stage.retro .slot-foot.wood{border-width:3px;box-shadow:inset 0 0 0 3px var(--wood-hi),inset 0 0 0 5px var(--wood)}
+#stage.retro #top{padding:0 14px}
+#stage.retro .sign{gap:8px}
+#stage.retro .sign-logo{height:24px}
+#stage.retro .sign b{font-size:17px}
+#stage.retro .sign span{font-size:13px}
+#stage.retro .clock{gap:6px}
+#stage.retro .chip{height:24px;padding:0 10px;gap:6px;font-size:15px;box-shadow:inset 0 0 0 2px var(--wood)}
+#stage.retro .chip small{font-size:12px}
+#stage.retro .chip .px{transform:scale(.5);margin:0 -7px}
+#stage.retro #bar{padding:0 14px;gap:12px}
+#stage.retro .slots{display:none}
+#stage.retro .bar-title{font-size:17px}
+#stage.retro .mood{font-size:13px;padding:1px 10px}
+#stage.retro #board{padding:60px 32px 26px;gap:12px}
+#stage.retro #board h1{font-size:34px;max-height:82px}
+#stage.retro .todo p{font-size:23px;max-height:62px}
+#stage.retro .memo p{font-size:21px;line-height:32px;background:repeating-linear-gradient(transparent 0 30px,var(--parch-line) 30px 32px)}
+#stage.retro .chat-title{left:18px;right:18px}
