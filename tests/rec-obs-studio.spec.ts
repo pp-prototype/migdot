@@ -83,6 +83,9 @@ test('Studio connects to OBS, applies the 4:3 layout, and undoes it', async ({ p
   await page.getByRole('button', { name: '선택한 장면에 자동 배치' }).click()
   await expect(page.locator('#log')).toContainText('자동 배치 완료: Live / retro')
 
+  // Apply forces OBS to reload both browser sources, since their URLs usually stay the same.
+  expect(requests.filter(r => r.requestType === 'PressInputPropertiesButton').map(r => r.requestData)).toEqual([
+    { inputName: 'Overlay', propertyName: 'refreshnocache' }, { inputName: 'Chat', propertyName: 'refreshnocache' }])
   const settings = requests.filter(r => r.requestType === 'SetInputSettings')
   expect(settings[0].requestData).toMatchObject({ inputName: 'Overlay', inputSettings: { url: `${base}/overlay?mode=retro&chat`, width: 1920, height: 1080 } })
   expect(settings[1].requestData).toMatchObject({ inputName: 'Chat', inputSettings: { width: 556, height: 398 } })
@@ -130,4 +133,20 @@ test('the OBS overlay URL switches style by itself when the chosen style changes
     await expect(page.getByText('자리 비움 상태입니다.')).toBeVisible()
     await expect(page.locator('#quest h1')).toHaveText('천하제일상 거상')
   } finally { await local.stop() }
+})
+
+test('an open OBS overlay reloads itself when the local server restarts', async ({ page }) => {
+  const first: Server = await startServer({ port: 0, home, demo: true, log: () => {} })
+  const port = first.port
+  await page.goto(`http://127.0.0.1:${port}/overlay?mode=wide&chat`)
+  await expect(page.locator('h1[data-field=game]')).toHaveText('REC-OBS 체험')
+  await page.evaluate(() => { (window as unknown as { kept: boolean }).kept = true })
+  await first.stop()
+  // A restart (for example after updating the repo) gives a new liveSince; the page must load the new files.
+  await new Promise(resolve => setTimeout(resolve, 50))
+  const second: Server = await startServer({ port, home, demo: true, log: () => {} })
+  try {
+    await expect.poll(() => page.evaluate(() => (window as unknown as { kept?: boolean }).kept ?? false), { timeout: 8000 }).toBe(false)
+    await expect(page.locator('h1[data-field=game]')).toHaveText('REC-OBS 체험')
+  } finally { await second.stop() }
 })

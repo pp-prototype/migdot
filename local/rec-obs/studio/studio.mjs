@@ -172,6 +172,11 @@ async function apply() {
     const p = PRESETS[mode]
     await req('SetInputSettings', { inputName: o.sourceName, inputSettings: overlaySettings(location.origin, mode, Boolean(c)), overlay: true })
     if (c) await req('SetInputSettings', { inputName: c.sourceName, inputSettings: { width: p.chat[2], height: p.chat[3], ...($('styleChat').checked ? { css } : {}) }, overlay: true })
+    // Same URL means OBS keeps the page it already has; force a fresh load so a new style or new files show up.
+    for (const i of [o, ...(c ? [c] : [])]) {
+      try { await req('PressInputPropertiesButton', { inputName: i.sourceName, propertyName: 'refreshnocache' }) }
+      catch { log(i.sourceName + ': 새로 고침 버튼을 누르지 못했습니다. OBS에서 소스를 직접 새로 고침하세요.') }
+    }
     for (const [i, rect] of [[g, p.game], [o, [0, 0, CANVAS.width, CANVAS.height]], ...(c ? [[c, p.chat]] : [])]) {
       const a = { sceneName: scene, sceneItemId: i.sceneItemId }
       await req('SetSceneItemLocked', { ...a, sceneItemLocked: false })

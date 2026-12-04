@@ -5,7 +5,8 @@
  *   data-progress (hidden when there is no total) · data-progress-fill (width = percent)
  *   data-fit="maxHeight" data-fit-retro="maxHeight" data-fit-number="40" data-fit-text="26" (shrink to fit)
  *   data-bump (short pulse when the value changes) · data-format="vhs|ko" on date
- * Local server: polls /data every second and reloads when the chosen style changes.
+ * Local server: polls /data every second and reloads when the chosen style changes or the server restarts
+ * (liveSince changes), so OBS picks up updated files without a manual refresh.
  * MIG DOT preview (?embed): receives data by postMessage from the parent page.
  */
 (() => {
@@ -18,6 +19,7 @@
   const pad = n => String(n).padStart(2, '0')
   let current = null
   let first = true
+  let servedSince = null
 
   function elapsed(since) {
     const start = Date.parse(since || '')
@@ -88,6 +90,8 @@
       const d = await response.json()
       // The server picks the page for the chosen style; reload to switch without touching OBS.
       if (d.style && ownStyle && d.style !== ownStyle) return location.reload()
+      if (servedSince && d.liveSince && d.liveSince !== servedSince) return location.reload()
+      if (!servedSince) servedSince = d.liveSince
       render({ ...empty, ...d })
     } catch { /* keep showing the last values */ }
   }
