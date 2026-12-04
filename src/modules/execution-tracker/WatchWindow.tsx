@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import ActionButton from './ActionButton'
 import WatchStage from './WatchStage'
@@ -14,6 +14,8 @@ export function WatchWindow({ win, title, stepTitle, session, busy, onPause, onC
   const [now, setNow] = useState(() => Date.now())
   const [finishing, setFinishing] = useState(false)
   const [failed, setFailed] = useState(false)
+  const sealTimer = useRef(0)
+  useEffect(() => () => win.clearTimeout(sealTimer.current), [win])
   useEffect(() => {
     const timer = win.setInterval(() => setNow(Date.now()), 1000)
     return () => win.clearInterval(timer)
@@ -24,7 +26,7 @@ export function WatchWindow({ win, title, stepTitle, session, busy, onPause, onC
     if (!await (kind === 'pause' ? onPause() : onComplete())) { setFailed(true); return }
     if (kind === 'pause') return onDone()
     setFinishing(true)
-    win.setTimeout(onDone, 1400)
+    sealTimer.current = win.setTimeout(onDone, 1400)
   }
 
   const elapsed = elapsedTime(session.elapsed_ms, session.running_since, now)

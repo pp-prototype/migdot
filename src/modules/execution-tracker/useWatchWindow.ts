@@ -19,8 +19,11 @@ function copyStyles(target: Document) {
 /**
  * `watching` is whether a task is shown in the window. The window closes when that turns from true to false;
  * a window opened before the start is saved stays open while it waits for the task.
+ * `onClosed` runs whenever the window goes away, including when the user closes it.
  */
-export function useWatchWindow(watching: boolean) {
+export function useWatchWindow(watching: boolean, onClosed?: () => void) {
+  const closed = useRef(onClosed)
+  useEffect(() => { closed.current = onClosed })
   const [win, setWin] = useState<Window | null>(null)
   const current = useRef<Window | null>(null)
   const pending = useRef<Promise<Window | null> | null>(null)
@@ -30,6 +33,7 @@ export function useWatchWindow(watching: boolean) {
     const opened = current.current
     current.current = null; setWin(null)
     opened?.close()
+    closed.current?.()
   }, [])
 
   /** Call synchronously inside a click handler, before any await: the browser needs the user gesture. */
@@ -43,6 +47,7 @@ export function useWatchWindow(watching: boolean) {
       opened.addEventListener('pagehide', () => {
         if (current.current !== opened) return
         current.current = null; setWin(null)
+        closed.current?.()
       })
       current.current = opened; setWin(opened)
       return opened

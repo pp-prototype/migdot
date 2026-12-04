@@ -162,6 +162,31 @@ test.describe('집행 창 (체험 모드)', () => {
     expect(popups).toBe(0)
   })
 
+  test('도장 연출 중에 창을 닫아도 완료한 과업이 창에 되살아나지 않는다', async ({ page }) => {
+    const { watch } = await startWatched(page, '첫 집행')
+    await watch.getByRole('button', { name: '완료', exact: true }).click()
+    await watch.close()
+    const second = await addTask(page, '다음 집행')
+    const popup = page.waitForEvent('popup')
+    await second.getByRole('button', { name: '시작하기', exact: false }).click()
+    const next = await popup
+    await expect(next.getByText('다음 집행', { exact: true })).toBeVisible()
+    const closed = next.waitForEvent('close')
+    await second.getByRole('button', { name: '잠시 멈추기', exact: false }).click()
+    await closed
+  })
+
+  test('도장 연출 중에 다른 과업을 시작하면 창이 그 과업을 계속 보여준다', async ({ page }) => {
+    const { watch } = await startWatched(page, '먼저 끝낼 일')
+    const second = await addTask(page, '이어서 할 일')
+    await watch.getByRole('button', { name: '완료', exact: true }).click()
+    await second.getByRole('button', { name: '시작하기', exact: false }).click()
+    await expect(watch.getByText('이어서 할 일', { exact: true })).toBeVisible()
+    await watch.waitForTimeout(1800)
+    expect(watch.isClosed()).toBe(false)
+    await expect(watch.getByText('이어서 할 일', { exact: true })).toBeVisible()
+  })
+
   test('창 크기에서 캐릭터가 2배 크기로 무대 안에 보인다', async ({ page }) => {
     const { watch } = await startWatched(page, '레이아웃 확인')
     await watch.setViewportSize({ width: 320, height: 220 })
