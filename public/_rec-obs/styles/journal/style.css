@@ -176,9 +176,9 @@ small{display:block;font-size:17px;margin-bottom:5px;letter-spacing:1px}
 #stage .stats{
   border-block:3px solid #c7a371;
   padding:10px 0 8px;
-  background:
-    linear-gradient(90deg,transparent 0 46%, #d9c09a 46% 47%, transparent 47% 100%);
 }
+/* Divider sits on the BEST column edge so it never crosses the text. */
+#stage .stats>div+div{border-left:3px solid #d9c09a;padding-left:12px}
 #stage .stats strong{color:var(--gold);text-shadow:1px 1px 0 #f8edcf}
 #stage #best{line-height:1.12}
 
