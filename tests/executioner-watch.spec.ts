@@ -14,6 +14,7 @@ function mulberry32(seed: number) {
 }
 const MIN = 60_000
 const moves: WatchAction[] = ['run', 'jump']
+const PEEK = /^peek-(raise|left|center|right|glint)$/
 
 test('집행 창 동작은 같은 동작을 연달아 고르지 않는다', () => {
   const random = mulberry32(1)
@@ -230,6 +231,106 @@ test.describe('집행 창 (체험 모드)', () => {
     await watch.mouse.move(110, 85)
     await expect(watch.locator('[class*="header"]')).toHaveCSS('opacity', '1')
     await expect(watch.locator('[class*="actions"]')).toHaveCSS('opacity', '1')
+  })
+
+  test('29분에는 감시하지 않고 30분이 지나면 감시한다', async ({ page }) => {
+    await page.context().clock.install()
+    const { watch } = await startWatched(page, '감시 대기')
+    await page.context().clock.fastForward('29:00')
+    await expect(watch.locator('[data-action="peek"]')).toHaveCount(0)
+    await page.context().clock.fastForward('01:05')
+    await expect(watch.locator('[data-action="peek"]')).toHaveCount(1)
+    await expect(watch.locator('img[data-frame]')).toHaveAttribute('data-frame', PEEK)
+    await expect(watch.locator('img[data-frame]')).toHaveAttribute('src', /glare\.png$/)
+  })
+
+  test('감시 중에는 다른 동작으로 바뀌지 않는다', async ({ page }) => {
+    await page.context().clock.install()
+    const { watch } = await startWatched(page, '감시 유지')
+    await page.context().clock.fastForward('30:05')
+    await expect(watch.locator('[data-action="peek"]')).toHaveCount(1)
+    for (let i = 0; i < 12; i++) {
+      await page.context().clock.runFor(250)
+      await expect(watch.locator('[data-action]')).toHaveAttribute('data-action', 'peek')
+      await expect(watch.locator('img[data-frame]')).toHaveAttribute('data-frame', PEEK)
+    }
+  })
+
+  test('잡으면 진정하고 30분 뒤 다시 감시한다', async ({ page }) => {
+    await page.context().clock.install()
+    const { watch } = await startWatched(page, '잡기')
+    await page.context().clock.fastForward('30:05')
+    await watch.getByRole('button', { name: '집행관 진정시키기', exact: true }).click()
+    await expect(watch.locator('[data-action="calm"]')).toHaveCount(1)
+    await expect(watch.locator('img[data-frame]')).toHaveAttribute('data-frame', /^(peek-lower|calm-nod)$/)
+    await page.context().clock.runFor(2000)
+    await expect(watch.locator('[data-action="peek"], [data-action="calm"]')).toHaveCount(0)
+    await expect(watch.getByRole('button', { name: '집행관 진정시키기', exact: true })).toHaveCount(0)
+    await page.context().clock.fastForward('29:00')
+    await expect(watch.locator('[data-action="peek"]')).toHaveCount(0)
+    await page.context().clock.fastForward('01:05')
+    await expect(watch.locator('[data-action="peek"]')).toHaveCount(1)
+  })
+
+  test('키보드로 진정시킬 수 있다', async ({ page }) => {
+    await page.context().clock.install()
+    const { watch } = await startWatched(page, '키보드 진정')
+    await page.context().clock.fastForward('30:05')
+    const calm = watch.getByRole('button', { name: '집행관 진정시키기', exact: true })
+    await calm.focus()
+    await watch.keyboard.press('Enter')
+    await expect(watch.locator('[data-action="calm"]')).toHaveCount(1)
+  })
+
+  test('오버레이가 보여도 집행관을 잡을 수 있다', async ({ page }) => {
+    await page.context().clock.install()
+    const { watch } = await startWatched(page, '오버레이 너머')
+    await watch.setViewportSize({ width: 220, height: 170 })
+    await page.context().clock.fastForward('30:05')
+    await watch.mouse.move(110, 85)
+    await expect(watch.locator('[class*="actions"]')).toHaveCSS('opacity', '1')
+    await watch.getByRole('button', { name: '집행관 진정시키기', exact: true }).click()
+    await expect(watch.locator('[data-action="calm"]')).toHaveCount(1)
+  })
+
+  test('넘침 확인이 감시보다 먼저다', async ({ page }) => {
+    await page.context().clock.install()
+    const { watch } = await startWatched(page, '넘침과 감시')
+    await page.context().clock.fastForward('01:30:05')
+    await expect(watch.getByText('아직 집행 중인가?')).toBeVisible()
+    await expect(watch.locator('[data-action]')).toHaveAttribute('data-action', 'glare')
+    await expect(watch.locator('img[data-frame]')).toHaveAttribute('data-frame', 'glare')
+    await expect(watch.getByRole('button', { name: '집행관 진정시키기', exact: true })).toHaveCount(0)
+    await watch.getByRole('button', { name: '계속 집행', exact: true }).click()
+    await expect(watch.locator('[data-action]')).toHaveAttribute('data-action', 'peek')
+    await expect(watch.getByRole('button', { name: '집행관 진정시키기', exact: true })).toHaveCount(1)
+  })
+
+  test('과업이 바뀌면 30분을 처음부터 센다', async ({ page }) => {
+    await page.context().clock.install()
+    const { watch } = await startWatched(page, '첫 감시 과업')
+    await page.context().clock.fastForward('20:00')
+    const second = await addTask(page, '둘째 감시 과업')
+    await second.getByRole('button', { name: '시작하기', exact: false }).click()
+    await expect(watch.getByText('둘째 감시 과업', { exact: true })).toBeVisible()
+    await page.context().clock.fastForward('20:00')
+    await expect(watch.locator('[data-action="peek"]')).toHaveCount(0)
+    await page.context().clock.fastForward('10:05')
+    await expect(watch.locator('[data-action="peek"]')).toHaveCount(1)
+  })
+
+  test('움직임 줄이기에서도 감시하고 잡으면 진정한다', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.context().clock.install()
+    const { watch } = await startWatched(page, '조용한 감시')
+    await watch.emulateMedia({ reducedMotion: 'reduce' })
+    await page.context().clock.fastForward('30:05')
+    for (let i = 0; i < 4; i++) {
+      await expect(watch.locator('img[data-frame]')).toHaveAttribute('data-frame', 'peek-center')
+      await page.context().clock.runFor(500)
+    }
+    await watch.getByRole('button', { name: '집행관 진정시키기', exact: true }).click()
+    await expect(watch.locator('img[data-frame]')).toHaveAttribute('data-frame', 'calm-nod')
   })
 
   test('창의 타이머는 창 객체의 것을 쓴다', async ({ page }) => {
