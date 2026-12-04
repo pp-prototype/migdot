@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 - 작성일 2026-12-04 (Asia/Seoul)
-- 상태 계획 검토 대기
+- 상태 Task 1·2·4 완료(2026-12-04) · Task 3(그림 반영)은 시트 도착 대기
 
 **Goal:** 집행 창을 30분 동안 진정시키지 않으면 집행관이 돋보기로 기웃거리며 감시하고, 터치(클릭·키보드)하면 진정 연출 뒤 평소 동작으로 돌아간다.
 
