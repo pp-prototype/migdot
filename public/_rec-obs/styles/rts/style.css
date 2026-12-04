@@ -137,3 +137,13 @@
 #stage.retro .s2{top:-9px;right:-9px;border-top-width:3px;border-right-width:3px}
 #stage.retro .s3{bottom:-9px;left:-9px;border-bottom-width:3px;border-left-width:3px}
 #stage.retro .s4{bottom:-9px;right:-9px;border-bottom-width:3px;border-right-width:3px}
+
+/* Chat logo sticker */
+#stage{--sticker-shadow:#000}
+/* 16:9 chat is 360px wide: the sticker covers the right side, so the side mark is hidden there */
+#stage.wide #chat .freq{display:none}
+#stage.retro #chat .sec-title{padding-right:280px}
+#unit{padding-bottom:44px}
+#stage.retro #unit{padding-bottom:66px}
+/* Long notes fade out instead of cutting a line in half */
+.notes{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}

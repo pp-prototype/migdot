@@ -118,3 +118,13 @@
 #stage.retro .todo p{font-size:23px;max-height:62px}
 #stage.retro .memo p{font-size:21px;line-height:32px;background:repeating-linear-gradient(transparent 0 30px,var(--parch-line) 30px 32px)}
 #stage.retro .chat-title{left:18px;right:18px}
+
+/* Chat logo sticker */
+#stage{--sticker-shadow:var(--wood-dk)}
+/* 16:9 chat is 360px wide: the sticker covers the right side, so the side mark is hidden there */
+#stage.wide .chat-title .px{display:none}
+#stage.retro .chat-title{padding-right:286px}
+#board{padding-bottom:44px}
+#stage.retro #board{padding-bottom:70px}
+/* Long notes fade out instead of cutting a line in half */
+.memo{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}

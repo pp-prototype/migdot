@@ -98,3 +98,10 @@
 #stage.retro .status,#stage.retro .hud-game{font-size:15px}
 #stage.retro #quest h1{font-size:32px;max-height:80px}
 #stage.retro .quest p{font-size:23px;max-height:62px}
+
+/* Chat logo sticker: the close button and the extra tabs would sit under it */
+#stage{--sticker-shadow:rgba(0,0,0,.7)}
+#chat .x{visibility:hidden}
+#stage.wide .tabs>:nth-child(n+3){display:none}
+#quest .win-body{padding-bottom:36px}
+#stage.retro #quest .win-body{padding-bottom:58px}

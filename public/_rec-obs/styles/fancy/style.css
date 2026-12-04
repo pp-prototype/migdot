@@ -134,3 +134,13 @@
 #stage.retro .b2{border-top-width:4px;border-right-width:4px}
 #stage.retro .b3{border-bottom-width:4px;border-left-width:4px}
 #stage.retro .b4{border-bottom-width:4px;border-right-width:4px}
+
+/* Chat logo sticker: pink offset like the other fancy shadows */
+#stage{--sticker-shadow:var(--pink)}
+/* 16:9 chat is 360px wide: the sticker covers the right side, so the side mark is hidden there */
+#stage.wide #chat .onair{display:none}
+#stage.retro #chat .onair{padding-right:290px}
+#file .card-in{padding-bottom:44px}
+#stage.retro #file .card-in{padding-bottom:68px}
+/* Long notes fade out instead of cutting a line in half */
+.memo{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}

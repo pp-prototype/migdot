@@ -58,8 +58,8 @@
 .tape-bar i{display:block;height:100%;background:var(--tape)}
 .tracks{flex:1;min-height:0;overflow:hidden}
 .tracks p{margin:0;font-size:20px;line-height:30px;white-space:pre-wrap;overflow-wrap:anywhere;background:repeating-linear-gradient(transparent 0 28px,#d6cab0 28px 30px)}
-.label-logo{position:absolute;right:14px;bottom:12px;height:46px;width:auto}
-#stage.logo-on .tracks{padding-bottom:42px}
+.label-brand{display:flex;align-items:center;gap:8px}
+.label-logo{height:24px;width:auto}
 
 /* Chat monitor */
 #chat{background:#18181b;border-radius:10px;box-shadow:0 0 0 3px var(--edge),6px 6px 0 #000}
@@ -86,3 +86,13 @@
 #stage.retro .stripes{margin:0 -24px}
 #stage.retro #label h1{font-size:34px;max-height:82px}
 #stage.retro .goal{font-size:23px;max-height:62px}
+
+/* Chat logo sticker */
+#stage{--sticker-shadow:#000}
+/* 16:9 chat is 360px wide: the sticker covers the right side, so the side mark is hidden there */
+#stage.wide #chat .onair{display:none}
+#stage.retro .chat-head{padding-right:310px}
+#label{padding-bottom:40px}
+#stage.retro #label{padding-bottom:62px}
+/* Long notes fade out instead of cutting a line in half */
+.tracks{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}

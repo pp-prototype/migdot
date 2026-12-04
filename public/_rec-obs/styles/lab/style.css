@@ -93,3 +93,11 @@ dd{margin:0 0 6px}
 #stage.retro #log{padding:20px 24px;gap:14px}
 #stage.retro .subject-name{font-size:32px;max-height:78px}
 #stage.retro .objective{font-size:23px;max-height:62px}
+
+/* Chat logo sticker: the COMMENTS tab moves to the left corner */
+#stage{--sticker-shadow:rgba(31,45,74,.55)}
+#chat .card-tab{right:auto;left:16px}
+#log{padding-bottom:40px}
+#stage.retro #log{padding-bottom:62px}
+/* Long notes fade out instead of cutting a line in half */
+.notes{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
