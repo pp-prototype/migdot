@@ -187,6 +187,20 @@ test.describe('집행 창 (체험 모드)', () => {
     await expect(watch.getByText('이어서 할 일', { exact: true })).toBeVisible()
   })
 
+  test('90분이 지나면 카드와 집행 창이 계속 집행 중인지 묻고 계속하면 사라진다', async ({ page }) => {
+    await page.context().clock.install()
+    const { task, watch } = await startWatched(page, '오래 걸리는 일')
+    await expect(task.getByText('아직 집행 중인가?')).toHaveCount(0)
+    await page.context().clock.fastForward('01:30:05')
+    await expect(task.getByText('아직 집행 중인가?')).toBeVisible()
+    await expect(watch.getByText('아직 집행 중인가?')).toBeVisible()
+    await expect(watch.locator('img[data-frame]')).toHaveAttribute('data-frame', 'glare')
+    await watch.getByRole('button', { name: '계속 집행', exact: true }).click()
+    await expect(watch.getByText('아직 집행 중인가?')).toHaveCount(0)
+    await expect(task.getByText('아직 집행 중인가?')).toHaveCount(0)
+    expect(watch.isClosed()).toBe(false)
+  })
+
   test('창 크기에서 캐릭터가 2배 크기로 무대 안에 보인다', async ({ page }) => {
     const { watch } = await startWatched(page, '레이아웃 확인')
     await watch.setViewportSize({ width: 320, height: 220 })

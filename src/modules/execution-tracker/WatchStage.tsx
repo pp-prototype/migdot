@@ -29,7 +29,7 @@ function useReducedMotion(win: Window) {
 }
 
 /** Every timer runs on the watch window itself: the opener tab is throttled once it is hidden. */
-export default function WatchStage({ win, elapsedMs, finishing }: { win: Window; elapsedMs: number; finishing: boolean }) {
+export default function WatchStage({ win, elapsedMs, finishing, asking = false }: { win: Window; elapsedMs: number; finishing: boolean; asking?: boolean }) {
   const reduced = useReducedMotion(win)
   const elapsed = useRef(elapsedMs)
   const [step, setStep] = useState<WatchStep | null>(null)
@@ -39,7 +39,7 @@ export default function WatchStage({ win, elapsedMs, finishing }: { win: Window;
   useEffect(() => { elapsed.current = elapsedMs }, [elapsedMs])
 
   useEffect(() => {
-    if (reduced || finishing) return
+    if (reduced || finishing || asking) return
     let timer = 0
     const next = (previous: WatchAction | null, from: number) => {
       const chosen = nextWatchStep({ elapsedMs: elapsed.current, previous, x: from, random: Math.random })
@@ -52,9 +52,9 @@ export default function WatchStage({ win, elapsedMs, finishing }: { win: Window;
     }
     timer = win.setTimeout(() => next(null, 0.5), 300)
     return () => win.clearTimeout(timer)
-  }, [win, reduced, finishing])
+  }, [win, reduced, finishing, asking])
 
-  const pose: Pose = finishing ? 'finish' : reduced ? 'idle' : step?.action ?? 'idle'
+  const pose: Pose = finishing ? 'finish' : reduced ? 'idle' : asking ? 'glare' : step?.action ?? 'idle'
   const { frames, ms, loopFrom = 0 } = FRAMES[pose]
   useEffect(() => {
     if (!ms) return
@@ -66,7 +66,7 @@ export default function WatchStage({ win, elapsedMs, finishing }: { win: Window;
   }, [win, pose, ms, frames.length, loopFrom])
 
   const name = frames[frame.pose === pose ? Math.min(frame.index, frames.length - 1) : 0]
-  const moving = pose === 'run' && step
+  const moving = pose === 'run' && step && !asking
   return <div className={styles.stage} data-action={reduced ? undefined : pose} data-reduced={reduced || undefined} aria-hidden="true">
     <div className={styles.actor} data-pose={pose} data-left={left || undefined}
       style={{ left: `calc(${reduced ? 0.5 : x} * (100% - 108px))`, transition: moving ? `left ${step.durationMs}ms linear` : 'none' }}>
