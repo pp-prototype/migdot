@@ -15,7 +15,8 @@
     "test:rec-obs": "node --test local/rec-obs/",
     "rec-obs": "node local/rec-obs/server.mjs",
     "rec-obs:setup": "node local/rec-obs/setup.mjs",
-    "rec-obs:usage": "node local/rec-obs/usage.mjs"
+    "rec-obs:usage": "node local/rec-obs/usage.mjs",
+    "rec-obs:art": "node local/rec-obs/state-art.mjs"
   },
   "type": "module",
   "dependencies": {

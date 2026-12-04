@@ -101,3 +101,10 @@ dd{margin:0 0 6px}
 #stage.retro #log{padding-bottom:62px}
 /* Long notes fade out instead of cutting a line in half */
 .notes{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
+
+/* REC-OBS: observation status badge at the end of the sheet header and BREAK/AFK art above the stamp. */
+#stage{--badge-font:Consolas,'Malgun Gothic',monospace;--badge-weight:800;--badge-size:22px;--badge-h:44px;--badge-track:2px;--badge-radius:0;
+  --badge-play:var(--ink);--badge-break:var(--mark);--badge-break-fg:var(--ink);--badge-afk:var(--red);--badge-dot-radius:0;
+  --badge-h-retro:24px;--badge-size-retro:14px}
+#stage[data-state=break] #sheet-head .state-badge{box-shadow:inset 0 0 0 2px var(--ink)}
+.report .state-art{--art-size:224px;--art-size-retro:224px}

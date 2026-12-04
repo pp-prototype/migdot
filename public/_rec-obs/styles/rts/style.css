@@ -147,3 +147,12 @@
 #stage.retro #unit{padding-bottom:66px}
 /* Long notes fade out instead of cutting a line in half */
 .notes{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
+
+/* REC-OBS: engagement badge after the resource counters and BREAK/AFK art beside the briefing. */
+#stage{--badge-font:Consolas,'Malgun Gothic',monospace;--badge-weight:700;--badge-size:22px;--badge-h:44px;--badge-track:3px;--badge-radius:0;--badge-dot-radius:0;
+  --badge-play:var(--ph);--badge-play-fg:var(--screen);--badge-break:var(--amber);--badge-break-fg:#1a1200;--badge-afk:var(--red);
+  --badge-clip:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);--badge-h-retro:24px;--badge-size-retro:13px}
+#standby{gap:56px}
+#standby .state-art{--art-size:256px;--art-size-retro:176px;filter:drop-shadow(0 0 18px rgba(93,255,134,.25))}
+#stage.retro #standby{gap:28px}
+#stage.retro .brief{width:min(860px,70%)}

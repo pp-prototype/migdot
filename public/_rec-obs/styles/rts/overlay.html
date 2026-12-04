@@ -9,6 +9,7 @@
       <span class="ctr"><i class="ic ic-run"></i><small>회차</small><b data-field="run" data-bump></b></span>
       <span class="ctr" data-progress><i class="ic ic-prog"></i><small>진행</small><b data-field="progress" data-bump></b></span>
       <span class="ctr"><i class="ic ic-time"></i><small>작전 시간</small><b data-field="elapsed"></b></span>
+      <span class="state-badge"><i></i><span data-field="broadcast" data-labels='{"PLAYING":"ENGAGED","BREAK":"STANDBY","AFK":"OFFLINE"}'></span></span>
     </div>
   </div>
 
@@ -44,6 +45,7 @@
   <img class="chat-sticker" src="/_rec-obs/watermark.png" alt="">
 
   <div class="slot-game state-screen" id="standby" data-for="break afk">
+    <img class="state-art" data-art="break" src="/_rec-obs/state/rts-break.png" alt=""><img class="state-art" data-art="afk" src="/_rec-obs/state/rts-afk.png" alt="">
     <div class="brief">
       <small data-field="broadcast" data-labels='{"BREAK":"// OPERATION PAUSED","AFK":"// SIGNAL LOST"}'></small>
       <strong data-field="broadcast" data-labels='{"BREAK":"작전 일시 정지","AFK":"통신 두절"}'></strong>

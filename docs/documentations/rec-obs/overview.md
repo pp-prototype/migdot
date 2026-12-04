@@ -49,6 +49,8 @@ OBS는 내 컴퓨터(127.0.0.1)에서만 오버레이를 읽습니다. Supabase�
 - OBS 주소(`/overlay?...`)는 그대로 두면 됩니다. 로컬 서버가 몇 초 안에 새 스타일을 받아 오버레이가 스스로 다시 불러옵니다.
 - **채팅 글자색**은 OBS 채팅 소스에 붙은 CSS라서 자동으로 바뀌지 않습니다. 스타일을 바꾼 뒤 Studio에서 자동 배치를 한 번 더 적용하세요.
 - 타임코드·접속 시간은 로컬 서버를 켠 시각부터 셉니다. 서버를 다시 켜면 0부터 다시 셉니다.
+- **방송 상태**는 모든 스타일의 상단 바에 큰 배지로 보입니다(PLAYING 빨강·BREAK 노랑·AFK 회색 계열, 스타일마다 색을 맞춤). 상태를 바꾸면 배지가 한 번 튀어 시청자가 알아챕니다.
+- BREAK/AFK에서는 게임 칸 전체를 불투명한 휴식 화면이 덮고, 픽셀 그림(BREAK 머그컵, AFK 빈 의자)을 보여 줍니다. 게임 소리는 그대로 나가므로 필요하면 OBS에서 음소거하세요.
 - 모든 스타일은 채팅창 위에 PlayREC 로고 스티커를 붙입니다. 이 스티커는 로고 설정과 관계없이 항상 보이고, 로고 설정은 상단 바·기록판의 로고만 켜고 끕니다.
 - 체험: `npm run rec-obs -- --demo --style mmo`
 
@@ -108,5 +110,6 @@ npm run rec-obs -- --demo --data <PlayREC data.json 경로>
 
 - 오버레이 원본: `public/_rec-obs/`. 공통 `runtime.js`(데이터 반영·`data-field` 채우기·스타일 전환)와 `base.css`(Studio 좌표와 같은 배치 칸), 스타일별 `styles/<id>/overlay.html·style.css·chat.css`.
 - 스타일 추가: 폴더를 만들고 `overlay.html`에 `data-style="<id>"`를 적은 뒤, `local/rec-obs/core.mjs`의 `STYLES`, `src/modules/rec-obs/store.ts`의 `styles`, DB check 제약(새 `*_rec_obs_*styles.sql` 마이그레이션)을 함께 고칩니다. 날짜는 `data-format="vhs"`(DEC. 4 2026)나 `"ko"`(12월 4일 (금))로 표시할 수 있습니다. `npm run test:rec-obs`가 세 곳이 맞는지 확인합니다.
+- 상태 배지는 상단 바에 `<div class="state-badge"><i></i><b data-field="broadcast" data-labels='…'></b></div>` 형태로 넣고(`span`도 됨), 모양은 스타일 CSS에서 `--badge-*` 변수로 바꿉니다. BREAK/AFK 그림은 상태 화면 안에 `<img class="state-art" data-art="break|afk" src="/_rec-obs/state/<id>-break|afk.png">`로 넣습니다. 새 스타일은 `local/rec-obs/state-art.mjs`의 `PALETTES`에 팔레트를 추가하고 `npm run rec-obs:art`로 그림을 만듭니다.
 - 로컬 서버: `local/rec-obs/` (Node 22 기본 모듈만 사용, 외부 패키지 없음). Studio와 배치 좌표: `local/rec-obs/studio/` (`layout.mjs`가 좌표의 원본)
 - 테스트: `npm run test:rec-obs`(로컬 서버와 가짜 Supabase), `npm run test:access`(DB 권한), `npx playwright test tests/rec-obs.spec.ts tests/rec-obs-studio.spec.ts`(화면, 가짜 OBS WebSocket)

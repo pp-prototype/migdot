@@ -15,10 +15,6 @@
 .br{bottom:18px;right:18px;border-bottom-width:5px;border-right-width:5px}
 
 #top{display:flex;align-items:center;gap:32px;padding:0 6px;font-size:32px;letter-spacing:2px}
-.rec{display:flex;align-items:center;gap:14px;min-width:170px}
-.rec-dot{width:24px;height:24px;border-radius:50%;background:var(--rec);animation:rec-blink 1.6s steps(1) infinite}
-#stage:not([data-state=playing]) .rec-dot{animation:none;background:var(--osd-dim)}
-@keyframes rec-blink{50%{opacity:.12}}
 .cam{font-size:22px;color:var(--osd-dim);letter-spacing:3px}
 .cam span{margin-left:10px}
 .tc{margin-left:auto;display:flex;align-items:baseline;gap:14px;font-size:46px;font-variant-numeric:tabular-nums}
@@ -76,8 +72,6 @@
 
 /* 4:3: header and footer are 36px tall */
 #stage.retro #top{font-size:19px;gap:22px}
-#stage.retro .rec{gap:9px;min-width:100px}
-#stage.retro .rec-dot{width:13px;height:13px}
 #stage.retro .cam{font-size:15px}
 #stage.retro .tc{font-size:24px;gap:8px}
 #stage.retro .tc small{font-size:13px}
@@ -96,3 +90,9 @@
 #stage.retro #label{padding-bottom:62px}
 /* Long notes fade out instead of cutting a line in half */
 .tracks{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
+
+/* REC-OBS: camcorder REC/PAUSE/STOP badge and BREAK/AFK art on the blue screen. */
+#stage{--badge-font:Consolas,'Malgun Gothic',monospace;--badge-weight:700;--badge-size:32px;--badge-h:54px;--badge-track:3px;--badge-radius:0;
+  --badge-play:var(--rec);--badge-break:#ffd34d;--badge-afk:#55555c;--badge-h-retro:30px;--badge-size-retro:18px}
+#top .state-badge{text-shadow:none}
+#bluescreen .state-art{position:absolute;right:110px;top:50%;margin-top:-170px;--art-size:300px;--art-size-retro:260px;filter:drop-shadow(6px 6px 0 #0b1c6e)}

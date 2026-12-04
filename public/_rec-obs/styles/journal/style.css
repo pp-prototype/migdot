@@ -287,3 +287,12 @@ small{display:block;font-size:17px;margin-bottom:5px;letter-spacing:1px}
 .pause-card small{margin:0;font-size:20px;font-weight:900;letter-spacing:3px}
 .pause-card strong{font-size:64px;font-weight:900;color:var(--ink);letter-spacing:2px;text-shadow:3px 3px 0 #f9edd0}
 .pause-card p{margin:0;font-size:24px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* REC-OBS: state badge in the header and BREAK/AFK art above the pause card. */
+#stage{--badge-weight:900;--badge-size:26px;--badge-h:52px;--badge-radius:4px;--badge-border:3px solid var(--wood-dark);--badge-shadow:3px 3px 0 var(--wood-dark);
+  --badge-play:#d9483b;--badge-break:#eaa62a;--badge-break-fg:var(--ink);--badge-afk:#6f6a62;--badge-h-retro:26px;--badge-size-retro:15px}
+#header{gap:20px}
+#tagline{margin-left:auto}
+#stage #header .state-badge b{font:inherit}
+#stage.retro .state-badge{border-width:2px;box-shadow:2px 2px 0 var(--wood-dark)}
+.state-screen{flex-direction:column;gap:30px}

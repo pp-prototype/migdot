@@ -5,6 +5,7 @@
  *   data-progress (hidden when there is no total) · data-progress-fill (width = percent)
  *   data-fit="maxHeight" data-fit-retro="maxHeight" data-fit-number="40" data-fit-text="26" (shrink to fit)
  *   data-bump (short pulse when the value changes) · data-format="vhs|ko" on date
+ *   .state-badge (flashes once when the broadcast state changes)
  * Local server: polls /data every second and reloads when the chosen style changes or the server restarts
  * (liveSince changes), so OBS picks up updated files without a manual refresh.
  * MIG DOT preview (?embed): receives data by postMessage from the parent page.
@@ -20,6 +21,7 @@
   let current = null
   let first = true
   let servedSince = null
+  let shownState = null
 
   function elapsed(since) {
     const start = Date.parse(since || '')
@@ -49,14 +51,22 @@
     for (const el of document.querySelectorAll('[data-field=date]')) el.textContent = date(el.dataset.format)
   }
 
-  function render(d) {
+  /** real is false for the placeholder drawn before data arrives; only real changes flash the badge. */
+  function render(d, real = true) {
     current = d
     const mode = q.get('mode') || d.mode || 'wide'
     stage.classList.toggle('retro', mode === 'retro')
     stage.classList.toggle('wide', mode !== 'retro')
     stage.classList.toggle('logo-on', d.logo !== 'off')
     stage.classList.toggle('chat-on', q.has('chat'))
-    stage.dataset.state = String(d.broadcast || 'PLAYING').toLowerCase()
+    const state = String(d.broadcast || 'PLAYING').toLowerCase()
+    if (real) {
+      if (shownState && shownState !== state) {
+        for (const el of document.querySelectorAll('.state-badge')) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash') }
+      }
+      shownState = state
+    }
+    stage.dataset.state = state
     const total = Number(d.total) || 0
     const done = Number(d.current) || 0
     const percent = total > 0 ? Math.max(0, Math.min(100, 100 * done / total)) : 0
@@ -96,7 +106,7 @@
     } catch { /* keep showing the last values */ }
   }
 
-  render(empty)
+  render(empty, false)
   if (embed) {
     addEventListener('message', event => {
       if (event.origin === location.origin && event.data?.type === 'rec-obs:data') render({ ...empty, ...event.data.data })

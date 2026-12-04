@@ -76,7 +76,7 @@
 .chat-placeholder{margin:110px 20px 0;text-align:center;font-size:18px;color:#8f8a7c}
 
 /* Break / away: notice dialog over a dimmed game */
-#notice{align-items:center;justify-content:center;background:rgba(5,6,10,.82)}
+#notice{align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,#1d2236,#07080d 75%)}
 .dialog{width:640px}
 .dialog-body{display:grid;justify-items:center;gap:14px;padding:36px 30px 28px;text-align:center}
 .dialog-body p{margin:0;font-size:34px}
@@ -105,3 +105,11 @@
 #stage.wide .tabs>:nth-child(n+3){display:none}
 #quest .win-body{padding-bottom:36px}
 #stage.retro #quest .win-body{padding-bottom:58px}
+
+/* REC-OBS: connection badge in the client title bar and BREAK/AFK art in the notice window. */
+#stage{--badge-font:'굴림',Gulim,'Malgun Gothic',sans-serif;--badge-weight:700;--badge-size:22px;--badge-h:40px;--badge-radius:3px;--badge-border:1px solid var(--bronze-light);
+  --badge-play:linear-gradient(#4aa43c,#24601c);--badge-break:linear-gradient(#ffe27a,#d9a62c);--badge-break-fg:#2b1e0e;--badge-afk:linear-gradient(#77706a,#45403a);
+  --badge-h-retro:24px;--badge-size-retro:14px}
+.client-right .state-badge{text-shadow:1px 1px 0 rgba(0,0,0,.45)}
+#stage[data-state=break] .client-right .state-badge{text-shadow:none}
+.dialog-body .state-art{--art-size:192px;--art-size-retro:192px}

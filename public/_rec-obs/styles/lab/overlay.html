@@ -8,6 +8,7 @@
     <div class="lab-name"><img data-logo class="lab-logo" src="/_rec-obs/watermark.png" alt="PlayREC"><b>PLAYREC LAB</b><span>관측 일지</span></div>
     <div class="sheet">SHEET No. <b data-field="run"></b></div>
     <div class="clock"><span data-field="date"></span><b>T+ <span data-field="elapsed"></span></b></div>
+    <span class="state-badge"><i></i><span data-field="broadcast" data-labels='{"PLAYING":"관측 중","BREAK":"휴식","AFK":"부재"}'></span></span>
   </div>
 
   <div class="slot-foot" id="sheet-foot">
@@ -41,6 +42,7 @@
 
   <div class="slot-game state-screen" id="intermission" data-for="break afk">
     <div class="report">
+      <img class="state-art" data-art="break" src="/_rec-obs/state/lab-break.png" alt=""><img class="state-art" data-art="afk" src="/_rec-obs/state/lab-afk.png" alt="">
       <span class="k">FIG. 1 — 관측 중단</span>
       <div class="stamp" data-field="broadcast" data-labels='{"BREAK":"INTERMISSION","AFK":"AWAY"}'></div>
       <p data-field="broadcast" data-labels='{"BREAK":"잠시 쉬는 중 · 곧 관측을 재개합니다","AFK":"자리 비움"}'></p>

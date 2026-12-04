@@ -116,7 +116,21 @@ test.describe('REC-OBS with an account', () => {
       await expect(preview.locator('h1[data-field=game], h1 [data-field=game]').first()).toHaveText('PokeRogue')
       await expect(preview.locator('#stage')).toHaveAttribute('data-state', 'break')
       await expect(preview.locator('.state-screen')).toBeVisible()
+      await expect(preview.locator('.state-art[data-art=break]')).toBeVisible()
+      await expect(preview.locator('.state-art[data-art=afk]')).toBeHidden()
     }
+
+    // The top bar badge follows the state and flashes when it changes; AFK swaps the art.
+    await page.getByRole('radio', { name: /Pixel Journal/ }).check()
+    await expect(preview.locator('.state-badge')).toHaveText('쉬는 중')
+    await page.getByLabel('방송 상태').selectOption('AFK')
+    await expect(preview.locator('.state-badge')).toHaveText('자리 비움')
+    await expect(preview.locator('.state-badge')).toHaveClass(/flash/)
+    await expect(preview.locator('.state-art[data-art=afk]')).toBeVisible()
+    await expect(preview.locator('.state-art[data-art=break]')).toBeHidden()
+    await page.getByLabel('방송 상태').selectOption('PLAYING')
+    await expect(preview.locator('.state-badge')).toHaveText('플레이 중')
+    await expect(preview.locator('.state-screen')).toBeHidden()
   })
 
   test('Launch is enabled only in the browser that linked the computer', async ({ page, context }) => {

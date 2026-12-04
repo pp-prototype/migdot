@@ -128,3 +128,9 @@
 #stage.retro #board{padding-bottom:70px}
 /* Long notes fade out instead of cutting a line in half */
 .memo{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
+
+/* REC-OBS: mood badge as a notched wooden chip and BREAK/AFK art standing above the dialog. */
+#stage{--badge-weight:700;--badge-size:24px;--badge-h:46px;--badge-radius:0;--badge-clip:var(--notch);--badge-dot-radius:0;--badge-shadow:inset 0 -6px 0 rgba(0,0,0,.22);
+  --badge-play:var(--green-dk);--badge-break:var(--gold);--badge-break-fg:var(--ink);--badge-afk:#7a6a5a;--badge-h-retro:24px;--badge-size-retro:15px}
+#stage.retro .state-badge{--badge-shadow:inset 0 -3px 0 rgba(0,0,0,.22)}
+#night .state-art{position:relative;z-index:1;margin-bottom:22px;--art-size:224px}
