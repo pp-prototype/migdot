@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 - 작성일 2026-12-04 (Asia/Seoul)
-- 상태 계획 · 사용자 검토 대기
+- 상태 구현 완료(2026-12-04) · 실제 Chrome 확인 대기
 
 **Goal:** 집행을 시작하면 Document Picture-in-Picture 창을 열어, 익스큐셔너가 분주하게 움직이며 과업 이름·경과 시간을 보여주고 창에서 바로 멈춤·완료할 수 있게 한다.
 
