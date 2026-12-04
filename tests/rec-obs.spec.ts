@@ -14,7 +14,7 @@ async function signIn(page: Page) {
 }
 
 type Row = Record<string, unknown>
-async function mockSupabase(page: Page, state: { overlay: Row | null; devices: Row[]; saves: Row[] }) {
+async function mockSupabase(page: Page, state: { overlay: Row | null; devices: Row[]; saves: Row[]; allowedStyles?: string[] }) {
   const user = await signIn(page)
   await page.route('http://127.0.0.1:54329/**', async route => {
     const request = route.request()
@@ -36,6 +36,9 @@ async function mockSupabase(page: Page, state: { overlay: Row | null; devices: R
       }
       const body = request.postDataJSON()
       expect(searchParams.get('on_conflict')).toBe('owner_id')
+      if (state.allowedStyles && !state.allowedStyles.includes(String(body.style))) {
+        return json({ code: '23514', details: null, hint: null, message: 'new row for relation "rec_obs_overlays" violates check constraint "rec_obs_overlays_style_check"' }, 400)
+      }
       state.saves.push(body)
       state.overlay = { ...body, updated_at: '2026-12-04T02:00:00+00:00' }
       return json(single ? { updated_at: '2026-12-04T02:00:00+00:00' } : [{ updated_at: '2026-12-04T02:00:00+00:00' }], 201)
@@ -58,6 +61,19 @@ async function mockSupabase(page: Page, state: { overlay: Row | null; devices: R
 
 test.describe('REC-OBS with an account', () => {
   test.use({ baseURL: 'http://127.0.0.1:5176' })
+
+  test('explains a save rejected because the style migration is missing', async ({ page }) => {
+    const state = { overlay: { style: 'journal', mode: 'wide', broadcast: 'PLAYING', game: '거상', goal: '', run: '1', best: '', logo: true, current: null, total: null, notes: '', updated_at: '2026-12-04T01:00:00+00:00' } as Row, devices: [], saves: [] as Row[], allowedStyles: ['journal', 'tape', 'mmo', 'lab'] }
+    await mockSupabase(page, state)
+    await page.goto('/rec-obs')
+    await page.getByRole('radio', { name: /사이버 RTS/ }).check()
+    await page.getByRole('button', { name: '저장', exact: true }).click()
+    await expect(page.getByText('202612040003_rec_obs_more_styles.sql')).toBeVisible()
+    expect(state.saves).toHaveLength(0)
+    await page.getByRole('radio', { name: /Tape REC/ }).check()
+    await page.getByRole('button', { name: '저장', exact: true }).click()
+    await expect(page.getByText('저장했습니다.')).toBeVisible()
+  })
 
   test('edits the broadcast record, previews it, and saves to the account', async ({ page }) => {
     const state = { overlay: { mode: 'wide', broadcast: 'PLAYING', game: '천하제일상 거상', goal: '신수 레벨 200', run: '13', best: '기린 전직', logo: true, current: 196, total: 200, notes: '- 메모', updated_at: '2026-12-04T01:00:00+00:00' } as Row, devices: [], saves: [] as Row[] }

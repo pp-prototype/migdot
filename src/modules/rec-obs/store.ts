@@ -57,6 +57,18 @@ export async function saveOverlay(owner: string, overlay: Overlay): Promise<stri
   return data.updated_at as string
 }
 
+/** Explains a failed save. A missing style migration is the likely cause after new styles ship. */
+export function saveErrorMessage(error: unknown): string {
+  const { code = '', message = '' } = (error ?? {}) as { code?: string; message?: string }
+  if (code === '23514' && message.includes('style')) {
+    return '데이터베이스가 이 스타일을 아직 허용하지 않습니다. Supabase SQL Editor에서 supabase/migrations/202612040003_rec_obs_more_styles.sql을 실행한 뒤 다시 저장하세요.'
+  }
+  if ((code === 'PGRST204' || code === '42703') && message.includes('style')) {
+    return '데이터베이스에 스타일 열이 없습니다. Supabase SQL Editor에서 202612040002_rec_obs_styles.sql과 202612040003_rec_obs_more_styles.sql을 차례로 실행하세요.'
+  }
+  return '저장하지 못했습니다. 연결을 확인하고 다시 시도하세요.'
+}
+
 export async function listDevices(): Promise<Device[]> {
   const { data, error } = await client().from('rec_obs_devices').select('id,label,created_at,last_seen_at').order('created_at')
   if (error) throw error

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../../shared/auth/context'
 import {
-  createDevice, deleteDevice, limits, linkedDevice, listDevices, loadOverlay, sampleOverlay, saveOverlay, seenRecently, setupCommand, styles, toOverlayData,
+  createDevice, deleteDevice, limits, linkedDevice, listDevices, loadOverlay, sampleOverlay, saveErrorMessage, saveOverlay, seenRecently, setupCommand, styles, toOverlayData,
   type Device, type Overlay,
 } from './store'
 import s from './recobs.module.css'
@@ -50,6 +50,7 @@ function Editor({ initial, owner }: { initial: Overlay; owner?: string }) {
   const [overlay, setOverlay] = useState(initial)
   const [saved, setSaved] = useState(initial)
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [errorText, setErrorText] = useState('')
   const dirty = JSON.stringify(overlay) !== JSON.stringify(saved)
   const set = <K extends keyof Overlay>(key: K, value: Overlay[K]) => { setOverlay(current => ({ ...current, [key]: value })); setState('idle') }
   const count = (value: string) => value === '' ? null : Math.max(0, Math.floor(Number(value)))
@@ -62,7 +63,10 @@ function Editor({ initial, owner }: { initial: Overlay; owner?: string }) {
       await saveOverlay(owner, overlay)
       setSaved(overlay)
       setState('saved')
-    } catch { setState('error') }
+    } catch (error) {
+      setErrorText(saveErrorMessage(error))
+      setState('error')
+    }
   }
 
   return <section className={s.card} aria-labelledby="rec-editor">
@@ -99,7 +103,7 @@ function Editor({ initial, owner }: { initial: Overlay; owner?: string }) {
         <button className={s.primary} disabled={!owner || !dirty || state === 'saving'}>{state === 'saving' ? '저장 중…' : '저장'}</button>
         <p role="status" className={state === 'error' ? s.error : undefined}>
           {state === 'saved' ? '저장했습니다. 방송 컴퓨터 서버가 켜져 있으면 몇 초 안에 반영됩니다.'
-            : state === 'error' ? '저장하지 못했습니다. 연결을 확인하고 다시 시도하세요.'
+            : state === 'error' ? errorText
               : dirty ? '저장하지 않은 변경이 있습니다.' : ''}
         </p>
       </div>
