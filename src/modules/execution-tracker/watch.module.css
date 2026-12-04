@@ -12,13 +12,21 @@
 @keyframes hop { 40% { translate: 0 -12px; } 100% { translate: 0 0; } }
 @keyframes seal-in { to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .seal { animation: none; opacity: 1; } .actor { animation: none !important; } }
-.window { position: relative; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; height: 100vh; padding: 8px 10px; background: #17161a; color: #f2eee6; font: 13px/1.35 system-ui, sans-serif; }
-.header { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+/* Character-first: the stage fills the window, only the clock stays. Titles and buttons fade in on hover/focus,
+   and stay up while the window needs an answer (overrun, save error, completion). PiP windows are always opaque. */
+.window { position: relative; box-sizing: border-box; height: 100vh; overflow: hidden; background: #17161a; color: #f2eee6; font: 13px/1.35 system-ui, sans-serif; }
+.window > .stage { position: absolute; inset: 0; }
+.clock { position: absolute; top: 4px; right: 6px; z-index: 2; font-size: 11px; font-variant-numeric: tabular-nums; font-weight: 600; opacity: 0.7; }
+.clock[data-over] { color: #e2b65c; opacity: 1; }
+.header, .actions { position: absolute; left: 0; right: 0; z-index: 1; opacity: 0; transition: opacity 150ms; }
+.header { top: 0; display: grid; padding: 4px 52px 14px 8px; background: linear-gradient(#17161ae6 60%, transparent); }
+.window:hover .header, .window:hover .actions, .window:focus-within .header, .window:focus-within .actions,
+.window[data-open] .header, .window[data-open] .actions { opacity: 1; }
+.window[data-open] .header, .window[data-open] .actions { transition: none; }
 .titles { display: grid; min-width: 0; }
 .titles strong, .titles span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .titles span { color: #b098a2; font-size: 12px; }
-.clock { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; }
-.clock[data-over] { color: #e2b65c; }
-.error { margin: 0; color: #f2a7a7; font-size: 12px; }
-.actions { flex: none; display: flex; justify-content: flex-end; gap: 6px; margin: 0; padding: 0; }
-.asking { position: absolute; top: 34px; right: 10px; margin: 0; padding: 2px 8px; border-radius: 4px; background: #1f1e23; color: #e2b65c; font-weight: 600; }
+.actions { bottom: 0; display: flex; justify-content: flex-end; gap: 6px; margin: 0; padding: 14px 6px 6px; background: linear-gradient(transparent, #17161ae6 40%); }
+.error { position: absolute; left: 6px; right: 6px; bottom: 44px; z-index: 2; margin: 0; color: #f2a7a7; font-size: 12px; }
+.asking { position: absolute; top: 22px; right: 6px; z-index: 2; margin: 0; padding: 2px 8px; border-radius: 4px; background: #1f1e23; color: #e2b65c; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .header, .actions { transition: none; } }

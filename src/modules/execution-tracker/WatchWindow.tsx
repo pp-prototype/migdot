@@ -36,17 +36,17 @@ export function WatchWindow({ win, title, stepTitle, session, busy, onPause, onC
   const elapsed = elapsedTime(session.elapsed_ms, session.running_since, now)
   const over = !!session.target_minutes && elapsed > session.target_minutes * 60_000
   const asking = !!onContinue && !finishing && isOverrun(session, now)
-  return createPortal(<div className={styles.window}>
+  return createPortal(<div className={styles.window} data-open={asking || failed || finishing || undefined}>
+    <WatchStage win={win} elapsedMs={elapsed} finishing={finishing} asking={asking} />
     <div className={styles.header}>
       <div className={styles.titles}><strong>{title}</strong>{stepTitle && <span>└ {stepTitle}</span>}</div>
-      <time className={styles.clock} aria-label="집행 시간" data-over={over || undefined}>{formatElapsed(elapsed)}</time>
     </div>
-    <WatchStage win={win} elapsedMs={elapsed} finishing={finishing} asking={asking} />
+    <time className={styles.clock} aria-label="집행 시간" data-over={over || undefined}>{formatElapsed(elapsed)}</time>
     {asking && <p className={styles.asking}>아직 집행 중인가?</p>}
     {failed && <p className={styles.error} role="alert">저장하지 못했습니다. 메인 화면을 확인하세요.</p>}
     <div className={styles.actions}>
-      <ActionButton icon="pause" label="멈춤" visibleLabel="멈춤" disabled={busy || finishing} onClick={() => void act('pause')} />
-      <ActionButton icon="check" label="완료" visibleLabel="완료" tone={asking ? 'default' : 'primary'} disabled={busy || finishing} onClick={() => void act('complete')} />
+      <ActionButton icon="pause" label="멈춤" disabled={busy || finishing} onClick={() => void act('pause')} />
+      <ActionButton icon="check" label="완료" tone={asking ? 'default' : 'primary'} disabled={busy || finishing} onClick={() => void act('complete')} />
       {asking && <ActionButton icon="play" label="계속 집행" visibleLabel="계속 집행" tone="primary" disabled={busy} onClick={() => void act('continue')} />}
     </div>
   </div>, win.document.body)

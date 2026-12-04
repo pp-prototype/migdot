@@ -195,7 +195,7 @@ test.describe('집행 창 (체험 모드)', () => {
     await expect(task.getByText('아직 집행 중인가?')).toBeVisible()
     await expect(watch.getByText('아직 집행 중인가?')).toBeVisible()
     await expect(watch.locator('img[data-frame]')).toHaveAttribute('data-frame', 'glare')
-    await watch.setViewportSize({ width: 320, height: 220 })
+    await watch.setViewportSize({ width: 220, height: 170 })
     await watch.screenshot({ path: testInfo.outputPath('watch-asking.png') })
     await watch.getByRole('button', { name: '계속 집행', exact: true }).click()
     await expect(watch.getByText('아직 집행 중인가?')).toHaveCount(0)
@@ -205,14 +205,25 @@ test.describe('집행 창 (체험 모드)', () => {
 
   test('창 크기에서 캐릭터가 2배 크기로 무대 안에 보인다', async ({ page }) => {
     const { watch } = await startWatched(page, '레이아웃 확인')
-    await watch.setViewportSize({ width: 320, height: 220 })
+    await watch.setViewportSize({ width: 220, height: 170 })
     const stage = await watch.locator('[data-action]').boundingBox()
     const sprite = await watch.locator('img[data-frame]').boundingBox()
     const actions = await watch.getByRole('button', { name: '완료', exact: true }).boundingBox()
     expect(stage!.height).toBeGreaterThanOrEqual(126)
     expect(sprite!.height).toBe(126)
     expect(sprite!.y + sprite!.height).toBeLessThanOrEqual(stage!.y + stage!.height + 0.5)
-    expect(actions!.y + actions!.height).toBeLessThanOrEqual(220)
+    expect(actions!.y + actions!.height).toBeLessThanOrEqual(170)
+  })
+
+  test('평소에는 캐릭터와 시간만 보이고 마우스를 올리면 제목과 버튼이 나타난다', async ({ page }) => {
+    const { watch } = await startWatched(page, '캐릭터만 보기')
+    await watch.setViewportSize({ width: 220, height: 170 })
+    await expect(watch.locator('[class*="header"]')).toHaveCSS('opacity', '0')
+    await expect(watch.locator('[class*="actions"]')).toHaveCSS('opacity', '0')
+    await expect(watch.getByLabel('집행 시간')).not.toHaveCSS('opacity', '0')
+    await watch.mouse.move(110, 85)
+    await expect(watch.locator('[class*="header"]')).toHaveCSS('opacity', '1')
+    await expect(watch.locator('[class*="actions"]')).toHaveCSS('opacity', '1')
   })
 
   test('창의 타이머는 창 객체의 것을 쓴다', async ({ page }) => {
