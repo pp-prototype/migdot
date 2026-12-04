@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 - 작성일 2026-12-04 (Asia/Seoul)
-- 상태 계획 · 사용자 검토 대기
+- 상태 구현 완료(2026-12-04) · 운영 배포와 기기 확인 대기
 
 **Goal:** 기준 시간을 넘긴 집행 타이머를 푸시·과업 카드·집행 창으로 묻고, 30분 동안 반응이 없으면 경고 시각까지만 기록한 채 자동으로 멈추고 알린다.
 

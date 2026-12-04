@@ -1,7 +1,7 @@
 # 익스큐셔너 방치 타이머 경고와 자동 정지 설계
 
 - 작성일 2026-12-04 (Asia/Seoul)
-- 상태 설계 · 사용자 승인 대기
+- 상태 사용자 승인(2026-12-04)
 - 관련 문서: [집행 창 설계](2026-12-04-executioner-watch-window-design.md) · [푸시 예약 발송 복구 기록](../documentations/execution-tracker/push-cron-recovery.md)
 
 ## 배경

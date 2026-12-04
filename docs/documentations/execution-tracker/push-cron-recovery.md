@@ -29,3 +29,13 @@ create extension if not exists pg_net with schema extensions;
 3. 알림을 켠 기기에서 **시스템 배너 또는 알림 센터**를 확인한다. 한국 시간 오후 5시에는 기한이 오늘이거나 지난 미완료 과업, 오후 9시에는 오늘 실천 기록이 없는 활성 루틴을 남겨 테스트한다. iPhone·iPad에서는 홈 화면의 MIG DOT 아이콘으로 앱을 열어 알림을 허용한다. [웹 푸시 기기 안내](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
 
 복구 확인 시각과 Cron 상태, 함수 응답, 기기 수신 결과를 함께 기록한다. 전체 연결 절차는 [Supabase 푸시 설정 안내](../../../supabase/README.md#5-cron에-발송-시간-등록)를 참고한다.
+
+## 방치 타이머 점검 배포 체크리스트 (2026-12-04)
+
+`send-execution-reminders`는 오후 5시·9시 알림 뒤에 방치 타이머 점검(`claim_execution_overrun_batch`)도 수행한다. 배포할 때 아래 순서를 따른다.
+
+1. 마이그레이션 `202612040004_execution_overrun_guard.sql`을 운영 DB에 적용한다.
+2. `supabase functions deploy send-execution-reminders`로 함수를 다시 배포한다.
+3. **Cron → Jobs → send-execution-reminders**의 일정이 하루 종일 5분마다(`*/5 * * * *`)인지 확인한다. 오후 5시·9시 근처에만 돈다면 바꾼다. 기존 알림은 SQL이 시간대를 걸러 내므로 중복되지 않는다.
+4. **Edge Functions → Logs**에서 응답 JSON의 `overrun: { sent, expired, failed }`를 확인한다. 응답 코드 `500`은 점검이나 알림 대상 조회 중 하나가 실패한 것이고, `502`는 일부 기기 발송이 실패한 것이다.
+5. 기기에서 확인한다: 과업을 시작하고 DB에서 `running_since`를 91분 전으로 바꾼다 → 5분 안에 “아직 집행 중인가?” 알림 → 30분 뒤 “타이머를 멈췄어요” 알림이 같은 자리를 대체하는지 본다.
