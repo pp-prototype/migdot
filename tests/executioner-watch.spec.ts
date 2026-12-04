@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { passJudgment, removePip, stubPip } from './helpers/pip'
-import { formatElapsed, nextWatchStep, watchLevel, type WatchAction } from '../src/modules/execution-tracker/watchBehavior'
+import { PEEK_AFTER_MS, formatElapsed, nextWatchStep, peekDue, watchLevel, type WatchAction } from '../src/modules/execution-tracker/watchBehavior'
 
 /** Small deterministic PRNG so behaviour statistics are repeatable. */
 function mulberry32(seed: number) {
@@ -91,6 +91,12 @@ test('제자리 동작의 길이', () => {
     expect(step.durationMs).toBeGreaterThanOrEqual(range[0])
     expect(step.durationMs).toBeLessThanOrEqual(range[1])
   }
+})
+
+test('방치 30분이 되면 감시한다', () => {
+  expect(PEEK_AFTER_MS).toBe(30 * MIN)
+  expect(peekDue(1_000, 1_000 + 30 * MIN - 1)).toBe(false)
+  expect(peekDue(1_000, 1_000 + 30 * MIN)).toBe(true)
 })
 
 test('경과 시간 표시', () => {

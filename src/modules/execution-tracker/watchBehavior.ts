@@ -52,3 +52,9 @@ export function formatElapsed(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000))
   return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map(n => String(n).padStart(2, '0')).join(':')
 }
+
+/** Left alone this long since the window opened or was last calmed, the executioner peeks at the user (peek design, section 1). */
+export const PEEK_AFTER_MS = 30 * MINUTE
+export function peekDue(since: number, now: number): boolean {
+  return now - since >= PEEK_AFTER_MS
+}
