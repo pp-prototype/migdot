@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
+import { isOverrun, overrunAt } from '../src/modules/execution-tracker/overrun'
+import { parseWorkspace } from '../src/modules/execution-tracker/workspace'
 
 const uid = '33333333-3333-4333-8333-333333333333'
 const MIN = 60_000
@@ -178,5 +180,38 @@ test.describe('방치 타이머 SQL', () => {
     const s = await freshDb()
     const { rows } = await s.db.query<{ allowed: boolean }>("select has_function_privilege('authenticated', 'public.claim_execution_overrun_batch(timestamptz)', 'execute') as allowed")
     expect(rows[0].allowed).toBe(false)
+  })
+})
+
+test.describe('방치 타이머 클라이언트', () => {
+  const at = (ms: number) => new Date(ms).toISOString()
+  const t0 = Date.parse('2026-12-04T01:00:00Z')
+
+  test('집행 중이 아니면 경고 시각이 없다', () => {
+    expect(overrunAt({ running_since: null })).toBeNull()
+    expect(overrunAt({})).toBeNull()
+  })
+
+  test('기본 90분, 목표가 있으면 1.5배, 확인 시각이 우선', () => {
+    expect(overrunAt({ running_since: at(t0) })).toBe(t0 + 90 * MIN)
+    expect(overrunAt({ running_since: at(t0), target_minutes: 20 })).toBe(t0 + 30 * MIN)
+    expect(overrunAt({ running_since: at(t0), target_minutes: 25 })).toBe(t0 + 38 * MIN)
+    expect(overrunAt({ running_since: at(t0), checked_at: at(t0 + 60 * MIN) })).toBe(t0 + 150 * MIN)
+  })
+
+  test('경고 시각 경계', () => {
+    const session = { running_since: at(t0) }
+    expect(isOverrun(session, t0 + 90 * MIN - 1)).toBe(false)
+    expect(isOverrun(session, t0 + 90 * MIN)).toBe(true)
+    expect(isOverrun({ running_since: null }, t0 + 999 * MIN)).toBe(false)
+  })
+
+  test('클라이언트 형식은 새 열이 있든 없든 받아들이고 잘못된 값은 거부한다', () => {
+    const owner = 'owner-1'
+    const task = { id: 't1', owner_id: owner, title: 'x', next_action: '', original_date: '2026-12-04', scheduled_date: '2026-12-04', status: 'open', completed_at: null, created_at: at(t0) }
+    const workspace = (tasks: unknown[]) => ({ today: '2026-12-04', revision: 1, active_id: null, tasks, events: [], routines: [], checks: [], days: [] })
+    expect(() => parseWorkspace(workspace([task]), owner)).not.toThrow()
+    expect(() => parseWorkspace(workspace([{ ...task, checked_at: null, overrun_warned_at: at(t0), auto_stopped_at: at(t0) }]), owner)).not.toThrow()
+    expect(() => parseWorkspace(workspace([{ ...task, auto_stopped_at: 'yesterday' }]), owner)).toThrow()
   })
 })
