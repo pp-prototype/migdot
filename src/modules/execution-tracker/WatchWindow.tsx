@@ -30,15 +30,15 @@ export function WatchWindow({ win, title, stepTitle, session, busy, onPause, onC
   const elapsed = elapsedTime(session.elapsed_ms, session.running_since, now)
   const over = !!session.target_minutes && elapsed > session.target_minutes * 60_000
   return createPortal(<div className={styles.window}>
-    <header className={styles.header}>
+    <div className={styles.header}>
       <div className={styles.titles}><strong>{title}</strong>{stepTitle && <span>└ {stepTitle}</span>}</div>
       <time className={styles.clock} aria-label="집행 시간" data-over={over || undefined}>{formatElapsed(elapsed)}</time>
-    </header>
+    </div>
     <WatchStage win={win} elapsedMs={elapsed} finishing={finishing} />
     {failed && <p className={styles.error} role="alert">저장하지 못했습니다. 메인 화면을 확인하세요.</p>}
-    <footer className={styles.actions}>
+    <div className={styles.actions}>
       <ActionButton icon="pause" label="멈춤" visibleLabel="멈춤" disabled={busy || finishing} onClick={() => void act('pause')} />
       <ActionButton icon="check" label="완료" visibleLabel="완료" tone="primary" disabled={busy || finishing} onClick={() => void act('complete')} />
-    </footer>
+    </div>
   </div>, win.document.body)
 }

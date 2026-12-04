@@ -1,10 +1,10 @@
 /* Executioner watch window (Document Picture-in-Picture). Rendered into another document, so no inherited tokens. */
-.stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
-.actor { position: absolute; bottom: 0; width: 108px; height: 126px; max-height: 100%; }
+.stage { position: relative; flex: 1 0 126px; overflow: hidden; }
+.actor { position: absolute; bottom: 0; width: 108px; height: 126px; }
 .actor[data-left] .sprite { transform: scaleX(-1); }
 .actor[data-pose="jump"] { animation: hop 500ms ease-out; }
 .actor[data-pose="glare"] .sprite { scale: 1.15; transform-origin: bottom center; }
-.sprite { display: block; width: auto; height: 100%; image-rendering: pixelated; user-select: none; transform-origin: bottom center; }
+.sprite { display: block; width: 108px; height: 126px; max-width: none; image-rendering: pixelated; user-select: none; transform-origin: bottom center; }
 .seal {
   position: absolute; right: 10%; bottom: 30%; padding: 2px 8px; border: 2px solid #e2b65c; border-radius: 4px;
   background: #1f1e23; color: #e2b65c; font-size: 13px; font-weight: 600; rotate: -6deg; opacity: 0; animation: seal-in 0ms 240ms forwards;
@@ -13,11 +13,11 @@
 @keyframes seal-in { to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .seal { animation: none; opacity: 1; } .actor { animation: none !important; } }
 .window { box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; height: 100vh; padding: 8px 10px; background: #17161a; color: #f2eee6; font: 13px/1.35 system-ui, sans-serif; }
-.header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.header { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .titles { display: grid; min-width: 0; }
 .titles strong, .titles span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .titles span { color: #b098a2; font-size: 12px; }
 .clock { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; }
 .clock[data-over] { color: #e2b65c; }
 .error { margin: 0; color: #f2a7a7; font-size: 12px; }
-.actions { display: flex; justify-content: flex-end; gap: 6px; }
+.actions { flex: none; display: flex; justify-content: flex-end; gap: 6px; margin: 0; padding: 0; }

@@ -162,6 +162,18 @@ test.describe('집행 창 (체험 모드)', () => {
     expect(popups).toBe(0)
   })
 
+  test('창 크기에서 캐릭터가 2배 크기로 무대 안에 보인다', async ({ page }) => {
+    const { watch } = await startWatched(page, '레이아웃 확인')
+    await watch.setViewportSize({ width: 320, height: 220 })
+    const stage = await watch.locator('[data-action]').boundingBox()
+    const sprite = await watch.locator('img[data-frame]').boundingBox()
+    const actions = await watch.getByRole('button', { name: '완료', exact: true }).boundingBox()
+    expect(stage!.height).toBeGreaterThanOrEqual(126)
+    expect(sprite!.height).toBe(126)
+    expect(sprite!.y + sprite!.height).toBeLessThanOrEqual(stage!.y + stage!.height + 0.5)
+    expect(actions!.y + actions!.height).toBeLessThanOrEqual(220)
+  })
+
   test('창의 타이머는 창 객체의 것을 쓴다', async ({ page }) => {
     const { watch } = await startWatched(page, '긴 집행')
     await page.evaluate(() => {

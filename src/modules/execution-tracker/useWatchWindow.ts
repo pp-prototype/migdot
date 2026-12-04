@@ -38,7 +38,7 @@ export function useWatchWindow(watching: boolean) {
     if (pending.current) return pending.current
     const api = pictureInPicture()
     if (!api) return Promise.resolve(null)
-    const request = api.requestWindow({ width: 320, height: 180 }).then(opened => {
+    const request = api.requestWindow({ width: 320, height: 220 }).then(opened => {
       copyStyles(opened.document)
       opened.addEventListener('pagehide', () => {
         if (current.current !== opened) return
