@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { passJudgment, removePip, stubPip } from './helpers/pip'
 import { formatElapsed, nextWatchStep, watchLevel, type WatchAction } from '../src/modules/execution-tracker/watchBehavior'
 
 /** Small deterministic PRNG so behaviour statistics are repeatable. */
@@ -97,4 +98,103 @@ test('경과 시간 표시', () => {
   expect(formatElapsed(3_723_000)).toBe('01:02:03')
   expect(formatElapsed(59_999)).toBe('00:00:59')
   expect(formatElapsed(-5)).toBe('00:00:00')
+})
+
+async function addTask(page: Page, title: string) {
+  await page.getByRole('button', { name: '과업 등록', exact: true }).first().click()
+  const add = page.getByRole('dialog', { name: '작은 과업 하나 등록' })
+  await add.getByLabel('과업 이름').fill(title)
+  await add.getByRole('button', { name: '과업 등록', exact: true }).click()
+  return page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+}
+async function startWatched(page: Page, title: string) {
+  await page.goto('/execution-tracker')
+  await passJudgment(page)
+  const task = await addTask(page, title)
+  const popup = page.waitForEvent('popup')
+  await task.getByRole('button', { name: '시작하기', exact: false }).click()
+  const watch = await popup
+  await expect(watch.getByText(title, { exact: true })).toBeVisible()
+  return { task, watch }
+}
+
+test.describe('집행 창 (체험 모드)', () => {
+  test.beforeEach(async ({ page }) => { await stubPip(page) })
+
+  test('시작하면 집행 창이 열리고 창에서 완료하면 메인에 반영되고 닫힌다', async ({ page }) => {
+    const { task, watch } = await startWatched(page, '보고서 초안 쓰기')
+    await expect(watch.getByLabel('집행 시간')).toHaveText(/^00:00:0\d$/)
+    await expect(watch.locator('[data-action]')).toHaveCount(1)
+    const closed = watch.waitForEvent('close')
+    await watch.getByRole('button', { name: '완료', exact: true }).click()
+    await expect(watch.getByText('집행 완료', { exact: true })).toBeVisible()
+    await closed
+    await expect(task.getByText('집행 완료', { exact: true }).first()).toBeVisible()
+  })
+
+  test('창에서 멈추면 메인의 실행이 해제되고 창이 닫힌다', async ({ page }) => {
+    const { task, watch } = await startWatched(page, '메일 정리')
+    await expect(task.getByText('지금 실행하는 일')).toBeVisible()
+    const closed = watch.waitForEvent('close')
+    await watch.getByRole('button', { name: '멈춤', exact: true }).click()
+    await closed
+    await expect(task.getByText('지금 실행하는 일')).toHaveCount(0)
+  })
+
+  test('창을 직접 닫아도 집행은 계속되고 집행 창 열기로 다시 연다', async ({ page }) => {
+    const { task, watch } = await startWatched(page, '자료 읽기')
+    await watch.close()
+    await expect(task.getByText('지금 실행하는 일')).toBeVisible()
+    const reopen = page.waitForEvent('popup')
+    await task.getByRole('button', { name: '집행 창 열기', exact: true }).click()
+    await expect((await reopen).getByText('자료 읽기', { exact: true })).toBeVisible()
+    await expect(task.getByRole('button', { name: '집행 창 열기', exact: true })).toHaveCount(0)
+  })
+
+  test('창이 열린 채 다른 과업을 시작하면 창 내용만 바뀐다', async ({ page }) => {
+    const { watch } = await startWatched(page, '첫 과업')
+    const second = await addTask(page, '둘째 과업')
+    let popups = 0
+    page.on('popup', () => { popups++ })
+    await second.getByRole('button', { name: '시작하기', exact: false }).click()
+    await expect(watch.getByText('둘째 과업', { exact: true })).toBeVisible()
+    await page.waitForTimeout(500)
+    expect(popups).toBe(0)
+  })
+
+  test('창의 타이머는 창 객체의 것을 쓴다', async ({ page }) => {
+    const { watch } = await startWatched(page, '긴 집행')
+    await page.evaluate(() => {
+      const stop = (() => 0) as unknown as typeof window.setTimeout
+      window.setTimeout = stop; window.setInterval = stop as unknown as typeof window.setInterval
+      window.requestAnimationFrame = () => 0
+    })
+    const seconds = async () => (await watch.getByLabel('집행 시간').innerText()).split(':').reduce((sum, part) => sum * 60 + Number(part), 0)
+    const actions = new Set<string>()
+    const before = await seconds()
+    for (let i = 0; i < 12; i++) { actions.add(await watch.locator('[data-action]').getAttribute('data-action') ?? ''); await watch.waitForTimeout(250) }
+    expect(await seconds() - before).toBeGreaterThanOrEqual(2)
+    expect(actions.size).toBeGreaterThanOrEqual(2)
+  })
+
+  test('움직임 줄이기면 idle만 보인다', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const { watch } = await startWatched(page, '조용한 집행')
+    await watch.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(watch.locator('[data-reduced]')).toHaveCount(1)
+    for (let i = 0; i < 6; i++) { await expect(watch.locator('img[data-frame]')).toHaveAttribute('data-frame', 'idle'); await watch.waitForTimeout(400) }
+  })
+})
+
+test('PiP를 지원하지 않으면 집행 창이 열리지 않고 버튼도 없다', async ({ page }) => {
+  await removePip(page)
+  await page.goto('/execution-tracker')
+  await passJudgment(page)
+  const task = await addTask(page, '창 없는 집행')
+  let popups = 0
+  page.on('popup', () => { popups++ })
+  await task.getByRole('button', { name: '시작하기', exact: false }).click()
+  await expect(task.getByText('지금 실행하는 일')).toBeVisible()
+  await expect(task.getByRole('button', { name: '집행 창 열기', exact: true })).toHaveCount(0)
+  expect(popups).toBe(0)
 })
