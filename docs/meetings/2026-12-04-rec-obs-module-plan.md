@@ -121,3 +121,9 @@ Supabase를 조회하는 주체는 실행 중인 로컬 서버 하나뿐이다. 
 - 구현 내용과 검증 결과: [개발 업데이트](../updates/2026-12-04-rec-obs.md) · 사용법: [REC-OBS 사용 안내](../documentations/rec-obs/overview.md)
 - 계획에서 바뀐 점: 기존 `data.json` 가져오기는 넣지 않았다. 연결 키는 읽기 전용이므로 첫 기록은 MIG DOT 화면에서 입력한다. 대신 체험 모드(`--demo --data`)로 기존 `data.json`을 바로 표시할 수 있다.
 - 오버레이 경로는 MIG DOT 모듈 경로 `/rec-obs`와 겹치지 않게 `/_rec-obs/`로 정했다.
+
+## 2단계 구현 결과 (2026-12-04 추가)
+
+- 사용자가 컴퓨터 연결 → Launch → 로컬 서버 실행까지 확인한 뒤, 상태 페이지에 OBS WebSocket 연결이 없다는 점을 짚었다. 계획의 2단계(Studio 이전)를 이어서 진행했다.
+- Studio는 로컬 서버의 `/studio`에서만 제공한다. 배포 사이트에는 올리지 않는다.
+- 레이아웃 좌표는 `local/rec-obs/studio/layout.mjs`로 분리해 Studio와 테스트가 함께 쓴다. MIG DOT 모듈 미리보기는 오버레이 자체를 보여 주므로 좌표를 쓰지 않는다.

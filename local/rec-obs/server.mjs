@@ -10,7 +10,8 @@ import {
 } from './core.mjs'
 
 const ASSETS = fileURLToPath(new URL('../../public/_rec-obs/', import.meta.url))
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.json': 'application/json' }
+const STUDIO = fileURLToPath(new URL('./studio/', import.meta.url))
+const TYPES = { '.mjs': 'text/javascript; charset=utf-8', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.json': 'application/json' }
 
 async function writeJson(file, value) {
   await mkdir(dirname(file), { recursive: true })
@@ -123,6 +124,7 @@ export async function startServer(options = {}) {
   }
 
   const assetNames = new Set(await readdir(ASSETS))
+  const studioNames = new Set(await readdir(STUDIO))
   const server = createServer(async (request, response) => {
     const send = (status, type, body) => {
       response.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
@@ -136,6 +138,8 @@ export async function startServer(options = {}) {
       if (path === '/') return send(200, TYPES['.html'], statusPage(server.address().port))
       const file = path === '/overlay' ? 'overlay.html' : path === '/chat.css' ? 'chat.css'
         : path.startsWith('/_rec-obs/') ? basename(path) : null
+      if (path === '/studio') return send(200, TYPES['.html'], await readFile(join(STUDIO, 'studio.html')))
+      if (path.startsWith('/studio/') && studioNames.has(basename(path))) return send(200, TYPES[extname(path)] ?? 'application/octet-stream', await readFile(join(STUDIO, basename(path))))
       if (file && assetNames.has(file)) return send(200, TYPES[extname(file)] ?? 'application/octet-stream', await readFile(join(ASSETS, file)))
       send(404, 'text/plain; charset=utf-8', 'Not found')
     } catch { send(500, 'text/plain; charset=utf-8', 'Server error') }
@@ -177,8 +181,9 @@ export async function startServer(options = {}) {
 
 function statusPage(port) {
   return `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>REC-OBS 로컬 서버</title>
-<style>body{margin:0;background:#1f2330;color:#f1dfbc;font:15px/1.6 'Malgun Gothic',sans-serif}main{max-width:860px;margin:auto;padding:28px}h1{margin:0 0 4px;font-size:24px}h2{font-size:16px;margin:0 0 10px;color:#85b8a3}section{background:#2a3142;border:2px solid #5b3925;padding:18px 20px;margin-top:16px}dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 18px;margin:0}dt{color:#bc8951}dd{margin:0;overflow-wrap:anywhere}code{background:#15171f;padding:2px 6px}a{color:#85b8a3}.warn{color:#f45140}.frame{position:relative;overflow:hidden;aspect-ratio:16/9;background:#15171f}.frame iframe{position:absolute;inset:0 auto auto 0;width:1920px;height:1080px;border:0;transform-origin:0 0;pointer-events:none}</style>
+<style>body{margin:0;background:#1f2330;color:#f1dfbc;font:15px/1.6 'Malgun Gothic',sans-serif}main{max-width:860px;margin:auto;padding:28px}h1{margin:0 0 4px;font-size:24px}h2{font-size:16px;margin:0 0 10px;color:#85b8a3}section{background:#2a3142;border:2px solid #5b3925;padding:18px 20px;margin-top:16px}dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 18px;margin:0}dt{color:#bc8951}dd{margin:0;overflow-wrap:anywhere}code{background:#15171f;padding:2px 6px}a{color:#85b8a3}.warn{color:#f45140}.cta{display:inline-block;margin-top:12px;background:#427f73;color:#fff;font-weight:700;padding:10px 18px;text-decoration:none}.frame{position:relative;overflow:hidden;aspect-ratio:16/9;background:#15171f}.frame iframe{position:absolute;inset:0 auto auto 0;width:1920px;height:1080px;border:0;transform-origin:0 0;pointer-events:none}</style>
 <main><h1>REC-OBS 로컬 서버</h1><p>이 창의 CMD를 닫으면 서버가 종료됩니다. OBS 브라우저 소스는 아래 주소를 그대로 사용합니다.</p>
+<section><h2>OBS 자동 배치</h2><p>OBS WebSocket으로 게임·오버레이·채팅 소스의 위치와 크기를 한 번에 맞춥니다. 레이아웃을 바꿀 때만 쓰면 됩니다.</p><a class="cta" href="/studio">Studio 열기 (OBS WebSocket 연결)</a></section>
 <section><h2>OBS 브라우저 소스 (1920 × 1080)</h2><dl><dt>16:9</dt><dd><code>http://127.0.0.1:${port}/overlay?mode=wide&amp;chat</code></dd><dt>4:3</dt><dd><code>http://127.0.0.1:${port}/overlay?mode=retro&amp;chat</code></dd><dt>채팅 CSS</dt><dd><a href="/chat.css">/chat.css</a></dd></dl></section>
 <section><h2>상태</h2><dl id="state"></dl></section>
 <section><h2>Supabase 사용량 (이번 실행)</h2><dl id="usage"></dl><p>받은·보낸 바이트는 HTTP 본문과 헤더 기준의 근사치입니다. 세션 기록은 실행 중 1분마다, 종료 시 한 번 저장됩니다.</p></section>

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
 import { UsageMeter, fromPlayRecData, parseArgs, toOverlay } from './core.mjs'
 import { startServer } from './server.mjs'
+import { CANVAS, PRESETS, overlaySettings, transform } from './studio/layout.mjs'
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 async function until(check, timeout = 3000) {
@@ -47,6 +48,23 @@ describe('core', () => {
 
   test('parses arguments', () => {
     assert.deepEqual(parseArgs(['--demo', '--port', '9000', '--interval=3']), { demo: true, port: '9000', interval: '3' })
+  })
+})
+
+describe('studio layout', () => {
+  const inside = ([x, y, w, h], [bx, by, bw, bh]) => x >= bx && y >= by && x + w <= bx + bw && y + h <= by + bh
+  test('keeps the game area at its ratio and every rect on the canvas', () => {
+    assert.equal(PRESETS.retro.game[2] / PRESETS.retro.game[3], 4 / 3)
+    assert.ok(Math.abs(PRESETS.wide.game[2] / PRESETS.wide.game[3] - 16 / 9) < 0.01)
+    for (const preset of Object.values(PRESETS)) {
+      for (const key of ['game', 'chat', 'log', 'chatBox', 'head', 'foot']) assert.ok(inside(preset[key], [0, 0, CANVAS.width, CANVAS.height]), key)
+      assert.ok(inside(preset.chat, preset.chatBox), 'chat must sit inside its panel')
+    }
+  })
+  test('builds OBS transforms and overlay settings', () => {
+    assert.deepEqual(transform([24, 72, 1248, 936]), { positionX: 24, positionY: 72, rotation: 0, alignment: 5, boundsType: 'OBS_BOUNDS_SCALE_INNER', boundsAlignment: 0, boundsWidth: 1248, boundsHeight: 936, scaleX: 1, scaleY: 1, cropTop: 0, cropBottom: 0, cropLeft: 0, cropRight: 0 })
+    assert.equal(overlaySettings('http://127.0.0.1:8765', 'retro', true).url, 'http://127.0.0.1:8765/overlay?mode=retro&chat')
+    assert.equal(overlaySettings('http://127.0.0.1:8765', 'wide', false).url, 'http://127.0.0.1:8765/overlay?mode=wide')
   })
 })
 
@@ -137,6 +155,10 @@ describe('local server with a fake Supabase', () => {
       assert.equal((await fetch(`${base}/chat.css`)).status, 200)
       assert.equal((await fetch(`${base}/_rec-obs/..%2F..%2Flocal%2Frec-obs%2Fserver.mjs`)).status, 404)
       assert.equal((await fetch(`${base}/data`, { method: 'POST', body: '{}' })).status, 405)
+      assert.match(await (await fetch(`${base}/studio`)).text(), /OBS 자동 배치 Studio/)
+      assert.equal((await fetch(`${base}/studio/studio.mjs`)).headers.get('content-type'), 'text/javascript; charset=utf-8')
+      assert.equal((await fetch(`${base}/studio/layout.mjs`)).status, 200)
+      assert.equal((await fetch(`${base}/studio/..%2Fserver.mjs`)).status, 404)
       assert.equal((await (await fetch(`${base}/data`)).json()).game, 'REC-OBS 체험')
     } finally { await server.stop() }
   })

@@ -14,4 +14,5 @@ export default tseslint.config(
     rules: { ...hooks.configs.recommended.rules,
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }] } },
   { files: ['local/**/*.mjs'], languageOptions: { globals: globals.node } },
+  { files: ['local/rec-obs/studio/**/*.mjs'], languageOptions: { globals: globals.browser } },
 )

@@ -7,7 +7,7 @@ REC-OBS는 OBS 방송 화면의 기록판(게임명·목표·회차·최고 기�
 | 위치 | 하는 일 |
 |---|---|
 | MIG DOT `/rec-obs` | 방송 기록 편집과 미리보기, 컴퓨터 연결 키 발급, Launch 버튼 |
-| 방송 컴퓨터의 로컬 서버 | `127.0.0.1:8765`에서 OBS에 오버레이 제공, 5초마다 Supabase 확인, 사용량 기록 |
+| 방송 컴퓨터의 로컬 서버 | `127.0.0.1:8765`에서 OBS에 오버레이 제공, 5초마다 Supabase 확인, 사용량 기록, OBS 자동 배치(Studio) |
 
 OBS는 내 컴퓨터(127.0.0.1)에서만 오버레이를 읽습니다. Supabase를 조회하는 쪽은 실행 중인 로컬 서버 하나뿐이고, 서버를 끄면 조회도 멈춥니다.
 
@@ -39,7 +39,20 @@ OBS는 내 컴퓨터(127.0.0.1)에서만 오버레이를 읽습니다. Supabase�
 - 채팅 CSS: `http://127.0.0.1:8765/chat.css`의 내용을 채팅 브라우저 소스의 사용자 지정 CSS에 붙여 넣습니다.
 - PlayREC Studio에서 쓰던 주소와 같으므로 기존 OBS 소스는 그대로 사용합니다. 처음 한 번 브라우저 소스의 캐시 새로고침이 필요할 수 있습니다.
 
-OBS 자동 배치(Studio)는 아직 옮기지 않았습니다. 필요하면 기존 PlayREC Studio로 배치한 뒤 Python 서버를 끄고 REC-OBS를 실행하세요. 두 서버는 같은 8765 포트를 쓰므로 동시에 켤 수 없습니다.
+기존 PlayREC Studio(Python)와 같은 8765 포트를 쓰므로 둘을 동시에 켤 수 없습니다. 이제 Python 서버는 필요 없습니다.
+
+## OBS 자동 배치 (Studio)
+
+게임 화면·오버레이·채팅의 위치와 크기를 OBS WebSocket으로 한 번에 맞춥니다. 레이아웃을 처음 잡거나 비율을 바꿀 때만 쓰면 됩니다.
+
+1. OBS 28 이상에서 **도구 → WebSocket 서버 설정**: 서버 활성화, 포트 4455, 비밀번호 확인
+2. OBS **설정 → 비디오 → 기본 캔버스 1920 × 1080**
+3. 장면에 게임 캡처 소스, 오버레이용 브라우저 소스, (선택) 채팅용 브라우저 소스를 넣어 둡니다. 이름만 정해 두면 URL과 크기는 Studio가 채웁니다.
+4. 상태 페이지의 **Studio 열기**를 누르거나 `http://127.0.0.1:8765/studio`에 접속합니다.
+5. 비밀번호를 넣고 **연결** → 장면과 소스 선택 → **4:3 RETRO** 또는 **16:9 FHD** → **선택한 장면에 자동 배치**
+6. 결과가 마음에 들지 않으면 **마지막 적용 되돌리기**. 페이지를 닫거나 연결이 끊기면 되돌리기는 사라집니다.
+
+Studio가 바꾸는 것: 선택한 소스의 위치·크기·크롭, 오버레이 브라우저 소스의 URL·크기·CSS, 채팅 소스의 크기·CSS(체크한 경우), 레이어 순서, 잠금. 소스를 지우거나 만들지 않고, 방송 시작·종료도 하지 않습니다. 비밀번호는 저장하지 않습니다. 다른 장면과 공유하는 브라우저 소스는 그 장면에서도 함께 바뀌므로 테스트 장면에서 먼저 적용하세요. 그룹이나 중첩 장면 안의 소스는 지원하지 않습니다.
 
 ## 사용량 확인
 
@@ -64,6 +77,7 @@ npm run rec-obs -- --demo --data <PlayREC data.json 경로>
 | 증상 | 확인할 것 |
 |---|---|
 | Launch를 눌러도 아무 일이 없다 | 설치 명령을 다시 실행했는지, 브라우저의 외부 프로그램 열기 확인 창을 거절하지 않았는지 |
+| Studio에서 "OBS WebSocket 연결 실패" | OBS가 켜져 있는지, WebSocket 서버를 활성화했는지, 포트가 4455인지 |
 | CMD에 "포트 8765를 다른 프로그램이 쓰고 있습니다" | 기존 PlayREC Studio(Python) 서버가 켜져 있으면 종료 |
 | 상태 페이지에 "연결 해제됨" | MIG DOT에서 이 컴퓨터를 삭제했거나 REC-OBS 권한이 없어졌습니다. 다시 연결하세요 |
 | 인터넷이 끊겼다 | 마지막으로 받은 내용을 계속 보여 줍니다. 재실행해도 마지막 내용(`last-overlay.json`)으로 시작합니다 |
@@ -72,5 +86,5 @@ npm run rec-obs -- --demo --data <PlayREC data.json 경로>
 ## 개발자용
 
 - 오버레이 스타일 원본: `public/_rec-obs/` (overlay.html, theme.css, fit.js, chat.css, watermark.png)
-- 로컬 서버: `local/rec-obs/` (Node 22 기본 모듈만 사용, 외부 패키지 없음)
-- 테스트: `npm run test:rec-obs`(로컬 서버와 가짜 Supabase), `npm run test:access`(DB 권한), `npx playwright test tests/rec-obs.spec.ts`(화면)
+- 로컬 서버: `local/rec-obs/` (Node 22 기본 모듈만 사용, 외부 패키지 없음). Studio와 배치 좌표: `local/rec-obs/studio/` (`layout.mjs`가 좌표의 원본)
+- 테스트: `npm run test:rec-obs`(로컬 서버와 가짜 Supabase), `npm run test:access`(DB 권한), `npx playwright test tests/rec-obs.spec.ts tests/rec-obs-studio.spec.ts`(화면, 가짜 OBS WebSocket)
