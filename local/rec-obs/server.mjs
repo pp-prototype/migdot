@@ -6,7 +6,7 @@ import { createServer } from 'node:http'
 import { basename, dirname, extname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
-  DEFAULT_INTERVAL_SECONDS, DEFAULT_PORT, EMPTY_OVERLAY, UsageMeter, VERSION, formatBytes, fromPlayRecData, headerBytes, homeDir, parseArgs, toOverlay, usageLine,
+  DEFAULT_INTERVAL_SECONDS, DEFAULT_PORT, EMPTY_OVERLAY, STYLES, UsageMeter, VERSION, formatBytes, fromPlayRecData, headerBytes, homeDir, parseArgs, toOverlay, usageLine,
 } from './core.mjs'
 
 const ASSETS = fileURLToPath(new URL('../../public/_rec-obs/', import.meta.url))
@@ -41,7 +41,7 @@ function openBrowser(url) {
 
 /**
  * Starts the server. Options: port, intervalSeconds, home, demo (boolean), dataFile, config ({ supabaseUrl, publishableKey, deviceKey }),
- * log (function), now (function, tests).
+ * style (demo only), log (function).
  */
 export async function startServer(options = {}) {
   const port = options.port ?? DEFAULT_PORT
@@ -53,6 +53,10 @@ export async function startServer(options = {}) {
   const cacheFile = join(home, 'last-overlay.json')
   const meter = new UsageMeter({ intervalSeconds })
   const usageFile = join(home, 'usage', `${meter.sessionId}.json`)
+  const liveSince = new Date().toISOString()
+  // Demo mode can force a style so every style can be tried without the database.
+  const demoStyle = demo && STYLES.includes(options.style) ? options.style : null
+  const styled = data => demoStyle ? { ...data, style: demoStyle } : data
 
   const state = {
     mode: demo ? 'demo' : 'supabase', data: { ...EMPTY_OVERLAY }, source: 'default', updatedAt: null,
@@ -107,14 +111,14 @@ export async function startServer(options = {}) {
   async function pullDemo() {
     state.lastPullAt = new Date().toISOString()
     if (!options.dataFile) {
-      if (state.source === 'default') Object.assign(state, { source: 'demo', data: fromPlayRecData({ game: 'REC-OBS 체험', goal: '오버레이 표시 확인', run: '1', best: '첫 방송', current: 1, total: 4, notes: '- 체험 모드: Supabase를 쓰지 않습니다' }) })
+      if (state.source === 'default') Object.assign(state, { source: 'demo', data: styled(fromPlayRecData({ game: 'REC-OBS 체험', goal: '오버레이 표시 확인', run: '1', best: '첫 방송', current: 1, total: 4, notes: '- 체험 모드: Supabase를 쓰지 않습니다' })) })
       return
     }
     try {
       const { mtimeMs } = await stat(options.dataFile)
       if (mtimeMs === demoMtime) return
       demoMtime = mtimeMs
-      state.data = fromPlayRecData(JSON.parse(await readFile(options.dataFile, 'utf8')))
+      state.data = styled(fromPlayRecData(JSON.parse(await readFile(options.dataFile, 'utf8'))))
       state.source = 'demo'
       state.lastError = ''
       log(`[반영] ${options.dataFile}`)
@@ -123,7 +127,14 @@ export async function startServer(options = {}) {
     }
   }
 
-  const assetNames = new Set(await readdir(ASSETS))
+  /** Resolves a path under public/_rec-obs; names may not start with a dot, so '..' cannot escape. */
+  async function asset(relative) {
+    const parts = relative.split('/')
+    if (!parts.every(part => /^[A-Za-z0-9_][A-Za-z0-9._-]*$/.test(part))) return null
+    const file = join(ASSETS, ...parts)
+    try { return (await stat(file)).isFile() ? file : null } catch { return null }
+  }
+  const styleFile = name => `styles/${STYLES.includes(state.data.style) ? state.data.style : 'journal'}/${name}`
   const studioNames = new Set(await readdir(STUDIO))
   const server = createServer(async (request, response) => {
     const send = (status, type, body) => {
@@ -133,14 +144,16 @@ export async function startServer(options = {}) {
     if (request.method !== 'GET' && request.method !== 'HEAD') return send(405, 'text/plain; charset=utf-8', 'Method not allowed')
     const path = new URL(request.url ?? '/', 'http://127.0.0.1').pathname
     try {
-      if (path === '/data') return send(200, TYPES['.json'], JSON.stringify(state.data))
+      if (path === '/data') return send(200, TYPES['.json'], JSON.stringify({ ...state.data, liveSince }))
       if (path === '/status') return send(200, TYPES['.json'], JSON.stringify(status()))
       if (path === '/') return send(200, TYPES['.html'], statusPage(server.address().port))
-      const file = path === '/overlay' ? 'overlay.html' : path === '/chat.css' ? 'chat.css'
-        : path.startsWith('/_rec-obs/') ? basename(path) : null
+      // /overlay and /chat.css follow the style chosen in MIG DOT; OBS keeps the same URLs.
+      const relative = path === '/overlay' ? styleFile('overlay.html') : path === '/chat.css' ? styleFile('chat.css')
+        : path.startsWith('/_rec-obs/') ? path.slice('/_rec-obs/'.length) : null
       if (path === '/studio') return send(200, TYPES['.html'], await readFile(join(STUDIO, 'studio.html')))
       if (path.startsWith('/studio/') && studioNames.has(basename(path))) return send(200, TYPES[extname(path)] ?? 'application/octet-stream', await readFile(join(STUDIO, basename(path))))
-      if (file && assetNames.has(file)) return send(200, TYPES[extname(file)] ?? 'application/octet-stream', await readFile(join(ASSETS, file)))
+      const file = relative && await asset(relative)
+      if (file) return send(200, TYPES[extname(file)] ?? 'application/octet-stream', await readFile(file))
       send(404, 'text/plain; charset=utf-8', 'Not found')
     } catch { send(500, 'text/plain; charset=utf-8', 'Server error') }
   })
@@ -193,7 +206,7 @@ const bytes=b=>b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toF
 const row=(k,v,warn)=>'<dt>'+k+'</dt><dd'+(warn?' class="warn"':'')+'>'+String(v).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c])+'</dd>';
 async function tick(){try{const s=await (await fetch('/status',{cache:'no-store'})).json();
 const src={default:'기본값',cache:'마지막 저장 내용',supabase:'MIG DOT',demo:'체험 데이터'}[s.source];
-document.getElementById('state').innerHTML=row('모드',s.mode==='demo'?'체험 (Supabase 사용 안 함)':'MIG DOT 연결')+row('표시 중',s.data.game||'(게임명 없음)')+row('내용 출처',src)+row('마지막 확인',s.lastPullAt?new Date(s.lastPullAt).toLocaleTimeString():'-')+(s.linked===false?row('연결','해제됨 · MIG DOT에서 다시 연결하세요',true):'')+(s.lastError?row('오류',s.lastError,true):'');
+document.getElementById('state').innerHTML=row('모드',s.mode==='demo'?'체험 (Supabase 사용 안 함)':'MIG DOT 연결')+row('스타일',{journal:'Pixel Journal',tape:'Tape REC',mmo:'고전 MMO',lab:'관측 기록지'}[s.data.style]||s.data.style)+row('표시 중',s.data.game||'(게임명 없음)')+row('내용 출처',src)+row('마지막 확인',s.lastPullAt?new Date(s.lastPullAt).toLocaleTimeString():'-')+(s.linked===false?row('연결','해제됨 · MIG DOT에서 다시 연결하세요',true):'')+(s.lastError?row('오류',s.lastError,true):'');
 if(s.mode==='demo'){document.getElementById('usage').innerHTML=row('측정','체험 모드는 Supabase를 쓰지 않아 측정하지 않습니다.');return}const u=s.usage,p=u.projection;document.getElementById('usage').innerHTML=row('실행 시간',Math.floor(u.durationSeconds/60)+'분 '+u.durationSeconds%60+'초')+row('확인 간격',u.intervalSeconds+'초')+row('요청',u.requests+'건 (변경 '+u.changed+' · 그대로 '+u.unchanged+' · 실패 '+u.failures+')')+row('받음 / 보냄',bytes(u.receivedBytes)+' / '+bytes(u.sentBytes))+row('평균 응답',u.averageLatencyMs+' ms')+row('예상 · 방송 '+p.hoursPerBroadcast+'시간',p.broadcastRequests+'건 · 받음 '+bytes(p.broadcastReceivedBytes))+row('예상 · 한 달 '+p.broadcastsPerMonth+'회',bytes(p.monthReceivedBytes))}catch{}}
 const frame=document.querySelector('.frame');new ResizeObserver(([e])=>frame.firstChild.style.transform='scale('+e.contentRect.width/1920+')').observe(frame);
 tick();setInterval(tick,2000);
@@ -227,7 +240,7 @@ async function main() {
 
   let server
   try {
-    server = await startServer({ port, intervalSeconds, home, demo, config, dataFile: typeof args.data === 'string' ? args.data : undefined })
+    server = await startServer({ port, intervalSeconds, home, demo, config, style: typeof args.style === 'string' ? args.style : undefined, dataFile: typeof args.data === 'string' ? args.data : undefined })
   } catch (error) {
     if (error.code === 'EADDRINUSE') {
       console.log(`포트 ${port}를 다른 프로그램이 쓰고 있습니다. 기존 PlayREC Studio(Python) 서버가 켜져 있다면 먼저 종료하세요.`)

@@ -1,6 +1,8 @@
 import { supabase } from '../../shared/lib/supabase'
 
+export type StyleId = 'journal' | 'tape' | 'mmo' | 'lab'
 export type Overlay = {
+  style: StyleId
   mode: 'wide' | 'retro'
   broadcast: 'PLAYING' | 'BREAK' | 'AFK'
   game: string
@@ -15,10 +17,17 @@ export type Overlay = {
 export type Device = { id: string; label: string; created_at: string; last_seen_at: string | null }
 
 export const limits = { game: 40, goal: 65, run: 12, best: 60, notes: 100 } as const
-export const emptyOverlay: Overlay = { mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: true, current: null, total: null, notes: '' }
+/** Overlay styles in public/_rec-obs/styles/. Keep in sync with local/rec-obs/core.mjs and the DB check. */
+export const styles: { id: StyleId; name: string; description: string }[] = [
+  { id: 'journal', name: 'Pixel Journal', description: '따뜻한 종이와 나무 질감의 기록 일지. PlayREC 기본 디자인' },
+  { id: 'tape', name: 'Tape REC', description: '캠코더 화면과 카세트 라벨. 휴식은 VCR 파란 화면' },
+  { id: 'mmo', name: '고전 MMO', description: '2000년대 온라인게임 창. 진행은 EXP 바, 휴식은 알림 창' },
+  { id: 'lab', name: '관측 기록지', description: '모눈종이 연구 노트. 분석·공략 방송용, 휴식은 도장' },
+]
+export const emptyOverlay: Overlay = { style: 'journal', mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: true, current: null, total: null, notes: '' }
 export const sampleOverlay: Overlay = { ...emptyOverlay, game: 'REC-OBS 체험', goal: '오버레이 표시 확인', run: '1', best: '첫 방송', current: 1, total: 4, notes: '- 체험 모드에서는 저장되지 않습니다' }
 
-const fields = 'mode,broadcast,game,goal,run,best,logo,current,total,notes,updated_at'
+const fields = 'style,mode,broadcast,game,goal,run,best,logo,current,total,notes,updated_at'
 
 function client() {
   if (!supabase) throw new Error('저장소에 연결할 수 없습니다.')
@@ -26,8 +35,8 @@ function client() {
 }
 
 /** The shape overlay.html renders, same as the local server's /data. */
-export function toOverlayData(overlay: Overlay) {
-  return { ...overlay, logo: overlay.logo ? 'on' : 'off', current: overlay.current ?? '', total: overlay.total ?? 0 }
+export function toOverlayData(overlay: Overlay, liveSince: string) {
+  return { ...overlay, logo: overlay.logo ? 'on' : 'off', current: overlay.current ?? '', total: overlay.total ?? 0, liveSince }
 }
 
 export async function loadOverlay(owner: string): Promise<{ overlay: Overlay; updatedAt: string | null }> {

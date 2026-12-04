@@ -1,0 +1,57 @@
+<!doctype html><html lang="ko" data-style="mmo"><meta charset="utf-8"><title>REC-OBS · 고전 MMO</title>
+<link rel="stylesheet" href="/_rec-obs/base.css"><link rel="stylesheet" href="/_rec-obs/styles/mmo/style.css">
+<div id="stage">
+  <div class="slot-game" id="frame"><i class="gem g1"></i><i class="gem g2"></i><i class="gem g3"></i><i class="gem g4"></i></div>
+
+  <div class="slot-head" id="client">
+    <div class="client-title">
+      <img class="client-logo" data-logo src="/_rec-obs/watermark.png" alt="PlayREC">
+      <b>PlayREC Online</b><span class="server">방송 1채널</span>
+    </div>
+    <div class="client-right">
+      <span class="time">접속 시간 <span data-field="elapsed"></span></span>
+      <span class="btns" aria-hidden="true"><i>_</i><i>□</i><i>×</i></span>
+    </div>
+  </div>
+
+  <div class="slot-foot win" id="hud">
+    <span class="lv">회차 <b data-field="run" data-bump></b></span>
+    <div class="exp" data-progress>
+      <span class="exp-label">EXP</span>
+      <div class="exp-bar"><i data-progress-fill></i><span class="exp-text"><span><span data-field="progress"></span> (<span data-field="percent" data-digits="2"></span>)</span></span></div>
+    </div>
+    <span class="hud-game" data-field="game"></span>
+    <span class="status" data-field="broadcast" data-labels='{"PLAYING":"● 접속 중","BREAK":"● 휴식 중","AFK":"● 자리 비움"}'></span>
+  </div>
+
+  <div class="slot-log win" id="quest">
+    <div class="win-title"><span>퀘스트 정보</span><i class="x">×</i></div>
+    <div class="win-body">
+      <div><small>지역</small><h1 data-field="game"></h1></div>
+      <div class="quest"><span class="tag">[진행 중]</span><p data-field="goal"></p></div>
+      <div class="slots">
+        <div class="slot"><small>회차</small><strong data-field="run"></strong></div>
+        <div class="slot rare"><small>최고 기록</small><strong data-field="best" data-bump data-fit="72" data-fit-retro="64" data-fit-number="32" data-fit-text="22"></strong></div>
+      </div>
+      <div class="memo"><small>메모</small><p data-field="notes"></p></div>
+    </div>
+  </div>
+
+  <div class="slot-chat win" id="chat">
+    <div class="win-title"><span>채팅</span><i class="x">×</i></div>
+    <div class="tabs" aria-hidden="true"><b>전체</b><i>일반</i><i>파티</i><i>길드</i></div>
+    <p class="chat-placeholder">채팅 메시지가 여기에 표시됩니다.</p>
+  </div>
+
+  <div class="slot-game state-screen" id="notice" data-for="break afk">
+    <div class="win dialog">
+      <div class="win-title"><span>알림</span></div>
+      <div class="dialog-body">
+        <p data-field="broadcast" data-labels='{"BREAK":"잠시 휴식 중입니다.","AFK":"자리 비움 상태입니다."}'></p>
+        <p class="sub">곧 돌아옵니다 · 접속 시간 <span data-field="elapsed"></span></p>
+        <span class="ok">확인</span>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/_rec-obs/runtime.js"></script></html>

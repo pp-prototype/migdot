@@ -1,0 +1,103 @@
+/* REC-OBS overlay runtime, shared by every style.
+ * A style page declares elements with data-* hooks; this fills them:
+ *   data-field="game|goal|run|best|notes|broadcast|progress|percent|elapsed|date"
+ *   data-labels='{"PLAYING":"..."}'  (broadcast text per state)
+ *   data-progress (hidden when there is no total) · data-progress-fill (width = percent)
+ *   data-fit="maxHeight" data-fit-retro="maxHeight" data-fit-number="40" data-fit-text="26" (shrink to fit)
+ *   data-bump (short pulse when the value changes) · data-format="vhs" on date
+ * Local server: polls /data every second and reloads when the chosen style changes.
+ * MIG DOT preview (?embed): receives data by postMessage from the parent page.
+ */
+(() => {
+  const q = new URLSearchParams(location.search)
+  const embed = q.has('embed')
+  const stage = document.getElementById('stage')
+  const ownStyle = document.documentElement.dataset.style
+  const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+  const pad = n => String(n).padStart(2, '0')
+  let current = null
+  let first = true
+
+  function elapsed(since) {
+    const start = Date.parse(since || '')
+    if (!start) return '00:00:00'
+    const s = Math.max(0, Math.floor((Date.now() - start) / 1000))
+    return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`
+  }
+  function date(format) {
+    const d = new Date()
+    return format === 'vhs' ? `${MONTHS[d.getMonth()]}. ${d.getDate()} ${d.getFullYear()}` : `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`
+  }
+  function fit(el) {
+    const retro = stage.classList.contains('retro')
+    const max = Number((retro && el.dataset.fitRetro) || el.dataset.fit) || 100
+    const numeric = /^\s*[0-9,.]+\s*(?:F|층|점|%|초|분|시간|위)?\s*$/i.test(el.textContent)
+    el.style.maxHeight = max + 'px'
+    for (let size = Number(numeric ? el.dataset.fitNumber || 40 : el.dataset.fitText || 26); size >= 14; size--) {
+      el.style.fontSize = size + 'px'
+      if (el.scrollHeight <= max + 1 && el.scrollWidth <= el.clientWidth + 1) break
+    }
+  }
+  function tick() {
+    if (!current) return
+    for (const el of document.querySelectorAll('[data-field=elapsed]')) el.textContent = elapsed(current.liveSince)
+    for (const el of document.querySelectorAll('[data-field=date]')) el.textContent = date(el.dataset.format)
+  }
+
+  function render(d) {
+    current = d
+    const mode = q.get('mode') || d.mode || 'wide'
+    stage.classList.toggle('retro', mode === 'retro')
+    stage.classList.toggle('wide', mode !== 'retro')
+    stage.classList.toggle('logo-on', d.logo !== 'off')
+    stage.classList.toggle('chat-on', q.has('chat'))
+    stage.dataset.state = String(d.broadcast || 'PLAYING').toLowerCase()
+    const total = Number(d.total) || 0
+    const done = Number(d.current) || 0
+    const percent = total > 0 ? Math.max(0, Math.min(100, 100 * done / total)) : 0
+    for (const el of document.querySelectorAll('[data-field]')) {
+      const field = el.dataset.field
+      if (field === 'elapsed' || field === 'date') continue
+      let text
+      if (field === 'broadcast') text = (el.dataset.labels ? JSON.parse(el.dataset.labels) : {})[d.broadcast] ?? d.broadcast
+      else if (field === 'progress') text = `${done} / ${total}`
+      else if (field === 'percent') text = percent.toFixed(Number(el.dataset.digits || 0)) + '%'
+      else text = String(d[field] ?? '').trim() || el.dataset.empty || '—'
+      if (el.textContent !== text) {
+        el.textContent = text
+        if (!first && el.hasAttribute('data-bump')) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump') }
+      }
+    }
+    stage.classList.toggle('has-progress', total > 0)
+    for (const el of document.querySelectorAll('[data-progress]')) el.hidden = !(total > 0)
+    for (const el of document.querySelectorAll('[data-progress-fill]')) el.style.width = percent + '%'
+    for (const el of document.querySelectorAll('[data-fit]')) fit(el)
+    tick()
+    if (typeof window.recObsRender === 'function') window.recObsRender(d, stage)
+    first = false
+  }
+
+  const empty = { mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: 'on', current: '', total: 0, notes: '', liveSince: null }
+  async function load() {
+    try {
+      const response = await fetch('/data', { cache: 'no-store' })
+      if (!response.ok) return
+      const d = await response.json()
+      // The server picks the page for the chosen style; reload to switch without touching OBS.
+      if (d.style && ownStyle && d.style !== ownStyle) return location.reload()
+      render({ ...empty, ...d })
+    } catch { /* keep showing the last values */ }
+  }
+
+  render(empty)
+  if (embed) {
+    addEventListener('message', event => {
+      if (event.origin === location.origin && event.data?.type === 'rec-obs:data') render({ ...empty, ...event.data.data })
+    })
+    parent.postMessage({ type: 'rec-obs:ready' }, location.origin)
+  } else {
+    load()
+    setInterval(load, 1000)
+  }
+  setInterval(tick, 1000)
+})()

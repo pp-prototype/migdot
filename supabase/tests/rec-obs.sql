@@ -31,6 +31,11 @@ do $$ declare modified int; begin
   update public.rec_obs_overlays set game='x' where owner_id='11111111-1111-4111-8111-111111111111';
   get diagnostics modified=row_count; assert modified=0, 'another account can overwrite owner overlay';
   insert into public.rec_obs_overlays(game,goal,run,best,notes,mode) values ('member game','m','2','20 F','m','retro');
+  update public.rec_obs_overlays set style='tape';
+  begin
+    update public.rec_obs_overlays set style='neon';
+    raise exception 'unknown style unexpectedly saved';
+  exception when check_violation then null; end;
   begin
     update public.rec_obs_overlays set game=repeat('x',41);
     raise exception 'over-long game unexpectedly saved';
@@ -48,6 +53,7 @@ do $$ declare key text := (select k.key from rec_keys k); first jsonb; second js
   first := public.rec_obs_pull(key);
   assert first->'overlay'->>'game'='member game', 'device must read its owner overlay';
   assert first->'overlay'->>'mode'='retro', 'overlay mode must be returned';
+  assert first->'overlay'->>'style'='tape', 'overlay style must be returned';
   assert not (first->'overlay' ? 'owner_id'), 'owner id must not be exposed';
   second := public.rec_obs_pull(key, (first->>'updated_at')::timestamptz);
   assert second->>'changed'='false' and not (second ? 'overlay'), 'unchanged poll must omit the overlay';

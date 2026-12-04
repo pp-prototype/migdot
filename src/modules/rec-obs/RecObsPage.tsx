@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../../shared/auth/context'
 import {
-  createDevice, deleteDevice, limits, linkedDevice, listDevices, loadOverlay, sampleOverlay, saveOverlay, seenRecently, setupCommand, toOverlayData,
+  createDevice, deleteDevice, limits, linkedDevice, listDevices, loadOverlay, sampleOverlay, saveOverlay, seenRecently, setupCommand, styles, toOverlayData,
   type Device, type Overlay,
 } from './store'
 import s from './recobs.module.css'
@@ -69,6 +69,14 @@ function Editor({ initial, owner }: { initial: Overlay; owner?: string }) {
     <h2 id="rec-editor">방송 기록</h2>
     <Preview overlay={overlay} />
     <form className={s.form} onSubmit={submit}>
+      <fieldset className={s.styles}>
+        <legend>오버레이 스타일</legend>
+        {styles.map(style => <label key={style.id} className={s.styleOption}>
+          <input type="radio" name="rec-obs-style" value={style.id} checked={overlay.style === style.id} onChange={() => set('style', style.id)} />
+          <span><strong>{style.name}</strong><small>{style.description}</small></span>
+        </label>)}
+      </fieldset>
+      <p className={s.hint}>스타일은 OBS 주소를 바꾸지 않고 몇 초 안에 바뀝니다. 채팅 글자색은 방송 컴퓨터의 Studio에서 자동 배치를 한 번 더 적용하면 맞춰집니다.</p>
       <div className={s.row}>
         <label>화면 비율<select value={overlay.mode} onChange={e => set('mode', e.target.value as Overlay['mode'])}>
           <option value="wide">16:9 FHD</option><option value="retro">4:3 Retro</option></select></label>
@@ -105,7 +113,9 @@ function Preview({ overlay }: { overlay: Overlay }) {
   const box = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(0.3)
   const [loaded, setLoaded] = useState(0)
-  const src = `/_rec-obs/overlay.html?embed&chat&mode=${overlay.mode}`
+  // Fixed per visit so the preview timecode counts like a broadcast that started 1h 42m ago.
+  const [liveSince] = useState(() => new Date(Date.now() - (102 * 60 + 17) * 1000).toISOString())
+  const src = `/_rec-obs/styles/${overlay.style}/overlay.html?embed&chat&mode=${overlay.mode}`
 
   useEffect(() => {
     const element = box.current
@@ -115,11 +125,11 @@ function Preview({ overlay }: { overlay: Overlay }) {
     return () => observer.disconnect()
   }, [])
   useEffect(() => {
-    frame.current?.contentWindow?.postMessage({ type: 'rec-obs:data', data: toOverlayData(overlay) }, location.origin)
-  }, [overlay, loaded])
+    frame.current?.contentWindow?.postMessage({ type: 'rec-obs:data', data: toOverlayData(overlay, liveSince) }, location.origin)
+  }, [overlay, loaded, liveSince])
 
   return <div ref={box} className={s.preview} style={{ height: 1080 * scale }}>
-    <iframe ref={frame} key={overlay.mode} src={src} title="오버레이 미리보기" tabIndex={-1}
+    <iframe ref={frame} key={`${overlay.style}:${overlay.mode}`} src={src} title="오버레이 미리보기" tabIndex={-1}
       style={{ transform: `scale(${scale})` }} onLoad={() => setLoaded(value => value + 1)} />
   </div>
 }

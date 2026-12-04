@@ -66,21 +66,34 @@ test.describe('REC-OBS with an account', () => {
 
     await expect(page.getByLabel('게임명')).toHaveValue('천하제일상 거상')
     const preview = page.frameLocator('iframe[title="오버레이 미리보기"]')
-    await expect(preview.locator('#game')).toHaveText('천하제일상 거상')
+    await expect(page.getByRole('radio', { name: /Pixel Journal/ })).toBeChecked()
+    await expect(preview.locator('html')).toHaveAttribute('data-style', 'journal')
+    await expect(preview.locator('h1[data-field=game]')).toHaveText('천하제일상 거상')
 
     await page.getByLabel('게임명').fill('PokeRogue')
     await page.getByLabel('방송 상태').selectOption('BREAK')
-    await expect(preview.locator('#game')).toHaveText('PokeRogue')
-    await expect(preview.locator('#broadcast')).toHaveText('● BREAK')
+    await expect(preview.locator('h1[data-field=game]')).toHaveText('PokeRogue')
+    await expect(preview.locator('#stage')).toHaveAttribute('data-state', 'break')
+    await expect(preview.getByText('잠시 쉬는 중')).toBeVisible()
     await expect(page.getByRole('status').filter({ hasText: '저장하지 않은 변경' })).toBeVisible()
+
+    // Switching style reloads the preview with that style's page and keeps the values.
+    await page.getByRole('radio', { name: /Tape REC/ }).check()
+    await expect(preview.locator('html')).toHaveAttribute('data-style', 'tape')
+    await expect(preview.locator('#label h1')).toHaveText('PokeRogue')
+    await expect(preview.locator('#bluescreen')).toBeVisible()
+    await expect(preview.locator('.tc [data-field=elapsed]')).toHaveText(/^01:42:\d\d$/)
 
     await page.getByRole('button', { name: '저장', exact: true }).click()
     await expect(page.getByText('저장했습니다.')).toBeVisible()
     expect(state.saves).toHaveLength(1)
-    expect(state.saves[0]).toMatchObject({ owner_id: uid, game: 'PokeRogue', broadcast: 'BREAK', current: 196, total: 200, logo: true })
+    expect(state.saves[0]).toMatchObject({ owner_id: uid, style: 'tape', game: 'PokeRogue', broadcast: 'BREAK', current: 196, total: 200, logo: true })
 
     await page.getByLabel('화면 비율').selectOption('retro')
     await expect(preview.locator('#stage')).toHaveClass(/retro/)
+    await page.getByRole('radio', { name: /고전 MMO/ }).check()
+    await expect(preview.locator('#stage')).toHaveClass(/retro/)
+    await expect(preview.locator('.exp-text')).toHaveText('196 / 200 (98.00%)')
   })
 
   test('Launch is enabled only in the browser that linked the computer', async ({ page, context }) => {
@@ -123,5 +136,5 @@ test('local preview shows the trial without saving or Launch', async ({ page }) 
   await expect(page.getByText('체험 모드입니다.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Launch' })).toBeDisabled()
   await expect(page.getByRole('button', { name: '저장', exact: true })).toBeDisabled()
-  await expect(page.frameLocator('iframe[title="오버레이 미리보기"]').locator('#game')).toHaveText('REC-OBS 체험')
+  await expect(page.frameLocator('iframe[title="오버레이 미리보기"]').locator('h1[data-field=game]')).toHaveText('REC-OBS 체험')
 })

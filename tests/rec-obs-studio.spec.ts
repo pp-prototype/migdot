@@ -115,3 +115,19 @@ test('Studio reports a wrong OBS password', async ({ page }) => {
   await expect(page.locator('#log')).toContainText('인증 실패')
   await expect(page.getByRole('button', { name: '선택한 장면에 자동 배치' })).toBeDisabled()
 })
+
+test('the OBS overlay URL switches style by itself when the chosen style changes', async ({ page }) => {
+  const { writeFile } = await import('node:fs/promises')
+  const file = join(home, 'switch.json')
+  await writeFile(file, JSON.stringify({ style: 'journal', game: '천하제일상 거상', broadcast: 'PLAYING' }))
+  const local: Server = await startServer({ port: 0, home, demo: true, dataFile: file, intervalSeconds: 0.2, log: () => {} })
+  try {
+    await page.goto(`http://127.0.0.1:${local.port}/overlay?mode=wide&chat`)
+    await expect(page.locator('html')).toHaveAttribute('data-style', 'journal')
+    await writeFile(file, JSON.stringify({ style: 'mmo', game: '천하제일상 거상', broadcast: 'AFK' }))
+    await expect(page.locator('html')).toHaveAttribute('data-style', 'mmo', { timeout: 8000 })
+    await expect(page).toHaveURL(/\/overlay\?mode=wide&chat$/)
+    await expect(page.getByText('자리 비움 상태입니다.')).toBeVisible()
+    await expect(page.locator('#quest h1')).toHaveText('천하제일상 거상')
+  } finally { await local.stop() }
+})

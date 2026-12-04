@@ -1,6 +1,6 @@
 # REC-OBS 방송 오버레이 사용 안내
 
-REC-OBS는 OBS 방송 화면의 기록판(게임명·목표·회차·최고 기록·진행·메모)을 MIG DOT에서 고치고, 방송 컴퓨터의 로컬 서버가 그 내용을 OBS에 보여 주는 도구입니다. PlayREC Studio v0.4.2의 오버레이 디자인을 그대로 사용합니다.
+REC-OBS는 OBS 방송 화면의 기록판(게임명·목표·회차·최고 기록·진행·메모)을 MIG DOT에서 고치고, 방송 컴퓨터의 로컬 서버가 그 내용을 OBS에 보여 주는 도구입니다. 오버레이는 스타일 4종(Pixel Journal, Tape REC, 고전 MMO, 관측 기록지) 가운데 하나를 골라 씁니다.
 
 ## 구성
 
@@ -33,10 +33,25 @@ OBS는 내 컴퓨터(127.0.0.1)에서만 오버레이를 읽습니다. Supabase�
 
 이미 실행 중일 때 Launch를 다시 누르면 새 서버를 띄우지 않고 상태 페이지만 엽니다. 휴대폰이나 연결하지 않은 브라우저에서는 Launch가 꺼져 있습니다. 메모 수정은 어느 기기에서나 할 수 있고, 서버가 켜져 있으면 5초 안에 방송에 반영됩니다.
 
+## 오버레이 스타일
+
+| 스타일 | 어울리는 방송 | BREAK / AFK 화면 |
+|---|---|---|
+| Pixel Journal | PlayREC 기본. 따뜻한 종이·나무 일지 | 종이 카드 |
+| Tape REC | 녹화·기록 느낌. 타임코드와 날짜 도장 | VCR 파란 화면 |
+| 고전 MMO | 온라인게임 방송. 진행을 EXP 바로 표시 | 알림 창 |
+| 관측 기록지 | 분석·공략 방송. 모눈종이 노트 | 빨간 도장 |
+
+- MIG DOT `/rec-obs`의 **오버레이 스타일**에서 고르고 저장합니다. 미리보기는 고른 스타일로 바로 바뀝니다.
+- OBS 주소(`/overlay?...`)는 그대로 두면 됩니다. 로컬 서버가 몇 초 안에 새 스타일을 받아 오버레이가 스스로 다시 불러옵니다.
+- **채팅 글자색**은 OBS 채팅 소스에 붙은 CSS라서 자동으로 바뀌지 않습니다. 스타일을 바꾼 뒤 Studio에서 자동 배치를 한 번 더 적용하세요.
+- 타임코드·접속 시간은 로컬 서버를 켠 시각부터 셉니다. 서버를 다시 켜면 0부터 다시 셉니다.
+- 체험: `npm run rec-obs -- --demo --style mmo`
+
 ## OBS 설정
 
 - 브라우저 소스 URL: `http://127.0.0.1:8765/overlay?mode=wide&chat` (4:3은 `mode=retro`), 크기 1920 × 1080
-- 채팅 CSS: `http://127.0.0.1:8765/chat.css`의 내용을 채팅 브라우저 소스의 사용자 지정 CSS에 붙여 넣습니다.
+- 채팅 CSS: `http://127.0.0.1:8765/chat.css`(현재 스타일의 채팅 CSS)의 내용을 채팅 브라우저 소스의 사용자 지정 CSS에 붙여 넣습니다.
 - PlayREC Studio에서 쓰던 주소와 같으므로 기존 OBS 소스는 그대로 사용합니다. 처음 한 번 브라우저 소스의 캐시 새로고침이 필요할 수 있습니다.
 
 기존 PlayREC Studio(Python)와 같은 8765 포트를 쓰므로 둘을 동시에 켤 수 없습니다. 이제 Python 서버는 필요 없습니다.
@@ -85,6 +100,7 @@ npm run rec-obs -- --demo --data <PlayREC data.json 경로>
 
 ## 개발자용
 
-- 오버레이 스타일 원본: `public/_rec-obs/` (overlay.html, theme.css, fit.js, chat.css, watermark.png)
+- 오버레이 원본: `public/_rec-obs/`. 공통 `runtime.js`(데이터 반영·`data-field` 채우기·스타일 전환)와 `base.css`(Studio 좌표와 같은 배치 칸), 스타일별 `styles/<id>/overlay.html·style.css·chat.css`.
+- 스타일 추가: 폴더를 만들고 `overlay.html`에 `data-style="<id>"`를 적은 뒤, `local/rec-obs/core.mjs`의 `STYLES`, `src/modules/rec-obs/store.ts`의 `styles`, DB check 제약(새 마이그레이션)을 함께 고칩니다. `npm run test:rec-obs`가 세 곳이 맞는지 확인합니다.
 - 로컬 서버: `local/rec-obs/` (Node 22 기본 모듈만 사용, 외부 패키지 없음). Studio와 배치 좌표: `local/rec-obs/studio/` (`layout.mjs`가 좌표의 원본)
 - 테스트: `npm run test:rec-obs`(로컬 서버와 가짜 Supabase), `npm run test:access`(DB 권한), `npx playwright test tests/rec-obs.spec.ts tests/rec-obs-studio.spec.ts`(화면, 가짜 OBS WebSocket)

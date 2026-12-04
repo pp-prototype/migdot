@@ -1,0 +1,31 @@
+/* REC-OBS shared slots. Coordinates match the Studio presets (local/rec-obs/studio/layout.mjs). */
+*{box-sizing:border-box}
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:transparent}
+#stage{
+  position:relative;width:1920px;height:1080px;
+  --gx:24px;--gy:128px;--gw:1488px;--gh:837px;
+  --hy:24px;--hh:88px;--fy:980px;--fh:76px;
+  --sx:1536px;--sw:360px;--ly:24px;--lh:576px;--cy:624px;--ch:432px;
+  /* Where the YouTube chat browser source sits inside the chat panel. */
+  --chat-top:70px;--chat-side:22px;
+}
+#stage.retro{
+  --gy:72px;--gw:1248px;--gh:936px;
+  --hh:36px;--fy:1020px;--fh:36px;
+  --sx:1296px;--sw:600px;--lh:528px;--cy:576px;--ch:480px;
+}
+.slot-game{position:absolute;left:var(--gx);top:var(--gy);width:var(--gw);height:var(--gh)}
+.slot-head{position:absolute;left:var(--gx);top:var(--hy);width:var(--gw);height:var(--hh)}
+.slot-foot{position:absolute;left:var(--gx);top:var(--fy);width:var(--gw);height:var(--fh)}
+.slot-log{position:absolute;left:var(--sx);top:var(--ly);width:var(--sw);height:var(--lh)}
+.slot-chat{position:absolute;left:var(--sx);top:var(--cy);width:var(--sw);height:var(--ch)}
+/* Break/away screens cover the game area; the overlay sits above the game capture in OBS. */
+.state-screen{display:none}
+#stage[data-state=break] .state-screen[data-for~=break],
+#stage[data-state=afk] .state-screen[data-for~=afk]{display:flex}
+#stage:not(.chat-on) .chat-placeholder{display:block}
+.chat-placeholder{display:none}
+#stage:not(.logo-on) [data-logo]{display:none!important}
+[hidden]{display:none!important}
+@keyframes rec-obs-bump{0%{transform:scale(1)}35%{transform:scale(1.06)}100%{transform:scale(1)}}
+.bump{animation:rec-obs-bump .6s ease-out}

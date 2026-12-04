@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
-import { UsageMeter, fromPlayRecData, parseArgs, toOverlay } from './core.mjs'
+import { STYLES, UsageMeter, fromPlayRecData, parseArgs, toOverlay } from './core.mjs'
 import { startServer } from './server.mjs'
 import { CANVAS, PRESETS, overlaySettings, transform } from './studio/layout.mjs'
 
@@ -17,13 +17,27 @@ async function until(check, timeout = 3000) {
 
 describe('core', () => {
   test('converts a database row to overlay values and clamps unexpected input', () => {
-    assert.deepEqual(toOverlay({ mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(50), goal: 'goal', run: '3', best: '10 F', logo: false, current: 2, total: 5, notes: 'n' }), {
-      mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(40), goal: 'goal', run: '3', best: '10 F', logo: 'off', current: 2, total: 5, notes: 'n',
+    assert.deepEqual(toOverlay({ style: 'mmo', mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(50), goal: 'goal', run: '3', best: '10 F', logo: false, current: 2, total: 5, notes: 'n' }), {
+      style: 'mmo', mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(40), goal: 'goal', run: '3', best: '10 F', logo: 'off', current: 2, total: 5, notes: 'n',
     })
     assert.equal(toOverlay({ mode: 'x', broadcast: 'LIVE', current: -1 }).mode, 'wide')
     assert.equal(toOverlay({ broadcast: 'LIVE' }).broadcast, 'PLAYING')
     assert.equal(toOverlay({ current: -1 }).current, '')
     assert.equal(toOverlay(null).game, '')
+    assert.equal(toOverlay({ style: 'neon' }).style, 'journal')
+  })
+
+  test('style list matches the style folders and the database check', async () => {
+    const root = new URL('../../public/_rec-obs/styles/', import.meta.url)
+    assert.deepEqual((await readdir(root)).sort(), [...STYLES].sort())
+    for (const style of STYLES) {
+      const files = await readdir(new URL(`${style}/`, root))
+      for (const name of ['overlay.html', 'style.css', 'chat.css']) assert.ok(files.includes(name), `${style}/${name}`)
+      // The runtime compares this id with /data to reload when the chosen style changes.
+      assert.ok((await readFile(new URL(`${style}/overlay.html`, root), 'utf8')).includes(`data-style="${style}"`), `${style} must declare its id`)
+    }
+    const migration = await readFile(new URL('../../supabase/migrations/202612040002_rec_obs_styles.sql', import.meta.url), 'utf8')
+    assert.ok(migration.includes(`style in (${STYLES.map(id => `'${id}'`).join(', ')})`), 'database check must list the same styles')
   })
 
   test('reads PlayREC Studio data.json', () => {
@@ -150,16 +164,32 @@ describe('local server with a fake Supabase', () => {
     try {
       const overlay = await fetch(`${base}/overlay?mode=wide&chat`)
       assert.equal(overlay.status, 200)
-      assert.match(await overlay.text(), /_rec-obs\/theme\.css/)
-      assert.equal((await fetch(`${base}/_rec-obs/theme.css`)).status, 200)
-      assert.equal((await fetch(`${base}/chat.css`)).status, 200)
+      assert.match(await overlay.text(), /data-style="journal"/)
+      assert.equal((await fetch(`${base}/_rec-obs/styles/journal/style.css`)).status, 200)
+      assert.equal((await fetch(`${base}/_rec-obs/runtime.js`)).headers.get('content-type'), 'text/javascript; charset=utf-8')
+      assert.match(await (await fetch(`${base}/chat.css`)).text(), /yt-live-chat/)
       assert.equal((await fetch(`${base}/_rec-obs/..%2F..%2Flocal%2Frec-obs%2Fserver.mjs`)).status, 404)
+      assert.equal((await fetch(`${base}/_rec-obs/styles/%2E%2E/%2E%2E/%2E%2E/local/rec-obs/server.mjs`)).status, 404)
+      assert.equal((await fetch(`${base}/_rec-obs/styles/.hidden`)).status, 404)
+      assert.equal((await fetch(`${base}/_rec-obs/styles`)).status, 404, 'folders are not served')
       assert.equal((await fetch(`${base}/data`, { method: 'POST', body: '{}' })).status, 405)
       assert.match(await (await fetch(`${base}/studio`)).text(), /OBS 자동 배치 Studio/)
       assert.equal((await fetch(`${base}/studio/studio.mjs`)).headers.get('content-type'), 'text/javascript; charset=utf-8')
       assert.equal((await fetch(`${base}/studio/layout.mjs`)).status, 200)
       assert.equal((await fetch(`${base}/studio/..%2Fserver.mjs`)).status, 404)
-      assert.equal((await (await fetch(`${base}/data`)).json()).game, 'REC-OBS 체험')
+      const data = await (await fetch(`${base}/data`)).json()
+      assert.equal(data.game, 'REC-OBS 체험')
+      assert.ok(Date.parse(data.liveSince) <= Date.now(), 'liveSince is the server start time')
+    } finally { await server.stop() }
+  })
+
+  test('serves the overlay and chat CSS of the chosen style on the same URLs', async () => {
+    const server = await startServer({ port: 0, intervalSeconds: 10, home, demo: true, style: 'tape', log: () => {} })
+    const base = `http://127.0.0.1:${server.port}`
+    try {
+      assert.equal((await (await fetch(`${base}/data`)).json()).style, 'tape')
+      assert.match(await (await fetch(`${base}/overlay?mode=retro&chat`)).text(), /data-style="tape"/)
+      assert.match(await (await fetch(`${base}/chat.css`)).text(), /REC-OBS tape/)
     } finally { await server.stop() }
   })
 })

@@ -5,6 +5,8 @@ import { join } from 'node:path'
 export const VERSION = '0.1.0'
 export const DEFAULT_PORT = 8765
 export const DEFAULT_INTERVAL_SECONDS = 5
+/** Overlay styles; each has public/_rec-obs/styles/<id>/{overlay.html,style.css,chat.css}. Keep in sync with the DB check. */
+export const STYLES = Object.freeze(['journal', 'tape', 'mmo', 'lab'])
 
 /** Settings, cached overlay and usage logs live outside the repository. */
 export function homeDir(env = process.env) {
@@ -14,7 +16,7 @@ export function homeDir(env = process.env) {
 
 /** Overlay values in the shape overlay.html renders (kept from PlayREC Studio). */
 export const EMPTY_OVERLAY = Object.freeze({
-  mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: 'on', current: '', total: 0, notes: '',
+  style: 'journal', mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: 'on', current: '', total: 0, notes: '',
 })
 
 const text = (value, max) => typeof value === 'string' ? value.slice(0, max) : ''
@@ -24,6 +26,7 @@ const count = value => Number.isInteger(value) && value >= 0 ? value : null
 export function toOverlay(row) {
   if (!row || typeof row !== 'object') return { ...EMPTY_OVERLAY }
   return {
+    style: STYLES.includes(row.style) ? row.style : 'journal',
     mode: row.mode === 'retro' ? 'retro' : 'wide',
     broadcast: ['PLAYING', 'BREAK', 'AFK'].includes(row.broadcast) ? row.broadcast : 'PLAYING',
     game: text(row.game, 40), goal: text(row.goal, 65), run: text(row.run, 12), best: text(row.best, 60),
