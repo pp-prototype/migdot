@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Icon } from '../../shared/Icon'
 import { decisionLabels, formatDay, stateLabels, weekdayNames, type Goal } from './model'
-import { activeGoals, daysSinceReview, goalProgress, lastScheduledDay, nextReview, OVERDUE_DAYS, todayReviews } from './rules'
-import { Achievement, KeyResultTable, ProjectChecks } from './parts'
+import { activeGoals, coverOf, daysSinceReview, isReviewDue, lastScheduledDay, nextReview, OVERDUE_DAYS, stages, todayReviews } from './rules'
+import { Achievement, DailyPrinciples, ProjectRoutine, StageBar, StageList } from './parts'
+import { Folder } from './Folder'
 import { areaName } from './format'
 import { useKeeper } from './store'
 import type { SavedReview } from './ReviewFlow'
@@ -18,6 +20,8 @@ export default function HomeView() {
   const closed = ws.goals.filter(g => g.state === 'achieved' || g.state === 'stopped')
   const next = due.length ? null : nextReview(ws, today)
   const nextGoal = next && ws.goals.find(g => g.id === next.goalId)
+  const [openId, setOpenId] = useState<string | null>(null)
+  const open = active.find(g => g.id === openId) ?? due.find(g => g.state === 'active') ?? active[0]
 
   const label = (goal: Goal) => {
     if (daysSinceReview(ws, goal, today) >= OVERDUE_DAYS) return '2주 넘게 점검하지 않았어요'
@@ -54,24 +58,19 @@ export default function HomeView() {
     <section aria-labelledby="gk-active">
       <div className={styles.sectionHead}>
         <h2 id="gk-active">진행 중인 Objective <span className={styles.count}>{active.length} / {ws.settings.activeLimit}</span></h2>
-        <Link className={styles.ghost} to="/goal-keeper/goals/new"><Icon name="plus" /> Objective 설정</Link>
       </div>
-      {active.length ? <ul className={styles.goalList}>
-        {active.map(goal => {
-          const area = areaName(ws.areas, goal.areaId)
-          return <li key={goal.id} className={styles.goalCard}>
-            <div className={styles.goalTop}>
-              <div>
-                <Link className={styles.goalTitle} to={`/goal-keeper/goals/${goal.id}`}>{goal.title}</Link>
-                <p className={styles.meta}>{[area, goal.reviewDay ? `${weekdayNames[goal.reviewDay]} 점검` : ''].filter(Boolean).join(' · ')}</p>
-              </div>
-              <Achievement value={goalProgress(ws, goal.id)} />
-            </div>
-            <KeyResultTable measures={ws.measures.filter(m => m.goalId === goal.id)} />
-            <ProjectChecks projects={ws.projects.filter(p => p.goalId === goal.id && p.state === 'active')} />
-          </li>
-        })}
-      </ul> : <p className={styles.muted}>아직 없어요.</p>}
+      {open ? <Folder
+        color={coverOf(open, active.indexOf(open))}
+        label="Objective 서류철"
+        panelId="gk-folder"
+        tabs={active.map((g, i) => ({ key: g.id, label: g.title, color: coverOf(g, i), current: g.id === open.id, onSelect: () => setOpenId(g.id), panelId: 'gk-folder' }))}
+        extraTab={<Link className={styles.folderNew} to="/goal-keeper/goals/new"><Icon name="plus" /> 새 Objective</Link>}
+      >
+        <FolderSheet goal={open} index={active.indexOf(open)} />
+      </Folder> : <div className={styles.emptyCabinet}>
+        <p className={styles.muted}>아직 없어요.</p>
+        <Link className={styles.primary} to="/goal-keeper/goals/new"><Icon name="plus" /> Objective 설정</Link>
+      </div>}
     </section>
 
     {active.length > 0 && <RecordGrass name="active" goalIds={active.map(g => g.id)} colorPicker />}
@@ -85,4 +84,30 @@ export default function HomeView() {
       <ul className={styles.plainList}>{closed.map(goal => <li key={goal.id}><Link to={`/goal-keeper/goals/${goal.id}`}>{goal.title}</Link> <span className={styles.muted}>{stateLabels[goal.state]}</span></li>)}</ul>
     </details>}
   </div>
+}
+
+/** The sheet inside an open folder: the objective, its KR stages and today's routine. */
+function FolderSheet({ goal, index }: { goal: Goal; index: number }) {
+  const { ws, today } = useKeeper()
+  const stage = stages(ws, goal.id)
+  const area = areaName(ws.areas, goal.areaId)
+  return <article className={styles.sheet} aria-labelledby="gk-sheet-title">
+    <header className={styles.goalTop}>
+      <div>
+        <p className={styles.meta}>{['Objective', area, goal.reviewDay ? `${weekdayNames[goal.reviewDay]} 점검` : ''].filter(Boolean).join(' · ')}</p>
+        <h3 id="gk-sheet-title" className={styles.sheetTitle}><Link to={`/goal-keeper/goals/${goal.id}`}>{goal.title}</Link></h3>
+      </div>
+      <Achievement value={stage.overall} />
+    </header>
+    <StageBar stages={stage} color={coverOf(goal, index)} />
+    <StageList stages={stage} />
+    <section className={styles.sheetSection} aria-labelledby="gk-routine">
+      <div className={styles.sectionHead}>
+        <h4 id="gk-routine" className={styles.eyebrow}>프로젝트 · 오늘의 일과</h4>
+        {isReviewDue(ws, goal, today) && <Link className={styles.textLink} to={`/goal-keeper/review/${goal.id}`}>점검 시작</Link>}
+      </div>
+      <DailyPrinciples />
+      <ProjectRoutine key={goal.id} projects={ws.projects.filter(p => p.goalId === goal.id && p.state === 'active')} />
+    </section>
+  </article>
 }

@@ -49,3 +49,12 @@ export function measureDraftValid(draft: MeasureDraft) {
   if (draft.kind === 'number') return ['start', 'target'].every(k => { const v = draft[k as 'start' | 'target']; return v.trim() === '' || !Number.isNaN(Number(v)) }) && draft.target.trim() !== ''
   return true
 }
+
+/** The daily routine for projects, shown inside each folder and in the usage guide. */
+export const dailyPrinciples = [
+  '프로젝트마다 오늘 할 일을 한 줄로 정한다. 오늘 안에 끝낼 수 있는 크기로.',
+  '크기보다 이어가기. 10분이라도 손을 댔으면 그날 칸을 채운다.',
+  '지금 단계의 KR을 움직이는 일부터 한다. 잠긴 단계의 일은 미룬다.',
+  '일과 중에는 판단하지 않는다. 막히거나 방향이 의심되면 적어 두고 점심 점검에서 정한다.',
+  '못 한 날은 비워 둔다. 빈칸도 점검 때 쓰는 기록이다.',
+]

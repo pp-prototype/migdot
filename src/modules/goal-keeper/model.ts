@@ -24,6 +24,8 @@ export type Goal = {
   overLimitReason: string | null
   directions: { at: Day; previousTitle: string; reason: string }[]
   closed: { at: Day; reason: string } | null
+  /** Hard-cover colour of the objective's folder. Older records may lack it. */
+  color?: GrassColor
 }
 
 export type MeasureVersion = {
@@ -40,7 +42,7 @@ export type MeasureVersion = {
 export type Measure = { id: string; goalId: string; kind: 'number' | 'deliverable'; versions: MeasureVersion[] }
 export type ProgressEntry = { id: string; measureId: string; at: Day; value?: number; done?: boolean; evidence: string; note: string }
 /** `checks` are the days the user marked the project as actually worked on. Older records may lack it. */
-export type Project = { id: string; goalId: string | null; areaId: string | null; title: string; state: 'active' | 'done' | 'stopped'; due: Day | null; checks?: Day[] }
+export type Project = { id: string; goalId: string | null; areaId: string | null; title: string; state: 'active' | 'done' | 'stopped'; due: Day | null; checks?: Day[]; plan?: { day: Day; text: string } }
 /** Weekly to-dos from the first version; still read for history, no longer created. */
 export type WeeklyTask = { id: string; projectId: string; reviewId: string; text: string; done: boolean }
 

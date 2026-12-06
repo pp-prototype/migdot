@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { newId, weekdayNames, type Goal, type Weekday, type Workspace } from './model'
-import { activate, overLimit, suggestReviewDay } from './rules'
+import { newId, weekdayNames, type Goal, type GrassColor, type Weekday, type Workspace } from './model'
+import { activate, MAX_KEY_RESULTS, nextCoverColor, overLimit, suggestReviewDay } from './rules'
+import { CoverPicker } from './CoverPicker'
 import { MeasureFields } from './MeasureFields'
 import { blankMeasure, draftToVersion, measureDraftValid, type MeasureDraft } from './format'
 import { useKeeper } from './store'
@@ -29,6 +30,7 @@ export default function GoalForm() {
   const [reviewDay, setReviewDay] = useState<Weekday>(() => suggestReviewDay(ws))
   const [reason, setReason] = useState('')
   const [measures, setMeasures] = useState<MeasureDraft[]>([blankMeasure()])
+  const [color, setColor] = useState<GrassColor>(() => nextCoverColor(ws))
   const [projects, setProjects] = useState<string[]>([''])
   const [error, setError] = useState('')
 
@@ -37,7 +39,7 @@ export default function GoalForm() {
     title.trim() ? '' : '이루고 싶은 것',
     areaId === NEW_AREA && ws.areas.length && !areaName.trim() ? '새 분야 이름' : '',
     full && !reason.trim() ? '진행으로 올리는 이유' : '',
-    ...measures.map((m, i) => (measureDraftValid(m) ? '' : `Key Result ${i + 1}의 ${m.title.trim() ? '목표값' : '이름'}`)),
+    ...measures.map((m, i) => (measureDraftValid(m) ? '' : `KR${i + 1}의 ${m.title.trim() ? '목표값' : '이름'}`)),
   ].filter(Boolean)
   const ready = missing.length === 0
   const startsWaiting = overLimit(ws)
@@ -52,7 +54,7 @@ export default function GoalForm() {
       area = newId()
       next = { ...next, areas: [...next.areas, { id: area, name: areaName.trim() }] }
     }
-    const goal: Goal = { id: goalId, areaId: area, title: title.trim(), why: why.trim(), start: today, end: end || null, state: 'waiting', reviewDay: null, activatedAt: null, overLimitReason: null, directions: [], closed: null }
+    const goal: Goal = { id: goalId, areaId: area, title: title.trim(), why: why.trim(), start: today, end: end || null, state: 'waiting', reviewDay: null, activatedAt: null, overLimitReason: null, directions: [], closed: null, color }
     next = {
       ...next,
       goals: [...next.goals, goal],
@@ -72,6 +74,7 @@ export default function GoalForm() {
     <h2 id="gk-new">Objective 설정</h2>
     <fieldset className={styles.group}>
       <legend>Objective</legend>
+      <CoverPicker value={color} onChange={setColor} />
       <label className={styles.field}><span>이루고 싶은 것</span><input value={title} onChange={e => setTitle(e.target.value)} required /></label>
       <label className={styles.field}><span>왜 중요한가요 · 선택</span><textarea rows={2} value={why} onChange={e => setWhy(e.target.value)} /></label>
       <div className={styles.row}>
@@ -97,10 +100,11 @@ export default function GoalForm() {
       {full && <label className={styles.field}><span>진행 중인 Objective가 이미 {ws.settings.activeLimit}개예요. 그래도 올리는 이유를 적어 주세요.</span><textarea rows={2} value={reason} onChange={e => setReason(e.target.value)} /></label>}
     </fieldset>
 
-    {measures.map((m, i) => <MeasureFields key={i} label={`Key Result ${i + 1}`} draft={m} onChange={next => setMeasures(measures.map((x, j) => (j === i ? next : x)))} />)}
+    <p className={styles.muted}>Key Result는 순서대로 달성하는 단계예요. KR1을 달성해야 KR2가 열려요. 최대 {MAX_KEY_RESULTS}단계.</p>
+    {measures.map((m, i) => <MeasureFields key={i} label={`KR${i + 1} · ${i + 1}단계`} draft={m} onChange={next => setMeasures(measures.map((x, j) => (j === i ? next : x)))} />)}
     <div className={styles.inlineActions}>
-      <button type="button" className={styles.ghost} onClick={() => setMeasures([...measures, blankMeasure()])}>Key Result 추가</button>
-      {measures.length > 1 && <button type="button" className={styles.ghost} onClick={() => setMeasures(measures.slice(0, -1))}>마지막 Key Result 빼기</button>}
+      {measures.length < MAX_KEY_RESULTS && <button type="button" className={styles.ghost} onClick={() => setMeasures([...measures, blankMeasure()])}>KR{measures.length + 1} 단계 추가</button>}
+      {measures.length > 1 && <button type="button" className={styles.ghost} onClick={() => setMeasures(measures.slice(0, -1))}>마지막 단계 빼기</button>}
     </div>
 
     <fieldset className={styles.group}>

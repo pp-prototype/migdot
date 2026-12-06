@@ -2,11 +2,12 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Icon } from '../../shared/Icon'
 import { decisionHints, decisionLabels, type Day, type Decision } from './model'
-import { checkedOn, completeReview, currentVersion, latestEntry, measureProgress, projectedProgress, recentDays, waitingGoals } from './rules'
+import { activeGoals, checkedOn, completeReview, coverOf, currentVersion, latestEntry, measureProgress, projectedProgress, projectedStages, recentDays, stages, waitingGoals } from './rules'
 import { reviewFacts } from './facts'
 import { MeasureFields } from './MeasureFields'
 import { draftToChanges, measureDraftValid, measureValue, percent, versionToDraft, type MeasureDraft } from './format'
-import { Achievement, DayToggles } from './parts'
+import { Achievement, DayToggles, StageBar } from './parts'
+import { Folder } from './Folder'
 import { useKeeper } from './store'
 import styles from './goal-keeper.module.css'
 
@@ -45,6 +46,9 @@ function Review({ goalId }: { goalId: string }) {
     return raw !== '' && !Number.isNaN(Number(raw)) ? [[m.id, Number(raw)]] : []
   }))
   const projected = projectedProgress(ws, goalId, readings, today)
+  const before = stages(ws, goalId)
+  const after = projectedStages(ws, goalId, readings, today)
+  const color = coverOf(goal, Math.max(0, activeGoals(ws).indexOf(goal)))
   const canAchieve = (projected ?? 0) >= 1
   // '달성' is offered only while the new values reach 100%; if they drop, the choice falls back to 유지.
   const decision: Decision = choice === 'achieve' && !canAchieve ? 'keep' : choice
@@ -95,27 +99,33 @@ function Review({ goalId }: { goalId: string }) {
     setActed({ ...acted, [projectId]: days.includes(day) ? days.filter(d => d !== day) : [...days, day] })
   }
 
-  return <form className={styles.review} onSubmit={finish} aria-labelledby="gk-review">
+  return <div className={styles.stack}>
     <Link className={styles.back} to={`/goal-keeper/goals/${goalId}`}><Icon name="back" /> Objective</Link>
+    <Folder color={color} label="점검 중인 서류철" tabs={[{ key: goalId, label: `점검 · ${goal.title}`, color, current: true }]}>
+    <form className={styles.review} onSubmit={finish} aria-labelledby="gk-review">
     <header className={styles.goalTop}>
       <div>
         <p className={styles.meta}>점검 · Objective</p>
         <h2 id="gk-review" className={styles.goalHeading}>{goal.title}</h2>
       </div>
-      <Achievement value={projected} />
+      <Achievement value={after.overall} />
     </header>
+    <StageBar stages={after} color={color} />
 
     {facts.length > 0 && <ul className={styles.facts} aria-label="점검 신호">{facts.map(f => <li key={f.id}>{f.text}</li>)}</ul>}
 
     <section className={styles.step} aria-labelledby="gk-kr">
-      <h3 id="gk-kr" className={styles.eyebrow}>Key Result</h3>
-      <ul className={styles.krInputs}>{measures.map(m => {
+      <h3 id="gk-kr" className={styles.eyebrow}>Key Result 단계</h3>
+      <ul className={styles.krInputs}>{after.items.map(({ measure: m, state }, i) => {
         const v = currentVersion(m)
         const last = latestEntry(m, ws.progress)
-        return <li key={m.id}>
-          <span className={styles.krName}>{v.title}</span>
-          <span className={styles.krNow}>{measureValue(m, ws.progress)} · {percent(measureProgress(m, ws.progress))}</span>
-          {m.kind === 'number'
+        // Inputs stay on the stage that was open when the review began, and on any stage this review's values open.
+        const open = before.items[i]?.state === 'current' || state !== 'locked' && before.items[i]?.state !== 'done'
+        return <li key={m.id} data-state={state}>
+          <span className={styles.krName}><span className={styles.stageNo}>KR{i + 1}</span>{v.title}</span>
+          <span className={styles.krNow}>{before.items[i]?.state === 'locked' && state === 'locked' ? '대기' : `${measureValue(m, ws.progress)} · ${before.items[i]?.state === 'done' ? '달성' : percent(measureProgress(m, ws.progress))}`}</span>
+          {!open ? <span className={styles.muted}>{state === 'locked' ? '앞 단계를 달성하면 열려요' : '달성한 단계'}</span>
+            : m.kind === 'number'
             ? <input aria-label={`${v.title} 새 값`} inputMode="decimal" placeholder={`새 값${v.unit ? ` (${v.unit})` : ''} · 그대로면 비워 두기`} value={values[m.id] ?? ''} onChange={e => setValues({ ...values, [m.id]: e.target.value })} />
             : last?.done ? <span className={styles.muted}>완성됨</span>
             : <label className={styles.check}><input type="checkbox" checked={values[m.id] === 'done'} onChange={e => setValues({ ...values, [m.id]: e.target.checked ? 'done' : '' })} /> 완성</label>}
@@ -157,5 +167,7 @@ function Review({ goalId }: { goalId: string }) {
       <button type="submit" className={styles.primary} disabled={missing.length > 0 || busy}>점검 마치기</button>
       {missing.length > 0 && <span className={styles.muted} role="status">마치려면 적어 주세요: {missing.join(', ')}</span>}
     </div>
-  </form>
+    </form>
+    </Folder>
+  </div>
 }

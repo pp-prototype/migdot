@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { addDays, daysBetween, emptyWorkspace, isWorkspace, seoulToday, weekdayOf, weekStart, type Goal, type Measure, type Project, type Review, type Workspace } from '../src/modules/goal-keeper/model'
-import { activate, closeGoal, checkedOn, completeReview, goalProgress, measureHints, measureProgress, nextReview, projectedProgress, recentDays, redirectGoal, reviseMeasure, suggestReviewDay, todayReviews, toggleCheck } from '../src/modules/goal-keeper/rules'
+import { activate, closeGoal, checkedOn, completeReview, goalProgress, MAX_KEY_RESULTS, nextCoverColor, planOf, setPlan, stages, measureHints, measureProgress, nextReview, projectedProgress, recentDays, redirectGoal, reviseMeasure, suggestReviewDay, todayReviews, toggleCheck } from '../src/modules/goal-keeper/rules'
 import { reviewFacts } from '../src/modules/goal-keeper/facts'
 import { weeklyOverview } from '../src/modules/goal-keeper/overview'
 import { grassLevel, recordCalendar, recordsOn } from '../src/modules/goal-keeper/calendar'
@@ -244,6 +244,54 @@ test.describe('골키퍼 전체 점검 표', () => {
 })
 
 
+test.describe('골키퍼 KR 단계', () => {
+  const deliverable = (id: string, at = '2026-11-01'): Measure => ({ id, goalId: 'a', kind: 'deliverable', versions: [{ at, reason: null, title: `결과물 ${id}`, due: null, doneWhen: '공개' }] })
+  const entry = (measureId: string, value: number | boolean, at = MON) => (typeof value === 'boolean' ? { id: `e-${measureId}-${at}`, measureId, at, done: value, evidence: '', note: '' } : { id: `e-${measureId}-${at}`, measureId, at, value, evidence: '', note: '' })
+  const base = (progress: ReturnType<typeof entry>[] = []) => ws({ goals: [goal('a')], measures: [numberMeasure('m1', 'a', 0, 10), deliverable('m2'), numberMeasure('m3', 'a', 0, 4)], progress })
+
+  test('Key Result는 세 개까지 둔다', () => {
+    expect(MAX_KEY_RESULTS).toBe(3)
+  })
+
+  test('첫 단계만 진행 중이고 나머지는 잠겨 있다', () => {
+    const result = stages(base([entry('m1', 5)]), 'a')
+    expect(result.items.map(i => i.state)).toEqual(['current', 'locked', 'locked'])
+    expect(result.current).toBe(0)
+    expect(result.overall).toBeCloseTo(0.5 / 3)
+  })
+
+  test('단계를 달성하면 다음 단계가 열리고 진행 바가 그만큼 찬다', () => {
+    const result = stages(base([entry('m1', 10), entry('m2', true), entry('m3', 1)]), 'a')
+    expect(result.items.map(i => i.state)).toEqual(['done', 'done', 'current'])
+    expect(result.overall).toBeCloseTo((2 + 0.25) / 3)
+  })
+
+  test('앞 단계를 달성하기 전에 남은 뒷 단계 값은 진행 바에 넣지 않는다', () => {
+    const result = stages(base([entry('m1', 2), entry('m3', 4)]), 'a')
+    expect(result.items.map(i => i.state)).toEqual(['current', 'locked', 'locked'])
+    expect(result.overall).toBeCloseTo(0.2 / 3)
+  })
+
+  test('모든 단계를 달성하면 100%이고 진행 중인 단계가 없다', () => {
+    const result = stages(base([entry('m1', 10), entry('m2', true), entry('m3', 4)]), 'a')
+    expect(result).toMatchObject({ current: null, overall: 1 })
+  })
+
+  test('표지 색은 진행 중인 Objective가 쓰지 않는 색부터 고른다', () => {
+    expect(nextCoverColor(ws({}))).toBe('blue')
+    expect(nextCoverColor(ws({ goals: [goal('a', { color: 'blue' }), goal('b', { color: 'orange' }), goal('c', { color: 'green', state: 'achieved' })] }))).toBe('green')
+  })
+})
+
+test.describe('골키퍼 오늘 할 일', () => {
+  test('프로젝트마다 오늘 할 일 한 줄을 남기고, 날이 바뀌면 지난 줄로 읽는다', () => {
+    const data = setPlan(ws({ projects: [project('p', 'a')] }), 'p', '  인터뷰 1명 섭외 ', MON)
+    expect(planOf(data.projects[0], MON)).toEqual({ today: '인터뷰 1명 섭외', previous: null })
+    expect(planOf(data.projects[0], addDays(MON, 1))).toEqual({ today: '', previous: { day: MON, text: '인터뷰 1명 섭외' } })
+    expect(setPlan(data, 'p', '', MON).projects[0].plan).toBeUndefined()
+  })
+})
+
 test.describe('골키퍼 프로젝트 실행 체크', () => {
   test('최근 7일은 오늘을 마지막으로 한 일주일이다', () => {
     expect(recentDays(MON)).toEqual([addDays(MON, -6), addDays(MON, -5), addDays(MON, -4), addDays(MON, -3), addDays(MON, -2), addDays(MON, -1), MON])
@@ -366,9 +414,16 @@ test.describe('골키퍼 화면', () => {
     await expect(today.getByText('월요일 점검을 건너뛰었어요')).toBeVisible()
     await expect(today.getByText('사이드 프로젝트 정식 출시')).toBeVisible()
     await expect(page.getByRole('heading', { name: /진행 중인 Objective 3 \/ 3/ })).toBeVisible()
-    const launch = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: '사이드 프로젝트 정식 출시' }) })
-    await expect(launch.getByRole('row', { name: /베타 사용자/ })).toContainText('22 / 30명')
+    // the folder due for review opens first; its tab sticks out above the cover
+    const tabs = page.getByRole('tablist', { name: 'Objective 서류철' })
+    await expect(tabs.getByRole('tab', { name: '사이드 프로젝트 정식 출시' })).toHaveAttribute('aria-selected', 'true')
+    const launch = page.getByRole('tabpanel', { name: '사이드 프로젝트 정식 출시' })
+    await expect(launch.getByRole('listitem').filter({ hasText: '베타 사용자' })).toContainText('22 / 30명')
+    await expect(launch.getByRole('listitem').filter({ hasText: '유료 전환 사용자' })).toContainText('앞 단계 달성 후')
+    await expect(launch.getByRole('img', { name: '단계 진행: 1단계 73%, 2단계 대기, 3단계 대기' })).toBeVisible()
     await expect(launch.getByText('달성도').first()).toBeVisible()
+    await expect(launch.getByRole('textbox', { name: '출시 준비 오늘 할 일' })).toHaveValue('결제 실패 안내 문구 다듬기')
+    await expect(launch.getByRole('textbox', { name: '베타 운영 오늘 할 일' })).toHaveAttribute('placeholder', '지난번: 베타 사용자 인터뷰 1명 섭외')
     // last Monday's work is still shown on Tuesday, on its own day
     await expect(launch.getByRole('group', { name: '출시 준비 최근 7일 실행' }).getByRole('button', { name: '12월 7일 월요일' })).toHaveAttribute('aria-pressed', 'true')
 
@@ -392,7 +447,8 @@ test.describe('골키퍼 화면', () => {
     await grass.getByRole('radio', { name: '초록' }).check()
     await expect(day).not.toHaveCSS('background-color', blue)
 
-    await page.locator('a[href="/goal-keeper/goals/blog"]').click()
+    await page.getByRole('tab', { name: '블로그를 꾸준히 읽히는 곳으로' }).click()
+    await page.getByRole('tabpanel').getByRole('link', { name: '블로그를 꾸준히 읽히는 곳으로' }).click()
     const own = page.getByRole('region', { name: '기록' })
     await expect(own.getByRole('button', { name: /기록 \d+개/ }).first()).toBeVisible()
     // the colour is set in one place only
@@ -432,9 +488,10 @@ test.describe('골키퍼 화면', () => {
     await finish.click()
     await expect(page).toHaveURL('/goal-keeper')
     await expect(page.getByRole('status').filter({ hasText: '점검을 기록했어요' })).toContainText('블로그를 꾸준히 읽히는 곳으로 점검을 기록했어요 · Revise')
-    const blog = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: '블로그를 꾸준히 읽히는 곳으로' }) })
+    await page.getByRole('tab', { name: '블로그를 꾸준히 읽히는 곳으로' }).click()
+    const blog = page.getByRole('tabpanel', { name: '블로그를 꾸준히 읽히는 곳으로' })
     await expect(blog.getByRole('group', { name: '주간 글쓰기 최근 7일 실행' }).getByRole('button', { name: /12월 8일 화요일/ })).toHaveAttribute('aria-pressed', 'true')
-    await expect(blog.getByRole('row', { name: /글 하나당 재방문 독자/ })).toContainText('184 / 250명')
+    await expect(blog.getByRole('listitem').filter({ hasText: '글 하나당 재방문 독자' })).toContainText('184 / 250명')
 
     // preview data lives in memory, so move inside the app instead of reloading
     await page.getByRole('navigation', { name: '골. 키퍼 메뉴' }).getByRole('link', { name: '주간 기록' }).click()
@@ -461,8 +518,12 @@ test.describe('골키퍼 화면', () => {
 
     await page.goto('/goal-keeper/review/launch')
     await expect(page.getByRole('radio', { name: '달성' })).toHaveCount(0)
+    await expect(page.getByText('앞 단계를 달성하면 열려요')).toHaveCount(2)
     await page.getByLabel('베타 사용자 새 값').fill('30')
+    // reaching stage 1 opens stage 2 in the same review, and stage 2 opens stage 3
     await page.getByRole('checkbox', { name: '완성' }).check()
+    await expect(page.getByRole('radio', { name: '달성' })).toHaveCount(0)
+    await page.getByLabel('유료 전환 사용자 새 값').fill('10')
     await expect(page.getByText('모든 Key Result가 100%예요. 달성으로 끝낼 수 있어요.')).toBeVisible()
     await page.getByRole('radio', { name: '달성' }).check()
     await page.getByLabel('무엇으로 달성했나요').fill('정식 출시, 베타 30명')
@@ -470,6 +531,29 @@ test.describe('골키퍼 화면', () => {
     await expect(page.getByRole('status').filter({ hasText: '점검을 기록했어요' })).toContainText('사이드 프로젝트 정식 출시 점검을 기록했어요 · 달성')
     await expect(page.getByText('대기 중인 Objective를 진행으로 올릴 수 있어요.')).toBeVisible()
     await expect(page.getByRole('heading', { name: /진행 중인 Objective 2 \/ 3/ })).toBeVisible()
+  })
+
+  test('서류철 탭으로 Objective를 바꾸고, 오늘 할 일과 표지 색이 저장된다', async ({ page }) => {
+    await page.goto('/goal-keeper')
+    await page.getByRole('tab', { name: '블로그를 꾸준히 읽히는 곳으로' }).click()
+    const blog = page.getByRole('tabpanel', { name: '블로그를 꾸준히 읽히는 곳으로' })
+    await blog.getByText('오늘의 일과 원칙').click()
+    await expect(blog.getByText('크기보다 이어가기. 10분이라도 손을 댔으면 그날 칸을 채운다.')).toBeVisible()
+    const plan = blog.getByRole('textbox', { name: '주간 글쓰기 오늘 할 일' })
+    await plan.fill('초안 개요 세 줄')
+    await plan.press('Enter')
+    await page.getByRole('tab', { name: '사이드 프로젝트 정식 출시' }).click()
+    await page.getByRole('tab', { name: '블로그를 꾸준히 읽히는 곳으로' }).click()
+    await expect(page.getByRole('textbox', { name: '주간 글쓰기 오늘 할 일' })).toHaveValue('초안 개요 세 줄')
+
+    await page.getByRole('tabpanel').getByRole('link', { name: '블로그를 꾸준히 읽히는 곳으로' }).click()
+    await page.getByRole('radiogroup', { name: '표지 색' }).getByRole('radio', { name: '보라' }).check()
+    // the open tab and the hard cover take the violet cover (#493287)
+    await expect(page.locator('[aria-current="page"][title="블로그를 꾸준히 읽히는 곳으로"]')).toHaveCSS('background-color', 'rgb(73, 50, 135)')
+    // other folders stay one click away through their tabs
+    await expect(page.getByRole('link', { name: '사이드 프로젝트 정식 출시' })).toBeVisible()
+    // Key Results stop at three stages
+    await expect(page.getByRole('button', { name: 'KR2 단계 추가' })).toBeVisible()
   })
 
   test('400px에서도 점검을 마칠 수 있고 표는 가로로만 스크롤된다', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { addDays, daysBetween, newId, weekdayOf, type Day, type Decision, type Goal, type Measure, type MeasureVersion, type ProgressEntry, type Project, type Review, type Weekday, type Workspace } from './model'
+import { addDays, daysBetween, newId, weekdayOf, type Day, type Decision, type Goal, type GrassColor, type Measure, type MeasureVersion, type ProgressEntry, type Project, type Review, type Weekday, type Workspace } from './model'
 
 export const activeGoals = (ws: Workspace) => ws.goals.filter(g => g.state === 'active')
 export const waitingGoals = (ws: Workspace) => ws.goals.filter(g => g.state === 'waiting')
@@ -68,7 +68,8 @@ export function measureProgress(m: Measure, progress: ProgressEntry[], day?: Day
 export function goalProgress(ws: Workspace, goalId: string, day?: Day): number | null {
   const values = ws.measures.filter(m => m.goalId === goalId && (day === undefined || m.versions[0].at <= day)).map(m => measureProgress(m, ws.progress, day))
   if (values.every(v => v === null)) return null
-  return values.reduce<number>((sum, v) => sum + (v ?? 0), 0) / values.length
+  // KRs are ordered stages, so achievement counts only reached stages and the one in progress.
+  return stages(ws, goalId, day).overall
 }
 
 /** Revising never overwrites: it appends a version carrying the reason. */
@@ -100,6 +101,54 @@ export function measureHints(draft: { kind: Measure['kind']; title: string; star
   if (!draft.due) hints.push('언제까지 확인할까요?')
   if (/(기|한다|하다)\.?$/.test(draft.title.trim())) hints.push('이건 할 일에 가까워요. 이 일을 하면 무엇이 달라지나요?')
   return hints
+}
+
+/* ---- Key Results as ordered stages: KR 1 must be reached before KR 2 opens ---- */
+
+export const MAX_KEY_RESULTS = 3
+export type StageState = 'done' | 'current' | 'locked'
+export type Stages = { items: { measure: Measure; progress: number | null; state: StageState }[]; current: number | null; overall: number }
+
+/** Stage view of a goal's Key Results, in the order they were set. Values left on a locked stage do not count. */
+export function stages(ws: Workspace, goalId: string, day?: Day): Stages {
+  const measures = ws.measures.filter(m => m.goalId === goalId && (!day || m.versions[0].at <= day))
+  let current: number | null = null
+  const items = measures.map((measure, i) => {
+    const progress = measureProgress(measure, ws.progress, day)
+    let state: StageState = 'locked'
+    if (current === null) {
+      if ((progress ?? 0) >= 1) state = 'done'
+      else { state = 'current'; current = i }
+    }
+    return { measure, progress, state }
+  })
+  const filled = items.reduce((sum, item) => sum + (item.state === 'done' ? 1 : item.state === 'current' ? item.progress ?? 0 : 0), 0)
+  return { items, current, overall: items.length ? filled / items.length : 0 }
+}
+
+const coverOrder: GrassColor[] = ['blue', 'green', 'orange', 'violet', 'gray']
+/** The first cover colour no running objective uses; colours repeat only when all are taken. */
+export function nextCoverColor(ws: Workspace): GrassColor {
+  const used = new Set(ws.goals.filter(g => g.state === 'active' || g.state === 'waiting').map(g => g.color))
+  return coverOrder.find(c => !used.has(c)) ?? coverOrder[ws.goals.length % coverOrder.length]
+}
+export const coverOf = (goal: Goal, index = 0): GrassColor => goal.color ?? coverOrder[index % coverOrder.length]
+
+/* ---- today's one-line plan per project ---- */
+
+export function setPlan(ws: Workspace, projectId: string, text: string, today: Day): Workspace {
+  const line = text.trim()
+  return { ...ws, projects: ws.projects.map(p => (p.id !== projectId ? p : line ? { ...p, plan: { day: today, text: line } } : withoutPlan(p))) }
+}
+function withoutPlan(p: Project): Project {
+  const next = { ...p }
+  delete next.plan
+  return next
+}
+/** Today's line, or the most recent earlier one to carry over. */
+export function planOf(p: Project, today: Day) {
+  if (!p.plan) return { today: '', previous: null }
+  return p.plan.day === today ? { today: p.plan.text, previous: null } : { today: '', previous: p.plan.day < today ? p.plan : null }
 }
 
 /* ---- project action checks: one entry per day the project was actually worked on ---- */
@@ -151,6 +200,10 @@ function withReadings(ws: Workspace, values: ReviewInput['values'], today: Day):
 /** Achievement as it would be once the review's new readings are saved. */
 export const projectedProgress = (ws: Workspace, goalId: string, values: ReviewInput['values'], today: Day) =>
   goalProgress(withReadings(ws, values, today), goalId, today)
+
+/** KR stages as they would stand once the review's new readings are saved, so a stage can open mid-review. */
+export const projectedStages = (ws: Workspace, goalId: string, values: ReviewInput['values'], today: Day) =>
+  stages(withReadings(ws, values, today), goalId, today)
 
 /** Everything one review writes, applied in one workspace change. */
 export function completeReview(ws: Workspace, input: ReviewInput, today: Day): Workspace {

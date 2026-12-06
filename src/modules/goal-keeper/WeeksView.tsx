@@ -4,6 +4,8 @@ import { addDays, decisionLabels, decisionMarks, formatDay, stateLabels, type De
 import { weeklyOverview, type WeekCell } from './overview'
 import { percent } from './format'
 import { useKeeper } from './store'
+import { coverOf } from './rules'
+import { coverHex } from './calendar'
 import styles from './goal-keeper.module.css'
 
 const WEEKS = 8
@@ -63,6 +65,7 @@ export default function WeeksView() {
         </tr></thead>
         <tbody>{overview.rows.map(({ goal, cells }) => <tr key={goal.id}>
           <th scope="row" className={styles.goalCol}>
+            <span className={styles.rowCover} style={{ background: coverHex(coverOf(goal, overview.rows.findIndex(r => r.goal.id === goal.id))) }} aria-hidden="true" />
             <Link to={`/goal-keeper/goals/${goal.id}`}>{goal.title}</Link>
             {goal.state !== 'active' && <span className={styles.muted}> {stateLabels[goal.state]}</span>}
           </th>
