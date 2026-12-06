@@ -1,4 +1,5 @@
-import { addDays, emptyWorkspace, weekStart, type Day, type Goal, type Measure, type ProgressEntry, type Review, type Workspace } from './model'
+import { addDays, emptyWorkspace, weekStart, type Day, type Goal, type Measure, type ProgressEntry, type Retro, type Review, type Workspace } from './model'
+import { retroSections } from './retro'
 
 /**
  * Preview data built relative to today, so the preview always shows the same situation:
@@ -67,6 +68,30 @@ export function sampleWorkspace(today: Day): Workspace {
     site: days([-10, 2], [-9, 3], [-8, 3], [-7, 4], [-6, 2]),
   }
 
+  /** Same score for a whole section, with a few questions nudged so the document is not flat. */
+  const scores = (bySection: Record<string, number>, nudge: Record<string, number> = {}) =>
+    Object.fromEntries(retroSections.flatMap(sec => sec.questions.map(q => [q.id, nudge[q.id] ?? bySection[sec.id]])))
+  const retros: Retro[] = [
+    {
+      id: 'retro-launch-1', goalId: 'launch', at: on(-5, 3), set: 1,
+      scores: scores({ body: 3, mind: 4, capacity: 2, feasibility: 3, impact: 3, design: 4, direction: 4 }, { 'body.sleep': 2, 'capacity.after': 1, 'impact.outcome': 2 }),
+      notes: { 'capacity.after': '퇴근하면 아무것도 못 하겠다', 'body.sleep': '평일 5~6시간' },
+      reflections: { capacity: '회사 분기 마감', feasibility: '결제 연동을 혼자 못 끝내는 것', impact: '랜딩 문구 고친 날 가입이 늘었다. 로고 고친 건 효과 없음' },
+      insight: '의지가 아니라 저녁 시간이 없어서 멈췄다',
+      nextStep: '화·목 아침 30분만 베타 인터뷰에 쓴다',
+      stance: 'slow',
+    },
+    {
+      id: 'retro-launch-2', goalId: 'launch', at: on(-1, 3), set: 1,
+      scores: scores({ body: 4, mind: 4, capacity: 3, feasibility: 3, impact: 4, design: 4, direction: 4 }, { 'feasibility.pace': 2, 'mind.kind': 3 }),
+      notes: { 'feasibility.pace': '정식 배포가 한 달은 밀릴 듯' },
+      reflections: { body: '아침 시간이 생기니 덜 지친다', feasibility: '결제 심사가 늦어지는 것', direction: '베타 22명 중 8명이 매주 쓴다' },
+      insight: '아침 30분이 저녁 2시간보다 꾸준했다',
+      nextStep: '결제 심사 서류를 이번 주 금요일까지 낸다',
+      stance: 'keep',
+    },
+  ]
+
   return {
     ...emptyWorkspace(),
     areas: [{ id: 'work', name: '업무' }, { id: 'life', name: '개인' }],
@@ -82,5 +107,6 @@ export function sampleWorkspace(today: Day): Workspace {
     ],
     tasks: [],
     reviews,
+    retros,
   }
 }

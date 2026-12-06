@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Icon } from '../../shared/Icon'
-import { decisionLabels, decisionMarks, formatDay, newId, stateLabels, weekdayNames, type Measure, type Project, type Weekday } from './model'
+import { decisionLabels, decisionMarks, formatDay, newId, stanceLabels, stateLabels, weekdayNames, type Measure, type Project, type Weekday } from './model'
 import { activate, activeGoals, closeGoal, coverOf, currentVersion, isReviewDue, MAX_KEY_RESULTS, measureProgress, overLimit, reviewsOf, stages, suggestReviewDay, waitingGoals, type StageState } from './rules'
 import { MeasureFields } from './MeasureFields'
 import { areaName, blankMeasure, draftToVersion, measureDraftValid, measureValue, percent, versionSummary, type MeasureDraft } from './format'
 import { ReviewDayField } from './GoalForm'
 import { Achievement, DailyPrinciples, ProjectRoutine, StageBar } from './parts'
 import { Folder } from './Folder'
+import { retroDue, retroDueLabels, retrosOf } from './retro'
 import { CoverPicker } from './CoverPicker'
 import { useKeeper } from './store'
 import RecordGrass from './RecordGrass'
@@ -21,6 +22,7 @@ export default function GoalView() {
   const measures = ws.measures.filter(m => m.goalId === goal.id)
   const projects = ws.projects.filter(p => p.goalId === goal.id)
   const reviews = reviewsOf(ws, goal.id).reverse()
+  const retros = retrosOf(ws, goal.id)
   const meta = [stateLabels[goal.state], areaName(ws.areas, goal.areaId), goal.end ? `${formatDay(goal.end)}까지` : '', goal.reviewDay && goal.state === 'active' ? `${weekdayNames[goal.reviewDay]} 점검` : ''].filter(Boolean)
   const running = activeGoals(ws)
   const shelf = goal.state === 'active' ? running : [goal]
@@ -75,6 +77,18 @@ export default function GoalView() {
         <span className={styles.historyDate}>{formatDay(r.at)}</span>
         <span><span className={styles.mark} aria-hidden="true">{decisionMarks[r.decision]}</span>{decisionLabels[r.decision]}{r.reason ? ` · ${r.reason}` : ''}</span>
       </li>)}</ol> : <p className={styles.muted}>아직 점검하지 않았어요.</p>}
+    </section>
+
+    <section aria-labelledby="gk-retro-list">
+      <div className={styles.sectionHead}>
+        <h3 id="gk-retro-list" className={styles.eyebrow}>회고 조회</h3>
+        {goal.state === 'active' && <Link className={retroDue(ws, goal, today) ? styles.primary : styles.ghost} to={`/goal-keeper/retro/${goal.id}`}>회고 쓰기</Link>}
+      </div>
+      {retros.length ? <ol className={styles.history}>{retros.map((r, i) => <li key={r.id}>
+        <span className={styles.historyDate}>{formatDay(r.at)}</span>
+        <span><Link to={`/goal-keeper/goals/${goal.id}/retros/${i + 1}`}>#{i + 1} 회고</Link> · {stanceLabels[r.stance]} · {r.nextStep}</span>
+      </li>)}</ol> : <p className={styles.muted}>아직 회고가 없어요. 나의 상태와 이 Objective를 함께 돌아보는 문진입니다.</p>}
+      {retroDue(ws, goal, today) && <p className={styles.retroNudge}>회고할 때예요 · {retroDueLabels[retroDue(ws, goal, today)!]}</p>}
     </section>
 
     {goal.state === 'waiting' && <Promote goalId={goal.id} />}

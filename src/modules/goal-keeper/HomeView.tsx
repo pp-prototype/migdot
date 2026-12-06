@@ -9,6 +9,7 @@ import { areaName } from './format'
 import { useKeeper } from './store'
 import type { SavedReview } from './ReviewFlow'
 import RecordGrass from './RecordGrass'
+import { retroDue, retroDueLabels } from './retro'
 import styles from './goal-keeper.module.css'
 
 export default function HomeView() {
@@ -91,6 +92,7 @@ function FolderSheet({ goal, index }: { goal: Goal; index: number }) {
   const { ws, today } = useKeeper()
   const stage = stages(ws, goal.id)
   const area = areaName(ws.areas, goal.areaId)
+  const due = retroDue(ws, goal, today)
   return <article className={styles.sheet} aria-labelledby="gk-sheet-title">
     <header className={styles.goalTop}>
       <div>
@@ -101,6 +103,7 @@ function FolderSheet({ goal, index }: { goal: Goal; index: number }) {
     </header>
     <StageBar stages={stage} color={coverOf(goal, index)} />
     <StageList stages={stage} />
+    {due && <p className={styles.retroNudge}>회고할 때예요 · {retroDueLabels[due]} <Link className={styles.textLink} to={`/goal-keeper/retro/${goal.id}`}>회고 쓰기</Link></p>}
     <section className={styles.sheetSection} aria-labelledby="gk-routine">
       <div className={styles.sectionHead}>
         <h4 id="gk-routine" className={styles.eyebrow}>프로젝트 · 오늘의 일과</h4>
