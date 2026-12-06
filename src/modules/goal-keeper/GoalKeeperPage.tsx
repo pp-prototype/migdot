@@ -10,6 +10,9 @@ import GoalForm from './GoalForm'
 import GoalView from './GoalView'
 import ReviewFlow from './ReviewFlow'
 import WeeksView from './WeeksView'
+import RetrosView from './RetrosView'
+import RetroFlow from './RetroFlow'
+import RetroDocs from './RetroDocs'
 import styles from './goal-keeper.module.css'
 
 export default function GoalKeeperPage() {
@@ -68,6 +71,7 @@ function Keeper({ owner, preview }: { owner?: string; preview?: boolean }) {
       <nav className={styles.tabs} aria-label="골. 키퍼 메뉴">
         <NavLink to="/goal-keeper" end>오늘</NavLink>
         <NavLink to="/goal-keeper/weeks">주간 기록</NavLink>
+        <NavLink to="/goal-keeper/retros">회고</NavLink>
       </nav>
     </header>
     {preview && <p className={styles.notice}>로컬 체험 중 · 새로고침하면 기록이 처음 예시로 돌아갑니다</p>}
@@ -83,6 +87,10 @@ function Keeper({ owner, preview }: { owner?: string; preview?: boolean }) {
         <Route path="goals/new" element={<GoalForm />} />
         <Route path="goals/:goalId" element={<GoalView />} />
         <Route path="review/:goalId" element={<ReviewFlow />} />
+        <Route path="retros" element={<RetrosView />} />
+        <Route path="retro/:goalId" element={<RetroFlow />} />
+        <Route path="goals/:goalId/retros" element={<RetroDocs />} />
+        <Route path="goals/:goalId/retros/:no" element={<RetroDocs />} />
         <Route path="*" element={<p className={styles.muted}>페이지를 찾을 수 없습니다 · <Link to="/goal-keeper">오늘로 이동</Link></p>} />
       </Routes>
     </KeeperContext.Provider>}

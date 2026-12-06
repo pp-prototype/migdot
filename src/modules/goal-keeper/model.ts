@@ -24,6 +24,8 @@ export type Goal = {
   overLimitReason: string | null
   directions: { at: Day; previousTitle: string; reason: string }[]
   closed: { at: Day; reason: string } | null
+  /** Hard-cover colour of the objective's folder. Older records may lack it. */
+  color?: GrassColor
 }
 
 export type MeasureVersion = {
@@ -40,7 +42,7 @@ export type MeasureVersion = {
 export type Measure = { id: string; goalId: string; kind: 'number' | 'deliverable'; versions: MeasureVersion[] }
 export type ProgressEntry = { id: string; measureId: string; at: Day; value?: number; done?: boolean; evidence: string; note: string }
 /** `checks` are the days the user marked the project as actually worked on. Older records may lack it. */
-export type Project = { id: string; goalId: string | null; areaId: string | null; title: string; state: 'active' | 'done' | 'stopped'; due: Day | null; checks?: Day[] }
+export type Project = { id: string; goalId: string | null; areaId: string | null; title: string; state: 'active' | 'done' | 'stopped'; due: Day | null; checks?: Day[]; plan?: { day: Day; text: string } }
 /** Weekly to-dos from the first version; still read for history, no longer created. */
 export type WeeklyTask = { id: string; projectId: string; reviewId: string; text: string; done: boolean }
 
@@ -57,6 +59,24 @@ export type Review = {
   reason: string
 }
 
+/** How the user means to carry on after a retrospective. The goal itself changes only in a review. */
+export type RetroStance = 'keep' | 'slow' | 'revise' | 'pivot' | 'rest'
+
+/** A retrospective: the questionnaire answers (1–5 per question), notes and what to do next. */
+export type Retro = {
+  id: string
+  goalId: string
+  at: Day
+  /** Questionnaire edition, so old documents keep reading the questions they were asked. */
+  set: 1
+  scores: Record<string, number>
+  notes: Record<string, string>
+  reflections: Record<string, string>
+  insight: string
+  nextStep: string
+  stance: RetroStance
+}
+
 export type Workspace = {
   version: 1
   settings: { activeLimit: number; grassColor?: GrassColor }
@@ -67,6 +87,8 @@ export type Workspace = {
   projects: Project[]
   tasks: WeeklyTask[]
   reviews: Review[]
+  /** Added after the first release; older workspaces lack it. */
+  retros?: Retro[]
 }
 
 export const DEFAULT_ACTIVE_LIMIT = 3
@@ -117,6 +139,14 @@ export const decisionHints: Record<Decision, string> = {
 }
 export const decisionMarks: Record<Decision, string> = { keep: '=', revise: '↺', redirect: '→', stop: '×', achieve: '✓' }
 export const likelihoodLabels: Record<Likelihood, string> = { high: '높음', medium: '보통', low: '낮음' }
+export const stanceLabels: Record<RetroStance, string> = { keep: '그대로 간다', slow: '속도를 조절한다', revise: 'Revise를 검토한다', pivot: 'Pivot을 검토한다', rest: '잠시 쉬어 간다' }
+export const stanceHints: Record<RetroStance, string> = {
+  keep: '방향과 속도 모두 지금처럼',
+  slow: '목표는 두고 몸과 마음이 버틸 속도로 줄인다',
+  revise: '다음 점심 점검에서 Key Result를 고친다',
+  pivot: '다음 점심 점검에서 Objective를 다시 정한다',
+  rest: '대기로 돌리고 여유가 생기면 다시 올린다',
+}
 export const stateLabels: Record<GoalState, string> = { active: '진행', waiting: '대기', achieved: '달성', stopped: '중단' }
 
 /** Read once when the app opens; components never call the clock while rendering. */

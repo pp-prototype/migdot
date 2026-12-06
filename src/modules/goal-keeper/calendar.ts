@@ -68,3 +68,7 @@ export const grassPalettes: Record<GrassColor, { label: string; steps: [string, 
   gray: { label: '먹색', steps: ['#a9afb8', '#848b95', '#5f6670', '#3a4048'] },
 }
 export const grassColorOf = (ws: Workspace): GrassColor => (ws.settings.grassColor && ws.settings.grassColor in grassPalettes ? ws.settings.grassColor : 'blue')
+
+/** Folder covers reuse the ramps: the darkest step is the hard cover, the lightest tints an unselected tab. */
+export const coverHex = (color: GrassColor) => grassPalettes[color].steps[3]
+export const tabTint = (color: GrassColor) => grassPalettes[color].steps[0]

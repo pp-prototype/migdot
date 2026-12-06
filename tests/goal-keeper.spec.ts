@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
 import { addDays, daysBetween, emptyWorkspace, isWorkspace, seoulToday, weekdayOf, weekStart, type Goal, type Measure, type Project, type Review, type Workspace } from '../src/modules/goal-keeper/model'
-import { activate, closeGoal, checkedOn, completeReview, goalProgress, measureHints, measureProgress, nextReview, projectedProgress, recentDays, redirectGoal, reviseMeasure, suggestReviewDay, todayReviews, toggleCheck } from '../src/modules/goal-keeper/rules'
+import { activate, closeGoal, checkedOn, completeReview, goalProgress, MAX_KEY_RESULTS, nextCoverColor, planOf, setPlan, stages, measureHints, measureProgress, nextReview, projectedProgress, recentDays, redirectGoal, reviseMeasure, suggestReviewDay, todayReviews, toggleCheck } from '../src/modules/goal-keeper/rules'
 import { reviewFacts } from '../src/modules/goal-keeper/facts'
 import { weeklyOverview } from '../src/modules/goal-keeper/overview'
 import { grassLevel, recordCalendar, recordsOn } from '../src/modules/goal-keeper/calendar'
+import { addRetro, bridgeText, lowestQuestions, mirrorOf, retroDue, retroQuestionIds, retroSections, retrosOf, retroSuggestion, scoreBand, sectionScore, type RetroInput } from '../src/modules/goal-keeper/retro'
 
 /* 2026-12-07 is a Monday. */
 const MON = '2026-12-07'
@@ -244,6 +245,54 @@ test.describe('골키퍼 전체 점검 표', () => {
 })
 
 
+test.describe('골키퍼 KR 단계', () => {
+  const deliverable = (id: string, at = '2026-11-01'): Measure => ({ id, goalId: 'a', kind: 'deliverable', versions: [{ at, reason: null, title: `결과물 ${id}`, due: null, doneWhen: '공개' }] })
+  const entry = (measureId: string, value: number | boolean, at = MON) => (typeof value === 'boolean' ? { id: `e-${measureId}-${at}`, measureId, at, done: value, evidence: '', note: '' } : { id: `e-${measureId}-${at}`, measureId, at, value, evidence: '', note: '' })
+  const base = (progress: ReturnType<typeof entry>[] = []) => ws({ goals: [goal('a')], measures: [numberMeasure('m1', 'a', 0, 10), deliverable('m2'), numberMeasure('m3', 'a', 0, 4)], progress })
+
+  test('Key Result는 세 개까지 둔다', () => {
+    expect(MAX_KEY_RESULTS).toBe(3)
+  })
+
+  test('첫 단계만 진행 중이고 나머지는 잠겨 있다', () => {
+    const result = stages(base([entry('m1', 5)]), 'a')
+    expect(result.items.map(i => i.state)).toEqual(['current', 'locked', 'locked'])
+    expect(result.current).toBe(0)
+    expect(result.overall).toBeCloseTo(0.5 / 3)
+  })
+
+  test('단계를 달성하면 다음 단계가 열리고 진행 바가 그만큼 찬다', () => {
+    const result = stages(base([entry('m1', 10), entry('m2', true), entry('m3', 1)]), 'a')
+    expect(result.items.map(i => i.state)).toEqual(['done', 'done', 'current'])
+    expect(result.overall).toBeCloseTo((2 + 0.25) / 3)
+  })
+
+  test('앞 단계를 달성하기 전에 남은 뒷 단계 값은 진행 바에 넣지 않는다', () => {
+    const result = stages(base([entry('m1', 2), entry('m3', 4)]), 'a')
+    expect(result.items.map(i => i.state)).toEqual(['current', 'locked', 'locked'])
+    expect(result.overall).toBeCloseTo(0.2 / 3)
+  })
+
+  test('모든 단계를 달성하면 100%이고 진행 중인 단계가 없다', () => {
+    const result = stages(base([entry('m1', 10), entry('m2', true), entry('m3', 4)]), 'a')
+    expect(result).toMatchObject({ current: null, overall: 1 })
+  })
+
+  test('표지 색은 진행 중인 Objective가 쓰지 않는 색부터 고른다', () => {
+    expect(nextCoverColor(ws({}))).toBe('blue')
+    expect(nextCoverColor(ws({ goals: [goal('a', { color: 'blue' }), goal('b', { color: 'orange' }), goal('c', { color: 'green', state: 'achieved' })] }))).toBe('green')
+  })
+})
+
+test.describe('골키퍼 오늘 할 일', () => {
+  test('프로젝트마다 오늘 할 일 한 줄을 남기고, 날이 바뀌면 지난 줄로 읽는다', () => {
+    const data = setPlan(ws({ projects: [project('p', 'a')] }), 'p', '  인터뷰 1명 섭외 ', MON)
+    expect(planOf(data.projects[0], MON)).toEqual({ today: '인터뷰 1명 섭외', previous: null })
+    expect(planOf(data.projects[0], addDays(MON, 1))).toEqual({ today: '', previous: { day: MON, text: '인터뷰 1명 섭외' } })
+    expect(setPlan(data, 'p', '', MON).projects[0].plan).toBeUndefined()
+  })
+})
+
 test.describe('골키퍼 프로젝트 실행 체크', () => {
   test('최근 7일은 오늘을 마지막으로 한 일주일이다', () => {
     expect(recentDays(MON)).toEqual([addDays(MON, -6), addDays(MON, -5), addDays(MON, -4), addDays(MON, -3), addDays(MON, -2), addDays(MON, -1), MON])
@@ -352,6 +401,91 @@ test.describe('골키퍼 기록 잔디', () => {
   })
 })
 
+test.describe('골키퍼 회고 문진', () => {
+  /** Every question answered with the same score, with per-section overrides. */
+  const scores = (base: number, bySection: Record<string, number> = {}) => Object.fromEntries(retroSections.flatMap(sec => sec.questions.map(q => [q.id, bySection[sec.id] ?? base])))
+  const input = (patch: Partial<RetroInput> = {}): RetroInput => ({ scores: scores(4), notes: {}, reflections: {}, insight: '몸이 먼저 지쳐 있었다', nextStep: '주 2회만 저녁 작업', stance: 'slow', ...patch })
+
+  test('나의 상태 3영역과 목적 달성 4영역을 순서대로 묻는다', () => {
+    expect(retroSections.map(s => [s.part, s.id])).toEqual([['self', 'body'], ['self', 'mind'], ['self', 'capacity'], ['goal', 'feasibility'], ['goal', 'impact'], ['goal', 'design'], ['goal', 'direction']])
+    for (const sec of retroSections) {
+      expect(sec.questions.length).toBeGreaterThanOrEqual(4)
+      expect(sec.open.length).toBeGreaterThan(0)
+    }
+    expect(new Set(retroQuestionIds).size).toBe(retroQuestionIds.length)
+  })
+
+  test('영역 점수는 답한 문항의 평균이고, 답이 없으면 비어 있다', () => {
+    const [a, b] = retroSections[0].questions
+    expect(sectionScore({ [a.id]: 2, [b.id]: 5 }, 'body')).toBe(3.5)
+    expect(sectionScore({}, 'body')).toBeNull()
+    expect(scoreBand(2.4)).toBe('low')
+    expect(scoreBand(3)).toBe('mid')
+    expect(scoreBand(4)).toBe('high')
+  })
+
+  test('거울 문장은 점수대에 따라 달라지고 지난 회고와의 차이를 말한다', () => {
+    const low = mirrorOf('body', scores(2), null)
+    const high = mirrorOf('body', scores(5), null)
+    expect(low).not.toBe(high)
+    expect(mirrorOf('body', scores(4), scores(2))).toContain('지난 회고보다 2.0점 올랐어요')
+    expect(mirrorOf('body', scores(2), scores(4))).toContain('지난 회고보다 2.0점 내려갔어요')
+  })
+
+  test('나의 상태를 마치면 가장 낮은 영역을 목적 점검의 눈으로 이어 준다', () => {
+    expect(bridgeText(scores(4, { capacity: 2 }))).toContain('여유')
+    expect(bridgeText(scores(4))).toContain('지금 상태라면')
+  })
+
+  test('제안: 몸이나 마음이 낮으면 속도 조절, 설계가 낮으면 Revise, 방향이 낮으면 Pivot 검토', () => {
+    expect(retroSuggestion(scores(4, { body: 2 })).stance).toBe('slow')
+    expect(retroSuggestion(scores(4, { impact: 2 })).stance).toBe('revise')
+    expect(retroSuggestion(scores(4, { design: 2 })).stance).toBe('revise')
+    expect(retroSuggestion(scores(4, { capacity: 2, feasibility: 2 })).stance).toBe('revise')
+    expect(retroSuggestion(scores(4, { direction: 2 })).stance).toBe('pivot')
+    expect(retroSuggestion(scores(4, { mind: 2, direction: 2 })).stance).toBe('slow')
+    const fine = retroSuggestion(scores(4))
+    expect(fine.stance).toBe('keep')
+    expect(retroSuggestion(scores(4, { body: 2 })).reasons.join(' ')).toContain('몸 · 건강')
+  })
+
+  test('가장 낮게 답한 문항을 고른다', () => {
+    const answers = scores(4)
+    const [q1] = retroSections[3].questions
+    const [, q2] = retroSections[5].questions
+    answers[q1.id] = 1
+    answers[q2.id] = 2
+    expect(lowestQuestions(answers, 2).map(q => q.id)).toEqual([q1.id, q2.id])
+  })
+
+  test('회고는 모든 문항과 알게 된 것, 다음 한 걸음이 있어야 저장되고 번호가 붙는다', () => {
+    const base = ws({ goals: [goal('a')] })
+    const partial = { ...scores(4) }
+    delete partial[retroQuestionIds[0]]
+    expect(() => addRetro(base, 'a', input({ scores: partial }), MON)).toThrow('모든 문항')
+    expect(() => addRetro(base, 'a', input({ nextStep: ' ' }), MON)).toThrow('다음 한 걸음')
+    expect(() => addRetro(base, 'a', input({ scores: { ...scores(4), [retroQuestionIds[0]]: 7 } }), MON)).toThrow('모든 문항')
+    const one = addRetro(base, 'a', input(), '2026-11-09')
+    const two = addRetro(one, 'a', input({ insight: '두 번째' }), MON)
+    expect(retrosOf(two, 'a').map(r => [r.at, r.insight])).toEqual([['2026-11-09', '몸이 먼저 지쳐 있었다'], [MON, '두 번째']])
+    expect(retrosOf(two, 'b')).toEqual([])
+    // older workspaces have no retros list
+    expect(retrosOf(ws({}), 'a')).toEqual([])
+  })
+
+  test('회고 때: 시작 4주 후, 마지막 회고 4주 후, KR 단계를 달성했을 때', () => {
+    const g = goal('a', { activatedAt: '2026-11-20' })
+    expect(retroDue(ws({ goals: [g] }), g, MON)).toBeNull()
+    expect(retroDue(ws({ goals: [g] }), g, '2026-12-18')).toBe('first')
+    const withRetro = addRetro(ws({ goals: [g], measures: [numberMeasure('m1', 'a', 0, 10), numberMeasure('m2', 'a', 0, 10)] }), 'a', input(), '2026-12-01')
+    expect(retroDue(withRetro, g, MON)).toBeNull()
+    expect(retroDue(withRetro, g, '2026-12-29')).toBe('interval')
+    const reached = { ...withRetro, progress: [{ id: 'e', measureId: 'm1', at: '2026-12-05', value: 10, evidence: '', note: '' }] }
+    expect(retroDue(reached, g, MON)).toBe('stage')
+    expect(retroDue(reached, { ...g, state: 'waiting' }, MON)).toBeNull()
+  })
+})
+
 test.describe('골키퍼 화면', () => {
   /* Tuesday lunch: Monday's review was skipped, Tuesday's is due. */
   test.beforeEach(async ({ page }) => {
@@ -366,9 +500,16 @@ test.describe('골키퍼 화면', () => {
     await expect(today.getByText('월요일 점검을 건너뛰었어요')).toBeVisible()
     await expect(today.getByText('사이드 프로젝트 정식 출시')).toBeVisible()
     await expect(page.getByRole('heading', { name: /진행 중인 Objective 3 \/ 3/ })).toBeVisible()
-    const launch = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: '사이드 프로젝트 정식 출시' }) })
-    await expect(launch.getByRole('row', { name: /베타 사용자/ })).toContainText('22 / 30명')
+    // the folder due for review opens first; its tab sticks out above the cover
+    const tabs = page.getByRole('tablist', { name: 'Objective 서류철' })
+    await expect(tabs.getByRole('tab', { name: '사이드 프로젝트 정식 출시' })).toHaveAttribute('aria-selected', 'true')
+    const launch = page.getByRole('tabpanel', { name: '사이드 프로젝트 정식 출시' })
+    await expect(launch.getByRole('listitem').filter({ hasText: '베타 사용자' })).toContainText('22 / 30명')
+    await expect(launch.getByRole('listitem').filter({ hasText: '유료 전환 사용자' })).toContainText('앞 단계 달성 후')
+    await expect(launch.getByRole('img', { name: '단계 진행: 1단계 73%, 2단계 대기, 3단계 대기' })).toBeVisible()
     await expect(launch.getByText('달성도').first()).toBeVisible()
+    await expect(launch.getByRole('textbox', { name: '출시 준비 오늘 할 일' })).toHaveValue('결제 실패 안내 문구 다듬기')
+    await expect(launch.getByRole('textbox', { name: '베타 운영 오늘 할 일' })).toHaveAttribute('placeholder', '지난번: 베타 사용자 인터뷰 1명 섭외')
     // last Monday's work is still shown on Tuesday, on its own day
     await expect(launch.getByRole('group', { name: '출시 준비 최근 7일 실행' }).getByRole('button', { name: '12월 7일 월요일' })).toHaveAttribute('aria-pressed', 'true')
 
@@ -392,7 +533,8 @@ test.describe('골키퍼 화면', () => {
     await grass.getByRole('radio', { name: '초록' }).check()
     await expect(day).not.toHaveCSS('background-color', blue)
 
-    await page.locator('a[href="/goal-keeper/goals/blog"]').click()
+    await page.getByRole('tab', { name: '블로그를 꾸준히 읽히는 곳으로' }).click()
+    await page.getByRole('tabpanel').getByRole('link', { name: '블로그를 꾸준히 읽히는 곳으로' }).click()
     const own = page.getByRole('region', { name: '기록' })
     await expect(own.getByRole('button', { name: /기록 \d+개/ }).first()).toBeVisible()
     // the colour is set in one place only
@@ -432,9 +574,10 @@ test.describe('골키퍼 화면', () => {
     await finish.click()
     await expect(page).toHaveURL('/goal-keeper')
     await expect(page.getByRole('status').filter({ hasText: '점검을 기록했어요' })).toContainText('블로그를 꾸준히 읽히는 곳으로 점검을 기록했어요 · Revise')
-    const blog = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: '블로그를 꾸준히 읽히는 곳으로' }) })
+    await page.getByRole('tab', { name: '블로그를 꾸준히 읽히는 곳으로' }).click()
+    const blog = page.getByRole('tabpanel', { name: '블로그를 꾸준히 읽히는 곳으로' })
     await expect(blog.getByRole('group', { name: '주간 글쓰기 최근 7일 실행' }).getByRole('button', { name: /12월 8일 화요일/ })).toHaveAttribute('aria-pressed', 'true')
-    await expect(blog.getByRole('row', { name: /글 하나당 재방문 독자/ })).toContainText('184 / 250명')
+    await expect(blog.getByRole('listitem').filter({ hasText: '글 하나당 재방문 독자' })).toContainText('184 / 250명')
 
     // preview data lives in memory, so move inside the app instead of reloading
     await page.getByRole('navigation', { name: '골. 키퍼 메뉴' }).getByRole('link', { name: '주간 기록' }).click()
@@ -461,8 +604,12 @@ test.describe('골키퍼 화면', () => {
 
     await page.goto('/goal-keeper/review/launch')
     await expect(page.getByRole('radio', { name: '달성' })).toHaveCount(0)
+    await expect(page.getByText('앞 단계를 달성하면 열려요')).toHaveCount(2)
     await page.getByLabel('베타 사용자 새 값').fill('30')
+    // reaching stage 1 opens stage 2 in the same review, and stage 2 opens stage 3
     await page.getByRole('checkbox', { name: '완성' }).check()
+    await expect(page.getByRole('radio', { name: '달성' })).toHaveCount(0)
+    await page.getByLabel('유료 전환 사용자 새 값').fill('10')
     await expect(page.getByText('모든 Key Result가 100%예요. 달성으로 끝낼 수 있어요.')).toBeVisible()
     await page.getByRole('radio', { name: '달성' }).check()
     await page.getByLabel('무엇으로 달성했나요').fill('정식 출시, 베타 30명')
@@ -470,6 +617,82 @@ test.describe('골키퍼 화면', () => {
     await expect(page.getByRole('status').filter({ hasText: '점검을 기록했어요' })).toContainText('사이드 프로젝트 정식 출시 점검을 기록했어요 · 달성')
     await expect(page.getByText('대기 중인 Objective를 진행으로 올릴 수 있어요.')).toBeVisible()
     await expect(page.getByRole('heading', { name: /진행 중인 Objective 2 \/ 3/ })).toBeVisible()
+  })
+
+  test('서류철 탭으로 Objective를 바꾸고, 오늘 할 일과 표지 색이 저장된다', async ({ page }) => {
+    await page.goto('/goal-keeper')
+    await page.getByRole('tab', { name: '블로그를 꾸준히 읽히는 곳으로' }).click()
+    const blog = page.getByRole('tabpanel', { name: '블로그를 꾸준히 읽히는 곳으로' })
+    await blog.getByText('오늘의 일과 원칙').click()
+    await expect(blog.getByText('크기보다 이어가기. 10분이라도 손을 댔으면 그날 칸을 채운다.')).toBeVisible()
+    const plan = blog.getByRole('textbox', { name: '주간 글쓰기 오늘 할 일' })
+    await plan.fill('초안 개요 세 줄')
+    await plan.press('Enter')
+    await page.getByRole('tab', { name: '사이드 프로젝트 정식 출시' }).click()
+    await page.getByRole('tab', { name: '블로그를 꾸준히 읽히는 곳으로' }).click()
+    await expect(page.getByRole('textbox', { name: '주간 글쓰기 오늘 할 일' })).toHaveValue('초안 개요 세 줄')
+
+    await page.getByRole('tabpanel').getByRole('link', { name: '블로그를 꾸준히 읽히는 곳으로' }).click()
+    await page.getByRole('radiogroup', { name: '표지 색' }).getByRole('radio', { name: '보라' }).check()
+    // the open tab and the hard cover take the violet cover (#493287)
+    await expect(page.locator('[aria-current="page"][title="블로그를 꾸준히 읽히는 곳으로"]')).toHaveCSS('background-color', 'rgb(73, 50, 135)')
+    // other folders stay one click away through their tabs
+    await expect(page.getByRole('link', { name: '사이드 프로젝트 정식 출시' })).toBeVisible()
+    // Key Results stop at three stages
+    await expect(page.getByRole('button', { name: 'KR2 단계 추가' })).toBeVisible()
+  })
+
+  test('회고: 단계마다 거울을 보며 문진을 마치면 #번호 탭의 문서로 남는다', async ({ page }) => {
+    await page.goto('/goal-keeper')
+    await page.getByRole('navigation', { name: '골. 키퍼 메뉴' }).getByRole('link', { name: '회고' }).click()
+    // blog has run for weeks without a retrospective
+    const blogRow = page.getByRole('listitem').filter({ hasText: '블로그를 꾸준히 읽히는 곳으로' })
+    await expect(blogRow).toContainText('회고할 때예요 · 시작한 지 4주가 지났어요')
+    await page.getByRole('listitem').filter({ hasText: '사이드 프로젝트 정식 출시' }).getByRole('link', { name: '회고 쓰기' }).click()
+    await expect(page.getByRole('heading', { name: '사이드 프로젝트 정식 출시' })).toBeVisible()
+
+    const next = page.getByRole('button', { name: '다음', exact: true })
+    const answerAll = async (n: number) => {
+      const groups = page.getByRole('main').getByRole('radiogroup')
+      await groups.first().waitFor()
+      for (const g of await groups.all()) await g.getByRole('radio', { name: new RegExp(`^${n} `) }).check()
+    }
+    await expect(next).toBeDisabled()
+    await expect(page.getByText('남은 문항 4개')).toBeVisible()
+    await answerAll(2)
+    await page.getByLabel('잠을 충분히 자고 개운하게 일어나는 날이 많았다 메모').fill('평일 5시간')
+    // the mirror reflects the answers, compared with the last retrospective
+    await expect(page.getByRole('note', { name: '몸 · 건강 거울' })).toContainText('몸이 보내는 신호가 약하지 않아요')
+    await expect(page.getByRole('note', { name: '몸 · 건강 거울' })).toContainText('지난 회고보다')
+    await next.click()
+    await answerAll(4); await next.click()
+    await answerAll(2); await next.click()
+    // part II opens through the weakest personal area
+    await expect(page.getByText('Ⅱ. 목적 달성 점검')).toBeVisible()
+    await expect(page.getByText(/지금 상태라면, 몸이 가장 지쳐 있어요/)).toBeVisible()
+    for (let i = 0; i < 4; i++) { await answerAll(4); await next.click() }
+
+    await expect(page.getByRole('note', { name: '제안' })).toContainText('제안 · 속도를 조절한다')
+    await expect(page.getByRole('radio', { name: '속도를 조절한다 · 제안' })).toBeChecked()
+    const saveButton = page.getByRole('button', { name: '회고 저장' })
+    await expect(page.getByText('저장하려면 적어 주세요: 알게 된 것, 다음 한 걸음')).toBeVisible()
+    await page.getByLabel('이번 회고에서 알게 된 것').fill('저녁에는 여유가 없다')
+    await page.getByLabel('다음 4주 동안의 한 걸음').fill('화·목 아침 30분 인터뷰')
+    await saveButton.click()
+
+    await expect(page).toHaveURL('/goal-keeper/goals/launch/retros/3')
+    await expect(page.getByRole('status').filter({ hasText: '회고 #3을 저장했어요' })).toBeVisible()
+    const doc = page.getByRole('article', { name: '사이드 프로젝트 정식 출시' })
+    await expect(doc).toContainText('회고 기록 #3')
+    await expect(doc).toContainText('화·목 아침 30분 인터뷰')
+    await expect(doc).toContainText('평일 5시간')
+    // earlier retrospectives stay one tab away
+    await page.getByRole('link', { name: '#1' }).click()
+    await expect(page).toHaveURL('/goal-keeper/goals/launch/retros/1')
+    await expect(page.getByRole('article')).toContainText('의지가 아니라 저녁 시간이 없어서 멈췄다')
+    await page.getByRole('link', { name: 'Objective', exact: true }).click()
+    const list = page.getByRole('region', { name: '회고 조회' })
+    await expect(list.getByRole('link', { name: /#\d 회고/ })).toHaveCount(3)
   })
 
   test('400px에서도 점검을 마칠 수 있고 표는 가로로만 스크롤된다', async ({ page }) => {
