@@ -76,7 +76,8 @@ function explain(error: PgError | null | undefined, fallback: string): GalpiErro
   if (message.includes('galpi:no-grant')) return new GalpiError('이 회원에게 갈피 권한이 없어요. 권한 관리에서 먼저 갈피 권한을 주세요')
   if (message.includes('galpi:already-member')) return new GalpiError('이미 이 갈피에 있는 멤버예요')
   if (error?.code === '23505') return new GalpiError(message.includes('galpi_tags') ? '같은 이름의 태그가 이미 있어요' : '이미 꽂아 둔 장소예요')
-  if (error?.code === '42501') return new GalpiError('이 갈피에 접근할 권한이 없어요')
+  // Say what failed: a bare "no access" hid that it was one write, not the whole space.
+  if (error?.code === '42501') return new GalpiError(`${fallback} · 권한이 없어요`)
   if (message.includes('galpi:share-self')) return new GalpiError('나에게는 보낼 수 없어요')
   if (message.includes('galpi:too-many-shares')) return new GalpiError('기다리는 공유가 50개예요 · 답을 받거나 취소한 뒤 보내 주세요')
   if (message.includes('galpi:no-share')) return new GalpiError('이미 답했거나 취소된 공유예요')
@@ -85,6 +86,7 @@ function explain(error: PgError | null | undefined, fallback: string): GalpiErro
   if (message.includes('galpi:not-a-member')) return new GalpiError('이 갈피의 멤버만 고를 수 있어요')
   if (message.includes('galpi:too-many-photos')) return new GalpiError('후기 하나에 사진은 10장까지 올릴 수 있어요')
   if (message.includes('galpi:too-many-stops')) return new GalpiError('코스에는 12곳까지 넣을 수 있어요')
+  if (message.includes('galpi:no-visit')) return new GalpiError('이 방문 기록을 찾을 수 없어요')
   if (message.includes('galpi:no-course')) return new GalpiError('이 코스를 찾을 수 없어요')
   if (error?.code === '23514') return new GalpiError('입력한 내용의 길이나 형식을 확인해 주세요')
   return new GalpiError(fallback)
@@ -317,16 +319,17 @@ export function cloudBackend(userId: string): GalpiBackend {
       if (error || !data) return {}
       return Object.fromEntries(data.flatMap(item => item.signedUrl && item.path ? [[item.path, item.signedUrl]] : []))
     },
-    async saveReview(spaceId, visitId, rating, body) {
-      await check(db.from('galpi_reviews').upsert({ space_id: spaceId, visit_id: visitId, author_id: userId, rating, body, updated_at: new Date().toISOString() }, { onConflict: 'visit_id,author_id' }), '후기를 저장하지 못했어요')
+    async saveReview(_spaceId, visitId, rating, body) {
+      // A function, not an upsert: members may update only rating and body, and an upsert would set every column.
+      await check(db.rpc('galpi_save_review', { target_visit: visitId, new_rating: rating, new_body: body }), '후기를 저장하지 못했어요')
     },
     async deleteReview(visitId) {
       const paths = await photoPaths(await ids(db.from('galpi_reviews').select('id').eq('visit_id', visitId).eq('author_id', userId)))
       await check(db.from('galpi_reviews').delete().eq('visit_id', visitId).eq('author_id', userId), '후기를 지우지 못했어요')
       if (paths.length) await db.storage.from(PHOTO_BUCKET).remove(paths)
     },
-    async saveCourseReview(spaceId, courseId, rating, body) {
-      await check(db.from('galpi_course_reviews').upsert({ space_id: spaceId, course_id: courseId, author_id: userId, rating, body, updated_at: new Date().toISOString() }, { onConflict: 'course_id,author_id' }), '후기를 저장하지 못했어요')
+    async saveCourseReview(_spaceId, courseId, rating, body) {
+      await check(db.rpc('galpi_save_course_review', { target_course: courseId, new_rating: rating, new_body: body }), '후기를 저장하지 못했어요')
     },
     async deleteCourseReview(courseId) {
       await check(db.from('galpi_course_reviews').delete().eq('course_id', courseId).eq('author_id', userId), '후기를 지우지 못했어요')
