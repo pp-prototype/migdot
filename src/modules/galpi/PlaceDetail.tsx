@@ -1,4 +1,7 @@
 import { useState, type FormEvent, type Ref } from 'react'
+import { Link } from 'react-router-dom'
+import { formatCourseDate, localToday } from './courses'
+import { ReviewList } from './ReviewForm'
 import { categoryDetail } from './kakao-place'
 import { FACET_LABEL, KIND_HINT, KIND_LABEL, KINDS, LIMITS, kakaoPlaceUrl, type Facet, type Kind, type Place } from './model'
 import { Icon } from '../../shared/Icon'
@@ -25,6 +28,7 @@ export default function PlaceDetail({ place, onClose }: { place: Place; onClose:
   const { ref: photoRef, photo } = useCardPhoto(saved, query)
   const [newTag, setNewTag] = useState<Record<Facet, string>>({ category: '', person: '', custom: '' })
 
+  const inCourses = new Set(data.stops.filter(stop => stop.placeId === place.id).map(stop => stop.courseId)).size
   const linked = new Set(data.placeTags.filter(link => link.placeId === place.id).map(link => link.tagId))
   const author = data.members.find(member => member.userId === place.createdBy)?.displayName ?? '떠난 멤버'
 
@@ -100,6 +104,8 @@ export default function PlaceDetail({ place, onClose }: { place: Place; onClose:
     </dl>
     <a className={styles.external} href={kakaoPlaceUrl(place)} target="_blank" rel="noreferrer">{place.kakaoPlaceId ? '카카오맵에서 자세히 보기' : '카카오맵에서 위치 보기'}<Icon name="arrow" /></a>
 
+    <AddToCourse place={place} />
+
     <div className={styles.tagGroups}>
       {FACETS.map(facet => {
         const tags = data.tags.filter(tag => tag.facet === facet && (facet !== 'category' || !tag.kind || tag.kind === place.kind || linked.has(tag.id)))
@@ -117,6 +123,8 @@ export default function PlaceDetail({ place, onClose }: { place: Place; onClose:
       })}
     </div>
 
+    <Visits place={place} />
+
     <form className={styles.noteForm} onSubmit={saveNote}>
       <label htmlFor="galpi-note">메모</label>
       <textarea id="galpi-note" value={note} onChange={event => setNote(event.target.value)} maxLength={LIMITS.note} rows={4} placeholder="왜 가고 싶은지, 무엇을 먹을지…" />
@@ -125,8 +133,86 @@ export default function PlaceDetail({ place, onClose }: { place: Place; onClose:
 
     {message && <p className={styles.status} role="status">{message}</p>}
     <div className={styles.dangerRow}>
-      <button type="button" className={confirmDelete ? styles.danger : styles.linkButton} disabled={busy} onClick={remove}>{confirmDelete ? '한 번 더 누르면 빠져요' : '이 갈피 빼기'}</button>
+      <button type="button" className={confirmDelete ? styles.danger : styles.linkButton} disabled={busy} onClick={remove}>{confirmDelete ? `한 번 더 누르면 빠져요${inCourses ? ` · 코스 ${inCourses}개에서도 빠져요` : ''}` : '이 갈피 빼기'}</button>
       {confirmDelete && <button type="button" className={styles.linkButton} onClick={() => setConfirmDelete(false)}>그대로 두기</button>}
     </div>
   </section>
 }
+
+const NEW_COURSE = '__new'
+
+/** Put this place at the end of a planned course, or start a new course with it. */
+function AddToCourse({ place }: { place: Place }) {
+  const { backend, current, data, reload } = useGalpi()
+  const today = localToday()
+  const planned = data.courses.filter(course => course.status === 'planned')
+    .sort((a, b) => (a.courseDate ?? '9999').localeCompare(b.courseDate ?? '9999'))
+  const [target, setTarget] = useState(planned[0]?.id ?? NEW_COURSE)
+  const [title, setTitle] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState<{ id: string; title: string } | null>(null)
+  const [message, setMessage] = useState('')
+  const choice = planned.some(course => course.id === target) ? target : NEW_COURSE
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    setMessage('')
+    setDone(null)
+    try {
+      let id = choice, name = planned.find(course => course.id === choice)?.title ?? ''
+      if (choice === NEW_COURSE) {
+        name = title.trim() || `${place.name} 코스`
+        id = await backend.createCourse(current.id, { title: name, courseDate: null, memo: '' })
+      }
+      const stops = data.stops.filter(stop => stop.courseId === id).sort((a, b) => a.position - b.position)
+        .map(stop => ({ placeId: stop.placeId, startTime: stop.startTime, memo: stop.memo }))
+      if (stops.length >= LIMITS.stops) throw new Error('그 코스는 12곳이 다 찼어요')
+      await backend.saveStops(id, [...stops, { placeId: place.id, startTime: null, memo: '' }])
+      await reload()
+      setDone({ id, title: name })
+      setTitle('')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : '코스에 넣지 못했어요')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <form className={styles.placeCourses} onSubmit={event => void submit(event)} aria-label="코스에 넣기">
+    <h3>코스에 넣기</h3>
+    <div className={styles.inline}>
+      <label><span className={styles.srOnly}>넣을 코스</span>
+        <select className={styles.select} value={choice} onChange={event => setTarget(event.target.value)} aria-label="넣을 코스">
+          {planned.map(course => <option key={course.id} value={course.id}>{course.title} · {formatCourseDate(course.courseDate, today)}</option>)}
+          <option value={NEW_COURSE}>새 코스 만들기</option>
+        </select>
+      </label>
+      {choice === NEW_COURSE && <label><span className={styles.srOnly}>새 코스 이름</span>
+        <input value={title} onChange={event => setTitle(event.target.value)} maxLength={LIMITS.courseTitle} placeholder={`${place.name} 코스`} aria-label="새 코스 이름" /></label>}
+      <button type="submit" className={styles.secondary} disabled={busy}>넣기</button>
+    </div>
+    {done && <p className={styles.status} role="status"><Link to={`/galpi/courses/${done.id}`}>{done.title}</Link>에 넣었어요</p>}
+    {message && <p className={styles.alert} role="alert">{message}</p>}
+  </form>
+}
+
+/** When this place was visited, from which course, and what everyone thought. */
+function Visits({ place }: { place: Place }) {
+  const { data } = useGalpi()
+  const today = localToday()
+  const visits = data.visits.filter(visit => visit.placeId === place.id)
+  if (!visits.length) return null
+  return <section className={styles.tagGroup} aria-labelledby="galpi-visits">
+    <h3 id="galpi-visits">다녀온 기록</h3>
+    <ul className={styles.visitList}>
+      {visits.map(visit => {
+        const course = data.courses.find(item => item.id === visit.courseId)
+        return <li key={visit.id}>
+          <span>{formatCourseDate(visit.visitedOn, today)}{course && <> · <Link to={`/galpi/courses/${course.id}`}>{course.title}</Link></>}</span>
+          <ReviewList reviews={data.reviews.filter(review => review.visitId === visit.id)} members={data.members} />
+        </li>
+      })}
+    </ul>
+  </section>
+}
+

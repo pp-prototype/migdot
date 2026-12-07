@@ -1,6 +1,7 @@
 import { PREVIEW_ME, PREVIEW_YOU, previewBackend, type GalpiBackend } from './backend'
 import { draftFromKakao, type KakaoPlaceDoc } from './kakao-place'
-import type { Place, Tag } from './model'
+import { localToday } from './courses'
+import type { Course, Place, Tag } from './model'
 
 /* Example data for the signed-out preview and the UI tests. Names are made up. */
 
@@ -46,5 +47,29 @@ export function sampleBackend(): GalpiBackend {
     places: [placed(0, PREVIEW_ME, '통오징어 짬뽕이 유명해요.'), placed(1, PREVIEW_YOU), placed(3, PREVIEW_ME), placed(4, PREVIEW_YOU, '해 질 무렵에 가기')],
     tags,
     placeTags: [{ placeId: 'place-sample-0', tagId: 'tag-jjam' }, { placeId: 'place-sample-4', tagId: 'tag-night' }, { placeId: 'place-sample-1', tagId: 'tag-uni' }],
+    // One course a week ahead and one done ten days ago, so the course screens have something to show.
+    courses: [
+      course('course-sample-next', '첨단에서 동명까지', shiftDays(7), 'planned', '점심 먹고 미술관, 해 질 때 전망대'),
+      course('course-sample-done', '상무지구 국밥 산책', shiftDays(-10), 'done', ''),
+    ],
+    stops: [
+      { id: 'stop-1', courseId: 'course-sample-next', placeId: 'place-sample-0', position: 1, startTime: '12:00', memo: '통오징어 짬뽕' },
+      { id: 'stop-2', courseId: 'course-sample-next', placeId: 'place-sample-3', position: 2, startTime: '14:00', memo: '' },
+      { id: 'stop-3', courseId: 'course-sample-next', placeId: 'place-sample-4', position: 3, startTime: '17:30', memo: '해 질 무렵' },
+      { id: 'stop-4', courseId: 'course-sample-done', placeId: 'place-sample-1', position: 1, startTime: null, memo: '' },
+    ],
+    visits: [{ id: 'visit-sample-1', placeId: 'place-sample-1', visitedOn: shiftDays(-10), courseId: 'course-sample-done', createdBy: PREVIEW_YOU }],
+    reviews: [{ id: 'review-sample-1', visitId: 'visit-sample-1', authorId: PREVIEW_YOU, rating: 4, body: '순대가 많아서 좋았어', updatedAt: `${shiftDays(-10)}T12:00:00.000Z` }],
+    courseReviews: [{ courseId: 'course-sample-done', authorId: PREVIEW_YOU, rating: 4, body: '든든한 하루', updatedAt: `${shiftDays(-10)}T12:00:00.000Z` }],
   })
+
+  function course(id: string, title: string, courseDate: string, status: Course['status'], memo: string): Course {
+    return { id, spaceId, title, courseDate, status, memo, createdBy: PREVIEW_ME, createdAt: `${courseDate}T00:00:00.000Z`, updatedAt: `${courseDate}T00:00:00.000Z` }
+  }
+}
+
+function shiftDays(days: number) {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  return localToday(date)
 }

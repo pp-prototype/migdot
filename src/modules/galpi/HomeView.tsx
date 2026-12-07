@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Ref } from 'react'
+import { useMemo, useRef, useState, type Ref } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { applyFilter, chipsFor, kindCounts, parseFilter, TAB_LABEL, TABS, writeFilter, type Filter } from './filters'
 import type { MapApi } from './kakao'
@@ -10,6 +10,8 @@ import PlaceDetail from './PlaceDetail'
 import { photoQuery, savedPhoto } from './photos'
 import Thumb from './Thumb'
 import { useCardPhoto } from './useCardPhoto'
+import { useFillHeight } from './useFillHeight'
+import { visitedPlaceIds } from './courses'
 import SearchPanel from './SearchPanel'
 import { Icon } from '../../shared/Icon'
 import { useGalpi } from './store'
@@ -24,18 +26,13 @@ export default function HomeView() {
   const [results, setResults] = useState<KakaoPlaceDoc[]>([])
   const [focusedResult, setFocusedResult] = useState<string | null>(null)
   const mapApi = useRef<MapApi | null>(null)
-  const layout = useRef<HTMLDivElement>(null)
-  const [top, setTop] = useState(0)
-  // The map and panel fill the rest of the viewport; only the panel's list scrolls.
-  useLayoutEffect(() => {
-    const measure = () => { if (layout.current) setTop(Math.round(layout.current.getBoundingClientRect().top + window.scrollY)) }
-    measure()
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
-  }, [])
+  const { ref: layoutRef, style: layoutStyle } = useFillHeight<HTMLDivElement>()
 
   const ctx = useMemo(() => ({ members: data.members, tags: data.tags, placeTags: data.placeTags }), [data])
-  const shown = useMemo(() => applyFilter(data.places, filter, ctx), [data.places, filter, ctx])
+  const visit = params.get('visit') === 'been' || params.get('visit') === 'want' ? params.get('visit') as 'been' | 'want' : 'all'
+  const been = useMemo(() => visitedPlaceIds(data.visits), [data.visits])
+  const shown = useMemo(() => applyFilter(data.places, filter, ctx)
+    .filter(place => visit === 'all' || (visit === 'been') === been.has(place.id)), [data.places, filter, ctx, visit, been])
   const chips = useMemo(() => chipsFor(data.places, filter, ctx), [data.places, filter, ctx])
   const counts = useMemo(() => kindCounts(data.places), [data.places])
   const open = openId ? data.places.find(place => place.id === openId) ?? null : null
@@ -73,7 +70,7 @@ export default function HomeView() {
   }
   const selectedPin = searching && focusedResult ? `kakao:${focusedResult}` : openId
 
-  return <div ref={layout} className={styles.layout} style={{ '--layout-top': `${top}px` } as CSSProperties}>
+  return <div ref={layoutRef} className={styles.layout} style={layoutStyle}>
     <div className={styles.mapColumn}>
       <MapView maps={maps} pins={pins} selectedId={selectedPin} onSelect={selectPin} fitKey={fitKey} apiRef={mapApi} />
     </div>
@@ -110,14 +107,19 @@ export default function HomeView() {
             </div>
             </div>
             <div key="list" className={styles.panelBody}>
-              <PlaceList places={shown} total={data.places.length} onOpen={openPlace} onSearch={() => setParam('mode', 'search')} />
+              {data.visits.length > 0 && <div className={styles.segment} role="radiogroup" aria-label="다녀옴">
+                {([['all', '모두'], ['want', '가고 싶음'], ['been', '다녀옴']] as const).map(([value, label]) => <button key={value} type="button" role="radio"
+                  aria-checked={visit === value} className={visit === value ? styles.segmentOn : ''}
+                  onClick={() => setParams(prev => { const next = new URLSearchParams(prev); if (value === 'all') next.delete('visit'); else next.set('visit', value); return next }, { replace: true })}>{label}</button>)}
+              </div>}
+              <PlaceList places={shown} total={data.places.length} been={been} onOpen={openPlace} onSearch={() => setParam('mode', 'search')} />
             </div>
           </>}
     </div>
   </div>
 }
 
-function PlaceList({ places, total, onOpen, onSearch }: { places: Place[]; total: number; onOpen: (id: string) => void; onSearch: () => void }) {
+function PlaceList({ places, total, been, onOpen, onSearch }: { places: Place[]; total: number; been: Set<string>; onOpen: (id: string) => void; onSearch: () => void }) {
   if (!total) return <div className={styles.empty}>
     <p>아직 꽂아 둔 갈피가 없어요</p>
     <button type="button" className={styles.primary} onClick={onSearch}>첫 갈피 꽂으러 가기</button>
@@ -126,19 +128,19 @@ function PlaceList({ places, total, onOpen, onSearch }: { places: Place[]; total
   return <>
     <p className={styles.count} role="status">갈피 {places.length}곳</p>
     <ul className={styles.list} aria-label="갈피 목록">
-      {places.map(place => <PlaceCard key={place.id} place={place} onOpen={onOpen} />)}
+      {places.map(place => <PlaceCard key={place.id} place={place} been={been.has(place.id)} onOpen={onOpen} />)}
     </ul>
   </>
 }
 
-function PlaceCard({ place, onOpen }: { place: Place; onOpen: (id: string) => void }) {
+function PlaceCard({ place, been, onOpen }: { place: Place; been: boolean; onOpen: (id: string) => void }) {
   const { ref, photo } = useCardPhoto(savedPhoto(place), photoQuery(place))
   return <li ref={ref as Ref<HTMLLIElement>}>
     <button type="button" className={styles.card} onClick={() => onOpen(place.id)}>
       <Thumb photo={photo} kind={place.kind} className={styles.cardThumb} />
       <span className={styles.cardText}>
         <span className={styles.cardTitle}>{place.name}</span>
-        <span className={styles.cardMeta}>{[KIND_LABEL[place.kind], place.regionSigungu || place.regionSido].filter(Boolean).join(' · ')}</span>
+        <span className={styles.cardMeta}>{[KIND_LABEL[place.kind], place.regionSigungu || place.regionSido].filter(Boolean).join(' · ')}{been && <span className={styles.been}> · 다녀옴</span>}</span>
       </span>
     </button>
   </li>

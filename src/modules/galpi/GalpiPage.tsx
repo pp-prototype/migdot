@@ -5,6 +5,8 @@ import { cloudBackend, type GalpiBackend, type SpaceSummary } from './backend'
 import { GalpiContext, useSpaceData, type GalpiStore } from './store'
 import { sampleBackend } from './samples'
 import { loadKakao, type KakaoMaps } from './kakao'
+import CoursesView from './CoursesView'
+import CourseView from './CourseView'
 import HomeView from './HomeView'
 import SettingsView, { CreateSpaceForm } from './SettingsView'
 import styles from './galpi.module.css'
@@ -68,6 +70,7 @@ function Galpi({ backend }: { backend: GalpiBackend }) {
       </div>
       {current && <nav className={styles.tabs} aria-label="갈피 메뉴">
         <NavLink to="/galpi" end>지도</NavLink>
+        <NavLink to="/galpi/courses">코스</NavLink>
         <NavLink to="/galpi/settings">{current.name} 설정</NavLink>
       </nav>}
     </header>
@@ -84,6 +87,8 @@ function Galpi({ backend }: { backend: GalpiBackend }) {
     {store && <GalpiContext.Provider value={store}>
       <Routes>
         <Route index element={<HomeView />} />
+        <Route path="courses" element={<CoursesView />} />
+        <Route path="courses/:courseId" element={<CourseView />} />
         <Route path="settings" element={<SettingsView />} />
       </Routes>
     </GalpiContext.Provider>}

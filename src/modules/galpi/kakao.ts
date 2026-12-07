@@ -27,6 +27,7 @@ export interface KakaoMaps {
   Map: new (container: HTMLElement, options: { center: LatLng; level: number }) => KakaoMap
   CustomOverlay: new (options: { position: LatLng; content: HTMLElement; xAnchor?: number; yAnchor?: number; zIndex?: number; clickable?: boolean }) => Overlay
   ZoomControl: new () => unknown
+  Polyline: new (options: { path: LatLng[]; strokeWeight?: number; strokeColor?: string; strokeOpacity?: number; strokeStyle?: string; zIndex?: number }) => Overlay
   MarkerClusterer: new (options: ClustererOptions) => Clusterer
   ControlPosition: { RIGHT: unknown }
   services: {

@@ -39,11 +39,26 @@ export type Place = PlaceDraft & { id: string; spaceId: string; createdBy: strin
 export type Tag = { id: string; spaceId: string; facet: Facet; label: string; kind: Kind | null }
 export type PlaceTag = { placeId: string; tagId: string }
 
-export type SpaceData = { space: Space; members: Member[]; places: Place[]; tags: Tag[]; placeTags: PlaceTag[] }
+export type CourseStatus = 'planned' | 'done' | 'cancelled'
+export type Course = { id: string; spaceId: string; title: string; courseDate: string | null; status: CourseStatus; memo: string; createdBy: string; createdAt: string; updatedAt: string }
+export type CourseDraft = { title: string; courseDate: string | null; memo: string }
+export type CoursePatch = Partial<CourseDraft & { status: CourseStatus }>
+/** One place in a course. startTime is "HH:MM" or null. */
+export type StopDraft = { placeId: string; startTime: string | null; memo: string }
+export type Stop = StopDraft & { id: string; courseId: string; position: number }
+export type Visit = { id: string; placeId: string; visitedOn: string; courseId: string | null; createdBy: string }
+export type Review = { id: string; visitId: string; authorId: string; rating: number; body: string; updatedAt: string }
+export type CourseReview = { courseId: string; authorId: string; rating: number; body: string; updatedAt: string }
+
+export type SpaceData = {
+  space: Space; members: Member[]; places: Place[]; tags: Tag[]; placeTags: PlaceTag[]
+  courses: Course[]; stops: Stop[]; visits: Visit[]; reviews: Review[]; courseReviews: CourseReview[]
+}
 
 export type PlacePatch = Partial<Pick<PlaceDraft, 'kind' | 'name' | 'note' | 'photoUrl' | 'photoThumb'>>
 
-export const LIMITS = { spaceName: 40, displayName: 20, placeName: 100, note: 1000, tagLabel: 30 } as const
+export const LIMITS = { spaceName: 40, displayName: 20, placeName: 100, note: 1000, tagLabel: 30, courseTitle: 60, courseMemo: 1000, stopMemo: 200, stops: 12, review: 300, courseReview: 1000 } as const
+export const COURSE_STATUS_LABEL: Record<CourseStatus, string> = { planned: '계획', done: '다녀옴', cancelled: '취소' }
 
 export function kakaoPlaceUrl(place: Pick<PlaceDraft, 'kakaoPlaceId' | 'name' | 'lat' | 'lng'>): string {
   if (place.kakaoPlaceId) return `https://place.map.kakao.com/${place.kakaoPlaceId}`

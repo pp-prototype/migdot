@@ -40,6 +40,7 @@
   padding: 8px 12px; min-width: 0; transition: border-color .15s var(--ease);
 }
 .app input { height: 40px; }
+.select { font: inherit; height: 40px; padding: 0 32px 0 12px; border: 1px solid var(--field); border-radius: 8px; background: var(--surface); color: var(--ink); max-width: 100%; }
 .app input::placeholder, .app textarea::placeholder { color: var(--muted); }
 .app input:focus, .app textarea:focus { outline: none; border-color: var(--ink); }
 .app svg { width: 16px; height: 16px; flex: none; }
@@ -108,6 +109,14 @@
 .pin:hover { transform: translateY(-2px); }
 .fallback .pin:hover { transform: translate(-50%, calc(-100% - 2px)); }
 .pinSelected { width: 48px; height: 48px; }
+.pin { position: relative; }
+.pinOrder {
+  position: absolute; top: -6px; left: -6px; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px;
+  background: var(--accent, #b8392a); color: #fff; border: 2px solid #fff; font: 500 11px/16px "Pretendard Variable", Pretendard, sans-serif;
+  font-variant-numeric: tabular-nums; text-align: center; box-sizing: border-box;
+}
+.fallbackRoute { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.fallbackRoute polyline { fill: none; stroke: var(--accent); stroke-width: 3; stroke-opacity: .8; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .pinGhost { opacity: .6; }
 .pinGhost.pinSelected, .pinGhost:hover { opacity: 1; }
 
@@ -251,6 +260,88 @@
 .spaceList { display: flex; flex-wrap: wrap; gap: 8px; }
 .details summary { cursor: pointer; font-weight: 500; color: var(--text-2); margin-bottom: 12px; }
 
+/* courses list */
+.courses { display: grid; gap: 32px; }
+.newCourse { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.newCourse label { display: grid; gap: 4px; font-size: 13px; font-weight: 500; color: var(--text-2); }
+.newCourse label:first-child { flex: 1; min-width: 14em; }
+.newCourse .alert { flex-basis: 100%; }
+.courseGroup { display: grid; gap: 12px; }
+.courseGroup h2 { display: flex; align-items: baseline; gap: 8px; }
+.courseGrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.courseCard {
+  display: grid; grid-template-rows: auto 1fr; height: 100%; overflow: hidden; text-decoration: none; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; transition: border-color .15s var(--ease);
+}
+.courseCard:hover { border-color: var(--field); }
+.courseCard:hover .thumbPhoto { transform: scale(1.03); }
+.courseThumb { aspect-ratio: 16 / 10; display: block; }
+.courseThumb .thumb { border-radius: 0; }
+
+/* stars */
+.stars { display: inline-flex; gap: 1px; color: var(--field); font-size: 13px; letter-spacing: 0; vertical-align: -1px; }
+.starOn { color: var(--accent) !important; }
+.starInput { display: inline-flex; gap: 2px; }
+.starInput button { font: inherit; font-size: 22px; line-height: 1; width: 32px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--field); border-radius: 6px; transition: color .15s var(--ease); }
+.starInput button:hover { color: var(--text-2); }
+
+/* reviews */
+.reviewForm { display: grid; gap: 8px; }
+.reviewActions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.reviewList { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
+.reviewList li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.reviewList strong { font-weight: 500; }
+.reviewList p { flex-basis: 100%; color: var(--text-2); }
+.courseReview { display: grid; gap: 12px; padding: 16px; border-radius: 12px; background: var(--raised); }
+
+/* one course */
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.courseHead { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; row-gap: 4px; align-items: center; }
+.courseHead .ribbon { width: 12px; height: 24px; }
+.courseHead .alert { grid-column: 1 / -1; }
+.titleInput { width: 100%; height: auto !important; font-size: 22px !important; font-weight: 500; padding: 2px 8px !important; margin-left: -8px; border-color: transparent !important; background: transparent !important; }
+.titleInput:hover { border-color: var(--line) !important; }
+.titleInput:focus { border-color: var(--ink) !important; background: var(--surface) !important; }
+.courseMeta { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; font-size: 13px; color: var(--text-2); }
+.dateField { display: inline-flex; align-items: center; gap: 8px; }
+.dateField input { height: 32px; padding: 0 8px; font-size: 13px; }
+
+.stops { list-style: none; margin: 0; padding: 0; display: grid; }
+.stop { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); transition: border-color .15s var(--ease); }
+.stopOn .stop { border-color: var(--accent); }
+.stopMain { display: grid; grid-template-columns: 24px 56px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.stopOrder { width: 24px; height: 24px; border-radius: 12px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 500; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+.stopThumb { width: 56px; height: 56px; }
+.stopThumb .thumbArt { width: 28px; height: 28px; }
+.stopText { display: grid; min-width: 0; }
+.stopText .muted { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stopName { font: inherit; font-size: 14px; font-weight: 500; text-align: left; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stopName:hover { text-decoration: underline; text-underline-offset: 3px; }
+.stopTools { display: flex; gap: 0; }
+.iconButton { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer; transition: background-color .15s var(--ease), color .15s var(--ease); }
+.iconButton:hover:not(:disabled) { background: var(--raised); color: var(--ink); }
+.iconButton:disabled { opacity: .3; cursor: default; }
+.stopFields { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px; padding-left: 36px; }
+.stopFields input { height: 32px; font-size: 13px; }
+.stopReview { display: grid; gap: 8px; padding: 12px 0 0 36px; border-top: 1px solid var(--line); }
+.leg { display: flex; align-items: center; gap: 12px; margin-left: 24px; padding: 8px 0 8px 20px; font-size: 12px; color: var(--muted); border-left: 2px dotted var(--accent); }
+.leg .external { font-size: 12px; }
+.addStop { display: grid; gap: 12px; justify-items: stretch; }
+.addStop > button { justify-self: start; }
+.addList { list-style: none; margin: 0; padding: 0; display: grid; max-height: 280px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.addList li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.addList li:last-child { border-bottom: 0; }
+.addList strong { font-weight: 500; }
+.courseActions { display: grid; gap: 12px; justify-items: start; }
+.courseActions .dangerRow { justify-self: stretch; }
+
+/* place detail: courses and visits */
+.placeCourses { display: grid; gap: 8px; }
+.visitList { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.visitList > li { display: grid; gap: 4px; font-size: 13px; }
+.visitList a { color: var(--text-2); }
+.been { color: var(--accent); }
+
 @media (max-width: 900px) {
   .app { padding: 20px 16px 32px; border-radius: 0; border-left: 0; border-right: 0; }
   /* map on top, then one scrolling panel (its controls scroll away with the list); leave room for the shell's bottom bar */
@@ -259,8 +350,12 @@
   .panel { overflow-y: auto; overscroll-behavior: contain; gap: 16px; }
   .panelBody { flex: none; overflow: visible; padding-right: 0; scrollbar-gutter: auto; }
   .settings { grid-template-columns: minmax(0, 1fr); }
+  .courseGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 480px) {
+  .stopFields { grid-template-columns: minmax(0, 1fr); padding-left: 0; }
+  .stopReview { padding-left: 0; }
+  .newCourse label:first-child { min-width: 100%; }
   .kindBar { grid-template-columns: repeat(2, 1fr); }
   .toolbar { flex-wrap: wrap; }
   .toolbar button { flex: 1; }

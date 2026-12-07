@@ -3,7 +3,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { categoryDetail, draftFromKakao, kindOf, regionOf, type KakaoPlaceDoc } from '../src/modules/galpi/kakao-place'
 import { applyFilter, chipsFor, DEFAULT_FILTER, kindCounts, parseFilter, writeFilter, type Filter } from '../src/modules/galpi/filters'
 import { isSamePlace, LEGACY_COUNT, legacyDrafts, legacyNote, legacyRegion, planLegacyImport } from '../src/modules/galpi/legacy'
-import { photoQuery, savedPhoto, type Member, type Place, type PlaceTag, type Tag } from '../src/modules/galpi/model'
+import { photoQuery, savedPhoto, type Course, type Member, type Place, type PlaceTag, type Tag } from '../src/modules/galpi/model'
+import { addStop, courseGroup, formatCourseDate, formatDistance, formatLeg, formatMinutes, groupCourses, kakaoRouteUrl, legBetween, moveStop, removeStop } from '../src/modules/galpi/courses'
 import { KakaoRefused, parsePhotoRequest, searchPhotos } from '../supabase/functions/galpi-photos/kakao-image'
 
 function kakaoDoc(patch: Partial<KakaoPlaceDoc> = {}): KakaoPlaceDoc {
@@ -218,6 +219,61 @@ test.describe('갈피 썸네일', () => {
   })
 })
 
+test.describe('갈피 코스 계산', () => {
+  const stop = (placeId: string) => ({ placeId, startTime: null, memo: '' })
+
+  test('들를 곳을 옮기고, 더하고, 뺀다', () => {
+    const stops = [stop('a'), stop('b'), stop('c')]
+    expect(moveStop(stops, 2, -1).map(item => item.placeId)).toEqual(['a', 'c', 'b'])
+    expect(moveStop(stops, 0, -1)).toBe(stops)
+    expect(moveStop(stops, 2, 1)).toBe(stops)
+    expect(addStop(stops, 'a').map(item => item.placeId)).toEqual(['a', 'b', 'c', 'a'])
+    const full = Array.from({ length: 12 }, (_, i) => stop(`p${i}`))
+    expect(addStop(full, 'x')).toBe(full)
+    expect(removeStop(stops, 1).map(item => item.placeId)).toEqual(['a', 'c'])
+  })
+
+  test('가까우면 도보, 멀면 차로 시간을 어림한다', () => {
+    const near = legBetween({ lat: 35.15, lng: 126.85 }, { lat: 35.1545, lng: 126.85 })
+    expect(near.mode).toBe('walk')
+    expect(near.meters).toBeGreaterThan(600)
+    expect(near.meters).toBeLessThan(700)
+    expect(near.minutes).toBe(9)
+    const far = legBetween({ lat: 35.15, lng: 126.85 }, { lat: 35.2, lng: 126.85 })
+    expect(far.mode).toBe('car')
+    expect(far.minutes).toBe(14)
+    expect(formatLeg(near)).toBe('약 650m · 도보 9분')
+    expect(formatDistance(7230)).toBe('7.2km')
+    expect(formatMinutes(65)).toBe('1시간 5분')
+    expect(formatMinutes(120)).toBe('2시간')
+  })
+
+  test('코스를 다가오는 · 언젠가 · 지난 계획 · 다녀온 · 취소로 나눈다', () => {
+    const today = '2026-12-07'
+    const course = (id: string, courseDate: string | null, status: Course['status'] = 'planned'): Course =>
+      ({ id, spaceId: 's', title: id, courseDate, status, memo: '', createdBy: 'me', createdAt: '', updatedAt: `2026-12-0${id.length}` })
+    expect(courseGroup(course('a', '2026-12-07'), today)).toBe('upcoming')
+    expect(courseGroup(course('a', '2026-12-06'), today)).toBe('past')
+    expect(courseGroup(course('a', null), today)).toBe('someday')
+    expect(courseGroup(course('a', '2026-12-01', 'done'), today)).toBe('done')
+    expect(courseGroup(course('a', '2026-12-20', 'cancelled'), today)).toBe('cancelled')
+    const groups = groupCourses([course('late', '2026-12-30'), course('soon', '2026-12-10'), course('old', '2026-11-01', 'done'), course('new', '2026-12-01', 'done')], today)
+    expect(groups.upcoming.map(item => item.id)).toEqual(['soon', 'late'])
+    expect(groups.done.map(item => item.id)).toEqual(['new', 'old'])
+  })
+
+  test('날짜는 요일과 함께, 올해가 아니면 연도도 쓴다', () => {
+    expect(formatCourseDate('2026-12-14', '2026-12-07')).toBe('12월 14일 (월)')
+    expect(formatCourseDate('2027-01-02', '2026-12-07')).toBe('2027년 1월 2일 (토)')
+    expect(formatCourseDate(null, '2026-12-07')).toBe('날짜 미정')
+  })
+
+  test('카카오맵 길찾기 링크를 만든다', () => {
+    expect(kakaoRouteUrl({ name: '짬뽕, 첨단', lat: 35.2, lng: 126.8 }, { name: '미술관', lat: 35.1, lng: 126.9 }))
+      .toBe(`https://map.kakao.com/link/from/${encodeURIComponent('짬뽕  첨단')},35.2,126.8/to/${encodeURIComponent('미술관')},35.1,126.9`)
+  })
+})
+
 test.describe('갈피 화면 (미리보기)', () => {
   test('갈래와 탭으로 걸러 보고, URL에 남긴다', async ({ page }) => {
     await page.goto('/galpi')
@@ -331,6 +387,62 @@ test.describe('갈피 화면 (미리보기)', () => {
     expect(Math.abs(first!.y - second!.y)).toBeLessThan(1)
     expect(third!.y).toBeGreaterThan(first!.y + first!.height - 1)
     expect(Math.abs(first!.width - first!.height)).toBeLessThan(2)
+  })
+
+  test('코스를 만들어 갈피를 엮고, 순서를 바꾸고, 다녀온 뒤 후기를 남긴다', async ({ page }) => {
+    await page.goto('/galpi/courses')
+    await expect(page.getByRole('heading', { name: /다가오는 코스/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /첨단에서 동명까지.*3곳/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /다녀온 코스/ })).toBeVisible()
+
+    await page.getByLabel('코스 이름').fill('비 오는 날 코스')
+    await page.getByRole('button', { name: '코스 만들기' }).click()
+    await expect(page.getByLabel('코스 이름')).toHaveValue('비 오는 날 코스')
+    await expect(page.getByText('아직 들를 곳이 없어요', { exact: false })).toBeVisible()
+
+    await page.getByRole('button', { name: '갈피 더하기' }).click()
+    await page.getByRole('button', { name: '예시 국밥 상무점 더하기' }).click()
+    await expect(page.getByText('예시 국밥 상무점을(를) 1번째로 넣었어요')).toBeVisible()
+    await page.getByLabel('더할 갈피 찾기').fill('미술관')
+    await page.getByRole('button', { name: '예시 미술관 더하기' }).click()
+    await expect(page.getByText('예시 미술관을(를) 2번째로 넣었어요')).toBeVisible()
+    const stops = page.getByRole('list', { name: '들를 곳' }).locator(':scope > li')
+    await expect(stops).toHaveCount(2)
+    await expect(stops.nth(1)).toContainText(/약 .+ · (도보|차로) /)
+    await expect(page.getByText(/2곳 · 약 /)).toBeVisible()
+
+    await page.getByRole('button', { name: '예시 미술관 위로' }).click()
+    await expect(stops.first()).toContainText('예시 미술관')
+    await page.getByLabel('예시 미술관 시각').fill('13:00')
+    await expect(page.getByLabel('예시 미술관 시각')).toHaveValue('13:00')
+
+    await page.getByRole('button', { name: '다녀왔어요' }).click()
+    await page.getByRole('button', { name: '다녀옴으로 저장' }).click()
+    await expect(page.getByRole('heading', { name: '코스 후기' })).toBeVisible()
+    await page.getByRole('radiogroup', { name: '코스 별점' }).getByRole('radio', { name: '5점' }).click()
+    await page.getByRole('textbox', { name: '코스 후기' }).fill('비가 와도 좋았어')
+    await page.getByRole('region', { name: '코스 후기' }).getByRole('button', { name: '후기 남기기' }).click()
+    await expect(page.getByText('후기를 남겼어요')).toBeVisible()
+    await page.getByRole('radiogroup', { name: '예시 미술관 별점' }).getByRole('radio', { name: '4점' }).click()
+    await page.getByLabel('예시 미술관 후기').fill('조용했다')
+    await page.getByLabel('예시 미술관 후기').press('Enter')
+
+    await page.getByRole('link', { name: '지도' }).click()
+    await page.getByRole('radio', { name: '다녀옴' }).click()
+    await expect(places(page).getByRole('button')).toHaveCount(2)
+    await places(page).getByRole('button', { name: /예시 미술관/ }).click()
+    await expect(page.getByRole('heading', { name: '다녀온 기록' })).toBeVisible()
+    await expect(page.getByLabel('별점 4점')).toBeVisible()
+
+    await page.getByRole('button', { name: '넣기', exact: true }).click()
+    await expect(page.getByText('첨단에서 동명까지에 넣었어요')).toBeVisible()
+    await page.getByRole('link', { name: '첨단에서 동명까지' }).click()
+    await expect(page.getByRole('list', { name: '들를 곳' }).locator(':scope > li')).toHaveCount(4)
+
+    await page.getByRole('button', { name: '코스 지우기' }).click()
+    await page.getByRole('button', { name: '한 번 더 누르면 지워져요' }).click()
+    await expect(page).toHaveURL(/\/galpi\/courses$/)
+    await expect(page.getByRole('link', { name: /첨단에서 동명까지/ })).toHaveCount(0)
   })
 
   test('모바일 폭에서 가로로 넘치지 않는다', async ({ page }) => {
