@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { categoryDetail, draftFromKakao, kindOf, regionOf, type KakaoPlaceDoc } from '../src/modules/galpi/kakao-place'
 import { applyFilter, chipsFor, DEFAULT_FILTER, josa, kindCounts, parseFilter, wentLabel, writeFilter, type Filter } from '../src/modules/galpi/filters'
 import { placeSummary, visitCounts } from '../src/modules/galpi/visits'
+import { randomId } from '../src/shared/lib/uuid'
 import { isSamePlace, LEGACY_COUNT, legacyDrafts, legacyNote, legacyRegion, planLegacyImport } from '../src/modules/galpi/legacy'
 import { photoQuery, savedPhoto, type Companion, type Course, type Member, type Place, type PlaceTag, type Review, type Tag, type Visit } from '../src/modules/galpi/model'
 import { addStop, courseGroup, courseRoute, formatCourseDate, formatDistance, formatLeg, formatMinutes, groupCourses, kakaoRouteUrl, legBetween, moveStop, removeStop } from '../src/modules/galpi/courses'
@@ -200,6 +201,18 @@ test.describe('맛집 도장깨기 가져오기', () => {
 
 const places = (page: Page) => page.getByRole('list', { name: '갈피 목록' })
 const results = (page: Page) => page.getByRole('list', { name: '검색 결과' })
+
+test('사진 파일 이름의 UUID는 randomUUID가 없는 http 주소에서도 만들어진다', () => {
+  const original = crypto.randomUUID
+  try {
+    Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true })
+    const ids = new Set(Array.from({ length: 50 }, () => randomId()))
+    expect(ids.size).toBe(50)
+    for (const id of ids) expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  } finally {
+    Object.defineProperty(crypto, 'randomUUID', { value: original, configurable: true })
+  }
+})
 
 test.describe('갈피 도로 경로', () => {
   const a = { lat: 35.2, lng: 126.85 }, b = { lat: 35.15, lng: 126.92 }

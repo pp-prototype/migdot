@@ -1,3 +1,4 @@
+import { randomId } from '../../shared/lib/uuid'
 import { supabase } from '../../shared/lib/supabase'
 import type { LegacyPlan } from './legacy'
 import { findSamePlace, placeSnapshot, type CourseSnapshot, type PlaceSnapshot, type Share } from './shares'
@@ -300,7 +301,7 @@ export function cloudBackend(userId: string): GalpiBackend {
       if (!data?.length) throw new GalpiError('후기가 달린 방문은 지울 수 없어요')
     },
     async addReviewPhoto(spaceId, reviewId, photo, position) {
-      const path = `${spaceId}/${reviewId}/${crypto.randomUUID()}.webp`
+      const path = `${spaceId}/${reviewId}/${randomId()}.webp`
       const { error } = await db.storage.from(PHOTO_BUCKET).upload(path, photo.blob, { contentType: 'image/webp', upsert: false })
       if (error) throw new GalpiError('사진을 올리지 못했어요')
       const { error: rowError } = await db.from('galpi_review_photos').insert({ space_id: spaceId, review_id: reviewId, storage_path: path, width: photo.width, height: photo.height, position })

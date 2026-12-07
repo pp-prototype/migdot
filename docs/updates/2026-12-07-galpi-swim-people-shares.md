@@ -90,3 +90,15 @@ SQL Editor에서 차례로 실행한다.
   - 남의 후기는 그대로임
   - 비멤버와 없는 방문 거부
 - **적용(사용자 작업)**: SQL Editor에서 `202612080006_galpi_review_save.sql`을 실행한다.
+
+## 고침: 사진을 올리면 "crypto.randomUUID is not a function"
+
+- **증상**: 개발 주소 `http://migdot.test:5173`에서 후기 사진을 올리면 실패했다.
+- **원인**:
+  - Storage 파일 이름을 `crypto.randomUUID()`로 만들었다.
+  - 이 함수는 보안 컨텍스트(HTTPS, localhost)에서만 있다. 카카오 지도 때문에 쓰는 http 개발 도메인에는 없다.
+  - Playwright 미리보기는 `localhost`에서 돌아서 드러나지 않았다.
+- **고침**:
+  - `src/shared/lib/uuid.ts`의 `randomId()`를 쓴다. `randomUUID`가 있으면 그대로 쓰고, 없으면 `crypto.getRandomValues`로 v4 UUID를 만든다.
+  - `randomUUID`를 지운 상태에서 형식과 중복을 확인하는 테스트를 더했다.
+- **남은 것**: 실행 트래커, exp=essay, goal-keeper, Habit Ninja도 `crypto.randomUUID`를 직접 쓴다. http 개발 도메인에서는 같은 오류가 날 수 있다.
