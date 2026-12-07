@@ -1,6 +1,6 @@
 import { supabase } from '../../shared/lib/supabase'
 import type { LegacyPlan } from './legacy'
-import type { Course, CourseDraft, CoursePatch, CourseReview, Facet, Kind, Member, Place, PlaceDraft, PlacePatch, PlaceTag, Review, Space, SpaceData, Stop, StopDraft, Tag, Visit } from './model'
+import type { Course, CourseDraft, CoursePatch, CourseReview, Facet, Kind, Member, Place, PlaceDraft, PlacePatch, PlaceTag, Review, ReviewPhoto, Space, SpaceData, Stop, StopDraft, Tag, Visit } from './model'
 
 export type SpaceSummary = Space & { role: Member['role'] }
 
@@ -32,7 +32,15 @@ export interface GalpiBackend {
   finishCourse(courseId: string, visitedOn: string): Promise<void>
   /** Back to planned; visits the course made go unless someone reviewed them. */
   reopenCourse(courseId: string): Promise<void>
+  addVisit(spaceId: string, placeId: string, visitedOn: string): Promise<void>
+  /** Only a visit nobody reviewed yet. */
+  deleteVisit(visitId: string): Promise<void>
   saveReview(spaceId: string, visitId: string, rating: number, body: string): Promise<void>
+  /** Uploads one prepared WebP onto my review. */
+  addReviewPhoto(spaceId: string, reviewId: string, photo: PreparedPhoto, position: number): Promise<void>
+  deleteReviewPhoto(photo: ReviewPhoto): Promise<void>
+  /** Short-lived URLs to show private photos. */
+  photoUrls(paths: string[]): Promise<Record<string, string>>
   deleteReview(visitId: string): Promise<void>
   saveCourseReview(spaceId: string, courseId: string, rating: number, body: string): Promise<void>
   deleteCourseReview(courseId: string): Promise<void>
@@ -42,6 +50,9 @@ export interface GalpiBackend {
 
 export class GalpiError extends Error {}
 
+export type PreparedPhoto = { blob: Blob; width: number; height: number }
+export const PHOTO_BUCKET = 'galpi-photos'
+
 type PgError = { code?: string; message?: string }
 function explain(error: PgError | null | undefined, fallback: string): GalpiError {
   const message = error?.message ?? ''
@@ -50,6 +61,7 @@ function explain(error: PgError | null | undefined, fallback: string): GalpiErro
   if (message.includes('galpi:already-member')) return new GalpiError('이미 이 갈피에 있는 멤버예요')
   if (error?.code === '23505') return new GalpiError(message.includes('galpi_tags') ? '같은 이름의 태그가 이미 있어요' : '이미 꽂아 둔 장소예요')
   if (error?.code === '42501') return new GalpiError('이 갈피에 접근할 권한이 없어요')
+  if (message.includes('galpi:too-many-photos')) return new GalpiError('후기 하나에 사진은 10장까지 올릴 수 있어요')
   if (message.includes('galpi:too-many-stops')) return new GalpiError('코스에는 12곳까지 넣을 수 있어요')
   if (message.includes('galpi:no-course')) return new GalpiError('이 코스를 찾을 수 없어요')
   if (error?.code === '23514') return new GalpiError('입력한 내용의 길이나 형식을 확인해 주세요')
@@ -86,6 +98,7 @@ type StopRow = { id: string; course_id: string; place_id: string; position: numb
 const fromStopRow = (row: StopRow): Stop => ({ id: row.id, courseId: row.course_id, placeId: row.place_id, position: row.position, startTime: row.start_time ? row.start_time.slice(0, 5) : null, memo: row.memo })
 type VisitRow = { id: string; place_id: string; visited_on: string; course_id: string | null; created_by: string }
 type ReviewRow = { id: string; visit_id: string; author_id: string; rating: number; body: string; updated_at: string }
+type PhotoRow = { id: string; review_id: string; storage_path: string; width: number; height: number; position: number; created_by: string }
 type CourseReviewRow = { course_id: string; author_id: string; rating: number; body: string; updated_at: string }
 type TagRow = { id: string; space_id: string; facet: Facet; label: string; kind: Kind | null }
 const fromTagRow = (row: TagRow): Tag => ({ id: row.id, spaceId: row.space_id, facet: row.facet, label: row.label, kind: row.kind })
@@ -97,6 +110,15 @@ export function cloudBackend(userId: string): GalpiBackend {
     const { data, error } = await promise
     if (error) throw explain(error, fallback)
     return data
+  }
+
+  const ids = async (query: PromiseLike<{ data: unknown; error: PgError | null }>) =>
+    ((await query).data as { id: string }[] | null ?? []).map(row => row.id)
+  /** Storage paths of the photos on these reviews (read before the rows cascade away). */
+  const photoPaths = async (reviewIds: string[]) => {
+    if (!reviewIds.length) return []
+    const { data } = await db.from('galpi_review_photos').select('storage_path').in('review_id', reviewIds)
+    return ((data ?? []) as { storage_path: string }[]).map(row => row.storage_path)
   }
 
   return {
@@ -123,12 +145,13 @@ export function cloudBackend(userId: string): GalpiBackend {
         check(db.from('galpi_tags').select('id,space_id,facet,label,kind').eq('space_id', spaceId).order('created_at'), '태그를 불러오지 못했어요'),
         check(db.from('galpi_place_tags').select('place_id,tag_id').eq('space_id', spaceId), '태그 연결을 불러오지 못했어요'),
       ])
-      const [courses, stops, visits, reviews, courseReviews] = await Promise.all([
+      const [courses, stops, visits, reviews, courseReviews, reviewPhotos] = await Promise.all([
         check(db.from('galpi_courses').select(courseColumns).eq('space_id', spaceId), '코스를 불러오지 못했어요'),
         check(db.from('galpi_course_stops').select('id,course_id,place_id,position,start_time,memo').eq('space_id', spaceId).order('position'), '코스를 불러오지 못했어요'),
         check(db.from('galpi_visits').select('id,place_id,visited_on,course_id,created_by').eq('space_id', spaceId).order('visited_on', { ascending: false }), '방문 기록을 불러오지 못했어요'),
         check(db.from('galpi_reviews').select('id,visit_id,author_id,rating,body,updated_at').eq('space_id', spaceId), '후기를 불러오지 못했어요'),
         check(db.from('galpi_course_reviews').select('course_id,author_id,rating,body,updated_at').eq('space_id', spaceId), '후기를 불러오지 못했어요'),
+        check(db.from('galpi_review_photos').select('id,review_id,storage_path,width,height,position,created_by').eq('space_id', spaceId).order('position').order('created_at'), '사진을 불러오지 못했어요'),
       ])
       return {
         space: space as Space,
@@ -142,6 +165,7 @@ export function cloudBackend(userId: string): GalpiBackend {
         visits: (visits as VisitRow[]).map(row => ({ id: row.id, placeId: row.place_id, visitedOn: row.visited_on, courseId: row.course_id, createdBy: row.created_by })),
         reviews: (reviews as ReviewRow[]).map(row => ({ id: row.id, visitId: row.visit_id, authorId: row.author_id, rating: row.rating, body: row.body, updatedAt: row.updated_at })),
         courseReviews: (courseReviews as CourseReviewRow[]).map(row => ({ courseId: row.course_id, authorId: row.author_id, rating: row.rating, body: row.body, updatedAt: row.updated_at })),
+        reviewPhotos: (reviewPhotos as PhotoRow[]).map(row => ({ id: row.id, reviewId: row.review_id, path: row.storage_path, width: row.width, height: row.height, position: row.position, createdBy: row.created_by })),
       }
     },
     async invite(spaceId, email, theirName) {
@@ -161,7 +185,11 @@ export function cloudBackend(userId: string): GalpiBackend {
       await check(db.from('galpi_places').update({ ...toPatchRow(patch), updated_at: new Date().toISOString() }).eq('id', placeId), '저장하지 못했어요')
     },
     async deletePlace(placeId) {
+      // Photo rows go with the place; then clear their files so nothing is left in Storage.
+      const visitIds = await ids(db.from('galpi_visits').select('id').eq('place_id', placeId))
+      const paths = visitIds.length ? await photoPaths(await ids(db.from('galpi_reviews').select('id').in('visit_id', visitIds))) : []
       await check(db.from('galpi_places').delete().eq('id', placeId), '지우지 못했어요')
+      if (paths.length) await db.storage.from(PHOTO_BUCKET).remove(paths)
     },
     async addTag(spaceId, facet, label, kind) {
       const row = await check(db.from('galpi_tags').insert({ space_id: spaceId, facet, label, kind }).select('id,space_id,facet,label,kind').single(), '태그를 만들지 못했어요')
@@ -220,11 +248,41 @@ export function cloudBackend(userId: string): GalpiBackend {
     async reopenCourse(courseId) {
       await check(db.rpc('galpi_reopen_course', { target_course: courseId }), '계획으로 되돌리지 못했어요')
     },
+    async addVisit(spaceId, placeId, visitedOn) {
+      await check(db.from('galpi_visits').insert({ space_id: spaceId, place_id: placeId, visited_on: visitedOn }), '방문을 기록하지 못했어요')
+    },
+    async deleteVisit(visitId) {
+      const { data, error } = await db.from('galpi_visits').delete().eq('id', visitId).select('id')
+      if (error) throw explain(error, '방문 기록을 지우지 못했어요')
+      if (!data?.length) throw new GalpiError('후기가 달린 방문은 지울 수 없어요')
+    },
+    async addReviewPhoto(spaceId, reviewId, photo, position) {
+      const path = `${spaceId}/${reviewId}/${crypto.randomUUID()}.webp`
+      const { error } = await db.storage.from(PHOTO_BUCKET).upload(path, photo.blob, { contentType: 'image/webp', upsert: false })
+      if (error) throw new GalpiError('사진을 올리지 못했어요')
+      const { error: rowError } = await db.from('galpi_review_photos').insert({ space_id: spaceId, review_id: reviewId, storage_path: path, width: photo.width, height: photo.height, position })
+      if (rowError) {
+        await db.storage.from(PHOTO_BUCKET).remove([path])
+        throw explain(rowError, '사진을 올리지 못했어요')
+      }
+    },
+    async deleteReviewPhoto(photo) {
+      await check(db.from('galpi_review_photos').delete().eq('id', photo.id), '사진을 지우지 못했어요')
+      await db.storage.from(PHOTO_BUCKET).remove([photo.path])
+    },
+    async photoUrls(paths) {
+      if (!paths.length) return {}
+      const { data, error } = await db.storage.from(PHOTO_BUCKET).createSignedUrls(paths, 60 * 60)
+      if (error || !data) return {}
+      return Object.fromEntries(data.flatMap(item => item.signedUrl && item.path ? [[item.path, item.signedUrl]] : []))
+    },
     async saveReview(spaceId, visitId, rating, body) {
       await check(db.from('galpi_reviews').upsert({ space_id: spaceId, visit_id: visitId, author_id: userId, rating, body, updated_at: new Date().toISOString() }, { onConflict: 'visit_id,author_id' }), '후기를 저장하지 못했어요')
     },
     async deleteReview(visitId) {
+      const paths = await photoPaths(await ids(db.from('galpi_reviews').select('id').eq('visit_id', visitId).eq('author_id', userId)))
       await check(db.from('galpi_reviews').delete().eq('visit_id', visitId).eq('author_id', userId), '후기를 지우지 못했어요')
+      if (paths.length) await db.storage.from(PHOTO_BUCKET).remove(paths)
     },
     async saveCourseReview(spaceId, courseId, rating, body) {
       await check(db.from('galpi_course_reviews').upsert({ space_id: spaceId, course_id: courseId, author_id: userId, rating, body, updated_at: new Date().toISOString() }, { onConflict: 'course_id,author_id' }), '후기를 저장하지 못했어요')
@@ -249,11 +307,12 @@ export const PREVIEW_ME = 'preview-me'
 export const PREVIEW_YOU = 'preview-you'
 
 type Memory = { spaces: Space[]; members: Member[]; places: Place[]; tags: Tag[]; placeTags: PlaceTag[]
-  courses: (Course)[]; stops: Stop[]; visits: Visit[]; reviews: Review[]; courseReviews: CourseReview[] }
-type Seed = Omit<Memory, 'courses' | 'stops' | 'visits' | 'reviews' | 'courseReviews'> & Partial<Memory>
+  courses: (Course)[]; stops: Stop[]; visits: Visit[]; reviews: Review[]; courseReviews: CourseReview[]; reviewPhotos: ReviewPhoto[] }
+type Seed = Omit<Memory, 'courses' | 'stops' | 'visits' | 'reviews' | 'courseReviews' | 'reviewPhotos'> & Partial<Memory>
 
 export function previewBackend(seed: Seed): GalpiBackend {
-  const state: Memory = structuredClone({ courses: [], stops: [], visits: [], reviews: [], courseReviews: [], ...seed })
+  const state: Memory = structuredClone({ courses: [], stops: [], visits: [], reviews: [], courseReviews: [], reviewPhotos: [], ...seed })
+  const blobs = new Map<string, string>()
   let counter = 0
   const id = (prefix: string) => `${prefix}-${++counter}`
   const tick = () => new Promise<void>(resolve => setTimeout(resolve, 0))
@@ -292,6 +351,7 @@ export function previewBackend(seed: Seed): GalpiBackend {
         visits: state.visits.filter(visit => placeIds.has(visit.placeId)).sort((a, b) => b.visitedOn.localeCompare(a.visitedOn)),
         reviews: state.reviews.filter(review => state.visits.some(visit => visit.id === review.visitId && placeIds.has(visit.placeId))),
         courseReviews: state.courseReviews.filter(review => state.courses.some(course => course.id === review.courseId && course.spaceId === spaceId)),
+        reviewPhotos: state.reviewPhotos.filter(photo => photo.path.startsWith(`${spaceId}/`)),
       })
     },
     async invite(spaceId, email, theirName) {
@@ -320,7 +380,9 @@ export function previewBackend(seed: Seed): GalpiBackend {
       state.placeTags = state.placeTags.filter(link => link.placeId !== placeId)
       const goneVisits = new Set(state.visits.filter(visit => visit.placeId === placeId).map(visit => visit.id))
       state.visits = state.visits.filter(visit => !goneVisits.has(visit.id))
+      const goneReviews = new Set(state.reviews.filter(review => goneVisits.has(review.visitId)).map(review => review.id))
       state.reviews = state.reviews.filter(review => !goneVisits.has(review.visitId))
+      state.reviewPhotos = state.reviewPhotos.filter(photo => !goneReviews.has(photo.reviewId))
       const touched = new Set(state.stops.filter(stop => stop.placeId === placeId).map(stop => stop.courseId))
       state.stops = state.stops.filter(stop => stop.placeId !== placeId)
       for (const courseId of touched) {
@@ -386,6 +448,28 @@ export function previewBackend(seed: Seed): GalpiBackend {
       await this.updateCourse(courseId, { status: 'planned' })
       state.visits = state.visits.filter(visit => visit.courseId !== courseId || state.reviews.some(review => review.visitId === visit.id))
     },
+    async addVisit(_spaceId, placeId, visitedOn) {
+      state.visits.unshift({ id: id('visit'), placeId, visitedOn, courseId: null, createdBy: PREVIEW_ME })
+    },
+    async deleteVisit(visitId) {
+      if (state.reviews.some(review => review.visitId === visitId)) throw new GalpiError('후기가 달린 방문은 지울 수 없어요')
+      state.visits = state.visits.filter(visit => visit.id !== visitId)
+    },
+    async addReviewPhoto(spaceId, reviewId, photo, position) {
+      if (state.reviewPhotos.filter(item => item.reviewId === reviewId).length >= 10) throw new GalpiError('후기 하나에 사진은 10장까지 올릴 수 있어요')
+      const path = `${spaceId}/${reviewId}/${id('photo')}.webp`
+      blobs.set(path, URL.createObjectURL(photo.blob))
+      state.reviewPhotos.push({ id: id('photo'), reviewId, path, width: photo.width, height: photo.height, position, createdBy: PREVIEW_ME })
+    },
+    async deleteReviewPhoto(photo) {
+      state.reviewPhotos = state.reviewPhotos.filter(item => item.id !== photo.id)
+      const url = blobs.get(photo.path)
+      if (url) URL.revokeObjectURL(url)
+      blobs.delete(photo.path)
+    },
+    async photoUrls(paths) {
+      return Object.fromEntries(paths.flatMap(path => blobs.has(path) ? [[path, blobs.get(path)!]] : []))
+    },
     async saveReview(_spaceId, visitId, rating, body) {
       const updatedAt = new Date().toISOString()
       const existing = state.reviews.find(review => review.visitId === visitId && review.authorId === PREVIEW_ME)
@@ -393,7 +477,9 @@ export function previewBackend(seed: Seed): GalpiBackend {
       else state.reviews.push({ id: id('review'), visitId, authorId: PREVIEW_ME, rating, body, updatedAt })
     },
     async deleteReview(visitId) {
-      state.reviews = state.reviews.filter(review => !(review.visitId === visitId && review.authorId === PREVIEW_ME))
+      const mine = state.reviews.find(review => review.visitId === visitId && review.authorId === PREVIEW_ME)
+      state.reviews = state.reviews.filter(review => review !== mine)
+      if (mine) state.reviewPhotos = state.reviewPhotos.filter(photo => photo.reviewId !== mine.id)
     },
     async saveCourseReview(_spaceId, courseId, rating, body) {
       const updatedAt = new Date().toISOString()

@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.galpi-photos]
 verify_jwt = true
+
+[functions.galpi-route]
+verify_jwt = true

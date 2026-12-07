@@ -48,16 +48,17 @@ export type StopDraft = { placeId: string; startTime: string | null; memo: strin
 export type Stop = StopDraft & { id: string; courseId: string; position: number }
 export type Visit = { id: string; placeId: string; visitedOn: string; courseId: string | null; createdBy: string }
 export type Review = { id: string; visitId: string; authorId: string; rating: number; body: string; updatedAt: string }
+export type ReviewPhoto = { id: string; reviewId: string; path: string; width: number; height: number; position: number; createdBy: string }
 export type CourseReview = { courseId: string; authorId: string; rating: number; body: string; updatedAt: string }
 
 export type SpaceData = {
   space: Space; members: Member[]; places: Place[]; tags: Tag[]; placeTags: PlaceTag[]
-  courses: Course[]; stops: Stop[]; visits: Visit[]; reviews: Review[]; courseReviews: CourseReview[]
+  courses: Course[]; stops: Stop[]; visits: Visit[]; reviews: Review[]; courseReviews: CourseReview[]; reviewPhotos: ReviewPhoto[]
 }
 
 export type PlacePatch = Partial<Pick<PlaceDraft, 'kind' | 'name' | 'note' | 'photoUrl' | 'photoThumb'>>
 
-export const LIMITS = { spaceName: 40, displayName: 20, placeName: 100, note: 1000, tagLabel: 30, courseTitle: 60, courseMemo: 1000, stopMemo: 200, stops: 12, review: 300, courseReview: 1000 } as const
+export const LIMITS = { spaceName: 40, displayName: 20, placeName: 100, note: 1000, tagLabel: 30, courseTitle: 60, courseMemo: 1000, stopMemo: 200, stops: 12, review: 300, courseReview: 1000, reviewPhotos: 10 } as const
 export const COURSE_STATUS_LABEL: Record<CourseStatus, string> = { planned: '계획', done: '다녀옴', cancelled: '취소' }
 
 export function kakaoPlaceUrl(place: Pick<PlaceDraft, 'kakaoPlaceId' | 'name' | 'lat' | 'lng'>): string {

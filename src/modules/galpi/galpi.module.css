@@ -310,6 +310,11 @@
 .stop { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); transition: border-color .15s var(--ease); }
 .stopOn .stop { border-color: var(--accent); }
 .stopMain { display: grid; grid-template-columns: 24px 56px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.stopHandle { display: grid; justify-items: center; gap: 2px; padding: 4px 0; border: 0; background: none; color: var(--muted); cursor: grab; touch-action: none; border-radius: 8px; }
+.stopHandle:hover { background: var(--raised); }
+.stopHandle:active { cursor: grabbing; }
+.stopHandle svg { width: 14px; height: 14px; }
+.stopDragging .stop { border-color: var(--accent); box-shadow: 0 8px 24px rgba(31, 27, 22, .12); }
 .stopOrder { width: 24px; height: 24px; border-radius: 12px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 500; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
 .stopThumb { width: 56px; height: 56px; }
 .stopThumb .thumbArt { width: 28px; height: 28px; }
@@ -335,10 +340,25 @@
 .courseActions { display: grid; gap: 12px; justify-items: start; }
 .courseActions .dangerRow { justify-self: stretch; }
 
+/* review photos */
+.reviewPhotos { display: grid; gap: 8px; }
+.reviewExtra { flex-basis: 100%; }
+.photoGrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+.photoCell { display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--raised); cursor: zoom-in; }
+.photoCell img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s var(--ease); }
+.photoCell:hover img { transform: scale(1.04); }
+.photoLoading { display: block; width: 100%; height: 100%; }
+.viewer { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 24px; background: rgba(20, 17, 14, .86); }
+.viewer figure { margin: 0; display: grid; gap: 12px; justify-items: center; max-width: min(1200px, 100%); }
+.viewer img { max-width: 100%; max-height: calc(100dvh - 120px); width: auto; height: auto; border-radius: 8px; }
+.viewer figcaption { display: flex; gap: 8px; }
+.visitReview { display: grid; gap: 12px; }
+.visitHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 500; }
+
 /* place detail: courses and visits */
 .placeCourses { display: grid; gap: 8px; }
 .visitList { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.visitList > li { display: grid; gap: 4px; font-size: 13px; }
+.visitList > li { display: grid; gap: 8px; font-size: 13px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .visitList a { color: var(--text-2); }
 .been { color: var(--accent); }
 

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { StarInput, Stars } from './Stars'
 import type { Member } from './model'
 import styles from './galpi.module.css'
@@ -48,13 +48,15 @@ export default function ReviewForm({ label, mine, maxLength, multiline, onSave, 
 }
 
 /** Other members' reviews, newest first. */
-export function ReviewList({ reviews, members }: { reviews: { authorId: string; rating: number; body: string }[]; members: Member[] }) {
+type Listed = { authorId: string; rating: number; body: string; id?: string }
+export function ReviewList({ reviews, members, extra }: { reviews: Listed[]; members: Member[]; extra?: (review: Listed) => ReactNode }) {
   if (!reviews.length) return null
   const nameOf = (id: string) => members.find(member => member.userId === id)?.displayName ?? '떠난 멤버'
   return <ul className={styles.reviewList}>
     {reviews.map(review => <li key={review.authorId}>
       <Stars value={review.rating} /> <strong>{nameOf(review.authorId)}</strong>
       {review.body && <p>{review.body}</p>}
+      {extra && <div className={styles.reviewExtra}>{extra(review)}</div>}
     </li>)}
   </ul>
 }

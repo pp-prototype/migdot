@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type Ref } from 'react'
 import { Link } from 'react-router-dom'
 import { formatCourseDate, localToday } from './courses'
-import { ReviewList } from './ReviewForm'
+import VisitReview from './VisitReview'
 import { categoryDetail } from './kakao-place'
 import { FACET_LABEL, KIND_HINT, KIND_LABEL, KINDS, LIMITS, kakaoPlaceUrl, type Facet, type Kind, type Place } from './model'
 import { Icon } from '../../shared/Icon'
@@ -196,23 +196,47 @@ function AddToCourse({ place }: { place: Place }) {
   </form>
 }
 
-/** When this place was visited, from which course, and what everyone thought. */
+/** When this place was visited, from which course, and what everyone thought. Visits can be recorded here too. */
 function Visits({ place }: { place: Place }) {
-  const { data } = useGalpi()
+  const { backend, current, data, reload } = useGalpi()
   const today = localToday()
   const visits = data.visits.filter(visit => visit.placeId === place.id)
-  if (!visits.length) return null
+  const [day, setDay] = useState(today)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  async function act(work: () => Promise<unknown>, done: string) {
+    setBusy(true)
+    setMessage('')
+    try {
+      await work()
+      await reload()
+      setMessage(done)
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : '저장하지 못했어요')
+    } finally {
+      setBusy(false)
+    }
+  }
   return <section className={styles.tagGroup} aria-labelledby="galpi-visits">
     <h3 id="galpi-visits">다녀온 기록</h3>
-    <ul className={styles.visitList}>
+    <form className={styles.inline} onSubmit={event => { event.preventDefault(); void act(() => backend.addVisit(current.id, place.id, day), '방문을 기록했어요 · 아래에 후기와 사진을 남겨 보세요') }}>
+      <label>다녀온 날<input type="date" value={day} max={today} onChange={event => setDay(event.target.value)} required /></label>
+      <button type="submit" className={styles.secondary} disabled={busy || !day}>방문 기록하기</button>
+    </form>
+    {message && <p className={styles.status} role="status">{message}</p>}
+    {visits.length > 0 && <ul className={styles.visitList}>
       {visits.map(visit => {
         const course = data.courses.find(item => item.id === visit.courseId)
-        return <li key={visit.id}>
-          <span>{formatCourseDate(visit.visitedOn, today)}{course && <> · <Link to={`/galpi/courses/${course.id}`}>{course.title}</Link></>}</span>
-          <ReviewList reviews={data.reviews.filter(review => review.visitId === visit.id)} members={data.members} />
+        const reviewed = data.reviews.some(review => review.visitId === visit.id)
+        return <li key={visit.id} aria-label={`${formatCourseDate(visit.visitedOn, today)} 방문`}>
+          <div className={styles.visitHead}>
+            <span>{formatCourseDate(visit.visitedOn, today)}{course && <> · <Link to={`/galpi/courses/${course.id}`}>{course.title}</Link></>}</span>
+            {!reviewed && <button type="button" className={styles.linkButton} disabled={busy}
+              onClick={() => void act(() => backend.deleteVisit(visit.id), '방문 기록을 지웠어요')}>기록 지우기</button>}
+          </div>
+          <VisitReview visit={visit} label={place.name} />
         </li>
       })}
-    </ul>
+    </ul>}
   </section>
 }
-

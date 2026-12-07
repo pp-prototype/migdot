@@ -4,8 +4,9 @@ import { categoryDetail, draftFromKakao, kindOf, regionOf, type KakaoPlaceDoc } 
 import { applyFilter, chipsFor, DEFAULT_FILTER, kindCounts, parseFilter, writeFilter, type Filter } from '../src/modules/galpi/filters'
 import { isSamePlace, LEGACY_COUNT, legacyDrafts, legacyNote, legacyRegion, planLegacyImport } from '../src/modules/galpi/legacy'
 import { photoQuery, savedPhoto, type Course, type Member, type Place, type PlaceTag, type Tag } from '../src/modules/galpi/model'
-import { addStop, courseGroup, formatCourseDate, formatDistance, formatLeg, formatMinutes, groupCourses, kakaoRouteUrl, legBetween, moveStop, removeStop } from '../src/modules/galpi/courses'
+import { addStop, courseGroup, courseRoute, formatCourseDate, formatDistance, formatLeg, formatMinutes, groupCourses, kakaoRouteUrl, legBetween, moveStop, removeStop } from '../src/modules/galpi/courses'
 import { KakaoRefused, parsePhotoRequest, searchPhotos } from '../supabase/functions/galpi-photos/kakao-image'
+import { KakaoRefused as RouteRefused, findRoadLegs, parseRouteRequest, thinPath } from '../supabase/functions/galpi-route/kakao-route'
 
 function kakaoDoc(patch: Partial<KakaoPlaceDoc> = {}): KakaoPlaceDoc {
   return { id: '26338954', place_name: '짬뽕로맨스', category_name: '음식점 > 중식 > 중국요리', category_group_code: 'FD6', phone: '062-000-0000',
@@ -161,6 +162,67 @@ test.describe('맛집 도장깨기 가져오기', () => {
 
 const places = (page: Page) => page.getByRole('list', { name: '갈피 목록' })
 const results = (page: Page) => page.getByRole('list', { name: '검색 결과' })
+
+test.describe('갈피 도로 경로', () => {
+  const a = { lat: 35.2, lng: 126.85 }, b = { lat: 35.15, lng: 126.92 }
+
+  test('Edge Function 한 파일 안의 길찾기 코드가 kakao-route.ts와 같다', () => {
+    const read = (name: string) => readFileSync(new URL(`../supabase/functions/galpi-route/${name}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+    const shared = read('kakao-route.ts').split('\n').slice(2).join('\n').trim()
+    const index = read('index.ts')
+    const start = index.indexOf('\n', index.indexOf('// --- shared:')) + 1
+    expect(index.slice(start, index.indexOf('\n// --- end shared ---')).trim()).toBe(shared)
+    expect(index).not.toMatch(/from '\.\//)
+  })
+
+  test('요청은 한국 안의 좌표 쌍 11개까지만 받는다', () => {
+    expect(parseRouteRequest({ legs: [[a, b]] })).toEqual({ legs: [[a, b]] })
+    expect(parseRouteRequest({ legs: [] })).toBeNull()
+    expect(parseRouteRequest({ legs: Array.from({ length: 12 }, () => [a, b]) })).toBeNull()
+    expect(parseRouteRequest({ legs: [[a, { lat: 51.5, lng: -0.1 }]] })).toBeNull()
+    expect(parseRouteRequest({ legs: [[a]] })).toBeNull()
+  })
+
+  test('카카오모빌리티 응답을 거리·시간·선으로 바꾸고, 못 찾은 구간은 비운다', async () => {
+    const urls: string[] = []
+    const fetcher = (async (url: string) => {
+      urls.push(url)
+      if (url.includes('destination=126.92')) return new Response(JSON.stringify({ routes: [{ result_code: 0, summary: { distance: 9100, duration: 1260 },
+        sections: [{ roads: [{ vertexes: [126.85, 35.2, 126.88, 35.18] }, { vertexes: [126.92, 35.15] }] }] }] }))
+      return new Response(JSON.stringify({ routes: [{ result_code: 104, result_msg: '출발지와 도착지가 너무 가까워요' }] }))
+    }) as typeof fetch
+    const legs = await findRoadLegs('key', { legs: [[a, b], [b, a]] }, fetcher)
+    expect(legs[0]).toEqual({ meters: 9100, seconds: 1260, path: [[35.2, 126.85], [35.18, 126.88], [35.15, 126.92]] })
+    expect(legs[1]).toBeNull()
+    expect(urls[0]).toContain('origin=126.85,35.2&destination=126.92,35.15')
+  })
+
+  test('키가 거절되면 이유와 함께 실패한다', async () => {
+    const fetcher = (async () => new Response(JSON.stringify({ msg: 'App(x) disabled OPEN_MAP_AND_LOCAL service.' }), { status: 401 })) as typeof fetch
+    await expect(findRoadLegs('key', { legs: [[a, b]] }, fetcher)).rejects.toBeInstanceOf(RouteRefused)
+  })
+
+  test('긴 선은 처음과 끝을 지키며 줄인다', () => {
+    const path = Array.from({ length: 1000 }, (_, index) => [index, index] as [number, number])
+    const thin = thinPath(path, 10)
+    expect(thin).toHaveLength(10)
+    expect(thin[0]).toEqual([0, 0])
+    expect(thin[9]).toEqual([999, 999])
+  })
+
+  test('차로 가는 구간은 도로 경로로, 걷는 구간은 어림으로 합친다', () => {
+    const near = { lat: 35.2005, lng: 126.8505 }
+    const road = { meters: 9100, seconds: 1260, path: [[35.18, 126.88]] as [number, number][] }
+    const route = courseRoute([near, a, b], [null, road])
+    expect(route.legs[0]).toMatchObject({ mode: 'walk' })
+    expect(route.legs[0].road).toBeUndefined()
+    expect(route.legs[1]).toEqual({ meters: 9100, mode: 'car', minutes: 21, road: true })
+    expect(route.path).toEqual([near, a, { lat: 35.18, lng: 126.88 }, b])
+    expect(route.measured).toBe(true)
+    expect(formatLeg(route.legs[1])).toBe('9.1km · 차로 약 21분')
+    expect(courseRoute([a, b]).measured).toBe(false)
+  })
+})
 
 test.describe('갈피 썸네일', () => {
   test('Edge Function 한 파일 안의 검색 코드가 kakao-image.ts와 같다', () => {
@@ -432,7 +494,7 @@ test.describe('갈피 화면 (미리보기)', () => {
     await expect(places(page).getByRole('button')).toHaveCount(2)
     await places(page).getByRole('button', { name: /예시 미술관/ }).click()
     await expect(page.getByRole('heading', { name: '다녀온 기록' })).toBeVisible()
-    await expect(page.getByLabel('별점 4점')).toBeVisible()
+    await expect(page.getByRole('radiogroup', { name: '예시 미술관 별점' }).getByRole('radio', { name: '4점' })).toBeChecked()
 
     await page.getByRole('button', { name: '넣기', exact: true }).click()
     await expect(page.getByText('첨단에서 동명까지에 넣었어요')).toBeVisible()
@@ -443,6 +505,57 @@ test.describe('갈피 화면 (미리보기)', () => {
     await page.getByRole('button', { name: '한 번 더 누르면 지워져요' }).click()
     await expect(page).toHaveURL(/\/galpi\/courses$/)
     await expect(page.getByRole('link', { name: /첨단에서 동명까지/ })).toHaveCount(0)
+  })
+
+  test('코스 없이 방문을 기록하고 후기에 사진을 올린다', async ({ page }) => {
+    await page.goto('/galpi')
+    await places(page).getByRole('button', { name: /예시 전망대/ }).click()
+    const visits = page.getByRole('region', { name: '다녀온 기록' })
+    await visits.getByLabel('다녀온 날').fill('2026-12-01')
+    await visits.getByRole('button', { name: '방문 기록하기' }).click()
+    await expect(visits.getByText('방문을 기록했어요')).toBeVisible()
+    const visit = visits.getByRole('listitem', { name: '12월 1일 (화) 방문' })
+    await expect(visit.getByText('후기를 남기면 사진을 올릴 수 있어요')).toBeVisible()
+
+    await visit.getByRole('radiogroup', { name: '예시 전망대 별점' }).getByRole('radio', { name: '5점' }).click()
+    await visit.getByLabel('예시 전망대 후기').fill('노을이 예뻤다')
+    await visit.getByRole('button', { name: '후기 남기기' }).click()
+    await expect(visit.getByRole('button', { name: '기록 지우기' })).toHaveCount(0)
+
+    const png = await page.evaluate(async () => {
+      const canvas = document.createElement('canvas'); canvas.width = 2400; canvas.height = 1200
+      const context = canvas.getContext('2d')!; context.fillStyle = '#b8392a'; context.fillRect(0, 0, 2400, 1200)
+      const blob = await new Promise<Blob>(resolve => canvas.toBlob(blob => resolve(blob!), 'image/png'))
+      return [...new Uint8Array(await blob.arrayBuffer())]
+    })
+    await visit.getByLabel('예시 전망대 사진 고르기').setInputFiles({ name: 'sunset.png', mimeType: 'image/png', buffer: Buffer.from(png) })
+    const photos = visit.getByRole('list', { name: '예시 전망대 사진' })
+    await expect(photos.locator('img')).toHaveCount(1)
+    await expect(visit.getByRole('button', { name: '사진 올리기 (1/10)' })).toBeVisible()
+
+    await photos.getByRole('button', { name: '예시 전망대 사진 1 크게 보기' }).click()
+    const viewer = page.getByRole('dialog', { name: '예시 전망대 사진' })
+    await expect(viewer.locator('img')).toHaveJSProperty('naturalWidth', 1600)
+    await viewer.getByRole('button', { name: '이 사진 지우기' }).click()
+    await expect(viewer).toHaveCount(0)
+    await expect(visit.getByRole('button', { name: '사진 올리기 (0/10)' })).toBeVisible()
+  })
+
+  test('들를 곳을 끌어서 순서를 바꾼다', async ({ page }) => {
+    await page.goto('/galpi/courses')
+    await page.getByRole('link', { name: /첨단에서 동명까지/ }).click()
+    const stops = page.getByRole('list', { name: '들를 곳' }).locator(':scope > li')
+    await expect(stops.first()).toContainText('예시 짬뽕 첨단점')
+    const handle = page.getByRole('button', { name: '예시 짬뽕 첨단점 끌어서 옮기기' })
+    const box = (await handle.boundingBox())!
+    const target = (await stops.nth(2).boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2, target.y + target.height - 4, { steps: 8 })
+    await page.mouse.up()
+    await expect(page.getByText('예시 짬뽕 첨단점을(를) 3번째로 옮겼어요')).toBeVisible()
+    await expect(stops.nth(2)).toContainText('예시 짬뽕 첨단점')
+    await expect(stops.first()).toContainText('예시 미술관')
   })
 
   test('모바일 폭에서 가로로 넘치지 않는다', async ({ page }) => {

@@ -1,10 +1,12 @@
-import { useMemo, useRef, useState, type FormEvent, type Ref } from 'react'
+import { useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type Ref } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { addStop, courseRoute, formatCourseDate, formatDistance, formatLeg, kakaoRouteUrl, localToday, moveStop, removeStop } from './courses'
+import { addStop, courseRoute, moveStopTo, formatCourseDate, formatDistance, formatLeg, kakaoRouteUrl, localToday, moveStop, removeStop } from './courses'
 import MapView, { type Pin } from './MapView'
 import { COURSE_STATUS_LABEL, KIND_LABEL, LIMITS, type Course, type Place, type Stop, type StopDraft } from './model'
 import { photoQuery, savedPhoto } from './photos'
 import ReviewForm, { ReviewList } from './ReviewForm'
+import { useRoadLegs } from './roads'
+import VisitReview from './VisitReview'
 import Thumb from './Thumb'
 import { useCardPhoto } from './useCardPhoto'
 import { useFillHeight } from './useFillHeight'
@@ -39,7 +41,36 @@ function CourseScreen({ course }: { course: Course }) {
     .flatMap(stop => { const place = data.places.find(item => item.id === stop.placeId); return place ? [{ stop, place }] : [] }),
   [data.stops, data.places, course.id])
   const drafts: StopDraft[] = rows.map(({ stop }) => ({ placeId: stop.placeId, startTime: stop.startTime, memo: stop.memo }))
-  const route = courseRoute(rows.map(row => row.place))
+  // While a stop is dragged, the list (and the legs between stops) preview the new order.
+  const [drag, setDrag] = useState<{ from: number; to: number } | null>(null)
+  const shownRows = drag ? moveStopTo(rows, drag.from, drag.to) : rows
+  // Drives come from Kakao Mobility when it answers; a drag previews with straight-line estimates.
+  const roads = useRoadLegs(rows.map(row => row.place))
+  const savedRoute = courseRoute(rows.map(row => row.place), roads.roads)
+  const route = drag ? courseRoute(shownRows.map(row => row.place)) : savedRoute
+
+  function startDrag(from: number, event: ReactPointerEvent) {
+    if (busy || event.button !== 0) return
+    event.preventDefault()
+    let to = from
+    setDrag({ from, to })
+    const move = (moveEvent: PointerEvent) => {
+      const items = [...(listRef.current?.children ?? [])]
+      const index = items.findIndex(item => { const rect = item.getBoundingClientRect(); return moveEvent.clientY < rect.top + rect.height / 2 })
+      const next = index === -1 ? items.length - 1 : index
+      if (next !== to) { to = next; setDrag({ from, to }) }
+    }
+    const end = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
+      setDrag(null)
+      if (to !== from) void saveStops(moveStopTo(drafts, from, to), `${rows[from].place.name}을(를) ${to + 1}번째로 옮겼어요`)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
+  }
 
   async function act(work: () => Promise<unknown>, done = '') {
     setBusy(true)
@@ -79,7 +110,7 @@ function CourseScreen({ course }: { course: Course }) {
   return <div ref={layoutRef} className={styles.layout} style={layoutStyle}>
     <div className={styles.mapColumn}>
       <MapView maps={maps} pins={pins} selectedId={selected === null ? null : `stop:${selected}`} onSelect={selectPin}
-        fitKey={`course:${course.id}:${rows.length}:${adding}`} route={rows.map(row => row.place)} cluster={false} />
+        fitKey={`course:${course.id}:${rows.length}:${adding}`} route={savedRoute.path} cluster={false} />
     </div>
     <div className={styles.panel}>
       <div className={styles.panelBody}>
@@ -88,14 +119,17 @@ function CourseScreen({ course }: { course: Course }) {
             <Link to="/galpi/courses" className={styles.linkButton}><Icon name="back" />코스 목록</Link>
             <span className={styles.muted}>{COURSE_STATUS_LABEL[course.status]}</span>
           </div>
-          <CourseHeader course={course} summary={rows.length ? `${rows.length}곳${rows.length > 1 ? ` · 약 ${formatDistance(route.meters)}` : ''}` : ''} />
+          <CourseHeader course={course} summary={rows.length ? `${rows.length}곳${rows.length > 1 ? ` · ${route.measured ? '' : '약 '}${formatDistance(route.meters)}` : ''}` : ''} />
+          {roads.error && <p className={styles.muted}>{roads.error} · 직선거리로 어림했어요</p>}
           {message && <p className={styles.status} role="status">{message}</p>}
 
           {rows.length === 0 && <p className={styles.muted}>아직 들를 곳이 없어요 · 아래 갈피 더하기로 꽂아 둔 곳을 넣어 보세요</p>}
           <ol ref={listRef} className={styles.stops} aria-label="들를 곳">
-            {rows.map((row, index) => <li key={row.stop.id} className={selected === index ? styles.stopOn : ''}>
-              {index > 0 && <LegRow from={rows[index - 1].place} to={row.place} leg={route.legs[index - 1]} />}
+            {shownRows.map((row, index) => <li key={row.stop.id}
+              className={[selected === index ? styles.stopOn : '', drag && drag.to === index ? styles.stopDragging : ''].join(' ')}>
+              {index > 0 && <LegRow from={shownRows[index - 1].place} to={row.place} leg={route.legs[index - 1]} />}
               <StopRow row={row} index={index} count={rows.length} course={course} busy={busy}
+                onDragStart={event => startDrag(index, event)}
                 onSelect={() => setSelected(index)}
                 onMove={delta => void saveStops(moveStop(drafts, index, delta))}
                 onRemove={() => void saveStops(removeStop(drafts, index), `${row.place.name}을(를) 뺐어요`)}
@@ -160,9 +194,9 @@ function LegRow({ from, to, leg }: { from: Place; to: Place; leg: ReturnType<typ
   </div>
 }
 
-function StopRow({ row, index, count, course, busy, onSelect, onMove, onRemove, onChange }: {
+function StopRow({ row, index, count, course, busy, onDragStart, onSelect, onMove, onRemove, onChange }: {
   row: Row; index: number; count: number; course: Course; busy: boolean
-  onSelect: () => void; onMove: (delta: -1 | 1) => void; onRemove: () => void; onChange: (patch: Partial<StopDraft>) => void
+  onDragStart: (event: ReactPointerEvent) => void; onSelect: () => void; onMove: (delta: -1 | 1) => void; onRemove: () => void; onChange: (patch: Partial<StopDraft>) => void
 }) {
   const { place, stop } = row
   const { ref, photo } = useCardPhoto(savedPhoto(place), photoQuery(place))
@@ -170,7 +204,10 @@ function StopRow({ row, index, count, course, busy, onSelect, onMove, onRemove, 
   const planned = course.status === 'planned'
   return <div className={styles.stop}>
     <div ref={ref as Ref<HTMLDivElement>} className={styles.stopMain}>
-      <span className={styles.stopOrder} aria-hidden="true">{index + 1}</span>
+      {planned
+        ? <button type="button" className={styles.stopHandle} aria-label={`${place.name} 끌어서 옮기기`} title="끌어서 순서 바꾸기"
+          onPointerDown={onDragStart} tabIndex={-1}><span className={styles.stopOrder}>{index + 1}</span><Icon name="grip" /></button>
+        : <span className={styles.stopOrder} aria-hidden="true">{index + 1}</span>}
       <Thumb photo={photo} kind={place.kind} className={styles.stopThumb} />
       <span className={styles.stopText}>
         <button type="button" className={styles.stopName} onClick={onSelect}>{place.name}</button>
@@ -193,17 +230,10 @@ function StopRow({ row, index, count, course, busy, onSelect, onMove, onRemove, 
 }
 
 function StopReview({ course, place }: { course: Course; place: Place }) {
-  const { backend, current, data, reload } = useGalpi()
+  const { data } = useGalpi()
   const visit = data.visits.find(item => item.courseId === course.id && item.placeId === place.id)
   if (!visit) return null
-  const reviews = data.reviews.filter(review => review.visitId === visit.id)
-  const mine = reviews.find(review => review.authorId === backend.userId)
-  return <div className={styles.stopReview}>
-    <ReviewList reviews={reviews.filter(review => review.authorId !== backend.userId)} members={data.members} />
-    <ReviewForm label={place.name} mine={mine} maxLength={LIMITS.review}
-      onSave={async (rating, body) => { await backend.saveReview(current.id, visit.id, rating, body); await reload() }}
-      onDelete={async () => { await backend.deleteReview(visit.id); await reload() }} />
-  </div>
+  return <div className={styles.stopReview}><VisitReview visit={visit} label={place.name} /></div>
 }
 
 function AddStop({ open, onToggle, onAdd, full, busy }: { open: boolean; onToggle: () => void; onAdd: (placeId: string) => void; full: boolean; busy: boolean }) {
