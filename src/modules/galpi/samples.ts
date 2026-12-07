@@ -20,6 +20,7 @@ export const SAMPLE_SEARCH: KakaoPlaceDoc[] = [
   doc('9000006', '예시 방탈출 카페', '가정,생활 > 여가시설 > 방탈출카페', '', '광주 서구 화정동 6', 35.1420, 126.8690),
   doc('9000007', '예시 볼링장', '스포츠,레저 > 볼링장', '', '전남 목포시 옥암동 7', 34.8100, 126.4620),
   doc('9000008', '예시 짬뽕 본점', '음식점 > 중식 > 중국요리', 'FD6', '전북특별자치도 군산시 월명동 8', 35.9782, 126.7158),
+  doc('9000009', '예시 한옥스테이', '여행 > 숙박 > 한옥스테이', 'AD5', '광주 동구 운림동 9', 35.1385, 126.9425),
 ]
 
 export function searchSamples(query: string): KakaoPlaceDoc[] {
@@ -44,7 +45,7 @@ export function sampleBackend(): GalpiBackend {
       { spaceId, userId: PREVIEW_ME, role: 'owner', displayName: '나' },
       { spaceId, userId: PREVIEW_YOU, role: 'member', displayName: '짝꿍' },
     ],
-    places: [placed(0, PREVIEW_ME, '통오징어 짬뽕이 유명해요.'), placed(1, PREVIEW_YOU), placed(3, PREVIEW_ME), placed(4, PREVIEW_YOU, '해 질 무렵에 가기')],
+    places: [placed(0, PREVIEW_ME, '통오징어 짬뽕이 유명해요.'), placed(1, PREVIEW_YOU), placed(3, PREVIEW_ME), placed(4, PREVIEW_YOU, '해 질 무렵에 가기'), placed(8, PREVIEW_YOU, '마당에서 별 보기')],
     tags,
     placeTags: [{ placeId: 'place-sample-0', tagId: 'tag-jjam' }, { placeId: 'place-sample-4', tagId: 'tag-night' }, { placeId: 'place-sample-1', tagId: 'tag-uni' }],
     // One course a week ahead and one done ten days ago, so the course screens have something to show.

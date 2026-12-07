@@ -125,7 +125,7 @@ export function chipsFor(places: Place[], filter: Filter, ctx: Ctx): Chip[] {
 }
 
 export function kindCounts(places: Place[]): Record<Kind | 'all', number> {
-  const counts = { all: places.length, mat: 0, bol: 0, nol: 0 }
+  const counts = { all: places.length, mat: 0, bol: 0, nol: 0, swim: 0 }
   for (const place of places) counts[place.kind]++
   return counts
 }

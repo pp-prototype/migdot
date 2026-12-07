@@ -18,13 +18,17 @@ export type KakaoPlaceDoc = {
 
 const MAT_GROUPS = new Set(['FD6', 'CE7'])
 const BOL_GROUPS = new Set(['AT4', 'CT1'])
+const SWIM_GROUPS = new Set(['AD5'])
 
-/** 맛갈피 for food and cafés, 볼갈피 for sights and culture, 놀갈피 for everything else. */
+/** 맛갈피 for food and cafés, 볼갈피 for sights and culture, 쉼갈피 for places to stay, 놀갈피 for everything else. */
 export function kindOf(groupCode: string, categoryName = ''): Kind {
   if (MAT_GROUPS.has(groupCode)) return 'mat'
   if (BOL_GROUPS.has(groupCode)) return 'bol'
+  if (SWIM_GROUPS.has(groupCode)) return 'swim'
   if (groupCode) return 'nol'
-  const top = categoryName.split('>')[0]?.trim() ?? ''
+  const levels = categoryName.split('>').map(level => level.trim())
+  const top = levels[0] ?? ''
+  if (levels.includes('숙박')) return 'swim'
   if (top === '음식점') return 'mat'
   if (top === '여행' || top === '문화,예술') return 'bol'
   return 'nol'

@@ -1,10 +1,10 @@
 import type { Photo } from '../../../supabase/functions/galpi-photos/kakao-image.ts'
 
 /** 갈래: what a saved place is for. */
-export type Kind = 'mat' | 'bol' | 'nol'
-export const KINDS: Kind[] = ['mat', 'bol', 'nol']
-export const KIND_LABEL: Record<Kind, string> = { mat: '맛갈피', bol: '볼갈피', nol: '놀갈피' }
-export const KIND_HINT: Record<Kind, string> = { mat: '먹고 마시는 곳', bol: '보러 가는 곳', nol: '놀고 즐기는 곳' }
+export type Kind = 'mat' | 'bol' | 'nol' | 'swim'
+export const KINDS: Kind[] = ['mat', 'bol', 'nol', 'swim']
+export const KIND_LABEL: Record<Kind, string> = { mat: '맛갈피', bol: '볼갈피', nol: '놀갈피', swim: '쉼갈피' }
+export const KIND_HINT: Record<Kind, string> = { mat: '먹고 마시는 곳', bol: '보러 가는 곳', nol: '놀고 즐기는 곳', swim: '쉬어 가는 곳' }
 
 export type Facet = 'category' | 'person' | 'custom'
 export const FACET_LABEL: Record<Facet, string> = { category: '카테고리', person: '함께 간 사람', custom: '기타' }

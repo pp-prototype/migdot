@@ -25,7 +25,9 @@ test.describe('갈피 카카오 장소 변환', () => {
     expect(kindOf('CE7')).toBe('mat')
     expect(kindOf('AT4')).toBe('bol')
     expect(kindOf('CT1')).toBe('bol')
-    expect(kindOf('AD5')).toBe('nol')
+    expect(kindOf('AD5')).toBe('swim')
+    expect(kindOf('', '여행 > 숙박 > 펜션')).toBe('swim')
+    expect(kindOf('PK6')).toBe('nol')
     expect(kindOf('', '음식점 > 분식')).toBe('mat')
     expect(kindOf('', '여행 > 관광,명소 > 전망대')).toBe('bol')
     expect(kindOf('', '스포츠,레저 > 볼링장')).toBe('nol')
@@ -116,7 +118,7 @@ test.describe('갈피 필터', () => {
   })
 
   test('갈래별 개수를 센다', () => {
-    expect(kindCounts(places)).toEqual({ all: 4, mat: 2, bol: 1, nol: 1 })
+    expect(kindCounts(places)).toEqual({ all: 4, mat: 2, bol: 1, nol: 1, swim: 0 })
   })
 })
 
@@ -341,7 +343,7 @@ test.describe('갈피 화면 (미리보기)', () => {
     await page.goto('/galpi')
     await expect(page.getByRole('heading', { name: '갈피', level: 1 })).toBeVisible()
     await expect(page.getByRole('region', { name: '갈피 위치 (간이 지도)' })).toBeVisible()
-    await expect(page.getByText('갈피 4곳')).toBeVisible()
+    await expect(page.getByText('갈피 5곳')).toBeVisible()
 
     await page.getByRole('radio', { name: /맛갈피/ }).click()
     await expect(page).toHaveURL(/kind=mat/)
@@ -359,7 +361,7 @@ test.describe('갈피 화면 (미리보기)', () => {
     await page.getByRole('radio', { name: /전체/ }).click()
     await page.getByRole('tab', { name: '사람' }).click()
     await page.getByRole('button', { name: /짝꿍의 갈피/ }).click()
-    await expect(page.getByText('갈피 2곳')).toBeVisible()
+    await expect(page.getByText('갈피 3곳')).toBeVisible()
     await page.getByRole('tab', { name: '지역' }).click()
     await page.getByRole('button', { name: /^광주/ }).click()
     await expect(page.getByRole('button', { name: /^광산구/ })).toBeVisible()
@@ -435,7 +437,7 @@ test.describe('갈피 화면 (미리보기)', () => {
     await page.getByRole('button', { name: '133곳 가져오기' }).click()
     await expect(page.getByText('133곳을 가져왔어요')).toBeVisible()
     await page.getByRole('link', { name: '지도' }).click()
-    await expect(page.getByText('갈피 137곳')).toBeVisible()
+    await expect(page.getByText('갈피 138곳')).toBeVisible()
 
     const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight)
     expect(pageHeight).toBeLessThan(900 + 400)
@@ -561,7 +563,7 @@ test.describe('갈피 화면 (미리보기)', () => {
   test('모바일 폭에서 가로로 넘치지 않는다', async ({ page }) => {
     await page.setViewportSize({ width: 400, height: 860 })
     await page.goto('/galpi')
-    await expect(page.getByText('갈피 4곳')).toBeVisible()
+    await expect(page.getByText('갈피 5곳')).toBeVisible()
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(overflow).toBeLessThanOrEqual(0)
   })
