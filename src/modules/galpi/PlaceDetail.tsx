@@ -1,0 +1,132 @@
+import { useState, type FormEvent, type Ref } from 'react'
+import { categoryDetail } from './kakao-place'
+import { FACET_LABEL, KIND_HINT, KIND_LABEL, KINDS, LIMITS, kakaoPlaceUrl, type Facet, type Kind, type Place } from './model'
+import { Icon } from '../../shared/Icon'
+import PhotoPicker from './PhotoPicker'
+import { findPhotos, photoQuery, savedPhoto, type Photo } from './photos'
+import Thumb from './Thumb'
+import { useCardPhoto } from './useCardPhoto'
+import { useGalpi } from './store'
+import styles from './galpi.module.css'
+
+const FACETS: Facet[] = ['category', 'person', 'custom']
+
+export default function PlaceDetail({ place, onClose }: { place: Place; onClose: () => void }) {
+  const { backend, current, data, reload } = useGalpi()
+  const [note, setNote] = useState(place.note)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [picking, setPicking] = useState(false)
+  const [choices, setChoices] = useState<Photo[] | null>(null)
+  const [photoError, setPhotoError] = useState('')
+  const saved = savedPhoto(place)
+  const query = photoQuery(place)
+  const { ref: photoRef, photo } = useCardPhoto(saved, query)
+  const [newTag, setNewTag] = useState<Record<Facet, string>>({ category: '', person: '', custom: '' })
+
+  const linked = new Set(data.placeTags.filter(link => link.placeId === place.id).map(link => link.tagId))
+  const author = data.members.find(member => member.userId === place.createdBy)?.displayName ?? '떠난 멤버'
+
+  async function act(work: () => Promise<unknown>, done = '') {
+    setBusy(true)
+    setMessage('')
+    try {
+      await work()
+      await reload()
+      if (done) setMessage(done)
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : '저장하지 못했어요')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const setKind = (kind: Kind) => kind !== place.kind && void act(() => backend.updatePlace(place.id, { kind }), `${KIND_LABEL[kind]}로 옮겼어요`)
+  const toggleTag = (tagId: string) => void act(() => linked.has(tagId) ? backend.unlinkTag(place.id, tagId) : backend.linkTag(current.id, place.id, tagId))
+  const addTag = (facet: Facet) => (event: FormEvent) => {
+    event.preventDefault()
+    const label = newTag[facet].trim()
+    if (!label) return
+    const existing = data.tags.find(tag => tag.facet === facet && tag.label === label)
+    void act(async () => {
+      const tag = existing ?? await backend.addTag(current.id, facet, label, facet === 'category' ? place.kind : null)
+      if (!linked.has(tag.id)) await backend.linkTag(current.id, place.id, tag.id)
+      setNewTag(prev => ({ ...prev, [facet]: '' }))
+    })
+  }
+  const openPicker = () => {
+    setPicking(open => !open)
+    if (!choices) void findPhotos([query], 8).then(found => { setChoices(found[query] ?? []); setPhotoError('') }, error => setPhotoError(error instanceof Error ? error.message : '사진을 찾지 못했어요'))
+  }
+  const choosePhoto = (next: Photo | null) => void act(async () => {
+    await backend.updatePlace(place.id, { photoUrl: next?.image ?? '', photoThumb: next?.thumb ?? '' })
+    setPicking(false)
+  }, next ? '사진을 바꿨어요' : '사진을 뺐어요')
+  const saveNote = (event: FormEvent) => { event.preventDefault(); void act(() => backend.updatePlace(place.id, { note: note.trim() }), '메모를 저장했어요') }
+  const remove = () => {
+    if (!confirmDelete) { setConfirmDelete(true); return }
+    void act(async () => { await backend.deletePlace(place.id); onClose() })
+  }
+
+  return <section className={styles.panelSection} aria-labelledby="galpi-place-title">
+    <div className={styles.panelHead}>
+      <button type="button" className={styles.linkButton} onClick={onClose}><Icon name="back" />목록</button>
+    </div>
+    <div ref={photoRef as Ref<HTMLDivElement>} className={styles.detailPhoto}>
+      <Thumb photo={photo} kind={place.kind} />
+      {!saved && photo && <span className={styles.photoNote}>검색에서 찾은 사진 · 고르면 저장돼요</span>}
+    </div>
+    <div className={styles.photoActions}>
+      <button type="button" className={styles.linkButton} aria-expanded={picking} onClick={openPicker}>{saved ? '사진 바꾸기' : '사진 고르기'}</button>
+    </div>
+    {picking && <PhotoPicker photos={choices ?? []} loading={!choices} error={photoError} chosen={saved?.thumb ?? ''} onChoose={choosePhoto} />}
+    <header className={styles.detailHead}>
+      <span className={styles.ribbon} aria-hidden="true" />
+      <h2 id="galpi-place-title">{place.name}</h2>
+      <p className={styles.muted}>{[KIND_LABEL[place.kind], [place.regionSido, place.regionSigungu].filter(Boolean).join(' '), categoryDetail(place.kakaoCategory)].filter(Boolean).join(' · ')}</p>
+    </header>
+
+    <div className={styles.segment} role="radiogroup" aria-label="갈래 바꾸기">
+      {KINDS.map(kind => <button key={kind} type="button" role="radio" aria-checked={place.kind === kind} title={KIND_HINT[kind]} disabled={busy}
+        className={place.kind === kind ? styles.segmentOn : ''} onClick={() => setKind(kind)}>{KIND_LABEL[kind]}</button>)}
+    </div>
+
+    <dl className={styles.facts}>
+      {place.kakaoCategory && <div><dt>분류</dt><dd>{place.kakaoCategory}</dd></div>}
+      <div><dt>주소</dt><dd>{place.roadAddress || place.address || '—'}{place.roadAddress && place.address && <small> · 지번 {place.address}</small>}</dd></div>
+      {place.phone && <div><dt>전화</dt><dd><a href={`tel:${place.phone}`}>{place.phone}</a></dd></div>}
+      <div><dt>꽂은 사람</dt><dd>{author} · {place.createdAt.slice(0, 10).replaceAll('-', '.')}{place.source === 'legacy' && ' · 맛집 도장깨기에서 가져옴'}</dd></div>
+    </dl>
+    <a className={styles.external} href={kakaoPlaceUrl(place)} target="_blank" rel="noreferrer">{place.kakaoPlaceId ? '카카오맵에서 자세히 보기' : '카카오맵에서 위치 보기'}<Icon name="arrow" /></a>
+
+    <div className={styles.tagGroups}>
+      {FACETS.map(facet => {
+        const tags = data.tags.filter(tag => tag.facet === facet && (facet !== 'category' || !tag.kind || tag.kind === place.kind || linked.has(tag.id)))
+        return <div key={facet} className={styles.tagGroup}>
+          <h3>{FACET_LABEL[facet]}</h3>
+          <div className={styles.chips}>
+            {tags.map(tag => <button key={tag.id} type="button" aria-pressed={linked.has(tag.id)} disabled={busy}
+              className={linked.has(tag.id) ? styles.chipOn : styles.chip} onClick={() => toggleTag(tag.id)}>{tag.label}</button>)}
+            <form className={styles.tagForm} onSubmit={addTag(facet)}>
+              <input value={newTag[facet]} onChange={event => setNewTag(prev => ({ ...prev, [facet]: event.target.value }))} maxLength={LIMITS.tagLabel}
+                placeholder={facet === 'category' ? '새 카테고리' : facet === 'person' ? '새 사람' : '새 태그'} aria-label={`${FACET_LABEL[facet]} 태그 추가`} />
+            </form>
+          </div>
+        </div>
+      })}
+    </div>
+
+    <form className={styles.noteForm} onSubmit={saveNote}>
+      <label htmlFor="galpi-note">메모</label>
+      <textarea id="galpi-note" value={note} onChange={event => setNote(event.target.value)} maxLength={LIMITS.note} rows={4} placeholder="왜 가고 싶은지, 무엇을 먹을지…" />
+      <button type="submit" className={styles.secondary} disabled={busy || note.trim() === place.note}>메모 저장</button>
+    </form>
+
+    {message && <p className={styles.status} role="status">{message}</p>}
+    <div className={styles.dangerRow}>
+      <button type="button" className={confirmDelete ? styles.danger : styles.linkButton} disabled={busy} onClick={remove}>{confirmDelete ? '한 번 더 누르면 빠져요' : '이 갈피 빼기'}</button>
+      {confirmDelete && <button type="button" className={styles.linkButton} onClick={() => setConfirmDelete(false)}>그대로 두기</button>}
+    </div>
+  </section>
+}
