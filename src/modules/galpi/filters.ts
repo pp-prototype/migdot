@@ -55,9 +55,13 @@ function matchesQuery(place: Place, q: string, tags: Tag[], placeTags: PlaceTag[
 
 /** "짝꿍과 간 곳", "민지와 간 곳": the particle follows the last syllable. */
 export function wentLabel(name: string) {
+  return `${name}${josa(name, '과', '와')} 간 곳`
+}
+
+/** The Korean particle that fits after a name: `withFinal` after a final consonant, `without` after a vowel. */
+export function josa(name: string, withFinal: string, without: string) {
   const code = name.charCodeAt(name.length - 1) - 0xac00
-  const particle = code >= 0 && code < 11172 ? (code % 28 ? '과' : '와') : '와(과)'
-  return `${name}${particle} 간 곳`
+  return code >= 0 && code < 11172 ? (code % 28 ? withFinal : without) : `${without}(${withFinal})`
 }
 
 const wentWith = (ctx: Ctx, chip: string) => placesWentWith(chip.startsWith('w:') ? `u:${chip.slice(2)}` : chip, ctx.visits ?? [], ctx.companions ?? [])

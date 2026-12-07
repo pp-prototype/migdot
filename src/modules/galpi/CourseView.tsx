@@ -6,6 +6,7 @@ import { COURSE_STATUS_LABEL, KIND_LABEL, LIMITS, type Course, type Place, type 
 import { photoQuery, savedPhoto } from './photos'
 import ReviewForm, { ReviewList } from './ReviewForm'
 import { useRoadLegs } from './roads'
+import { ShareForm } from './SharesView'
 import VisitReview from './VisitReview'
 import Thumb from './Thumb'
 import { useCardPhoto } from './useCardPhoto'
@@ -140,6 +141,7 @@ function CourseScreen({ course }: { course: Course }) {
           {planned && <AddStop open={adding} onToggle={() => setAdding(open => !open)} onAdd={add} full={rows.length >= LIMITS.stops} busy={busy} />}
           {course.status === 'done' && <CourseReview course={course} />}
           <CourseMemo course={course} />
+          {rows.length > 0 && <ShareForm itemKind="course" itemId={course.id} name={course.title} />}
           <CourseActions course={course} hasStops={rows.length > 0} />
         </section>
       </div>

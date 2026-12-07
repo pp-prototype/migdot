@@ -2,6 +2,7 @@ import { PREVIEW_ME, PREVIEW_YOU, previewBackend, type GalpiBackend } from './ba
 import { draftFromKakao, type KakaoPlaceDoc } from './kakao-place'
 import { localToday } from './courses'
 import type { Course, Place, Tag } from './model'
+import { placeSnapshot, type Share } from './shares'
 
 /* Example data for the signed-out preview and the UI tests. Names are made up. */
 
@@ -63,7 +64,25 @@ export function sampleBackend(): GalpiBackend {
     companions: [{ id: 'with-sample-1', visitId: 'visit-sample-1', userId: PREVIEW_ME, tagId: null }, { id: 'with-sample-2', visitId: 'visit-sample-1', userId: PREVIEW_YOU, tagId: null }],
     reviews: [{ id: 'review-sample-1', visitId: 'visit-sample-1', authorId: PREVIEW_YOU, rating: 4, body: '순대가 많아서 좋았어', updatedAt: `${shiftDays(-10)}T12:00:00.000Z` }],
     courseReviews: [{ courseId: 'course-sample-done', authorId: PREVIEW_YOU, rating: 4, body: '든든한 하루', updatedAt: `${shiftDays(-10)}T12:00:00.000Z` }],
+    shares: sampleShares(),
   })
+
+  /** Two waiting requests from a friend outside this space: a place, and a course whose second stop is already saved here. */
+  function sampleShares(): Share[] {
+    const loose = (index: number, note = ''): Place => ({ ...draftFromKakao(SAMPLE_SEARCH[index]), note, id: '', spaceId: '', createdBy: '', createdAt: '' })
+    const burger = placeSnapshot({ ...draftFromKakao(doc('9000101', '예시 수제버거', '음식점 > 양식 > 햄버거', 'FD6', '광주 동구 동명동 11', 35.1475, 126.9235)),
+      note: '감자튀김이 맛있어', id: '', spaceId: '', createdBy: '', createdAt: '' }, [{ label: '버거', kind: 'mat' }])
+    const base = { fromUser: 'preview-friend', fromName: '민지', toUser: PREVIEW_ME, toEmail: 'me@example.invalid', status: 'pending' as const,
+      acceptedSpace: null, respondedAt: null }
+    return [
+      { ...base, id: 'share-sample-place', itemKind: 'place', title: '예시 수제버거', payload: burger, message: '여기 꼭 가 봐', createdAt: `${shiftDays(-1)}T09:00:00.000Z` },
+      { ...base, id: 'share-sample-course', itemKind: 'course', title: '동명동 반나절', message: '', createdAt: `${shiftDays(-2)}T09:00:00.000Z`,
+        payload: { title: '동명동 반나절', course_date: null, memo: '천천히 걷기', stops: [
+          { start_time: '13:00', memo: '점심', place: placeSnapshot(loose(2), []) },
+          { start_time: '16:00', memo: '', place: placeSnapshot(loose(4), []) },
+        ] } },
+    ]
+  }
 
   function course(id: string, title: string, courseDate: string, status: Course['status'], memo: string): Course {
     return { id, spaceId, title, courseDate, status, memo, createdBy: PREVIEW_ME, createdAt: `${courseDate}T00:00:00.000Z`, updatedAt: `${courseDate}T00:00:00.000Z` }

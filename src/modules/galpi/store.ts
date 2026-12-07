@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import type { GalpiBackend, SpaceSummary } from './backend'
 import type { KakaoMaps } from './kakao'
 import type { SpaceData } from './model'
+import type { Share } from './shares'
 
 export type GalpiStore = {
   backend: GalpiBackend
@@ -13,6 +14,9 @@ export type GalpiStore = {
   reload: () => Promise<void>
   reloadSpaces: () => Promise<void>
   chooseSpace: (id: string) => void
+  /** Share requests I sent or received. */
+  shares: Share[]
+  reloadShares: () => Promise<void>
 }
 
 export const GalpiContext = createContext<GalpiStore | null>(null)

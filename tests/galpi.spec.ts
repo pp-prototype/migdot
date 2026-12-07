@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { categoryDetail, draftFromKakao, kindOf, regionOf, type KakaoPlaceDoc } from '../src/modules/galpi/kakao-place'
-import { applyFilter, chipsFor, DEFAULT_FILTER, kindCounts, parseFilter, wentLabel, writeFilter, type Filter } from '../src/modules/galpi/filters'
+import { applyFilter, chipsFor, DEFAULT_FILTER, josa, kindCounts, parseFilter, wentLabel, writeFilter, type Filter } from '../src/modules/galpi/filters'
 import { placeSummary, visitCounts } from '../src/modules/galpi/visits'
 import { isSamePlace, LEGACY_COUNT, legacyDrafts, legacyNote, legacyRegion, planLegacyImport } from '../src/modules/galpi/legacy'
 import { photoQuery, savedPhoto, type Companion, type Course, type Member, type Place, type PlaceTag, type Review, type Tag, type Visit } from '../src/modules/galpi/model'
@@ -129,6 +129,8 @@ test.describe('갈피 필터', () => {
     expect(wentLabel('짝꿍')).toBe('짝꿍과 간 곳')
     expect(wentLabel('민지')).toBe('민지와 간 곳')
     expect(wentLabel('Sam')).toBe('Sam와(과) 간 곳')
+    expect(josa('민지', '이', '가')).toBe('가')
+    expect(josa('지훈', '이', '가')).toBe('이')
   })
 
   test('갈피 요약: 간 횟수, 마지막 날, 함께 간 사람, 나의 별점과 후기', () => {
@@ -616,6 +618,52 @@ test.describe('갈피 화면 (미리보기)', () => {
     await expect(page.getByText('갈피 1곳')).toBeVisible()
     await page.getByRole('button', { name: /^짝꿍과 간 곳/ }).click()
     await expect(places(page).getByRole('button', { name: /예시 국밥 상무점/ })).toBeVisible()
+  })
+
+  test('받은 공유를 미리 보고 받거나 거절하고, 갈피를 골라 공유 요청을 보낸다', async ({ page }) => {
+    await page.goto('/galpi')
+    await page.getByRole('link', { name: '공유, 받은 요청 2개' }).click()
+    const received = page.getByRole('list', { name: '받은 공유' })
+    const course = received.getByRole('form', { name: '민지가 보낸 동명동 반나절' })
+    await expect(course.getByRole('listitem')).toHaveText([/13:00 예시 카페 동명/, /16:00 예시 전망대/])
+    await course.getByRole('button', { name: '받기' }).click()
+    await received.getByRole('link', { name: '우리 갈피에 넣었어요' }).click()
+    await expect(page).toHaveURL(/\/galpi\/courses\//)
+    await expect(page.getByLabel('코스 이름')).toHaveValue('동명동 반나절')
+    await expect(page.getByRole('list', { name: '들를 곳' }).locator(':scope > li')).toHaveCount(2)
+
+    await page.getByRole('link', { name: '공유, 받은 요청 1개' }).click()
+    const place = received.getByRole('form', { name: '민지가 보낸 예시 수제버거' })
+    await expect(place).toContainText('여기 꼭 가 봐')
+    await expect(place).toContainText('#버거')
+    await place.getByRole('button', { name: '거절' }).click()
+    await expect(page.getByText('기다리는 공유가 없어요')).toBeVisible()
+    await expect(page.getByRole('link', { name: '공유', exact: true })).toBeVisible()
+    await page.getByText('답한 공유 2').click()
+    await expect(page.getByText(/예시 수제버거 · 민지 · 거절/)).toBeVisible()
+
+    await page.getByRole('link', { name: '지도' }).click()
+    await expect(page.getByText('갈피 6곳')).toBeVisible()
+    await places(page).getByRole('button', { name: /예시 카페 동명/ }).click()
+    await expect(page.getByText(/민지에게서 받음/)).toBeVisible()
+
+    await page.getByRole('button', { name: '목록' }).click()
+    await places(page).getByRole('button', { name: /예시 짬뽕 첨단점/ }).click()
+    await page.getByRole('button', { name: '공유 요청 보내기' }).click()
+    const form = page.getByRole('form', { name: '예시 짬뽕 첨단점 공유 요청' })
+    await expect(form).toContainText('방문, 후기, 함께 간 사람은 보내지 않아요')
+    await form.getByLabel('받는 사람 이메일').fill('friend@example.invalid')
+    await form.getByLabel('한 줄 메시지').fill('짬뽕 먹자')
+    await form.getByRole('button', { name: '보내기' }).click()
+    await expect(page.getByText('friend@example.invalid에게 예시 짬뽕 첨단점 공유 요청을 보냈어요')).toBeVisible()
+
+    await page.getByRole('link', { name: '공유', exact: true }).click()
+    const sent = page.getByRole('list', { name: '보낸 공유' })
+    await expect(sent).toContainText('예시 짬뽕 첨단점')
+    await expect(sent).toContainText('기다리는 중')
+    await sent.getByRole('button', { name: '취소' }).click()
+    await expect(sent).toContainText('취소')
+    await expect(sent.getByRole('button', { name: '취소' })).toHaveCount(0)
   })
 
   test('들를 곳을 끌어서 순서를 바꾼다', async ({ page }) => {

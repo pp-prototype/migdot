@@ -1,5 +1,6 @@
 import { supabase } from '../../shared/lib/supabase'
 import type { LegacyPlan } from './legacy'
+import { findSamePlace, placeSnapshot, type CourseSnapshot, type PlaceSnapshot, type Share } from './shares'
 import type { Course, CourseDraft, CoursePatch, CourseReview, Facet, Kind, Member, Place, PlaceDraft, PlacePatch, PlaceTag, Review, ReviewPhoto, Companion, CompanionPick, Space, SpaceData, Stop, StopDraft, Tag, Visit } from './model'
 
 export type SpaceSummary = Space & { role: Member['role'] }
@@ -47,6 +48,15 @@ export interface GalpiBackend {
   deleteReview(visitId: string): Promise<void>
   saveCourseReview(spaceId: string, courseId: string, rating: number, body: string): Promise<void>
   deleteCourseReview(courseId: string): Promise<void>
+  /** Share requests I sent or received, newest first. */
+  listShares(): Promise<Share[]>
+  /** Sends a copy of one place or course to a member by email. */
+  sendShare(itemKind: 'place' | 'course', itemId: string, email: string, message: string): Promise<void>
+  /** Copies a received request into one of my spaces. Returns the place or course id. */
+  acceptShare(shareId: string, spaceId: string): Promise<string>
+  /** The receiver declines, or the sender cancels, a waiting request. */
+  answerShare(shareId: string, status: 'declined' | 'cancelled'): Promise<void>
+  subscribeShares(onChange: () => void): () => void
   /** Calls back when another member changes the space. Returns the unsubscribe function. */
   subscribe(spaceId: string, onChange: () => void): () => void
 }
@@ -67,6 +77,11 @@ function explain(error: PgError | null | undefined, fallback: string): GalpiErro
   if (message.includes('galpi:already-member')) return new GalpiError('이미 이 갈피에 있는 멤버예요')
   if (error?.code === '23505') return new GalpiError(message.includes('galpi_tags') ? '같은 이름의 태그가 이미 있어요' : '이미 꽂아 둔 장소예요')
   if (error?.code === '42501') return new GalpiError('이 갈피에 접근할 권한이 없어요')
+  if (message.includes('galpi:share-self')) return new GalpiError('나에게는 보낼 수 없어요')
+  if (message.includes('galpi:too-many-shares')) return new GalpiError('기다리는 공유가 50개예요 · 답을 받거나 취소한 뒤 보내 주세요')
+  if (message.includes('galpi:no-share')) return new GalpiError('이미 답했거나 취소된 공유예요')
+  if (message.includes('galpi:no-space')) return new GalpiError('내가 들어 있는 우리 갈피에만 넣을 수 있어요')
+  if (message.includes('galpi:no-item')) return new GalpiError('보낼 갈피나 코스를 찾지 못했어요')
   if (message.includes('galpi:not-a-member')) return new GalpiError('이 갈피의 멤버만 고를 수 있어요')
   if (message.includes('galpi:too-many-photos')) return new GalpiError('후기 하나에 사진은 10장까지 올릴 수 있어요')
   if (message.includes('galpi:too-many-stops')) return new GalpiError('코스에는 12곳까지 넣을 수 있어요')
@@ -79,13 +94,13 @@ function explain(error: PgError | null | undefined, fallback: string): GalpiErro
 
 type PlaceRow = { id: string; space_id: string; kind: Kind; name: string; kakao_place_id: string | null; kakao_category: string; category_group: string
   address: string; road_address: string; phone: string; lat: number; lng: number; region_sido: string; region_sigungu: string; note: string; photo_url: string; photo_thumb: string
-  source: Place['source']; created_by: string; created_at: string }
-const placeColumns = 'id,space_id,kind,name,kakao_place_id,kakao_category,category_group,address,road_address,phone,lat,lng,region_sido,region_sigungu,note,photo_url,photo_thumb,source,created_by,created_at'
+  source: Place['source']; shared_from?: string; created_by: string; created_at: string }
+const placeColumns = 'id,space_id,kind,name,kakao_place_id,kakao_category,category_group,address,road_address,phone,lat,lng,region_sido,region_sigungu,note,photo_url,photo_thumb,source,shared_from,created_by,created_at'
 
 const fromPlaceRow = (row: PlaceRow): Place => ({
   id: row.id, spaceId: row.space_id, kind: row.kind, name: row.name, kakaoPlaceId: row.kakao_place_id, kakaoCategory: row.kakao_category,
   categoryGroup: row.category_group, address: row.address, roadAddress: row.road_address, phone: row.phone, lat: row.lat, lng: row.lng,
-  regionSido: row.region_sido, regionSigungu: row.region_sigungu, note: row.note, photoUrl: row.photo_url ?? '', photoThumb: row.photo_thumb ?? '', source: row.source, createdBy: row.created_by, createdAt: row.created_at,
+  regionSido: row.region_sido, regionSigungu: row.region_sigungu, note: row.note, photoUrl: row.photo_url ?? '', photoThumb: row.photo_thumb ?? '', source: row.source, sharedFrom: row.shared_from ?? '', createdBy: row.created_by, createdAt: row.created_at,
 })
 const toPlaceRow = (spaceId: string, draft: PlaceDraft) => ({
   space_id: spaceId, kind: draft.kind, name: draft.name, kakao_place_id: draft.kakaoPlaceId, kakao_category: draft.kakaoCategory,
@@ -106,6 +121,12 @@ const fromStopRow = (row: StopRow): Stop => ({ id: row.id, courseId: row.course_
 type VisitRow = { id: string; place_id: string; visited_on: string; course_id: string | null; created_by: string }
 type ReviewRow = { id: string; visit_id: string; author_id: string; rating: number; body: string; updated_at: string }
 type PhotoRow = { id: string; review_id: string; storage_path: string; width: number; height: number; position: number; created_by: string }
+type ShareRow = { id: string; from_user: string; from_name: string; to_user: string; to_email: string; item_kind: 'place' | 'course'; title: string
+  payload: PlaceSnapshot | CourseSnapshot; message: string; status: Share['status']; accepted_space: string | null; created_at: string; responded_at: string | null }
+const fromShareRow = (row: ShareRow) => ({
+  id: row.id, fromUser: row.from_user, fromName: row.from_name, toUser: row.to_user, toEmail: row.to_email, itemKind: row.item_kind, title: row.title,
+  payload: row.payload, message: row.message, status: row.status, acceptedSpace: row.accepted_space, createdAt: row.created_at, respondedAt: row.responded_at,
+}) as Share
 type CompanionRow = { id: string; visit_id: string; user_id: string | null; tag_id: string | null }
 type CourseReviewRow = { course_id: string; author_id: string; rating: number; body: string; updated_at: string }
 type TagRow = { id: string; space_id: string; facet: Facet; label: string; kind: Kind | null }
@@ -310,6 +331,31 @@ export function cloudBackend(userId: string): GalpiBackend {
     async deleteCourseReview(courseId) {
       await check(db.from('galpi_course_reviews').delete().eq('course_id', courseId).eq('author_id', userId), '후기를 지우지 못했어요')
     },
+    async listShares() {
+      const { data, error } = await db.from('galpi_shares').select('*').order('created_at', { ascending: false }).limit(200)
+      if (error) throw explain(error, '공유 요청을 불러오지 못했어요')
+      return (data as ShareRow[]).map(fromShareRow)
+    },
+    async sendShare(itemKind, itemId, email, message) {
+      await check(db.rpc('galpi_share_send', { item_kind: itemKind, item_id: itemId, to_email: email, note: message }), '공유 요청을 보내지 못했어요')
+    },
+    async acceptShare(shareId, spaceId) {
+      const { data, error } = await db.rpc('galpi_share_accept', { target_share: shareId, target_space: spaceId })
+      if (error) throw explain(error, '공유를 받지 못했어요')
+      return data as string
+    },
+    async answerShare(shareId, status) {
+      const { data, error } = await db.from('galpi_shares').update({ status, responded_at: new Date().toISOString() }).eq('id', shareId).eq('status', 'pending').select('id')
+      if (error) throw explain(error, '저장하지 못했어요')
+      if (!data?.length) throw new GalpiError('이미 답했거나 취소된 공유예요')
+    },
+    subscribeShares(onChange) {
+      const channel = db.channel(`galpi-shares:${userId}`)
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'galpi_shares', filter: `to_user=eq.${userId}` }, () => onChange())
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'galpi_shares', filter: `from_user=eq.${userId}` }, () => onChange())
+      channel.subscribe()
+      return () => { void db.removeChannel(channel) }
+    },
     subscribe(spaceId, onChange) {
       const channel = db.channel(`galpi:${spaceId}`)
       for (const table of ['galpi_members', 'galpi_places', 'galpi_tags', 'galpi_place_tags', 'galpi_courses', 'galpi_course_stops', 'galpi_visits', 'galpi_reviews', 'galpi_course_reviews', 'galpi_review_photos', 'galpi_visit_companions']) {
@@ -327,11 +373,11 @@ export const PREVIEW_ME = 'preview-me'
 export const PREVIEW_YOU = 'preview-you'
 
 type Memory = { spaces: Space[]; members: Member[]; places: Place[]; tags: Tag[]; placeTags: PlaceTag[]
-  courses: (Course)[]; stops: Stop[]; visits: Visit[]; reviews: Review[]; courseReviews: CourseReview[]; reviewPhotos: ReviewPhoto[]; companions: Companion[] }
-type Seed = Omit<Memory, 'courses' | 'stops' | 'visits' | 'reviews' | 'courseReviews' | 'reviewPhotos' | 'companions'> & Partial<Memory>
+  courses: (Course)[]; stops: Stop[]; visits: Visit[]; reviews: Review[]; courseReviews: CourseReview[]; reviewPhotos: ReviewPhoto[]; companions: Companion[]; shares: Share[] }
+type Seed = Omit<Memory, 'courses' | 'stops' | 'visits' | 'reviews' | 'courseReviews' | 'reviewPhotos' | 'companions' | 'shares'> & Partial<Memory>
 
 export function previewBackend(seed: Seed): GalpiBackend {
-  const state: Memory = structuredClone({ courses: [], stops: [], visits: [], reviews: [], courseReviews: [], reviewPhotos: [], companions: [], ...seed })
+  const state: Memory = structuredClone({ courses: [], stops: [], visits: [], reviews: [], courseReviews: [], reviewPhotos: [], companions: [], shares: [], ...seed })
   const blobs = new Map<string, string>()
   let counter = 0
   const id = (prefix: string) => `${prefix}-${++counter}`
@@ -522,6 +568,69 @@ export function previewBackend(seed: Seed): GalpiBackend {
     },
     async deleteCourseReview(courseId) {
       state.courseReviews = state.courseReviews.filter(review => !(review.courseId === courseId && review.authorId === PREVIEW_ME))
+    },
+    async listShares() {
+      await tick()
+      return structuredClone([...state.shares].sort((a, b) => b.createdAt.localeCompare(a.createdAt)))
+    },
+    async sendShare(itemKind, itemId, email, message) {
+      if (!/^[^@\s]+@[^@\s]+$/.test(email.trim())) throw new GalpiError('이 이메일로 가입한 MIG DOT 회원이 없어요')
+      if (message.length > 200) throw new GalpiError('메시지는 200자까지 쓸 수 있어요')
+      const snap = (place: Place) => placeSnapshot(place, state.placeTags.filter(link => link.placeId === place.id)
+        .flatMap(link => state.tags.filter(tag => tag.id === link.tagId && tag.facet === 'category')).map(tag => ({ label: tag.label, kind: tag.kind })))
+      const base = { id: id('share'), fromUser: PREVIEW_ME, toUser: 'preview-friend', toEmail: email.trim(), message: message.trim(),
+        status: 'pending' as const, acceptedSpace: null, createdAt: new Date().toISOString(), respondedAt: null }
+      if (itemKind === 'place') {
+        const place = state.places.find(item => item.id === itemId)
+        if (!place) throw new GalpiError('보낼 갈피나 코스를 찾지 못했어요')
+        const fromName = state.members.find(member => member.spaceId === place.spaceId && member.userId === PREVIEW_ME)?.displayName ?? '나'
+        state.shares.push({ ...base, fromName, itemKind: 'place', title: place.name, payload: snap(place) })
+        return
+      }
+      const course = state.courses.find(item => item.id === itemId)
+      if (!course) throw new GalpiError('보낼 갈피나 코스를 찾지 못했어요')
+      const fromName = state.members.find(member => member.spaceId === course.spaceId && member.userId === PREVIEW_ME)?.displayName ?? '나'
+      const stops = state.stops.filter(stop => stop.courseId === course.id).sort((a, b) => a.position - b.position)
+        .flatMap(stop => { const place = state.places.find(item => item.id === stop.placeId); return place ? [{ start_time: stop.startTime, memo: stop.memo, place: snap(place) }] : [] })
+      state.shares.push({ ...base, fromName, itemKind: 'course', title: course.title, payload: { title: course.title, course_date: course.courseDate, memo: course.memo, stops } })
+    },
+    async acceptShare(shareId, spaceId) {
+      const share = state.shares.find(item => item.id === shareId && item.toUser === PREVIEW_ME && item.status === 'pending')
+      if (!share) throw new GalpiError('이미 답했거나 취소된 공유예요')
+      if (!mine(spaceId)) throw new GalpiError('내가 들어 있는 우리 갈피에만 넣을 수 있어요')
+      const bring = (snapshot: PlaceSnapshot) => {
+        const same = findSamePlace(state.places.filter(place => place.spaceId === spaceId), snapshot)
+        if (same) return same.id
+        const place: Place = { id: id('place'), spaceId, kind: snapshot.kind, name: snapshot.name, kakaoPlaceId: snapshot.kakao_place_id || null,
+          kakaoCategory: snapshot.kakao_category, categoryGroup: snapshot.category_group, address: snapshot.address, roadAddress: snapshot.road_address,
+          phone: snapshot.phone, lat: snapshot.lat, lng: snapshot.lng, regionSido: snapshot.region_sido, regionSigungu: snapshot.region_sigungu,
+          note: snapshot.note, photoUrl: snapshot.photo_url, photoThumb: snapshot.photo_thumb, source: 'shared', sharedFrom: share.fromName,
+          createdBy: PREVIEW_ME, createdAt: new Date().toISOString() }
+        state.places.unshift(place)
+        for (const label of snapshot.tags) {
+          let tag = state.tags.find(item => item.spaceId === spaceId && item.facet === 'category' && item.label === label.label)
+          if (!tag) { tag = { id: id('tag'), spaceId, facet: 'category', label: label.label, kind: label.kind }; state.tags.push(tag) }
+          state.placeTags.push({ placeId: place.id, tagId: tag.id })
+        }
+        return place.id
+      }
+      let made: string
+      if (share.itemKind === 'place') made = bring(share.payload)
+      else {
+        made = await this.createCourse(spaceId, { title: share.payload.title, courseDate: share.payload.course_date, memo: share.payload.memo })
+        await this.saveStops(made, share.payload.stops.map(stop => ({ placeId: bring(stop.place), startTime: stop.start_time, memo: stop.memo })))
+      }
+      Object.assign(share, { status: 'accepted', acceptedSpace: spaceId, respondedAt: new Date().toISOString() })
+      return made
+    },
+    async answerShare(shareId, status) {
+      const share = state.shares.find(item => item.id === shareId && item.status === 'pending'
+        && (status === 'declined' ? item.toUser === PREVIEW_ME : item.fromUser === PREVIEW_ME))
+      if (!share) throw new GalpiError('이미 답했거나 취소된 공유예요')
+      Object.assign(share, { status, respondedAt: new Date().toISOString() })
+    },
+    subscribeShares() {
+      return () => {}
     },
     subscribe() {
       return () => {}

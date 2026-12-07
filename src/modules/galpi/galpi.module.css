@@ -54,6 +54,7 @@
 .tabs { display: flex; gap: 4px; background: var(--raised); border-radius: 10px; padding: 4px; }
 .tabs a { text-decoration: none; padding: 4px 12px; line-height: 24px; border-radius: 6px; color: var(--text-2); font-weight: 500; font-size: 13px; transition: color .15s var(--ease), background-color .15s var(--ease); }
 .tabs a:hover { color: var(--ink); }
+.badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #fff; font-size: 11px; font-variant-numeric: tabular-nums; }
 .tabs a[aria-current='page'] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .05); }
 
 .notice { color: var(--text-2); background: var(--raised); padding: 8px 12px; border-radius: 8px; font-size: 13px; }
@@ -339,6 +340,29 @@
 .courseActions { display: grid; gap: 12px; justify-items: start; }
 .courseActions .dangerRow { justify-self: stretch; }
 
+/* share requests */
+.shares { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+.shares h2 { font-size: 18px; font-weight: 500; margin: 0; }
+.shareList, .sentList, .shareStops { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.shareCard { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.shareThumb { width: 96px; height: 96px; border-radius: 10px; }
+.shareBody { display: grid; gap: 6px; align-content: start; font-size: 13px; }
+.shareBody h3 { margin: 0; font-size: 16px; font-weight: 500; }
+.shareBody p { margin: 0; }
+.shareMessage { margin: 0; padding: 4px 0 4px 12px; border-left: 2px solid var(--accent); color: var(--ink); }
+.shareStops { gap: 2px; counter-reset: stop; }
+.shareStops li { counter-increment: stop; }
+.shareStops li::before { content: counter(stop) '. '; color: var(--muted); font-variant-numeric: tabular-nums; }
+.shareHistory { font-size: 13px; color: var(--text-2); }
+.shareHistory ul { margin: 8px 0 0; padding-left: 16px; display: grid; gap: 4px; }
+.sentRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.sentRow b { font-weight: 500; }
+.shareForm { display: grid; gap: 8px; justify-items: start; }
+.shareForm form { justify-self: stretch; }
+.shareForm form { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font-size: 13px; }
+.shareForm label { display: grid; gap: 4px; }
+.shareForm p { margin: 0; }
+
 /* visits: who went, and the place at a glance */
 .visitForm { display: grid; gap: 8px; }
 .people { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -386,6 +410,9 @@
   .stopReview { padding-left: 0; }
   .newCourse label:first-child { min-width: 100%; }
   .kindBar { gap: 6px; }
+  .shares { grid-template-columns: 1fr; }
+  .shareCard { grid-template-columns: 64px minmax(0, 1fr); gap: 12px; }
+  .shareThumb { width: 64px; height: 64px; }
   .kindButton { padding: 8px; min-height: 88px; }
   .kindArt { width: 28px; height: 28px; }
   .toolbar { flex-wrap: wrap; }

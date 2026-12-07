@@ -9,6 +9,8 @@ import CoursesView from './CoursesView'
 import CourseView from './CourseView'
 import HomeView from './HomeView'
 import SettingsView, { CreateSpaceForm } from './SettingsView'
+import SharesView from './SharesView'
+import type { Share } from './shares'
 import styles from './galpi.module.css'
 
 export default function GalpiPage() {
@@ -28,6 +30,18 @@ function Galpi({ backend }: { backend: GalpiBackend }) {
   const [listError, setListError] = useState('')
   const [spaceId, setSpaceId] = useState<string | null>(() => localStorage.getItem(spaceKey(backend.userId)))
   const [maps, setMaps] = useState<KakaoMaps | null | undefined>(undefined)
+  const [shares, setShares] = useState<Share[]>([])
+  // Share requests are not tied to a space; a missing table (migration not run yet) just means none.
+  const reloadShares = useCallback(async () => {
+    setShares(await backend.listShares().catch(() => []))
+  }, [backend])
+  useEffect(() => {
+    let live = true
+    backend.listShares().then(list => { if (live) setShares(list) }, () => {})
+    const stop = backend.subscribeShares(() => { void reloadShares() })
+    return () => { live = false; stop() }
+  }, [backend, reloadShares])
+  const waiting = shares.filter(share => share.toUser === backend.userId && share.status === 'pending').length
 
   const reloadSpaces = useCallback(async () => {
     try {
@@ -56,8 +70,8 @@ function Galpi({ backend }: { backend: GalpiBackend }) {
 
   const space = useSpaceData(backend, current?.id ?? null)
   const store = useMemo<GalpiStore | null>(() => (current && space.data
-    ? { backend, maps, spaces: spaces ?? [], current, data: space.data, reload: space.reload, reloadSpaces, chooseSpace }
-    : null), [backend, maps, spaces, current, space.data, space.reload, reloadSpaces, chooseSpace])
+    ? { backend, maps, spaces: spaces ?? [], current, data: space.data, reload: space.reload, reloadSpaces, chooseSpace, shares, reloadShares }
+    : null), [backend, maps, spaces, current, space.data, space.reload, reloadSpaces, chooseSpace, shares, reloadShares])
 
   return <div className={styles.app}>
     <header className={styles.header}>
@@ -71,6 +85,7 @@ function Galpi({ backend }: { backend: GalpiBackend }) {
       {current && <nav className={styles.tabs} aria-label="갈피 메뉴">
         <NavLink to="/galpi" end>지도</NavLink>
         <NavLink to="/galpi/courses">코스</NavLink>
+        <NavLink to="/galpi/shares" aria-label={waiting ? `공유, 받은 요청 ${waiting}개` : '공유'}>공유{waiting > 0 && <span className={styles.badge}>{waiting}</span>}</NavLink>
         <NavLink to="/galpi/settings">{current.name} 설정</NavLink>
       </nav>}
     </header>
@@ -89,6 +104,7 @@ function Galpi({ backend }: { backend: GalpiBackend }) {
         <Route index element={<HomeView />} />
         <Route path="courses" element={<CoursesView />} />
         <Route path="courses/:courseId" element={<CourseView />} />
+        <Route path="shares" element={<SharesView />} />
         <Route path="settings" element={<SettingsView />} />
       </Routes>
     </GalpiContext.Provider>}

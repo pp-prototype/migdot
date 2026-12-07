@@ -14,7 +14,7 @@ export const PLACE_FACET_LABEL: Record<Facet, string> = { ...FACET_LABEL, person
 export type Space = { id: string; name: string }
 export type Member = { spaceId: string; userId: string; role: 'owner' | 'member'; displayName: string }
 
-export type PlaceSource = 'kakao' | 'legacy' | 'manual'
+export type PlaceSource = 'kakao' | 'legacy' | 'manual' | 'shared'
 
 /** Everything needed to save a place; the store adds id, author and time. */
 export type PlaceDraft = {
@@ -37,7 +37,8 @@ export type PlaceDraft = {
   source: PlaceSource
 }
 
-export type Place = PlaceDraft & { id: string; spaceId: string; createdBy: string; createdAt: string }
+/** `sharedFrom` names who sent a place that arrived through a share request. */
+export type Place = PlaceDraft & { id: string; spaceId: string; createdBy: string; createdAt: string; sharedFrom?: string }
 export type Tag = { id: string; spaceId: string; facet: Facet; label: string; kind: Kind | null }
 export type PlaceTag = { placeId: string; tagId: string }
 

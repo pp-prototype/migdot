@@ -2,6 +2,7 @@ import { useState, type FormEvent, type Ref } from 'react'
 import { Link } from 'react-router-dom'
 import { formatCourseDate, localToday } from './courses'
 import VisitReview from './VisitReview'
+import { ShareForm } from './SharesView'
 import { CompanionPicker } from './Companions'
 import { Stars } from './Stars'
 import { placeSummary } from './visits'
@@ -105,11 +106,12 @@ export default function PlaceDetail({ place, onClose }: { place: Place; onClose:
       {place.kakaoCategory && <div><dt>분류</dt><dd>{place.kakaoCategory}</dd></div>}
       <div><dt>주소</dt><dd>{place.roadAddress || place.address || '—'}{place.roadAddress && place.address && <small> · 지번 {place.address}</small>}</dd></div>
       {place.phone && <div><dt>전화</dt><dd><a href={`tel:${place.phone}`}>{place.phone}</a></dd></div>}
-      <div><dt>꽂은 사람</dt><dd>{author} · {place.createdAt.slice(0, 10).replaceAll('-', '.')}{place.source === 'legacy' && ' · 맛집 도장깨기에서 가져옴'}</dd></div>
+      <div><dt>꽂은 사람</dt><dd>{author} · {place.createdAt.slice(0, 10).replaceAll('-', '.')}{place.source === 'legacy' && ' · 맛집 도장깨기에서 가져옴'}{place.source === 'shared' && place.sharedFrom && ` · ${place.sharedFrom}에게서 받음`}</dd></div>
     </dl>
     <a className={styles.external} href={kakaoPlaceUrl(place)} target="_blank" rel="noreferrer">{place.kakaoPlaceId ? '카카오맵에서 자세히 보기' : '카카오맵에서 위치 보기'}<Icon name="arrow" /></a>
 
     <AddToCourse place={place} />
+    <ShareForm itemKind="place" itemId={place.id} name={place.name} />
 
     <div className={styles.tagGroups}>
       {FACETS.map(facet => {
