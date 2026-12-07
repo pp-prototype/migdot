@@ -7,7 +7,9 @@ export const KIND_LABEL: Record<Kind, string> = { mat: '맛갈피', bol: '볼갈
 export const KIND_HINT: Record<Kind, string> = { mat: '먹고 마시는 곳', bol: '보러 가는 곳', nol: '놀고 즐기는 곳', swim: '쉬어 가는 곳' }
 
 export type Facet = 'category' | 'person' | 'custom'
-export const FACET_LABEL: Record<Facet, string> = { category: '카테고리', person: '함께 간 사람', custom: '기타' }
+export const FACET_LABEL: Record<Facet, string> = { category: '카테고리', person: '사람', custom: '기타' }
+/** On a place, person tags mean who we want to go with; who actually went is recorded per visit. */
+export const PLACE_FACET_LABEL: Record<Facet, string> = { ...FACET_LABEL, person: '함께 갈 사람' }
 
 export type Space = { id: string; name: string }
 export type Member = { spaceId: string; userId: string; role: 'owner' | 'member'; displayName: string }
@@ -48,12 +50,15 @@ export type StopDraft = { placeId: string; startTime: string | null; memo: strin
 export type Stop = StopDraft & { id: string; courseId: string; position: number }
 export type Visit = { id: string; placeId: string; visitedOn: string; courseId: string | null; createdBy: string }
 export type Review = { id: string; visitId: string; authorId: string; rating: number; body: string; updatedAt: string }
+/** Who went on a visit: a member of the space, or one of its person tags. */
+export type Companion = { id: string; visitId: string; userId: string | null; tagId: string | null }
+export type CompanionPick = { userId: string } | { tagId: string }
 export type ReviewPhoto = { id: string; reviewId: string; path: string; width: number; height: number; position: number; createdBy: string }
 export type CourseReview = { courseId: string; authorId: string; rating: number; body: string; updatedAt: string }
 
 export type SpaceData = {
   space: Space; members: Member[]; places: Place[]; tags: Tag[]; placeTags: PlaceTag[]
-  courses: Course[]; stops: Stop[]; visits: Visit[]; reviews: Review[]; courseReviews: CourseReview[]; reviewPhotos: ReviewPhoto[]
+  courses: Course[]; stops: Stop[]; visits: Visit[]; reviews: Review[]; courseReviews: CourseReview[]; reviewPhotos: ReviewPhoto[]; companions: Companion[]
 }
 
 export type PlacePatch = Partial<Pick<PlaceDraft, 'kind' | 'name' | 'note' | 'photoUrl' | 'photoThumb'>>

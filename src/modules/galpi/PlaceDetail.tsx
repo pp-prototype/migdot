@@ -2,8 +2,12 @@ import { useState, type FormEvent, type Ref } from 'react'
 import { Link } from 'react-router-dom'
 import { formatCourseDate, localToday } from './courses'
 import VisitReview from './VisitReview'
+import { CompanionPicker } from './Companions'
+import { Stars } from './Stars'
+import { placeSummary } from './visits'
+import type { CompanionPick } from './model'
 import { categoryDetail } from './kakao-place'
-import { FACET_LABEL, KIND_HINT, KIND_LABEL, KINDS, LIMITS, kakaoPlaceUrl, type Facet, type Kind, type Place } from './model'
+import { PLACE_FACET_LABEL, KIND_HINT, KIND_LABEL, KINDS, LIMITS, kakaoPlaceUrl, type Facet, type Kind, type Place } from './model'
 import { Icon } from '../../shared/Icon'
 import PhotoPicker from './PhotoPicker'
 import { findPhotos, photoQuery, savedPhoto, type Photo } from './photos'
@@ -90,6 +94,7 @@ export default function PlaceDetail({ place, onClose }: { place: Place; onClose:
       <h2 id="galpi-place-title">{place.name}</h2>
       <p className={styles.muted}>{[KIND_LABEL[place.kind], [place.regionSido, place.regionSigungu].filter(Boolean).join(' '), categoryDetail(place.kakaoCategory)].filter(Boolean).join(' · ')}</p>
     </header>
+    <VisitSummary place={place} />
 
     <div className={styles.segment} role="radiogroup" aria-label="갈래 바꾸기">
       {KINDS.map(kind => <button key={kind} type="button" role="radio" aria-checked={place.kind === kind} title={KIND_HINT[kind]} disabled={busy}
@@ -109,14 +114,14 @@ export default function PlaceDetail({ place, onClose }: { place: Place; onClose:
     <div className={styles.tagGroups}>
       {FACETS.map(facet => {
         const tags = data.tags.filter(tag => tag.facet === facet && (facet !== 'category' || !tag.kind || tag.kind === place.kind || linked.has(tag.id)))
-        return <div key={facet} className={styles.tagGroup}>
-          <h3>{FACET_LABEL[facet]}</h3>
+        return <div key={facet} className={styles.tagGroup} role="group" aria-label={PLACE_FACET_LABEL[facet]}>
+          <h3>{PLACE_FACET_LABEL[facet]}</h3>
           <div className={styles.chips}>
             {tags.map(tag => <button key={tag.id} type="button" aria-pressed={linked.has(tag.id)} disabled={busy}
               className={linked.has(tag.id) ? styles.chipOn : styles.chip} onClick={() => toggleTag(tag.id)}>{tag.label}</button>)}
             <form className={styles.tagForm} onSubmit={addTag(facet)}>
               <input value={newTag[facet]} onChange={event => setNewTag(prev => ({ ...prev, [facet]: event.target.value }))} maxLength={LIMITS.tagLabel}
-                placeholder={facet === 'category' ? '새 카테고리' : facet === 'person' ? '새 사람' : '새 태그'} aria-label={`${FACET_LABEL[facet]} 태그 추가`} />
+                placeholder={facet === 'category' ? '새 카테고리' : facet === 'person' ? '새 사람' : '새 태그'} aria-label={`${PLACE_FACET_LABEL[facet]} 태그 추가`} />
             </form>
           </div>
         </div>
@@ -196,12 +201,33 @@ function AddToCourse({ place }: { place: Place }) {
   </form>
 }
 
+/** How often we went, last time, with whom, and what I thought: the place at a glance. */
+function VisitSummary({ place }: { place: Place }) {
+  const { backend, data } = useGalpi()
+  const summary = placeSummary(place.id, data, backend.userId)
+  if (!summary.count) return null
+  const today = localToday()
+  return <section className={styles.summary} aria-label="다녀온 요약">
+    <p className={styles.summaryCount}><strong>{summary.count}번 다녀옴</strong>{summary.last && <span className={styles.muted}> · 마지막 {formatCourseDate(summary.last, today)}</span>}</p>
+    {summary.people.length > 0 && <p><span className={styles.muted}>함께 간 사람 </span>{summary.people.map(person => person.times > 1 ? `${person.label} ${person.times}번` : person.label).join(', ')}</p>}
+    {summary.myAverage !== null && <div className={styles.summaryMine}>
+      <p><span className={styles.muted}>나의 별점 </span><Stars value={Math.round(summary.myAverage)} /> {summary.myAverage}</p>
+      <ul aria-label="나의 후기">
+        {summary.mine.slice(0, 3).map(({ visit, review }) => <li key={visit.id}>
+          <span className={styles.muted}>{formatCourseDate(visit.visitedOn, today)}</span> {review.body || `별점 ${review.rating}점`}
+        </li>)}
+      </ul>
+    </div>}
+  </section>
+}
+
 /** When this place was visited, from which course, and what everyone thought. Visits can be recorded here too. */
 function Visits({ place }: { place: Place }) {
   const { backend, current, data, reload } = useGalpi()
   const today = localToday()
   const visits = data.visits.filter(visit => visit.placeId === place.id)
   const [day, setDay] = useState(today)
+  const [people, setPeople] = useState<CompanionPick[]>([{ userId: backend.userId }])
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   async function act(work: () => Promise<unknown>, done: string) {
@@ -219,9 +245,12 @@ function Visits({ place }: { place: Place }) {
   }
   return <section className={styles.tagGroup} aria-labelledby="galpi-visits">
     <h3 id="galpi-visits">다녀온 기록</h3>
-    <form className={styles.inline} onSubmit={event => { event.preventDefault(); void act(() => backend.addVisit(current.id, place.id, day), '방문을 기록했어요 · 아래에 후기와 사진을 남겨 보세요') }}>
-      <label>다녀온 날<input type="date" value={day} max={today} onChange={event => setDay(event.target.value)} required /></label>
-      <button type="submit" className={styles.secondary} disabled={busy || !day}>방문 기록하기</button>
+    <form className={styles.visitForm} onSubmit={event => { event.preventDefault(); void act(() => backend.addVisit(current.id, place.id, day, people), '방문을 기록했어요 · 아래에 후기와 사진을 남겨 보세요') }}>
+      <div className={styles.inline}>
+        <label>다녀온 날<input type="date" value={day} max={today} onChange={event => setDay(event.target.value)} required /></label>
+        <button type="submit" className={styles.secondary} disabled={busy || !day}>방문 기록하기</button>
+      </div>
+      <CompanionPicker value={people} onChange={setPeople} busy={busy} />
     </form>
     {message && <p className={styles.status} role="status">{message}</p>}
     {visits.length > 0 && <ul className={styles.visitList}>

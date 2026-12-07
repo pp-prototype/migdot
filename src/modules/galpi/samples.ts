@@ -60,6 +60,7 @@ export function sampleBackend(): GalpiBackend {
       { id: 'stop-4', courseId: 'course-sample-done', placeId: 'place-sample-1', position: 1, startTime: null, memo: '' },
     ],
     visits: [{ id: 'visit-sample-1', placeId: 'place-sample-1', visitedOn: shiftDays(-10), courseId: 'course-sample-done', createdBy: PREVIEW_YOU }],
+    companions: [{ id: 'with-sample-1', visitId: 'visit-sample-1', userId: PREVIEW_ME, tagId: null }, { id: 'with-sample-2', visitId: 'visit-sample-1', userId: PREVIEW_YOU, tagId: null }],
     reviews: [{ id: 'review-sample-1', visitId: 'visit-sample-1', authorId: PREVIEW_YOU, rating: 4, body: '순대가 많아서 좋았어', updatedAt: `${shiftDays(-10)}T12:00:00.000Z` }],
     courseReviews: [{ courseId: 'course-sample-done', authorId: PREVIEW_YOU, rating: 4, body: '든든한 하루', updatedAt: `${shiftDays(-10)}T12:00:00.000Z` }],
   })

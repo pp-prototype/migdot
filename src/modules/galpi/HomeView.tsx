@@ -11,7 +11,7 @@ import { photoQuery, savedPhoto } from './photos'
 import Thumb from './Thumb'
 import { useCardPhoto } from './useCardPhoto'
 import { useFillHeight } from './useFillHeight'
-import { visitedPlaceIds } from './courses'
+import { visitCounts } from './visits'
 import SearchPanel from './SearchPanel'
 import { Icon } from '../../shared/Icon'
 import { useGalpi } from './store'
@@ -28,9 +28,9 @@ export default function HomeView() {
   const mapApi = useRef<MapApi | null>(null)
   const { ref: layoutRef, style: layoutStyle } = useFillHeight<HTMLDivElement>()
 
-  const ctx = useMemo(() => ({ members: data.members, tags: data.tags, placeTags: data.placeTags }), [data])
+  const ctx = useMemo(() => ({ members: data.members, tags: data.tags, placeTags: data.placeTags, visits: data.visits, companions: data.companions }), [data])
   const visit = params.get('visit') === 'been' || params.get('visit') === 'want' ? params.get('visit') as 'been' | 'want' : 'all'
-  const been = useMemo(() => visitedPlaceIds(data.visits), [data.visits])
+  const been = useMemo(() => visitCounts(data.visits), [data.visits])
   const shown = useMemo(() => applyFilter(data.places, filter, ctx)
     .filter(place => visit === 'all' || (visit === 'been') === been.has(place.id)), [data.places, filter, ctx, visit, been])
   const chips = useMemo(() => chipsFor(data.places, filter, ctx), [data.places, filter, ctx])
@@ -103,7 +103,7 @@ export default function HomeView() {
               {chips.map(chip => <button key={chip.id} type="button" aria-pressed={filter.chip === chip.id}
                 className={`${filter.chip === chip.id ? styles.chipOn : styles.chip} ${chip.level === 2 ? styles.chipSub : ''}`}
                 onClick={() => update({ chip: filter.chip === chip.id ? null : chip.id })}>{chip.label} <small>{chip.count}</small></button>)}
-              {!chips.length && <span className={styles.muted}>{filter.tab === 'person' ? '아직 멤버나 함께 간 사람 태그가 없어요' : '갈피를 꽂으면 여기에 나눠 볼 칩이 생겨요'}</span>}
+              {!chips.length && <span className={styles.muted}>{filter.tab === 'person' ? '아직 멤버나 사람 태그가 없어요' : '갈피를 꽂으면 여기에 나눠 볼 칩이 생겨요'}</span>}
             </div>
             </div>
             <div key="list" className={styles.panelBody}>
@@ -119,7 +119,7 @@ export default function HomeView() {
   </div>
 }
 
-function PlaceList({ places, total, been, onOpen, onSearch }: { places: Place[]; total: number; been: Set<string>; onOpen: (id: string) => void; onSearch: () => void }) {
+function PlaceList({ places, total, been, onOpen, onSearch }: { places: Place[]; total: number; been: Map<string, number>; onOpen: (id: string) => void; onSearch: () => void }) {
   if (!total) return <div className={styles.empty}>
     <p>아직 꽂아 둔 갈피가 없어요</p>
     <button type="button" className={styles.primary} onClick={onSearch}>첫 갈피 꽂으러 가기</button>
@@ -128,19 +128,19 @@ function PlaceList({ places, total, been, onOpen, onSearch }: { places: Place[];
   return <>
     <p className={styles.count} role="status">갈피 {places.length}곳</p>
     <ul className={styles.list} aria-label="갈피 목록">
-      {places.map(place => <PlaceCard key={place.id} place={place} been={been.has(place.id)} onOpen={onOpen} />)}
+      {places.map(place => <PlaceCard key={place.id} place={place} visits={been.get(place.id) ?? 0} onOpen={onOpen} />)}
     </ul>
   </>
 }
 
-function PlaceCard({ place, been, onOpen }: { place: Place; been: boolean; onOpen: (id: string) => void }) {
+function PlaceCard({ place, visits, onOpen }: { place: Place; visits: number; onOpen: (id: string) => void }) {
   const { ref, photo } = useCardPhoto(savedPhoto(place), photoQuery(place))
   return <li ref={ref as Ref<HTMLLIElement>}>
     <button type="button" className={styles.card} onClick={() => onOpen(place.id)}>
       <Thumb photo={photo} kind={place.kind} className={styles.cardThumb} />
       <span className={styles.cardText}>
         <span className={styles.cardTitle}>{place.name}</span>
-        <span className={styles.cardMeta}>{[KIND_LABEL[place.kind], place.regionSigungu || place.regionSido].filter(Boolean).join(' · ')}{been && <span className={styles.been}> · 다녀옴</span>}</span>
+        <span className={styles.cardMeta}>{[KIND_LABEL[place.kind], place.regionSigungu || place.regionSido].filter(Boolean).join(' · ')}{visits > 0 && <span className={styles.been}> · {visits}번 다녀옴</span>}</span>
       </span>
     </button>
   </li>

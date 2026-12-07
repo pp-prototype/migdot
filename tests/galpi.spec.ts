@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { categoryDetail, draftFromKakao, kindOf, regionOf, type KakaoPlaceDoc } from '../src/modules/galpi/kakao-place'
-import { applyFilter, chipsFor, DEFAULT_FILTER, kindCounts, parseFilter, writeFilter, type Filter } from '../src/modules/galpi/filters'
+import { applyFilter, chipsFor, DEFAULT_FILTER, kindCounts, parseFilter, wentLabel, writeFilter, type Filter } from '../src/modules/galpi/filters'
+import { placeSummary, visitCounts } from '../src/modules/galpi/visits'
 import { isSamePlace, LEGACY_COUNT, legacyDrafts, legacyNote, legacyRegion, planLegacyImport } from '../src/modules/galpi/legacy'
-import { photoQuery, savedPhoto, type Course, type Member, type Place, type PlaceTag, type Tag } from '../src/modules/galpi/model'
+import { photoQuery, savedPhoto, type Companion, type Course, type Member, type Place, type PlaceTag, type Review, type Tag, type Visit } from '../src/modules/galpi/model'
 import { addStop, courseGroup, courseRoute, formatCourseDate, formatDistance, formatLeg, formatMinutes, groupCourses, kakaoRouteUrl, legBetween, moveStop, removeStop } from '../src/modules/galpi/courses'
 import { KakaoRefused, parsePhotoRequest, searchPhotos } from '../supabase/functions/galpi-photos/kakao-image'
 import { KakaoRefused as RouteRefused, findRoadLegs, parseRouteRequest, thinPath } from '../supabase/functions/galpi-route/kakao-route'
@@ -115,6 +116,39 @@ test.describe('갈피 필터', () => {
     expect(writeFilter(params, f({ q: '  ' })).has('q')).toBe(false)
     expect(writeFilter(params, DEFAULT_FILTER).toString()).toBe('place=x')
     expect(parseFilter(new URLSearchParams('kind=eat&tab=money'))).toEqual(DEFAULT_FILTER)
+  })
+
+  test('함께 간 사람으로도 거른다: 멤버는 "…과 간 곳", 사람 태그는 붙인 곳과 함께 간 곳', () => {
+    const visits: Visit[] = [{ id: 'v1', placeId: 'c', visitedOn: '2026-12-01', courseId: null, createdBy: 'me' }]
+    const companions: Companion[] = [{ id: 'w1', visitId: 'v1', userId: 'you', tagId: null }, { id: 'w2', visitId: 'v1', userId: null, tagId: 'uni' }]
+    const withVisits = { ...ctx, visits, companions }
+    expect(chipsFor(places, f({ tab: 'person' }), withVisits).map(chip => `${chip.label}${chip.count}`))
+      .toEqual(['나의 갈피3', '짝꿍의 갈피1', '짝꿍과 간 곳1', '대학 친구들2'])
+    expect(names(applyFilter(places, f({ chip: 'w:you' }), withVisits))).toEqual(['무등산 전망대'])
+    expect(names(applyFilter(places, f({ chip: 't:uni' }), withVisits))).toEqual(['국밥집', '무등산 전망대'])
+    expect(wentLabel('짝꿍')).toBe('짝꿍과 간 곳')
+    expect(wentLabel('민지')).toBe('민지와 간 곳')
+    expect(wentLabel('Sam')).toBe('Sam와(과) 간 곳')
+  })
+
+  test('갈피 요약: 간 횟수, 마지막 날, 함께 간 사람, 나의 별점과 후기', () => {
+    const visits: Visit[] = [
+      { id: 'v1', placeId: 'a', visitedOn: '2026-11-01', courseId: null, createdBy: 'me' },
+      { id: 'v2', placeId: 'a', visitedOn: '2026-12-01', courseId: null, createdBy: 'me' },
+      { id: 'v3', placeId: 'b', visitedOn: '2026-12-02', courseId: null, createdBy: 'me' },
+    ]
+    const review = (id: string, visitId: string, authorId: string, rating: number, body: string): Review => ({ id, visitId, authorId, rating, body, updatedAt: '' })
+    const summary = placeSummary('a', {
+      visits, members, tags,
+      reviews: [review('r1', 'v1', 'me', 4, '좋았어'), review('r2', 'v2', 'me', 5, ''), review('r3', 'v2', 'you', 2, '별로')],
+      companions: [{ id: 'w1', visitId: 'v1', userId: 'you', tagId: null }, { id: 'w2', visitId: 'v2', userId: 'you', tagId: null }, { id: 'w3', visitId: 'v2', userId: null, tagId: 'uni' }],
+    }, 'me')
+    expect(summary.count).toBe(2)
+    expect(summary.last).toBe('2026-12-01')
+    expect(summary.people.map(person => `${person.label}${person.times}`)).toEqual(['짝꿍2', '대학 친구들1'])
+    expect(summary.myAverage).toBe(4.5)
+    expect(summary.mine.map(item => item.review.id)).toEqual(['r2', 'r1'])
+    expect(visitCounts(visits).get('a')).toBe(2)
   })
 
   test('갈래별 개수를 센다', () => {
@@ -387,8 +421,8 @@ test.describe('갈피 화면 (미리보기)', () => {
 
     await page.getByRole('button', { name: '꽂아 둔 갈피 열기' }).click()
     await expect(page.getByRole('heading', { name: '예시 방탈출 카페' })).toBeVisible()
-    await page.getByRole('button', { name: '대학 친구들' }).click()
-    await expect(page.getByRole('button', { name: '대학 친구들' })).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('group', { name: '함께 갈 사람' }).getByRole('button', { name: '대학 친구들' }).click()
+    await expect(page.getByRole('group', { name: '함께 갈 사람' }).getByRole('button', { name: '대학 친구들' })).toHaveAttribute('aria-pressed', 'true')
     await page.getByLabel('카테고리 태그 추가').fill('비 오는 날')
     await page.getByLabel('카테고리 태그 추가').press('Enter')
     await expect(page.getByRole('button', { name: '비 오는 날' })).toHaveAttribute('aria-pressed', 'true')
@@ -404,7 +438,7 @@ test.describe('갈피 화면 (미리보기)', () => {
 
     await places(page).getByRole('button', { name: /예시 방탈출 카페/ }).click()
     await expect(page.getByLabel('메모')).toHaveValue('주말 저녁 예약')
-    await expect(page.getByRole('button', { name: '대학 친구들' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('group', { name: '함께 갈 사람' }).getByRole('button', { name: '대학 친구들' })).toHaveAttribute('aria-pressed', 'true')
     await page.getByRole('button', { name: '이 갈피 빼기' }).click()
     await page.getByRole('button', { name: '한 번 더 누르면 빠져요' }).click()
     await expect(places(page).getByRole('button', { name: /예시 방탈출 카페/ })).toHaveCount(0)
@@ -541,6 +575,47 @@ test.describe('갈피 화면 (미리보기)', () => {
     await viewer.getByRole('button', { name: '이 사진 지우기' }).click()
     await expect(viewer).toHaveCount(0)
     await expect(visit.getByRole('button', { name: '사진 올리기 (0/10)' })).toBeVisible()
+  })
+
+  test('방문마다 함께 간 사람을 고르고, 갈피에 간 횟수와 나의 후기를 모아 본다', async ({ page }) => {
+    await page.goto('/galpi')
+    await expect(places(page).getByRole('button', { name: /예시 국밥 상무점.*1번 다녀옴/ })).toBeVisible()
+    await places(page).getByRole('button', { name: /예시 전망대/ }).click()
+    await expect(page.getByRole('region', { name: '다녀온 요약' })).toHaveCount(0)
+
+    const visits = page.getByRole('region', { name: '다녀온 기록' })
+    const picker = visits.getByRole('group', { name: '함께 간 사람', exact: true })
+    await expect(picker.getByRole('button', { name: '나', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await picker.getByRole('button', { name: '짝꿍' }).click()
+    await picker.getByLabel('함께 간 사람 이름 더하기').fill('엄마')
+    await picker.getByLabel('함께 간 사람 이름 더하기').press('Enter')
+    await expect(picker.getByRole('button', { name: '엄마' })).toHaveAttribute('aria-pressed', 'true')
+    await visits.getByLabel('다녀온 날').fill('2026-12-01')
+    await visits.getByRole('button', { name: '방문 기록하기' }).click()
+
+    const summary = page.getByRole('region', { name: '다녀온 요약' })
+    await expect(summary).toContainText('1번 다녀옴')
+    await expect(summary).toContainText('함께 간 사람 나, 엄마, 짝꿍')
+
+    const visit = visits.getByRole('listitem', { name: '12월 1일 (화) 방문' })
+    const went = visit.getByRole('group', { name: '예시 전망대 함께 간 사람' })
+    await went.getByRole('button', { name: '짝꿍' }).click()
+    await expect(went.getByRole('button', { name: '짝꿍' })).toHaveAttribute('aria-pressed', 'false')
+    await expect(summary).toContainText('함께 간 사람 나, 엄마')
+
+    await visit.getByRole('radiogroup', { name: '예시 전망대 별점' }).getByRole('radio', { name: '4점' }).click()
+    await visit.getByLabel('예시 전망대 후기').fill('바람이 셌다')
+    await visit.getByRole('button', { name: '후기 남기기' }).click()
+    await expect(summary.getByRole('list', { name: '나의 후기' })).toContainText('바람이 셌다')
+    await expect(summary).toContainText('나의 별점')
+
+    await page.getByRole('button', { name: '목록' }).click()
+    await expect(places(page).getByRole('button', { name: /예시 전망대.*1번 다녀옴/ })).toBeVisible()
+    await page.getByRole('tab', { name: '사람' }).click()
+    await page.getByRole('button', { name: /^엄마/ }).click()
+    await expect(page.getByText('갈피 1곳')).toBeVisible()
+    await page.getByRole('button', { name: /^짝꿍과 간 곳/ }).click()
+    await expect(places(page).getByRole('button', { name: /예시 국밥 상무점/ })).toBeVisible()
   })
 
   test('들를 곳을 끌어서 순서를 바꾼다', async ({ page }) => {

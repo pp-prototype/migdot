@@ -1,6 +1,7 @@
 import { LIMITS, type Visit } from './model'
 import ReviewForm, { ReviewList } from './ReviewForm'
 import ReviewPhotos from './ReviewPhotos'
+import { VisitCompanions } from './Companions'
 import { useGalpi } from './store'
 import styles from './galpi.module.css'
 
@@ -11,6 +12,7 @@ export default function VisitReview({ visit, label }: { visit: Visit; label: str
   const mine = reviews.find(review => review.authorId === backend.userId)
   const others = reviews.filter(review => review.authorId !== backend.userId)
   return <div className={styles.visitReview}>
+    <VisitCompanions visit={visit} label={label} />
     <ReviewList reviews={others} members={data.members}
       extra={review => review.id ? <ReviewPhotos reviewId={review.id} label={label} editable={false} /> : null} />
     <ReviewForm label={label} mine={mine} maxLength={LIMITS.review}

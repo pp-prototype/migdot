@@ -1,5 +1,6 @@
 import { categoryDetail } from './kakao-place'
-import { KINDS, normalizeName, type Kind, type Member, type Place, type PlaceTag, type Tag } from './model'
+import { KINDS, normalizeName, type Companion, type Kind, type Member, type Place, type PlaceTag, type Tag, type Visit } from './model'
+import { placesWentWith } from './visits'
 
 export type Tab = 'region' | 'category' | 'person'
 export const TABS: Tab[] = ['region', 'category', 'person']
@@ -9,7 +10,7 @@ export type Filter = { kind: Kind | 'all'; tab: Tab; chip: string | null; q: str
 export const DEFAULT_FILTER: Filter = { kind: 'all', tab: 'region', chip: null, q: '' }
 
 export type Chip = { id: string; label: string; count: number; level?: 1 | 2; tag?: Tag }
-type Ctx = { members: Member[]; tags: Tag[]; placeTags: PlaceTag[] }
+type Ctx = { members: Member[]; tags: Tag[]; placeTags: PlaceTag[]; visits?: Visit[]; companions?: Companion[] }
 
 export function parseFilter(params: URLSearchParams): Filter {
   const kind = params.get('kind')
@@ -52,6 +53,15 @@ function matchesQuery(place: Place, q: string, tags: Tag[], placeTags: PlaceTag[
   return haystack.some(text => normalizeName(text).includes(needle))
 }
 
+/** "짝꿍과 간 곳", "민지와 간 곳": the particle follows the last syllable. */
+export function wentLabel(name: string) {
+  const code = name.charCodeAt(name.length - 1) - 0xac00
+  const particle = code >= 0 && code < 11172 ? (code % 28 ? '과' : '와') : '와(과)'
+  return `${name}${particle} 간 곳`
+}
+
+const wentWith = (ctx: Ctx, chip: string) => placesWentWith(chip.startsWith('w:') ? `u:${chip.slice(2)}` : chip, ctx.visits ?? [], ctx.companions ?? [])
+
 export function matchesChip(place: Place, chip: string, ctx: Ctx): boolean {
   if (chip.startsWith('r:')) {
     const key = regionKey(place), want = chip.slice(2)
@@ -59,7 +69,10 @@ export function matchesChip(place: Place, chip: string, ctx: Ctx): boolean {
   }
   if (chip.startsWith('k:')) return categoryDetail(place.kakaoCategory) === chip.slice(2)
   if (chip.startsWith('m:')) return place.createdBy === chip.slice(2)
+  // A person tag also matches places someone went to with that person.
   if (chip.startsWith('t:')) return ctx.placeTags.some(link => link.placeId === place.id && link.tagId === chip.slice(2))
+    || wentWith(ctx, chip).has(place.id)
+  if (chip.startsWith('w:')) return wentWith(ctx, chip).has(place.id)
   return true
 }
 
@@ -119,9 +132,13 @@ export function chipsFor(places: Place[], filter: Filter, ctx: Ctx): Chip[] {
     id: `m:${member.userId}`, label: `${member.displayName}의 갈피`,
     count: pool.filter(place => place.createdBy === member.userId).length,
   }))
+  const wentChips = ctx.members.map(member => ({
+    id: `w:${member.userId}`, label: wentLabel(member.displayName),
+    count: pool.filter(place => matchesChip(place, `w:${member.userId}`, ctx)).length,
+  })).filter(chip => chip.count > 0)
   const personTags = ctx.tags.filter(tag => tag.facet === 'person')
-    .map(tag => ({ id: `t:${tag.id}`, label: tag.label, count: tagCount(tag), tag }))
-  return [...memberChips, ...personTags]
+    .map(tag => ({ id: `t:${tag.id}`, label: tag.label, count: pool.filter(place => matchesChip(place, `t:${tag.id}`, ctx)).length, tag }))
+  return [...memberChips, ...wentChips, ...personTags]
 }
 
 export function kindCounts(places: Place[]): Record<Kind | 'all', number> {
