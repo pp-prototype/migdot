@@ -44,6 +44,7 @@ export default function Experience({ journal, setJournal }: { journal: Journal; 
   const [line, setLine] = useState(current ? `다시 돌아왔군. ‘${current.title}’부터 이어가자.` : '오늘의 집행 목록을 확인하겠다. 첫 과업부터 시작하지.')
   function change(next: Journal, message: string, speech: string) {
     const active = next.activeId
+    // eslint-disable-next-line react-hooks/purity -- runs in a click handler, not during render
     const now = Date.now()
     const tasks = next.tasks.map(task => {
       if (task.id === active && !task.running_since) {
@@ -60,6 +61,7 @@ export default function Experience({ journal, setJournal }: { journal: Journal; 
   }
   function changeStep(command: 'start_step' | 'complete_step', task: Mission, step: ExecutionStep) {
     if (command === 'start_step') { setSealing(null); if (watch.supported && !watch.win) void watch.open() }
+    // eslint-disable-next-line react-hooks/purity -- runs in a click handler, not during render
     const now = Date.now()
     const time = new Date(now).toISOString()
     const base = task.active_step_id === step.id || command === 'start_step' ? stopSession(task, now) : task
