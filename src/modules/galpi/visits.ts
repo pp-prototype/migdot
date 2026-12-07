@@ -21,6 +21,8 @@ export type PlaceSummary = {
   last: string | null
   /** Everyone who went at least once, most often first. */
   people: { key: string; label: string; times: number }[]
+  /** Everyone's reviews of this place. */
+  rating: Rating | null
   myAverage: number | null
   /** My reviews on this place, newest visit first. */
   mine: { visit: Visit; review: Review }[]
@@ -46,6 +48,7 @@ export function placeSummary(placeId: string, data: { visits: Visit[]; reviews: 
   return {
     count: visits.length,
     last: visits[0]?.visitedOn ?? null,
+    rating: placeRatings(visits, data.reviews).get(placeId) ?? null,
     people: [...people.values()].sort((a, b) => b.times - a.times || a.label.localeCompare(b.label, 'ko')),
     myAverage: mine.length ? Math.round(mine.reduce((sum, item) => sum + item.review.rating, 0) / mine.length * 10) / 10 : null,
     mine,
@@ -57,3 +60,23 @@ export function placesWentWith(key: string, visits: Visit[], companions: Compani
   const visitIds = new Set(companions.filter(companion => companionKey(companion) === key).map(companion => companion.visitId))
   return new Set(visits.filter(visit => visitIds.has(visit.id)).map(visit => visit.placeId))
 }
+
+export type Rating = { average: number; count: number }
+
+/** Everyone's place reviews per place: the average rating (one decimal) and how many reviews it comes from. */
+export function placeRatings(visits: Visit[], reviews: Review[]) {
+  const placeOf = new Map(visits.map(visit => [visit.id, visit.placeId]))
+  const sums = new Map<string, { total: number; count: number }>()
+  for (const review of reviews) {
+    const placeId = placeOf.get(review.visitId)
+    if (!placeId) continue
+    const sum = sums.get(placeId) ?? { total: 0, count: 0 }
+    sum.total += review.rating
+    sum.count++
+    sums.set(placeId, sum)
+  }
+  return new Map([...sums].map(([placeId, sum]) => [placeId, { average: Math.round(sum.total / sum.count * 10) / 10, count: sum.count } satisfies Rating]))
+}
+
+/** "4.0", "4.3": always one decimal so a column of ratings lines up. */
+export const formatRating = (average: number) => average.toFixed(1)

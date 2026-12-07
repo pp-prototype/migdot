@@ -5,7 +5,7 @@ import VisitReview from './VisitReview'
 import { ShareForm } from './SharesView'
 import { CompanionPicker } from './Companions'
 import { Stars } from './Stars'
-import { placeSummary } from './visits'
+import { formatRating, placeSummary } from './visits'
 import type { CompanionPick } from './model'
 import { categoryDetail } from './kakao-place'
 import { PLACE_FACET_LABEL, KIND_HINT, KIND_LABEL, KINDS, LIMITS, kakaoPlaceUrl, type Facet, type Kind, type Place } from './model'
@@ -212,8 +212,9 @@ function VisitSummary({ place }: { place: Place }) {
   return <section className={styles.summary} aria-label="다녀온 요약">
     <p className={styles.summaryCount}><strong>{summary.count}번 다녀옴</strong>{summary.last && <span className={styles.muted}> · 마지막 {formatCourseDate(summary.last, today)}</span>}</p>
     {summary.people.length > 0 && <p><span className={styles.muted}>함께 간 사람 </span>{summary.people.map(person => person.times > 1 ? `${person.label} ${person.times}번` : person.label).join(', ')}</p>}
+    {summary.rating && <p><span className={styles.muted}>모두의 별점 </span><Stars value={Math.round(summary.rating.average)} /> {formatRating(summary.rating.average)}<span className={styles.muted}> · 후기 {summary.rating.count}개</span></p>}
     {summary.myAverage !== null && <div className={styles.summaryMine}>
-      <p><span className={styles.muted}>나의 별점 </span><Stars value={Math.round(summary.myAverage)} /> {summary.myAverage}</p>
+      <p><span className={styles.muted}>나의 별점 </span><Stars value={Math.round(summary.myAverage)} /> {formatRating(summary.myAverage)}</p>
       <ul aria-label="나의 후기">
         {summary.mine.slice(0, 3).map(({ visit, review }) => <li key={visit.id}>
           <span className={styles.muted}>{formatCourseDate(visit.visitedOn, today)}</span> {review.body || `별점 ${review.rating}점`}

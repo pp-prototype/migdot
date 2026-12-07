@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { categoryDetail, draftFromKakao, kindOf, regionOf, type KakaoPlaceDoc } from '../src/modules/galpi/kakao-place'
 import { applyFilter, chipsFor, DEFAULT_FILTER, josa, kindCounts, parseFilter, wentLabel, writeFilter, type Filter } from '../src/modules/galpi/filters'
-import { placeSummary, visitCounts } from '../src/modules/galpi/visits'
+import { formatRating, placeRatings, placeSummary, visitCounts } from '../src/modules/galpi/visits'
 import { randomId } from '../src/shared/lib/uuid'
 import { isSamePlace, LEGACY_COUNT, legacyDrafts, legacyNote, legacyRegion, planLegacyImport } from '../src/modules/galpi/legacy'
 import { photoQuery, savedPhoto, type Companion, type Course, type Member, type Place, type PlaceTag, type Review, type Tag, type Visit } from '../src/modules/galpi/model'
@@ -152,6 +152,21 @@ test.describe('갈피 필터', () => {
     expect(summary.myAverage).toBe(4.5)
     expect(summary.mine.map(item => item.review.id)).toEqual(['r2', 'r1'])
     expect(visitCounts(visits).get('a')).toBe(2)
+    expect(summary.rating).toEqual({ average: 3.7, count: 3 })
+  })
+
+  test('갈피마다 모든 멤버의 후기로 별점 평균을 낸다', () => {
+    const visits: Visit[] = [
+      { id: 'v1', placeId: 'a', visitedOn: '2026-11-01', courseId: null, createdBy: 'me' },
+      { id: 'v2', placeId: 'a', visitedOn: '2026-12-01', courseId: 'c', createdBy: 'me' },
+      { id: 'v3', placeId: 'b', visitedOn: '2026-12-02', courseId: null, createdBy: 'me' },
+    ]
+    const review = (visitId: string, authorId: string, rating: number): Review => ({ id: `${visitId}${authorId}`, visitId, authorId, rating, body: '', updatedAt: '' })
+    const ratings = placeRatings(visits, [review('v1', 'me', 5), review('v1', 'you', 4), review('v2', 'me', 4), review('v3', 'you', 2), review('gone', 'me', 1)])
+    expect(ratings.get('a')).toEqual({ average: 4.3, count: 3 })
+    expect(ratings.get('b')).toEqual({ average: 2, count: 1 })
+    expect(ratings.has('c')).toBe(false)
+    expect(formatRating(2)).toBe('2.0')
   })
 
   test('갈래별 개수를 센다', () => {
@@ -595,6 +610,8 @@ test.describe('갈피 화면 (미리보기)', () => {
   test('방문마다 함께 간 사람을 고르고, 갈피에 간 횟수와 나의 후기를 모아 본다', async ({ page }) => {
     await page.goto('/galpi')
     await expect(places(page).getByRole('button', { name: /예시 국밥 상무점.*1번 다녀옴/ })).toBeVisible()
+    await expect(places(page).getByRole('button', { name: /예시 국밥 상무점/ }).getByLabel('별점 평균 4.0점, 후기 1개')).toBeVisible()
+    await expect(places(page).getByRole('button', { name: /예시 짬뽕 첨단점/ }).getByLabel(/별점 평균/)).toHaveCount(0)
     await places(page).getByRole('button', { name: /예시 전망대/ }).click()
     await expect(page.getByRole('region', { name: '다녀온 요약' })).toHaveCount(0)
 
@@ -622,10 +639,13 @@ test.describe('갈피 화면 (미리보기)', () => {
     await visit.getByLabel('예시 전망대 후기').fill('바람이 셌다')
     await visit.getByRole('button', { name: '후기 남기기' }).click()
     await expect(summary.getByRole('list', { name: '나의 후기' })).toContainText('바람이 셌다')
+    await expect(summary).toContainText('모두의 별점')
+    await expect(summary).toContainText('4.0 · 후기 1개')
     await expect(summary).toContainText('나의 별점')
 
     await page.getByRole('button', { name: '목록' }).click()
     await expect(places(page).getByRole('button', { name: /예시 전망대.*1번 다녀옴/ })).toBeVisible()
+    await expect(places(page).getByRole('button', { name: /예시 전망대/ }).getByLabel('별점 평균 4.0점, 후기 1개')).toBeVisible()
     await page.getByRole('tab', { name: '사람' }).click()
     await page.getByRole('button', { name: /^엄마/ }).click()
     await expect(page.getByText('갈피 1곳')).toBeVisible()
