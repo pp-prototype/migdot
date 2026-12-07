@@ -18,6 +18,7 @@ export const modules: Module[] = [
   { access: 'restricted', kind: 'app', id: 'exp-essay', title: 'exp=essay', description: '플레이 메모를 모아 게임을 분석하고 위키 기획서를 작성하세요.', path: '/exp-essay', icon: 'gamepad', component: lazy(() => import('../modules/exp-essay/EssayPage')) },
   { access: 'restricted', kind: 'app', id: 'wear-and-out', title: '웨어 앤 아웃', description: '내 옷을 조합하고 오늘 입은 착장을 기록하세요.', path: '/wear-and-out', icon: 'shirt', component: lazy(() => import('../modules/wear-and-out/WearPage')) },
   { access: 'restricted', kind: 'app', id: 'goal-keeper', title: '골. 키퍼', description: 'Objective 세 개를 지키고, 점심마다 하나씩 점검하세요.', path: '/goal-keeper', icon: 'goal', component: lazy(() => import('../modules/goal-keeper/GoalKeeperPage')) },
+  { access: 'restricted', kind: 'app', id: 'galpi', title: '갈피', description: '갈까? 싶은 곳을 지도에 꽂아 두고, 맛·볼·놀 갈피로 함께 모아 보세요.', path: '/galpi', icon: 'bookmark', component: lazy(() => import('../modules/galpi/GalpiPage')) },
   { access: 'restricted', kind: 'app', id: 'rec-obs', title: 'REC-OBS', description: '방송 오버레이 기록을 고치고, 방송 컴퓨터에서 로컬 서버를 실행하세요.', path: '/rec-obs', icon: 'rec', component: lazy(() => import('../modules/rec-obs/RecObsPage')) },
 ]
 
