@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { KakaoMap, KakaoMaps, MapApi, Overlay } from './kakao'
+import type { Clusterer, KakaoMap, KakaoMaps, MapApi, Overlay } from './kakao'
 import { KIND_ICON } from './kind-icons'
 import { KIND_LABEL, type Kind } from './model'
 import styles from './galpi.module.css'
@@ -8,6 +8,14 @@ export type Pin = { id: string; name: string; kind: Kind; lat: number; lng: numb
 
 
 const DEFAULT_CENTER = { lat: 35.1595, lng: 126.8526 } // 광주
+
+/* Zoomed out (level 6 and up), nearby saved pins fold into a quiet ink disc with the count; a click zooms in. */
+const clusterStyle = (size: number) => ({
+  width: `${size}px`, height: `${size}px`, lineHeight: `${size - 4}px`, borderRadius: '50%', textAlign: 'center',
+  background: '#1f1b16', color: '#fff', border: '2px solid #fff', fontSize: '13px', fontWeight: '500',
+  fontFamily: 'Pretendard Variable, Pretendard, sans-serif', fontVariantNumeric: 'tabular-nums', boxShadow: '0 2px 6px rgba(0,0,0,.2)',
+})
+const CLUSTER = { minLevel: 6, gridSize: 64, averageCenter: true, calculator: [10, 30], styles: [clusterStyle(36), clusterStyle(44), clusterStyle(52)] }
 
 type Props = {
   maps: KakaoMaps | null | undefined
@@ -43,6 +51,7 @@ function pinElement(pin: Pin, selected: boolean, onSelect: (id: string) => void)
 function KakaoMapView({ maps, pins, selectedId, onSelect, fitKey, apiRef }: Props & { maps: KakaoMaps }) {
   const box = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<KakaoMap | null>(null)
+  const [clusterer, setClusterer] = useState<Clusterer | null>(null)
   const select = useRef(onSelect)
   useEffect(() => { select.current = onSelect }, [onSelect])
 
@@ -51,6 +60,7 @@ function KakaoMapView({ maps, pins, selectedId, onSelect, fitKey, apiRef }: Prop
     const created = new maps.Map(box.current, { center: new maps.LatLng(DEFAULT_CENTER.lat, DEFAULT_CENTER.lng), level: 8 })
     created.addControl(new maps.ZoomControl(), maps.ControlPosition.RIGHT)
     setMap(created)
+    setClusterer(new maps.MarkerClusterer({ map: created, ...CLUSTER }))
     const observer = new ResizeObserver(() => created.relayout())
     observer.observe(box.current)
     return () => observer.disconnect()
@@ -63,15 +73,17 @@ function KakaoMapView({ maps, pins, selectedId, onSelect, fitKey, apiRef }: Prop
   }, [apiRef, map])
 
   useEffect(() => {
-    if (!map) return
-    const overlays: Overlay[] = pins.map(pin => {
+    if (!map || !clusterer) return
+    const clustered: Overlay[] = [], direct: Overlay[] = []
+    for (const pin of pins) {
       const selected = pin.id === selectedId
       const overlay = new maps.CustomOverlay({ position: new maps.LatLng(pin.lat, pin.lng), content: pinElement(pin, selected, id => select.current(id)), yAnchor: 1, clickable: true, zIndex: selected ? 10 : pin.ghost ? 5 : 1 })
-      overlay.setMap(map)
-      return overlay
-    })
-    return () => overlays.forEach(overlay => overlay.setMap(null))
-  }, [maps, map, pins, selectedId])
+      // The chosen pin and search results always stay visible; saved pins may fold into clusters.
+      if (selected || pin.ghost) { overlay.setMap(map); direct.push(overlay) } else clustered.push(overlay)
+    }
+    clusterer.addMarkers(clustered)
+    return () => { clusterer.clear(); direct.forEach(overlay => overlay.setMap(null)) }
+  }, [maps, map, clusterer, pins, selectedId])
 
   // Refit when the filtered set changes; keep the view while editing.
   const pinsRef = useRef(pins)

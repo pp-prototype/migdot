@@ -14,6 +14,11 @@ export interface KakaoMap {
   addControl(control: unknown, position: unknown): void
 }
 export interface Overlay { setMap(map: KakaoMap | null): void; setZIndex(z: number): void }
+export interface Clusterer { addMarkers(markers: Overlay[]): void; clear(): void; setMap(map: KakaoMap | null): void }
+export type ClustererOptions = {
+  map: KakaoMap; averageCenter?: boolean; minLevel?: number; gridSize?: number; minClusterSize?: number
+  styles?: Record<string, string>[]; calculator?: number[]
+}
 export type PlacesStatus = 'OK' | 'ZERO_RESULT' | 'ERROR'
 export interface KakaoMaps {
   load(callback: () => void): void
@@ -22,6 +27,7 @@ export interface KakaoMaps {
   Map: new (container: HTMLElement, options: { center: LatLng; level: number }) => KakaoMap
   CustomOverlay: new (options: { position: LatLng; content: HTMLElement; xAnchor?: number; yAnchor?: number; zIndex?: number; clickable?: boolean }) => Overlay
   ZoomControl: new () => unknown
+  MarkerClusterer: new (options: ClustererOptions) => Clusterer
   ControlPosition: { RIGHT: unknown }
   services: {
     Places: new () => {
@@ -59,7 +65,7 @@ export function loadKakao(timeoutMs = 8000): Promise<KakaoMaps | null> {
     }
     const timer = setTimeout(() => done(null), timeoutMs)
     const script = document.createElement('script')
-    script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&libraries=services&autoload=false`
+    script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&libraries=services,clusterer&autoload=false`
     script.async = true
     script.onload = () => {
       const maps = window.kakao?.maps
