@@ -20,6 +20,16 @@
       "frameWidth": 303,
       "frameHeight": 268,
       "note": "MapleStory (Nexon) character, added at the user's request for their own broadcasts; keep it out of themes that are sold or shared."
+    },
+    {
+      "id": "blue-hair-dancer",
+      "name": "파란 머리 댄서",
+      "file": "blue-hair-dancer.png",
+      "source": "art/rec-obs/journal/concepts/blue_hair_girl_dance.png",
+      "frames": 10,
+      "frameMs": 120,
+      "frameWidth": 247,
+      "frameHeight": 288
     }
   ]
 }

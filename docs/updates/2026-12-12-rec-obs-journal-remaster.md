@@ -92,6 +92,9 @@
 - 하단 바 왼쪽 위에 발을 걸친 작은 캐릭터가 대기 동작을 반복한다. 화면에는 높이 144px(4:3은 112px)로 그리고, BREAK/AFK에서는 숨는다.
 - **내장 캐릭터 목록**: MIG DOT 편집 화면의 **캐릭터 애니메이션**에서 "없음"과 내장 캐릭터를 움직이는 썸네일로 보고 고른다. 첫 캐릭터는 사용자가 준 GIF로 만든 `pipa-girl`(비파 소녀)이다.
 - 두 번째 캐릭터로 `angelic-buster`(엔젤릭버스터, 메이플스토리)를 추가했다. 본인 방송용이라 카탈로그 항목에 `note`로 표시했다. 같은 id로 스크립트를 다시 돌려도 `note` 같은 기존 필드는 남는다.
+- 세 번째 캐릭터 `blue-hair-dancer`(파란 머리 댄서)는 GIF가 아닌 5×2 스프라이트 시트에서 만들었다. `sprite-strip.mjs`가 이제 PNG 시트도 받는다(`--grid`, `--frame-ms`, `--frames`, `--no-align`).
+  - 이 시트는 캐릭터 간격이 칸 폭(396.6px)과 맞지 않아, 칸 그대로 자르면 캐릭터가 프레임마다 최대 56px 옆으로 미끄러진다. 그래서 각 프레임을 첫 프레임과 실루엣이 가장 많이 겹치는 위치로 가로 이동한다. 세로는 모든 칸의 발 높이가 같아서 맞추지 않는다.
+  - 배경 제거 때 남은 빨강·노랑·파랑 테두리는 알파 1의 거의 보이지 않는 픽셀이었다. GIF와 시트 모두 알파 8 이하를 지운다. 기존 GIF 결과는 바이트 단위로 같다.
 - **추가**: `node local/rec-obs/sprite-strip.mjs <파일.gif> --id <id> --name "<이름>"`이 `public/_rec-obs/sprites/<id>.png`를 쓰고 `catalog.json`에 등록한다. 배포하면 목록에 나타난다.
 - **DB**: `supabase/migrations/202612120001_rec_obs_sprite.sql`이 `rec_obs_overlays.sprite`(캐릭터 id, null이면 없음)를 더한다. 다시 실행해도 되고, 처음 나간 boolean 판도 text로 바꾼다. 실행 전에도 편집 화면은 열리고, 저장하면 실행 안내가 나온다. 로컬 서버는 행 전체를 받으므로 그대로 동작한다.
 - **런타임**: 데이터의 `sprite` id로 카탈로그를 찾아 그림을 불러온 뒤 `sprite-on`과 `--sprite-url`·`--sprite-frames`·`--sprite-ms`·`--sprite-ratio`를 설정한다. 모르는 id이거나 그림이 깨지면 표시하지 않는다.
