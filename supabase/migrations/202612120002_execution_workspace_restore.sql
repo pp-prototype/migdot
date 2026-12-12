@@ -3,7 +3,8 @@
 -- old version without create_tasks/add_step/confirm_running, so task creation failed with
 -- 22023 "Unknown command". This is the same function as 202612040004_execution_overrun_guard.sql,
 -- so it needs 202611270003 and 202612040004 applied first. create or replace only: no table or data changes.
--- Safe to run again.
+-- Do not run this file again once a later migration redefines change_execution_workspace: like
+-- 202611270002, it is a lone create or replace, so a re-run would silently roll the function back.
 begin;
 create or replace function public.change_execution_workspace(expected_revision bigint, command text, payload jsonb default '{}'::jsonb)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
