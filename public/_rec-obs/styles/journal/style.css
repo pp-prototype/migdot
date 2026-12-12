@@ -183,7 +183,7 @@
 #stickerHead{z-index:5;left:2px;top:2px;width:161px;height:120px;background-image:url(assets/sticker-wizard.png)}
 #stickerFoot,#stickerCheer{z-index:5;left:1346px;top:968px;width:156px;height:128px;background-image:url(assets/sticker-priest.png)}
 #stickerCheer{left:1372px;top:976px;width:122px;background-image:url(assets/sticker-knight.png)}
-#stickerPeek{z-index:2;left:1678px;top:541px;width:198px;height:87px;background-image:url(assets/sticker-peek.png)}
+#stickerPeek{z-index:2;left:1692px;top:514px;width:170px;height:114px;background-image:url(assets/sticker-peek.png)}
 #stage.asset-sticker-wizard #stickerHead,#stage.asset-sticker-priest #stickerFoot,#stage.asset-sticker-peek #stickerPeek{display:block}
 #stage.asset-sticker-knight.leveling #stickerFoot{display:none}
 #stage.asset-sticker-knight.leveling #stickerCheer{display:block;animation:hop .5s ease-out 3}
@@ -205,7 +205,7 @@
 #stage.retro #stickerHead{left:2px;top:1px;width:89px;height:66px}
 #stage.retro #stickerFoot{left:1177px;top:1010px;width:85px;height:70px}
 #stage.retro #stickerCheer{left:1197px;top:1018px;width:67px;height:70px}
-#stage.retro #stickerPeek{top:493px}
+#stage.retro #stickerPeek{top:466px}
 #stage.retro .pause-card{width:628px;margin:0 0 2px 4px}
 #stage.retro .break-cutin{width:600px;height:72%}
 #stage.retro .pause-card .pause-hint{position:static}

@@ -4,7 +4,7 @@
   "version": 2,
   "notes": [
     "status: missing (CSS fallback or hidden), placeholder (cut from a concept image by local/rec-obs/journal-art.mjs, regenerate before calling it final), final (approved art).",
-    "source names the concept in art/rec-obs/journal/concepts/; crop rectangles live in local/rec-obs/journal-art.mjs."
+    "source names the image in art/rec-obs/journal/concepts/ (a concept, sticker_set.png or break-scene.png); crop rectangles live in local/rec-obs/journal-art.mjs."
   ],
   "assets": [
     {
@@ -31,16 +31,16 @@
     {
       "id": "break-scene",
       "file": "break-scene.png",
-      "source": "art/rec-obs/journal/concepts/b-3.png",
-      "usage": "BREAK/AFK background over the game area. Interim crop has the cut-in baked in and is anchored bottom right; final art is the scene alone, framed from its centre.",
-      "status": "placeholder"
+      "source": "art/rec-obs/journal/concepts/break-scene.png",
+      "usage": "BREAK/AFK scene over the game area (no cut-in), framed from its centre when the cut-in loads.",
+      "status": "final"
     },
     {
       "id": "break-cutin",
       "file": "break-cutin.png",
-      "source": null,
-      "usage": "BREAK/AFK cut-in sticker, bottom right of the game area beside the dialogue (480px wide on 16:9, 600px on 4:3). Its presence switches the scene to centre framing.",
-      "status": "missing"
+      "source": "art/rec-obs/journal/concepts/sticker_set.png",
+      "usage": "BREAK/AFK cut-in sticker (waving wizard girl), bottom right of the game area beside the dialogue (480px wide on 16:9, 600px on 4:3).",
+      "status": "final"
     },
     {
       "id": "item-best",
@@ -115,30 +115,30 @@
     {
       "id": "sticker-wizard",
       "file": "sticker-wizard.png",
-      "source": "art/rec-obs/journal/concepts/a-3.png",
+      "source": "art/rec-obs/journal/concepts/sticker_set.png",
       "usage": "Sticker on the left end of the top bar.",
-      "status": "placeholder"
+      "status": "final"
     },
     {
       "id": "sticker-priest",
       "file": "sticker-priest.png",
-      "source": "art/rec-obs/journal/concepts/a-3.png",
+      "source": "art/rec-obs/journal/concepts/sticker_set.png",
       "usage": "Sticker on the right end of the bottom bar.",
-      "status": "placeholder"
+      "status": "final"
     },
     {
       "id": "sticker-peek",
       "file": "sticker-peek.png",
-      "source": "art/rec-obs/journal/concepts/a-3.png",
+      "source": "art/rec-obs/journal/concepts/sticker_set.png",
       "usage": "Sticker peeking from behind the chat panel.",
-      "status": "placeholder"
+      "status": "final"
     },
     {
       "id": "sticker-knight",
       "file": "sticker-knight.png",
-      "source": "art/rec-obs/journal/concepts/c-3.png",
+      "source": "art/rec-obs/journal/concepts/sticker_set.png",
       "usage": "Replaces the bottom-bar sticker during a level up.",
-      "status": "placeholder"
+      "status": "final"
     }
   ]
 }

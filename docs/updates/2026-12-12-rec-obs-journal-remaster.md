@@ -76,6 +76,13 @@
 - 매니페스트에 `break-cutin`(missing)을 더하고, [에셋 생성 요청서](../documentations/rec-obs/journal-asset-requests.md)의 휴식 장면 항목을 두 장으로 나눴다.
 - `tests/rec-obs-journal.spec.ts`: 컷인이 없을 때와 있을 때의 배경 기준점, 컷인이 게임 칸 안에 있고 대화 상자와 겹치지 않는지를 16:9·4:3에서 확인한다.
 
+## 스티커와 휴식 장면 정식본
+
+- 사용자가 생성한 `art/rec-obs/journal/concepts/sticker_set.png`와 `break-scene.png`에서 스티커 4개, 휴식 배경, 휴식 컷인을 잘라 정식본으로 바꿨다. 매니페스트의 `status`를 `final`로 바꿨다. 무엇을 어디에 썼는지는 [에셋 생성 요청서](../documentations/rec-obs/journal-asset-requests.md)의 "정식본 반영"에 있다.
+- `local/rec-obs/journal-art.mjs`에 시트용 `sheet` 자르기를 더했다. 회색 테두리에서 배경 채우기를 멈추고, 옆 스티커의 조각이 따라오지 않게 가장 큰 덩어리만 남긴다.
+- 컷인이 생겨 휴식 화면이 두 층 배치로 바뀌었다. 16:9와 4:3 모두 벤치 장면, 컷인, 대화 상자가 함께 보인다.
+- 빼꼼 스티커가 얼굴까지 보이도록 상자를 170×114로 바꿨다. 아래쪽 위치는 그대로라 채팅 창 위에서 잘리는 자리는 같다.
+
 ## 확인
 
 - `npm run test:rec-obs`: 로컬 서버가 글꼴을 `font/woff2`로 제공하는지 확인을 추가했다.
