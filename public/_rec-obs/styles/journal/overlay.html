@@ -1,24 +1,83 @@
-<!doctype html><html lang="ko" data-style="journal"><meta charset="utf-8"><title>REC-OBS · Pixel Journal</title>
-<link rel="stylesheet" href="/_rec-obs/base.css"><link rel="stylesheet" href="/_rec-obs/styles/journal/style.css">
+<!doctype html><html lang="ko" data-style="journal" data-assets="/_rec-obs/styles/journal/assets/"><meta charset="utf-8"><title>REC-OBS · Pixel Journal</title>
+<link rel="stylesheet" href="/_rec-obs/base.css"><link rel="stylesheet" href="/_rec-obs/fonts/galmuri/galmuri.css"><link rel="stylesheet" href="/_rec-obs/styles/journal/style.css">
+<!-- Classic fantasy MMORPG HUD over a small town, with character stickers on the panel edges.
+     Concept: art/rec-obs/journal/concepts/{a,b,c}-3.png · decisions: docs/meetings/2026-12-11-rec-obs-remastered.md -->
 <div id="stage">
+  <div id="ground"></div>
   <div class="slot-game" id="frame"></div>
-  <div class="slot-head panel" id="header"><strong id="headerText"><b class="dot">●</b> PLAYREC</strong><img id="headerLogo" src="/_rec-obs/watermark.png" alt="PlayREC"><span id="tagline">PLAY · RECORD · ANALYZE</span><div class="state-badge"><i></i><b data-field="broadcast" data-labels='{"PLAYING":"플레이 중","BREAK":"쉬는 중","AFK":"자리 비움"}'></b></div></div>
-  <div class="slot-foot panel" id="footer"><span id="footerGame"><span data-field="game"></span> / SESSION <span data-field="run"></span></span><span>● <span data-field="broadcast"></span></span></div>
-  <div class="slot-log panel" id="log">
-    <img id="sideLogo" src="/_rec-obs/watermark.png" alt="PlayREC">
-    <div id="brand"><b class="dot">●</b> PLAYREC / FIELD LOG</div>
-    <h1 data-field="game"></h1>
-    <div><small>MISSION / 목표</small><div class="value" id="goal" data-field="goal"></div></div>
-    <div class="stats"><div><small>SESSION</small><strong id="run" data-field="run" data-bump></strong></div><div><small>BEST / 기록</small><strong id="best" data-field="best" data-bump data-fit="100" data-fit-retro="78"></strong></div></div>
-    <div id="progress" data-progress><small>PROGRESS <span data-field="progress"></span></small><div class="track"><div class="fill" data-progress-fill></div></div></div>
-    <div id="noteBlock"><small>PLAY NOTES / 기록</small><div class="value" id="notes" data-field="notes"></div></div>
+
+  <!-- Top bar: the collapsed character window. -->
+  <div class="slot-head win" id="header">
+    <img id="headerLogo" data-logo src="/_rec-obs/watermark.png" alt="PlayREC">
+    <b id="headerBrand">PLAYREC</b>
+    <strong id="headGame" data-field="game" data-empty="게임 준비 중"></strong>
+    <div id="headStats">
+      <div class="gauge" data-progress><span class="gauge-label">EXP</span><div class="track"><div class="fill" data-progress-fill></div><b data-field="progress"></b></div></div>
+      <span class="head-run">회차 <b data-field="run"></b></span>
+    </div>
+    <div class="state-badge"><i></i><b data-field="broadcast" data-labels='{"PLAYING":"플레이 중","BREAK":"쉬는 중","AFK":"자리 비움"}'></b></div>
+    <div class="buttons"><i data-button="bag"></i><i data-button="sword"></i><i data-button="map"></i></div>
   </div>
-  <div class="slot-chat panel" id="chat"><h2>LIVE CHAT</h2><p class="chat-placeholder">PLAYREC COMMUNITY</p></div>
-  <img id="sticker" src="/_rec-obs/watermark.png" alt="">
-  <div class="slot-game state-screen" data-for="break afk"><img class="state-art" data-art="break" src="/_rec-obs/state/journal-break.png" alt=""><img class="state-art" data-art="afk" src="/_rec-obs/state/journal-afk.png" alt=""><div class="pause-card panel">
-    <small>PLAYREC / FIELD LOG</small>
+
+  <!-- Side column: the character info window, then the town scene below it. -->
+  <div class="slot-log" id="side">
+    <div class="win" id="log">
+      <div class="titlebar"><span><i class="title-icon"></i>STATUS</span><span class="lv">Lv <b id="run" data-field="run" data-bump data-fit="30" data-fit-sizes="24 20"></b></span></div>
+      <div class="body">
+        <div class="name"><i class="emblem"></i><h1 data-field="game" data-empty="게임 준비 중" data-fit="100" data-fit-sizes="24 20"></h1></div>
+        <p id="goal"><span data-field="goal" data-empty="목표 미정"></span></p>
+        <div id="progress" class="gauge" data-progress><span class="gauge-label">EXP</span><div class="track"><div class="fill" data-progress-fill></div><b data-field="progress"></b></div><small data-field="percent"></small></div>
+        <div class="slots"><i data-item="best"></i><i data-item="potion"></i><i data-item="scroll"></i><i data-item="gem"></i></div>
+        <div class="tip" id="bestRow"><i class="tag">BEST</i><b id="best" data-field="best" data-empty="기록 없음" data-bump data-fit="100" data-fit-retro="60" data-fit-sizes="24 20"></b></div>
+        <div class="buttons"><i data-button="char" class="on"></i><i data-button="bag"></i><i data-button="sword"></i><i data-button="map"></i><i data-button="gear"></i></div>
+      </div>
+    </div>
+    <div id="scene"><p class="say" id="noteBlock"><span id="notes" data-field="notes"></span></p></div>
+  </div>
+
+  <!-- Chat: title bar over the dark chat band; the YouTube chat source sits on the band. -->
+  <div class="sticker" id="stickerPeek"></div>
+  <div class="slot-chat win" id="chat"><div class="titlebar"><span><i class="title-icon"></i>LIVE CHAT</span></div><div class="band"><p class="chat-placeholder">채팅이 여기에 표시됩니다</p></div></div>
+
+  <!-- Bottom bar: the chat input line. -->
+  <div class="slot-foot" id="footer"><div class="input"><i class="title-icon"></i><span id="footGame"><span data-field="game" data-empty="게임 준비 중"></span> · 회차 <span data-field="run"></span></span><span id="footTime" data-field="elapsed"></span></div></div>
+
+  <!-- BREAK / AFK: a town scene over the game area with an NPC dialogue. -->
+  <div class="slot-game state-screen" data-for="break afk"><div class="dialog pause-card">
+    <!-- Pixel art from state-art.mjs, shown only while break-scene.png is missing. -->
+    <img class="state-art" data-art="break" src="/_rec-obs/state/journal-break.png" alt=""><img class="state-art" data-art="afk" src="/_rec-obs/state/journal-afk.png" alt="">
+    <b class="speaker">[PlayREC]</b>
     <strong data-field="broadcast" data-labels='{"BREAK":"잠시 쉬는 중","AFK":"자리 비움"}'></strong>
     <p><span data-field="game"></span> · <span data-field="elapsed"></span></p>
+    <p class="pause-hint" data-field="broadcast" data-labels='{"BREAK":"곧 돌아옵니다.","AFK":"조금만 기다려 주세요."}'></p>
   </div></div>
+
+  <!-- Level up: a few seconds after the progress count goes up. -->
+  <div class="slot-game" id="eventZone"><div class="levelup"><span class="spark">✦</span>LEVEL UP!<span class="spark">✦</span></div></div>
+
+  <!-- Character stickers on the panel edges; they never cover the game or the chat source. -->
+  <div class="sticker" id="stickerHead"></div>
+  <div class="sticker" id="stickerFoot"></div>
+  <div class="sticker" id="stickerCheer"></div>
 </div>
+<script>
+// Journal hook: celebrate when the progress count goes up, hide the notes bubble when there are no notes.
+(() => {
+  const SHOW_MS = 4000
+  let last = null, timer = 0
+  window.recObsRender = (d, stage, real) => {
+    stage.classList.toggle('has-notes', String(d.notes ?? '').trim() !== '')
+    if (!real) return
+    const now = Number(d.current) || 0
+    if (last !== null && now > last && Number(d.total) > 0) {
+      stage.classList.remove('leveling')
+      void stage.offsetWidth
+      stage.classList.add('leveling')
+      clearTimeout(timer)
+      timer = setTimeout(() => stage.classList.remove('leveling'), SHOW_MS)
+    }
+    last = now
+  }
+})()
+</script>
 <script src="/_rec-obs/runtime.js"></script></html>

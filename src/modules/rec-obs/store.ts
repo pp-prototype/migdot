@@ -19,7 +19,7 @@ export type Device = { id: string; label: string; created_at: string; last_seen_
 export const limits = { game: 40, goal: 65, run: 12, best: 60, notes: 100 } as const
 /** Overlay styles in public/_rec-obs/styles/. Keep in sync with local/rec-obs/core.mjs and the DB check. */
 export const styles: { id: StyleId; name: string; description: string }[] = [
-  { id: 'journal', name: 'Pixel Journal', description: '따뜻한 종이와 나무 질감의 기록 일지. PlayREC 기본 디자인' },
+  { id: 'journal', name: 'Pixel Journal', description: '판타지 MMO 상태창과 마을 장면, 캐릭터 스티커. PlayREC 기본 디자인' },
   { id: 'tape', name: 'Tape REC', description: '캠코더 화면과 카세트 라벨. 휴식은 VCR 파란 화면' },
   { id: 'mmo', name: '고전 MMO', description: '2000년대 온라인게임 창. 진행은 EXP 바, 휴식은 알림 창' },
   { id: 'lab', name: '관측 기록지', description: '모눈종이 연구 노트. 분석·공략 방송용, 휴식은 도장' },

@@ -1,0 +1,112 @@
+import { readFile } from 'node:fs/promises'
+import { expect, test, type Page } from '@playwright/test'
+import { PRESETS } from '../local/rec-obs/studio/layout.mjs'
+
+// Pixel Journal: a fantasy MMORPG HUD over a small town with character stickers on the panel edges.
+// Pictures are optional and come from assets/manifest.json; a missing or broken file must leave the CSS drawing
+// (or hide a sticker), never break the overlay. Stickers must never cover the game or the chat source.
+const page1080 = { width: 1920, height: 1080 }
+const overlay = (mode = 'wide') => `/_rec-obs/styles/journal/overlay.html?embed&chat&mode=${mode}`
+const assets = '**/_rec-obs/styles/journal/assets/'
+
+async function show(page: Page, data: Record<string, unknown>) {
+  await page.evaluate(d => window.postMessage({ type: 'rec-obs:data', data: d }, location.origin), data)
+}
+
+test.use({ viewport: page1080 })
+
+test('draws with CSS when no art exists yet, with the Galmuri web font', async ({ page }) => {
+  await page.route(`${assets}*.png`, route => route.fulfill({ status: 404, body: 'missing' }))
+  await page.goto(overlay())
+  await show(page, { game: '천하제일상 거상', goal: '신수 레벨 200', run: '13', best: '기린 전직', current: 98, total: 200, notes: '- 메모' })
+  await expect(page.locator('h1[data-field=game]')).toHaveText('천하제일상 거상')
+  expect(await page.evaluate(() => document.fonts.ready.then(() => document.fonts.check('24px Galmuri11')))).toBe(true)
+  expect(await page.locator('#stage').getAttribute('class')).not.toContain('asset-')
+  await expect(page.locator('#log')).toHaveCSS('border-top-width', '2px')
+  await expect(page.locator('#header [data-progress]')).toBeVisible()
+  await expect(page.locator('[data-item=best]')).toHaveCSS('border-top-width', '2px')
+  for (const sticker of ['#stickerHead', '#stickerFoot', '#stickerPeek']) await expect(page.locator(sticker)).toBeHidden()
+  await expect(page.locator('#notes')).toHaveText('- 메모')
+})
+
+test('uses each art file that loads and skips the broken ones', async ({ page }) => {
+  const png = await readFile('public/_rec-obs/styles/journal/assets/sticker-wizard.png')
+  await page.route(`${assets}*.png`, route => {
+    const name = new URL(route.request().url()).pathname.split('/').pop()
+    if (name === 'sticker-wizard.png') return route.fulfill({ contentType: 'image/png', body: png })
+    if (name === 'scene-town.png') return route.fulfill({ contentType: 'image/png', body: 'not a png' })
+    return route.fulfill({ status: 404, body: 'missing' })
+  })
+  await page.goto(overlay())
+  await expect(page.locator('#stage')).toHaveClass(/\basset-sticker-wizard\b/)
+  await expect(page.locator('#stickerHead')).toBeVisible()
+  expect(await page.locator('#stage').getAttribute('class')).not.toContain('asset-scene-town')
+  await expect(page.locator('#scene')).not.toHaveCSS('background-image', /scene-town/)
+  await show(page, { game: 'PokeRogue', broadcast: 'BREAK' })
+  await expect(page.locator('.state-badge')).toHaveText('쉬는 중')
+  await expect(page.locator('.pause-card strong')).toHaveText('잠시 쉬는 중')
+})
+
+test('fits text at whole multiples of the pixel font and hides progress without a total', async ({ page }) => {
+  await page.goto(overlay())
+  await show(page, { game: 'PokeRogue', run: '1', total: 0, notes: '' })
+  await expect(page.locator('h1[data-field=game]')).toHaveCSS('font-size', '24px')
+  await expect(page.locator('#header [data-progress]')).toBeHidden()
+  await expect(page.locator('#log [data-progress]')).toBeHidden()
+  await expect(page.locator('#goal')).toHaveText('목표 미정')
+  await expect(page.locator('#noteBlock')).toBeHidden()
+
+  await show(page, { game: '가'.repeat(40), run: '123456789012', best: '다'.repeat(60), current: 200, total: 200 })
+  await expect(page.locator('h1[data-field=game]')).toHaveCSS('font-size', '20px')
+  await expect(page.locator('#log [data-field=percent]')).toHaveText('100%')
+  for (const selector of ['h1[data-field=game]', '#run', '#best']) {
+    const fits = await page.locator(selector).evaluate(el => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1)
+    expect(fits, `${selector} fits its box`).toBe(true)
+  }
+  // The status window may squeeze the town scene, but never past the side column.
+  const side = await page.locator('#side').boundingBox()
+  const log = await page.locator('#log').boundingBox()
+  expect(log!.y + log!.height).toBeLessThanOrEqual(side!.y + side!.height + 1)
+})
+
+test('shows LEVEL UP for a few seconds only when the progress count goes up', async ({ page }) => {
+  await page.clock.install()
+  await page.goto(overlay())
+  const levelup = page.locator('.levelup')
+  await show(page, { game: 'PokeRogue', current: 3, total: 10 })
+  await expect(page.locator('#log [data-field=progress]')).toHaveText('3 / 10')
+  await expect(levelup, 'the first data is not a level up').toBeHidden()
+
+  await show(page, { game: 'PokeRogue', current: 4, total: 10 })
+  await expect(levelup).toBeVisible()
+  await expect(page.locator('#stage')).toHaveClass(/\bleveling\b/)
+  await page.clock.runFor(4100)
+  await expect(levelup).toBeHidden()
+
+  await show(page, { game: 'PokeRogue', current: 2, total: 10 })
+  await expect(page.locator('#log [data-field=progress]')).toHaveText('2 / 10')
+  await expect(levelup, 'going down is not a level up').toBeHidden()
+})
+
+for (const mode of ['wide', 'retro'] as const) {
+  test(`keeps stickers off the game and the chat source (${mode})`, async ({ page }) => {
+    await page.goto(overlay(mode))
+    await show(page, { game: 'PokeRogue', current: 3, total: 10 })
+    await show(page, { game: 'PokeRogue', current: 4, total: 10 })
+    await expect(page.locator('#stickerCheer')).toBeVisible()
+    const keep = [PRESETS[mode].game, PRESETS[mode].chat]
+    for (const sticker of ['#stickerHead', '#stickerPeek', '#stickerCheer']) {
+      const box = await page.locator(sticker).boundingBox()
+      expect(box, `${sticker} is drawn`).not.toBeNull()
+      for (const [x, y, w, h] of keep) {
+        const overlaps = box!.x < x + w && box!.x + box!.width > x && box!.y < y + h && box!.y + box!.height > y
+        expect(overlaps, `${sticker} stays off [${x}, ${y}, ${w}, ${h}]`).toBe(false)
+      }
+    }
+    await show(page, { game: 'PokeRogue', current: 4, total: 10, broadcast: 'PLAYING' })
+    await page.waitForTimeout(4200)
+    const foot = await page.locator('#stickerFoot').boundingBox()
+    const [x, y, w, h] = PRESETS[mode].game
+    expect(foot!.y >= y + h || foot!.x >= x + w, '#stickerFoot stays below the game').toBe(true)
+  })
+}

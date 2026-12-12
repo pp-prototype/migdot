@@ -13,7 +13,7 @@ const OUT = new URL('../../public/_rec-obs/state/', import.meta.url)
 
 /** Colors per style. steam must stand out on that style's BREAK/AFK background. */
 export const PALETTES = {
-  journal: { outline: '#2c241d', body: '#f1dfbc', shade: '#bc8951', light: '#faefcf', accent: '#d9483b', liquid: '#5b3925', steam: '#faefcf', dark: '#8a5a38', metal: '#85b8a3' },
+  journal: { outline: '#2b3038', body: '#f4f6f8', shade: '#a9b8c9', light: '#ffffff', accent: '#e0473b', liquid: '#7a5034', steam: '#ffffff', dark: '#7d8ea3', metal: '#2f7fd0' },
   tape: { outline: '#000000', body: '#efe7d4', shade: '#bcae93', light: '#ffffff', accent: '#ff3b30', liquid: '#3b2a1e', steam: '#f4f2ea', dark: '#2a2a2e', metal: '#ffa630' },
   mmo: { outline: '#120d06', body: '#d2ad62', shade: '#7a5a2c', light: '#ffd75e', accent: '#ff9b3d', liquid: '#2b1e0e', steam: '#f2efe6', dark: '#8a6a3a', metal: '#9fd8ff' },
   lab: { outline: '#1c2b45', body: '#fbfaf5', shade: '#c5d0dc', light: '#ffffff', accent: '#c23b2b', liquid: '#55657d', steam: '#55657d', dark: '#1c2b45', metal: '#ffe55c' },

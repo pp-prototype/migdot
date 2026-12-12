@@ -1,298 +1,204 @@
-/* Pixel Journal — PlayREC v0.4.2 layout rules (from overlay.html), then the Pixel Journal Plus theme. */
-#stage{color:#e8e4da;font:24px 'Malgun Gothic',sans-serif}
-.panel{position:absolute;background:#243140;border:2px solid #46596a;border-radius:5px;overflow:hidden}
-#header,#footer{display:flex;align-items:center;justify-content:space-between;padding:0 20px}
-#header strong{font-size:34px;letter-spacing:4px}
-#header span,small{color:#8cafc5}
-#footer>span:last-child{color:#9dc7b1}
-#log{padding:20px;display:flex;flex-direction:column;gap:14px}
-#chat h2{margin:0;height:58px;background:#304252;padding:13px 20px;font-size:23px;letter-spacing:2px}
-#chat p{text-align:center;color:#8cafc5;font-size:18px;margin-top:110px}
-#brand{color:#8cafc5;font-size:17px;letter-spacing:2px;border-bottom:1px solid #46596a;padding-bottom:10px}
-b.dot{color:#e66e68}
-h1{font-size:32px;margin:0;overflow-wrap:anywhere;line-height:1.2;max-height:78px;overflow:hidden}
-small{display:block;font-size:17px;margin-bottom:5px;letter-spacing:1px}
-.value{font-size:23px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;max-height:65px;overflow:hidden}
-.stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.6fr);gap:12px;border-block:1px solid #46596a;padding:10px 0;flex-shrink:0}
-.stats>div{min-width:0}
-.stats strong{display:block;font-size:32px;color:#e7c888;overflow-wrap:anywhere;line-height:1.15;max-height:76px;overflow:hidden}
-.stats #best{white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.2;max-height:100px}
-#run{font-size:32px}
-.track{height:8px;background:#151d27}.fill{height:100%;background:#9dc7b1}
-#noteBlock{flex:1;min-height:0;overflow:hidden}
-#notes{max-height:none;font-size:21px}
-#log>div:not(#noteBlock),#log>h1{flex-shrink:0}
-#frame{box-shadow:0 0 0 3000px #151d27;pointer-events:none}
-#footerGame{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:75%}
-#headerLogo{height:78px;width:auto;max-width:300px;object-fit:contain;display:block}
-#sideLogo{display:none;width:auto;height:78px;max-width:100%;object-fit:contain;margin:0 auto;flex-shrink:0}
-#stage.retro.logo-on #sideLogo{display:block}
-#stage.retro.logo-on #brand{display:none}
-#stage.logo-on:not(.retro) #headerText{display:none}
-#stage:not(.logo-on) #headerLogo,#stage.retro #headerLogo{display:none}
-#stage.retro.logo-on #log{gap:9px;padding:16px 20px}
-#stage.retro.logo-on h1{font-size:28px}
-#stage.retro.logo-on .value{font-size:21px}
-#stage.retro.logo-on #notes{font-size:20px}
-#stage.retro.logo-on .stats{padding:6px 0}
-#stage.retro.logo-on small{margin-bottom:3px}
-#stage.retro.logo-on #goal{max-height:56px}
-#stage.retro .stats #best{max-height:78px}
+/* Pixel Journal: a classic fantasy MMORPG HUD over a small town, with character stickers on the panel edges.
+ * Concept: art/rec-obs/journal/concepts/{a,b,c}-3.png. Decisions: docs/meetings/2026-12-11-rec-obs-remastered.md.
+ * Windows, gauges and bars are CSS. Pictures come from assets/manifest.json: each one is drawn only under
+ * #stage.asset-<id> (runtime.js adds it once the file loads); without it the CSS fallback stays or the part hides.
+ * The game slot and the chat source are never covered while playing; stickers sit on bars and panels only.
+ * Text uses Galmuri at whole multiples of its design size: Galmuri11 24/36/48px, Galmuri9 20px.
+ */
+#stage{
+  --win-bg:#fbfcfe;--win-bg-2:#eef3f9;--win-line:#9fb3cc;--win-line-dark:#6f86a6;
+  --title-a:#ffffff;--title-b:#d9e7f7;--title-ink:#2a3f6b;
+  --ink:#283244;--muted:#5d6b80;--accent:#2f6fc0;--sel:#dce9f8;
+  --exp-a:#fff09a;--exp-b:#f2b21b;--exp-line:#c9952a;
+  --band:rgba(26,32,46,.7);--sys:#8fe0ff;
+  --ground:#e6d3ad;--ground-dark:#d5bd8f;--ground-light:#f2e4c6;
+  --play:#e0473b;--break:#e9a524;--afk:#8a93a0;
+  --shadow:3px 5px 0 rgba(84,66,38,.22);
+  font:24px/1.5 Galmuri11,'Malgun Gothic',sans-serif;color:var(--ink);
+}
+#stage *{text-rendering:optimizeSpeed}
 
-/* PlayREC v0.4.2 — Pixel Journal Plus */
-:root{
-  --ink:#2c241d;
-  --night:#1f2330;
-  --night-2:#2a3142;
-  --paper:#f1dfbc;
-  --paper-light:#faefcf;
-  --paper-line:#ead3a8;
-  --wood:#7a5034;
-  --wood-dark:#5b3925;
-  --wood-light:#bc8951;
-  --gold:#9a6029;
-  --teal:#427f73;
-  --teal-light:#85b8a3;
-  --red:#f45140;
-  --muted:#745941;
-  --shadow:#15171f;
-  --shadow-soft:#2a2230aa;
-  --cut:10px;
-}
-
-#stage{color:var(--ink)}
-#stage,#stage *{text-rendering:geometricPrecision}
-#stage #frame,
-#stage .panel,
-#stage #sticker{
-  image-rendering:auto;
-}
-
-/* Pixel-ish capture frame */
-#frame{
-  clip-path:polygon(0 var(--cut),var(--cut) var(--cut),var(--cut) 0,calc(100% - var(--cut)) 0,calc(100% - var(--cut)) var(--cut),100% var(--cut),100% calc(100% - var(--cut)),calc(100% - var(--cut)) calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,var(--cut) 100%,var(--cut) calc(100% - var(--cut)),0 calc(100% - var(--cut)));
-  box-shadow:
-    0 0 0 3000px var(--night),
-    0 0 0 4px var(--wood-dark),
-    0 0 0 8px var(--wood-light),
-    6px 6px 0 var(--shadow);
-  background:transparent;
-  outline:none;
-}
-
-/* Shared panel treatment */
-#stage .panel{
-  position:absolute;
-  background:var(--paper);
-  border:4px solid var(--wood-dark);
-  border-radius:0;
-  overflow:visible;
-  clip-path:polygon(0 var(--cut),var(--cut) var(--cut),var(--cut) 0,calc(100% - var(--cut)) 0,calc(100% - var(--cut)) var(--cut),100% var(--cut),100% calc(100% - var(--cut)),calc(100% - var(--cut)) calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,var(--cut) 100%,var(--cut) calc(100% - var(--cut)),0 calc(100% - var(--cut)));
-  box-shadow:
-    inset 0 0 0 3px var(--wood-light),
-    inset 0 0 0 6px var(--paper-line),
-    4px 4px 0 var(--shadow),
-    8px 8px 0 var(--shadow-soft);
-}
-#stage .panel::before,
-#stage .panel::after{
-  content:"";
-  position:absolute;
-  pointer-events:none;
-}
-/* Pixel corner ticks */
-#stage .panel::before{
-  inset:0;
+/* Ground outside the game capture: the game area is cut out so the capture underneath shows through. */
+#ground{
+  position:absolute;inset:0;pointer-events:none;
   background:
-    linear-gradient(var(--paper-light),var(--paper-light)) left 14px top 8px/18px 3px no-repeat,
-    linear-gradient(var(--paper-light),var(--paper-light)) right 14px top 8px/18px 3px no-repeat,
-    linear-gradient(var(--paper-light),var(--paper-light)) left 14px bottom 8px/18px 3px no-repeat,
-    linear-gradient(var(--paper-light),var(--paper-light)) right 14px bottom 8px/18px 3px no-repeat,
-    linear-gradient(var(--paper-light),var(--paper-light)) left 8px top 14px/3px 18px no-repeat,
-    linear-gradient(var(--paper-light),var(--paper-light)) right 8px top 14px/3px 18px no-repeat,
-    linear-gradient(var(--paper-light),var(--paper-light)) left 8px bottom 14px/3px 18px no-repeat,
-    linear-gradient(var(--paper-light),var(--paper-light)) right 8px bottom 14px/3px 18px no-repeat;
-  opacity:.8;
+    radial-gradient(closest-side,var(--ground-light) 0 72%,var(--ground) 84%,transparent 92%) 0 0/64px 44px,
+    radial-gradient(closest-side,var(--ground-light) 0 72%,var(--ground) 84%,transparent 92%) 32px 22px/64px 44px,
+    var(--ground-dark);
+  clip-path:path(evenodd,'M0 0H1920V1080H0Z M24 128H1512V965H24Z');
 }
-/* Outer decorative studs */
-#stage .panel::after{
-  width:6px;height:6px;background:var(--wood-dark);
-  box-shadow:
-    calc(100% - 6px) 0 0 var(--wood-dark),
-    0 calc(100% - 6px) 0 var(--wood-dark),
-    calc(100% - 6px) calc(100% - 6px) 0 var(--wood-dark);
-  top:-1px;left:-1px;
-}
+#stage.retro #ground{clip-path:path(evenodd,'M0 0H1920V1080H0Z M24 72H1272V1008H24Z')}
+#stage.asset-ground #ground{background:url(assets/ground.png) 0 0/256px 256px}
 
-/* Header/footer as pixel signboards */
-#stage #header,
-#stage #footer{
-  background:linear-gradient(#f4ddb1 0 48%, #ebd1a0 48% 100%);
-  color:var(--ink);
-  box-shadow:
-    inset 0 0 0 3px var(--wood-light),
-    inset 0 0 0 6px #f7e8c8,
-    4px 4px 0 var(--shadow),
-    8px 8px 0 var(--shadow-soft);
-}
-#stage #header::before,
-#stage #footer::before{
-  inset:7px 14px auto 14px;
-  height:4px;
-  background:#fff2d8;
-  opacity:.85;
-}
-#stage #header::after,
-#stage #footer::after{
-  width:8px;height:8px;left:12px;top:12px;background:var(--red);
-  border-radius:50%;
-  box-shadow:none;
-}
-#stage #header strong{font-weight:900;color:var(--night);letter-spacing:3px;text-shadow:2px 2px 0 #f7e8c8}
-#stage #header span,
-#stage small,
-#stage #brand{color:var(--muted)}
-#stage #footer span:last-child{color:#2d7366;font-weight:800;text-shadow:1px 1px 0 #e7efd8}
-#stage .dot{color:var(--red)}
-#stage #headerText{padding-left:18px}
+/* Thin light line around the game capture. */
+#frame{pointer-events:none;border-radius:2px;box-shadow:0 0 0 2px var(--win-line),0 0 0 4px rgba(255,255,255,.85),var(--shadow)}
 
-/* Main side log */
-#stage #log{
-  background:
-    repeating-linear-gradient(0deg,#f3dfbc 0 23px,#efd7ae 23px 25px),
-    linear-gradient(#f6e6c5,#eed8b1);
-  padding:20px 22px 18px;
-  gap:11px;
+/* Window */
+.win{
+  position:absolute;display:flex;flex-direction:column;overflow:hidden;
+  background:linear-gradient(var(--win-bg),var(--win-bg-2));
+  border:2px solid var(--win-line);border-radius:10px;
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.8),var(--shadow);
 }
-#stage #brand{
-  display:block;
-  border-bottom:3px solid #c7a371;
-  padding:0 0 8px;
-  font-weight:900;
-  letter-spacing:1px;
-  text-shadow:1px 1px 0 #f8edcf;
+.titlebar{
+  flex:none;height:40px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 14px 0 12px;
+  background:linear-gradient(var(--title-a),var(--title-b));border-bottom:2px solid var(--win-line);
+  font:700 24px/1 Galmuri11,'Malgun Gothic',sans-serif;color:var(--title-ink);white-space:nowrap;
 }
-#stage h1{color:var(--ink);text-shadow:1px 1px 0 #f9edd0}
-#stage .stats{
-  border-block:3px solid #c7a371;
-  padding:10px 0 8px;
-}
-/* Divider sits on the BEST column edge so it never crosses the text. */
-#stage .stats>div+div{border-left:3px solid #d9c09a;padding-left:12px}
-#stage .stats strong{color:var(--gold);text-shadow:1px 1px 0 #f8edcf}
-#stage #best{line-height:1.12}
+.titlebar>span{display:flex;align-items:center;gap:8px;min-width:0}
+.title-icon{flex:none;width:16px;height:16px;border-radius:4px;background:var(--accent);box-shadow:inset 0 -3px 0 rgba(0,0,0,.2)}
 
-/* Pixel HUD progress */
-#stage .track{
-  position:relative;
-  background:#c6b087;
-  border:3px solid #8f6c46;
-  height:16px;
-  box-shadow:inset 0 2px 0 #e6d3b4;
-  overflow:hidden;
-}
-#stage .track::before{
-  content:"";
-  position:absolute;
-  inset:2px;
-  background:repeating-linear-gradient(90deg,#cbb895 0 20px,#bca57d 20px 22px);
-  opacity:.75;
-}
-#stage .fill{
-  position:relative;
-  background:repeating-linear-gradient(90deg,var(--teal) 0 18px,#4d8f81 18px 20px);
-  box-shadow:inset 0 3px 0 var(--teal-light);
-}
-#stage .fill::after{
-  content:"";
-  position:absolute;
-  top:0;bottom:0;right:0;width:5px;
-  background:#2f5f57;
-}
+/* EXP gauge: label, rounded track with the count inside, percent after it. */
+.gauge{display:flex;align-items:center;gap:10px;min-width:0}
+.gauge-label{flex:none;font:700 20px/1 Galmuri9,'Malgun Gothic',sans-serif;color:var(--title-ink)}
+.track{position:relative;flex:1;min-width:0;height:28px;background:#fff;border:2px solid var(--win-line-dark);border-radius:14px;overflow:hidden;box-shadow:inset 0 2px 0 #e3e9f1}
+.fill{height:100%;min-width:0;background:linear-gradient(var(--exp-a),var(--exp-b));box-shadow:inset 0 -3px 0 var(--exp-line),inset 0 3px 0 rgba(255,255,255,.6);transition:width .6s ease-out}
+.track b{position:absolute;inset:0 12px 0 auto;display:flex;align-items:center;font:400 20px/1 Galmuri9,'Malgun Gothic',sans-serif;color:var(--ink);text-shadow:0 0 3px #fff,0 0 3px #fff}
+.gauge small{flex:none;font:20px/1 Galmuri9,'Malgun Gothic',sans-serif;color:var(--accent)}
 
-/* Chat box */
-#stage #chat{
-  background:linear-gradient(#f0ddb8,#ecdbb7);
-}
-#stage #chat h2{
-  position:relative;
-  background:linear-gradient(#bb8246,#a86f39);
-  color:#fff2d4;
-  border-bottom:4px solid var(--wood-dark);
-  height:58px;
-  padding:10px 18px;
-  font-weight:900;
-  text-shadow:2px 2px 0 #6b472a;
-  letter-spacing:1px;
-}
-#stage #chat h2::before{
-  content:"";
-  position:absolute;
-  inset:6px 10px auto 10px;
-  height:3px;
-  background:#d9a96b;
-}
-#stage #chat p{
-  color:var(--muted);
-  text-shadow:1px 1px 0 #faf0d6;
-  letter-spacing:.5px;
-}
+/* Capsule buttons: pictures when they load, plain capsules otherwise. */
+.buttons{display:flex;gap:8px;flex:none}
+.buttons i{flex:none;width:52px;height:34px;border-radius:12px;background:linear-gradient(#fff,#e3ebf5) center/100% 100% no-repeat;border:2px solid var(--win-line);box-shadow:0 2px 0 rgba(42,63,107,.18)}
+.buttons i.on{background:linear-gradient(#ffeaa0,#f4c443);border-color:var(--exp-line)}
+#stage.asset-button-char [data-button=char],#stage.asset-button-bag [data-button=bag],#stage.asset-button-sword [data-button=sword],
+#stage.asset-button-map [data-button=map],#stage.asset-button-gear [data-button=gear]{border:0;box-shadow:none;border-radius:0;background-color:transparent}
+#stage.asset-button-char [data-button=char]{background-image:url(assets/button-char.png)}
+#stage.asset-button-bag [data-button=bag]{background-image:url(assets/button-bag.png)}
+#stage.asset-button-sword [data-button=sword]{background-image:url(assets/button-sword.png)}
+#stage.asset-button-map [data-button=map]{background-image:url(assets/button-map.png)}
+#stage.asset-button-gear [data-button=gear]{background-image:url(assets/button-gear.png)}
 
-/* Sticker logo above the chat: always shown, not tied to the logo setting */
-#sticker{
-  display:block;
-  position:absolute;
-  z-index:30;
-  right:26px;
-  top:calc(var(--cy) - 44px);
-  width:208px;
-  height:auto;
-  pointer-events:none;
-  transform:rotate(-2.5deg);
-  image-rendering:pixelated;
-  filter:drop-shadow(5px 5px 0 var(--shadow));
+/* Top bar: the collapsed character window. The left end is kept clear for the head sticker. */
+#header{flex-direction:row;align-items:center;gap:20px;padding:0 18px 0 150px;white-space:nowrap}
+#headerLogo{height:48px;width:auto;max-width:200px;object-fit:contain;flex:none}
+#headerBrand{font:700 36px/1 Galmuri11,'Malgun Gothic',sans-serif;letter-spacing:2px;color:var(--accent)}
+#stage.logo-on #headerBrand{display:none}
+#headGame{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font:700 36px/1.2 Galmuri11,'Malgun Gothic',sans-serif;color:var(--title-ink)}
+#headStats{flex:none;display:flex;align-items:center;gap:20px;color:var(--muted)}
+#headStats .gauge{width:260px}
+.head-run{font:20px/1 Galmuri9,'Malgun Gothic',sans-serif}
+.head-run b{font:400 24px/1 GalmuriMono11,Galmuri11,monospace;color:var(--ink)}
+
+/* State badge: white capsule, the dot carries the state colour. */
+#stage{--badge-play:#fff;--badge-break:#ffe27a;--badge-afk:#fff;--badge-play-fg:var(--ink);--badge-break-fg:var(--ink);--badge-afk-fg:var(--ink);
+  --badge-font:Galmuri11,'Malgun Gothic',sans-serif;--badge-weight:700;--badge-size:24px;--badge-h:44px;--badge-radius:999px;--badge-track:0;
+  --badge-border:2px solid var(--win-line-dark);--badge-shadow:inset 0 -4px 0 rgba(42,63,107,.12),0 2px 0 rgba(42,63,107,.18);
+  --badge-h-retro:28px;--badge-size-retro:20px}
+.state-badge{padding:0 18px 0 14px}
+.state-badge b{font:inherit}
+.state-badge i{width:16px;height:16px;color:var(--play)}
+#stage[data-state=break] .state-badge{border-color:var(--exp-line)}
+#stage[data-state=break] .state-badge i{color:var(--break);border-radius:2px}
+#stage[data-state=afk] .state-badge i{color:var(--afk)}
+
+/* Side column: the character window takes what it needs, the scene gets the rest. */
+#side{display:flex;flex-direction:column;gap:12px}
+#log{position:relative;flex:none;max-height:100%}
+#log .titlebar .lv{flex:none;gap:6px;font:700 20px/1 Galmuri9,'Malgun Gothic',sans-serif;color:var(--muted)}
+#run{display:block;max-width:180px;overflow:hidden;white-space:nowrap;font:400 24px/1.25 GalmuriMono11,Galmuri11,monospace;color:var(--accent)}
+#log .body{display:flex;flex-direction:column;gap:8px;padding:10px 14px 12px;min-height:0}
+#log .name{display:flex;align-items:center;gap:10px;flex:none}
+.emblem{flex:none;width:40px;height:40px;border-radius:50%;background:radial-gradient(#fff,#cfdcec);border:2px solid var(--win-line-dark)}
+#stage.asset-emblem .emblem{border:0;border-radius:0;background:url(assets/emblem.png) center/contain no-repeat}
+#log h1{margin:0;min-width:0;flex:1;font-weight:700;line-height:1.25;color:var(--title-ink);overflow-wrap:anywhere;overflow:hidden}
+#goal{margin:0;font:20px/1.5 Galmuri9,'Malgun Gothic',sans-serif;color:var(--muted);max-height:60px;overflow:hidden;overflow-wrap:anywhere;flex:none}
+#progress{flex:none}
+
+/* Item slots: the first is the best record. */
+.slots{display:flex;gap:8px;flex:none}
+.slots i{flex:none;width:68px;height:56px;border-radius:8px;background:linear-gradient(#fbf3df,#efe0bd);border:2px solid #cdb68a;box-shadow:inset 0 2px 0 #fff}
+#stage.asset-item-best [data-item=best],#stage.asset-item-potion [data-item=potion],#stage.asset-item-scroll [data-item=scroll],#stage.asset-item-gem [data-item=gem]{border:0;box-shadow:none;border-radius:0;background:center/100% 100% no-repeat}
+#stage.asset-item-best [data-item=best]{background-image:url(assets/item-best.png)}
+#stage.asset-item-potion [data-item=potion]{background-image:url(assets/item-potion.png)}
+#stage.asset-item-scroll [data-item=scroll]{background-image:url(assets/item-scroll.png)}
+#stage.asset-item-gem [data-item=gem]{background-image:url(assets/item-gem.png)}
+/* Tooltip under the slots: what the best-record item is. */
+.tip{position:relative;flex:none;padding:10px 12px 6px;margin-top:4px;background:#fff;border:2px solid var(--win-line);border-radius:8px;min-width:0}
+.tip::before{content:"";position:absolute;left:26px;top:-9px;width:12px;height:12px;background:#fff;border-left:2px solid var(--win-line);border-top:2px solid var(--win-line);transform:rotate(45deg)}
+.tag{position:absolute;right:10px;top:-13px;padding:3px 6px;background:var(--title-ink);border-radius:6px;font:700 20px/1 Galmuri9,sans-serif;color:#fff;letter-spacing:1px}
+#best{display:block;font:700 24px/1.25 Galmuri11,'Malgun Gothic',sans-serif;word-break:keep-all;overflow-wrap:anywhere;overflow:hidden}
+
+/* Scene: a window into the little town; notes are what the mascot says there. */
+#scene{position:relative;flex:1;min-height:0;border:2px solid var(--win-line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden;
+  background:linear-gradient(#bfe3a0,#8fc56f)}
+#stage.asset-scene-town #scene{background:url(assets/scene-town.png) center 62%/cover no-repeat}
+#stage.asset-scene-levelup.leveling #scene{background-image:url(assets/scene-levelup.png)}
+.say{display:none;position:absolute;left:10px;right:56px;top:10px;margin:0;padding:4px 12px 6px;max-height:calc(100% - 20px);overflow:hidden;
+  background:rgba(255,255,255,.94);border:2px solid var(--win-line-dark);border-radius:10px;
+  font:20px/1.5 Galmuri9,'Malgun Gothic',sans-serif;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+#stage.has-notes .say{display:block}
+.say::after{content:"";position:absolute;left:44px;bottom:-9px;width:12px;height:12px;background:inherit;border-right:2px solid var(--win-line-dark);border-bottom:2px solid var(--win-line-dark);transform:rotate(45deg)}
+.say{overflow:visible}
+#notes{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#stage.retro #notes{-webkit-line-clamp:3}
+
+/* Chat: title bar, then the dark band the chat source sits on (source top is 70px into the panel). */
+#chat{z-index:3}
+#chat .band{position:absolute;left:12px;right:12px;top:58px;bottom:10px;background:var(--band);border-radius:6px;box-shadow:inset 0 2px 0 rgba(0,0,0,.35)}
+#chat .chat-placeholder{margin:0;padding:18px 14px;font:20px/1.5 Galmuri9,'Malgun Gothic',sans-serif;color:var(--sys)}
+
+/* Bottom bar: the chat input line. The right end is kept clear for the foot sticker. */
+#footer{display:flex;align-items:center}
+.input{
+  width:100%;height:56px;display:flex;align-items:center;gap:14px;padding:0 170px 0 16px;white-space:nowrap;
+  background:#fff;border:2px solid var(--win-line);border-radius:10px;box-shadow:inset 0 3px 0 #e8eef6,var(--shadow);
 }
-#sticker::before{content:none}
-#stage.retro #sticker{width:272px;top:calc(var(--cy) - 68px);right:20px}
-#stage #chat h2{padding-right:220px;white-space:nowrap}
-#stage.retro #chat h2{padding-right:290px}
-#stage #log{padding-bottom:40px}
-#stage.retro #log{padding-bottom:54px}
+.input .title-icon{width:28px;height:22px;border-radius:8px;background:#fff;border:2px solid var(--title-ink);box-shadow:none}
+#footGame{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#footTime{margin-left:auto;flex:none;font-family:GalmuriMono11,Galmuri11,monospace;color:var(--muted)}
 
-/* Empty chat badge */
-#stage #chat p::before{
-  content:"◇";
-  display:block;
-  font-size:20px;
-  margin-bottom:8px;
-  color:#b27d46;
-}
+/* BREAK / AFK: a town scene over the game area with an NPC dialogue at the bottom left. */
+.state-screen{align-items:flex-end;justify-content:flex-start;pointer-events:none;overflow:hidden;
+  background:linear-gradient(#5d4b7a,#a5748a 55%,#d9a774)}
+#stage.asset-break-scene .state-screen{background:url(assets/break-scene.png) right bottom/auto 100% no-repeat,#3b3350}
+#stage .pause-card{position:relative;margin:0 0 4px 4px;width:990px;min-height:178px;padding:16px 28px 20px;gap:6px;
+  background:rgba(255,255,255,.97);border:3px solid var(--win-line-dark);border-radius:16px;box-shadow:var(--shadow)}
+.dialog{display:flex;flex-direction:column}
+#stage{--art-size:128px;--art-size-retro:128px}
+.pause-card .state-art{position:absolute;right:24px;top:-100px;image-rendering:pixelated}
+#stage.asset-break-scene .pause-card .state-art{display:none}
+.speaker{font:700 24px/1.25 Galmuri11,'Malgun Gothic',sans-serif;color:var(--accent)}
+.pause-card strong{font:700 48px/1.1 Galmuri11,'Malgun Gothic',sans-serif;color:var(--title-ink)}
+.pause-card p{margin:0;font:24px/1.4 Galmuri11,'Malgun Gothic',sans-serif;color:var(--muted)}
+.pause-card p span[data-field=elapsed]{font-family:GalmuriMono11,Galmuri11,monospace}
+.pause-card .pause-hint{position:absolute;right:28px;bottom:18px;color:var(--ink)}
 
-/* Retro size trims */
-#stage.retro #header strong{font-size:22px}
-#stage.retro #header,#stage.retro #footer{padding-inline:16px}
-#stage.retro #log{padding:18px 20px 16px}
-#stage.retro .track{height:14px}
-#stage.retro #chat h2{height:54px;padding-top:9px}
+/* Level up: a dark strip along the top of the game area for a few seconds. */
+#eventZone{pointer-events:none;overflow:hidden}
+.levelup{display:none;height:72px;align-items:center;justify-content:center;gap:28px;background:rgba(28,30,40,.78);
+  font:700 48px/1 Galmuri11,'Malgun Gothic',sans-serif;color:#ffd84a;letter-spacing:4px;
+  text-shadow:0 0 12px rgba(255,200,60,.85),3px 3px 0 #7a4b00}
+.spark{font-size:36px;color:#fff2b0}
+#stage.leveling .levelup{display:flex;animation:levelup 4s ease-out both}
+@keyframes levelup{0%{opacity:0;transform:translateY(-100%)}8%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
 
-/* REC-OBS: 4:3 bars are 36px tall, so their text must fit about 26px inside the border. */
-#stage.retro #header strong{font-size:17px;line-height:1;letter-spacing:2px}
-#stage.retro #header span,#stage.retro #footer{font-size:16px;line-height:1}
-#stage.retro #header::before,#stage.retro #footer::before{display:none}
-#stage.retro #header::after,#stage.retro #footer::after{top:10px;width:7px;height:7px}
+/* Stickers: drawn only when their picture loads. */
+.sticker{position:absolute;display:none;pointer-events:none;background:center bottom/contain no-repeat;filter:drop-shadow(2px 4px 2px rgba(60,40,20,.35))}
+#stickerHead{z-index:5;left:2px;top:2px;width:161px;height:120px;background-image:url(assets/sticker-wizard.png)}
+#stickerFoot,#stickerCheer{z-index:5;left:1346px;top:968px;width:156px;height:128px;background-image:url(assets/sticker-priest.png)}
+#stickerCheer{left:1372px;top:976px;width:122px;background-image:url(assets/sticker-knight.png)}
+#stickerPeek{z-index:2;left:1678px;top:541px;width:198px;height:87px;background-image:url(assets/sticker-peek.png)}
+#stage.asset-sticker-wizard #stickerHead,#stage.asset-sticker-priest #stickerFoot,#stage.asset-sticker-peek #stickerPeek{display:block}
+#stage.asset-sticker-knight.leveling #stickerFoot{display:none}
+#stage.asset-sticker-knight.leveling #stickerCheer{display:block;animation:hop .5s ease-out 3}
+@keyframes hop{50%{transform:translateY(-8px)}} /* the cheer sticker sits 8px low so the hop never reaches the game */
 
-/* REC-OBS: break / away screen over the game area. */
-.state-screen{align-items:center;justify-content:center;background:var(--night);pointer-events:none}
-#stage .state-screen .pause-card{position:relative;display:grid;justify-items:center;gap:14px;padding:44px 72px;min-width:560px;text-align:center}
-.pause-card small{margin:0;font-size:20px;font-weight:900;letter-spacing:3px}
-.pause-card strong{font-size:64px;font-weight:900;color:var(--ink);letter-spacing:2px;text-shadow:3px 3px 0 #f9edd0}
-.pause-card p{margin:0;font-size:24px;color:var(--muted);font-variant-numeric:tabular-nums}
-
-/* REC-OBS: state badge in the header and BREAK/AFK art above the pause card. */
-#stage{--badge-weight:900;--badge-size:26px;--badge-h:52px;--badge-radius:4px;--badge-border:3px solid var(--wood-dark);--badge-shadow:3px 3px 0 var(--wood-dark);
-  --badge-play:#d9483b;--badge-break:#eaa62a;--badge-break-fg:var(--ink);--badge-afk:#6f6a62;--badge-h-retro:26px;--badge-size-retro:15px}
-#header{gap:20px}
-#tagline{margin-left:auto}
-#stage #header .state-badge b{font:inherit}
-#stage.retro .state-badge{border-width:2px;box-shadow:2px 2px 0 var(--wood-dark)}
-.state-screen{flex-direction:column;gap:30px}
+/* 4:3: the top and bottom bars are 36px tall and the side column is 600px wide. */
+#stage.retro #header{gap:12px;padding:0 8px 0 80px;border-radius:6px}
+#stage.retro #headerLogo,#stage.retro #header .buttons{display:none}
+#stage.retro #headerBrand{display:block;font:700 24px/1 Galmuri11,'Malgun Gothic',sans-serif}
+#stage.retro #headGame{font:700 24px/1 Galmuri11,'Malgun Gothic',sans-serif}
+#stage.retro #headStats{gap:14px}
+#stage.retro #headStats .gauge{width:220px}
+#stage.retro #headStats .gauge-label{display:none}
+#stage.retro #headStats .track{height:24px}
+#stage.retro .state-badge{padding:0 12px 0 10px;--badge-shadow:none;border-width:2px}
+#stage.retro .state-badge i{width:12px;height:12px}
+#stage.retro .input{height:36px;padding:0 110px 0 12px;border-radius:6px}
+#stage.retro .input .title-icon{width:22px;height:18px}
+#stage.retro #stickerHead{left:2px;top:1px;width:89px;height:66px}
+#stage.retro #stickerFoot{left:1177px;top:1010px;width:85px;height:70px}
+#stage.retro #stickerCheer{left:1197px;top:1018px;width:67px;height:70px}
+#stage.retro #stickerPeek{top:493px}
+#stage.retro .pause-card{width:628px;margin:0 0 2px 4px}
+#stage.retro .pause-card .pause-hint{position:static}

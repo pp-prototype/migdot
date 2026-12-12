@@ -186,6 +186,7 @@ describe('local server with a fake Supabase', () => {
       assert.equal((await fetch(`${base}/_rec-obs/styles/journal/style.css`)).status, 200)
       assert.equal((await fetch(`${base}/_rec-obs/runtime.js`)).headers.get('content-type'), 'text/javascript; charset=utf-8')
       assert.equal((await fetch(`${base}/_rec-obs/state/journal-break.png`)).headers.get('content-type'), 'image/png')
+      assert.equal((await fetch(`${base}/_rec-obs/fonts/galmuri/Galmuri11-Bold.woff2`)).headers.get('content-type'), 'font/woff2')
       assert.match(await (await fetch(`${base}/chat.css`)).text(), /yt-live-chat/)
       assert.equal((await fetch(`${base}/_rec-obs/..%2F..%2Flocal%2Frec-obs%2Fserver.mjs`)).status, 404)
       assert.equal((await fetch(`${base}/_rec-obs/styles/%2E%2E/%2E%2E/%2E%2E/local/rec-obs/server.mjs`)).status, 404)
