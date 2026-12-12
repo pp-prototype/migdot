@@ -7,7 +7,7 @@ import { parseWorkspace } from '../src/modules/execution-tracker/workspace'
 
 const uid = '33333333-3333-4333-8333-333333333333'
 const MIN = 60_000
-const MIGRATIONS = ['supabase/tests/bootstrap.sql', 'supabase/migrations/202611170001_common_auth_access.sql', 'supabase/migrations/202611170002_executioner_workspace.sql', 'supabase/migrations/202611220001_execution_routine_goals.sql', 'supabase/migrations/202611220002_execution_habit_coaching.sql', 'supabase/migrations/202611220003_execution_push.sql', 'supabase/migrations/202611270002_habit_ninja_day_independence.sql', 'supabase/migrations/202611270003_execution_task_sessions.sql', 'supabase/migrations/202612040004_execution_overrun_guard.sql']
+const MIGRATIONS = ['supabase/tests/bootstrap.sql', 'supabase/migrations/202611170001_common_auth_access.sql', 'supabase/migrations/202611170002_executioner_workspace.sql', 'supabase/migrations/202611220001_execution_routine_goals.sql', 'supabase/migrations/202611220002_execution_habit_coaching.sql', 'supabase/migrations/202611220003_execution_push.sql', 'supabase/migrations/202611270002_habit_ninja_day_independence.sql', 'supabase/migrations/202611270003_execution_task_sessions.sql', 'supabase/migrations/202612040004_execution_overrun_guard.sql', 'supabase/migrations/202612120002_execution_workspace_restore.sql', 'supabase/migrations/202612120003_execution_overrun_fixes.sql']
 
 type Row = { owner_id: string; task_id: string; kind: string; title: string; minutes: number; elapsed_ms: string | number }
 type Task = { id: string; running_since: string | null; step_started_at: string | null; elapsed_ms: string | number; checked_at: string | null; overrun_warned_at: string | null; auto_stopped_at: string | null; steps: { id: string; elapsed_ms: number }[] }
@@ -181,6 +181,52 @@ test.describe('방치 타이머 SQL', () => {
     expect((await s.task('취소할 일')).auto_stopped_at).not.toBeNull()
     await s.command('cancel_task', { id })
     expect((await s.task('취소할 일')).auto_stopped_at).toBeNull()
+  })
+
+  test('경고 뒤 목표 시간을 늘리면 경고가 풀리고 자동 정지되지 않는다', async () => {
+    const s = await freshDb()
+    const t0 = Date.now() - 3 * 60 * MIN
+    const id = await s.create('늘린 일')
+    await s.startAt(id, t0)
+    expect(await s.claim(t0 + 91 * MIN)).toMatchObject([{ kind: 'overrun' }])
+    await s.command('edit_task', { id, title: '늘린 일', target_minutes: 600 })
+    expect((await s.task('늘린 일')).overrun_warned_at).toBeNull()
+    expect(await s.claim(t0 + 121 * MIN)).toHaveLength(0)
+    expect((await s.task('늘린 일')).running_since).not.toBeNull()
+  })
+
+  test('경고 뒤 마감 시각이 늦어져도 경고 시각을 넘겨 기록하지 않는다', async () => {
+    const s = await freshDb()
+    const t0 = Date.now() - 20 * 60 * MIN
+    const id = await s.create('바뀐 목표')
+    await s.startAt(id, t0)
+    await s.claim(t0 + 95 * MIN)
+    // Change the target without the reset trigger, as a cron racing an edit would see it.
+    await s.db.exec('alter table public.execution_tasks disable trigger reset_execution_overrun')
+    await s.db.query('update public.execution_tasks set target_minutes=600 where id=$1', [id])
+    await s.db.exec('alter table public.execution_tasks enable trigger reset_execution_overrun')
+    const rows = await s.claim(t0 + 125 * MIN)
+    expect(rows).toMatchObject([{ kind: 'auto_stopped' }])
+    expect(Number(rows[0].elapsed_ms)).toBe(95 * MIN)
+  })
+
+  test('권한을 잃은 사용자는 경고·자동 정지 대상이 아니다', async () => {
+    for (const revoke of [
+      `update public.app_members set active=false where user_id='${uid}'`,
+      "update public.app_modules set enabled=false where module_id='execution-tracker'",
+      `update public.app_members set role='member' where user_id='${uid}'`,
+    ]) {
+      const s = await freshDb()
+      const t0 = Date.now() - 3 * 60 * MIN
+      const warned = await s.create('경고된 일')
+      await s.startAt(warned, t0)
+      expect(await s.claim(t0 + 91 * MIN)).toHaveLength(1)
+      await s.db.exec(revoke)
+      expect(await s.claim(t0 + 121 * MIN), revoke).toHaveLength(0)
+      expect((await s.task('경고된 일')).running_since, revoke).not.toBeNull()
+      await s.db.query('update public.execution_tasks set overrun_warned_at=null where id=$1', [warned])
+      expect(await s.claim(t0 + 122 * MIN), revoke).toHaveLength(0)
+    }
   })
 
   test('confirm_running은 집행 중이 아닌 과업을 거부한다', async () => {
