@@ -5,6 +5,8 @@
 .actor[data-pose="jump"] { animation: hop 500ms ease-out; }
 .actor[data-pose="glare"] .sprite { scale: 1.15; transform-origin: bottom center; }
 .sprite { display: block; width: 108px; height: 126px; max-width: none; image-rendering: pixelated; user-select: none; transform-origin: bottom center; }
+/* While peeking, the executioner sits above the button bar so a click on it calms it instead of hitting 완료/멈춤. */
+.actor:has(.calm) { z-index: 2; }
 .calm { position: absolute; inset: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
 .calm:focus-visible { outline: 2px solid #e2b65c; outline-offset: 2px; }
 .seal {

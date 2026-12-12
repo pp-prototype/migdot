@@ -293,6 +293,23 @@ test.describe('집행 창 (체험 모드)', () => {
     await expect(watch.locator('[data-action="calm"]')).toHaveCount(1)
   })
 
+  test('오른쪽 끝에서 감시해도 집행관 아래쪽을 누르면 버튼이 아니라 집행관을 잡는다', async ({ page }) => {
+    await page.context().clock.install()
+    const { watch } = await startWatched(page, '버튼 위 집행관')
+    await watch.setViewportSize({ width: 320, height: 220 })
+    await page.context().clock.fastForward('30:05')
+    const actor = watch.locator('[data-pose^="peek"]')
+    await actor.evaluate(el => { (el as HTMLElement).style.left = 'calc(100% - 108px)' })
+    await watch.mouse.move(160, 110)
+    const calm = watch.getByRole('button', { name: '집행관 진정시키기', exact: true })
+    const box = (await calm.boundingBox())!
+    for (const [dx, dy] of [[0.5, 0.92], [0.85, 0.92], [0.2, 0.85]]) {
+      const hit = await watch.evaluate(([x, y]) => document.elementFromPoint(x, y)?.getAttribute('aria-label') ?? null,
+        [box.x + box.width * dx, box.y + box.height * dy])
+      expect(hit, `${dx},${dy}`).toBe('집행관 진정시키기')
+    }
+  })
+
   test('넘침 확인이 감시보다 먼저다', async ({ page }) => {
     await page.context().clock.install()
     const { watch } = await startWatched(page, '넘침과 감시')
