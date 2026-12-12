@@ -32,8 +32,15 @@
       "id": "break-scene",
       "file": "break-scene.png",
       "source": "art/rec-obs/journal/concepts/b-3.png",
-      "usage": "BREAK/AFK background over the game area, anchored bottom right (cut-in on the right).",
+      "usage": "BREAK/AFK background over the game area. Interim crop has the cut-in baked in and is anchored bottom right; final art is the scene alone, framed from its centre.",
       "status": "placeholder"
+    },
+    {
+      "id": "break-cutin",
+      "file": "break-cutin.png",
+      "source": null,
+      "usage": "BREAK/AFK cut-in sticker, bottom right of the game area beside the dialogue (480px wide on 16:9, 600px on 4:3). Its presence switches the scene to centre framing.",
+      "status": "missing"
     },
     {
       "id": "item-best",

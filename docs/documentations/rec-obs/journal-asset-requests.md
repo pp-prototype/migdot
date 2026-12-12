@@ -18,7 +18,8 @@ journal 오버레이는 고른 콘셉트 시안(`art/rec-obs/journal/concepts/a-
 | `sticker-peek.png` | 고글 모험가가 아래에서 빼꼼 | 198×87, 아래쪽은 잘린 모양 | 투명, 흰 외곽선 |
 | `scene-town.png` | 낮 마을 모퉁이, 기사 마스코트와 마법사 모험가, 간판 | 360×230 이상, 가운데가 중요 | 불투명 |
 | `scene-levelup.png` | 같은 장면, 기사 마스코트 주위에 금빛 고리와 `!` | 위와 같음 | 불투명 |
-| `break-scene.png` | 저녁 마을, 벤치의 사제 마스코트와 상인 모험가, 오른쪽 컷인 | 1699×837 이상, 오른쪽 아래 기준 | 불투명, **대화 상자 없이** |
+| `break-scene.png` | 저녁 마을, 벤치의 사제 마스코트와 상인 모험가. **컷인은 빼고** 배경만 | 1900×936 이상. 가운데 기준으로 잘리므로 인물은 가운데 60% 안에 | 불투명, **대화 상자 없이** |
+| `break-cutin.png` | 손 흔드는 사제 마스코트 컷인(허리 위) | 16:9는 480×740, 4:3은 600×674 안에 맞춤. 아래쪽은 잘린 모양 | 투명, 흰 외곽선 |
 | `item-best.png` 외 3개 | 금색 카드, 물약, 두루마리, 보석 아이템 칸 | 68×56 | 칸 테두리 포함 |
 | `button-*.png` 5개 | 사람, 가방, 칼, 지도, 톱니 캡슐 버튼 | 52×34 | 캡슐 포함 |
 | `emblem.png` | 칼 문양 원형 엠블럼 | 40×40 | 투명 |
@@ -28,7 +29,7 @@ journal 오버레이는 고른 콘셉트 시안(`art/rec-obs/journal/concepts/a-
 
 1. 시안을 만든 ChatGPT 대화에서 이어서 생성합니다. 화풍을 맞추기 위해 `a-3.png`를 첨부합니다.
 2. 스티커는 한 장에 4개를 함께 생성합니다. "white background, each character as a separate die-cut sticker with a thick white outline, evenly spaced, no overlap"을 넣습니다.
-3. `break-scene.png`는 "without the dialogue box"를 넣어, 대화 상자가 없는 장면으로 다시 생성합니다. 지금 임시본은 그림 속 대화 상자를 HTML 대화 상자로 덮고 있습니다.
+3. 휴식 장면은 두 장으로 나눠 생성합니다. `break-scene.png`는 "without the dialogue box, without the large cut-in character"를 넣은 배경이고, `break-cutin.png`는 스티커와 같은 방식의 컷인입니다. 오버레이가 화면비마다 배경은 가운데 기준으로 자르고 컷인은 대화 상자 오른쪽 아래에 따로 놓습니다. 컷인 파일이 있어야 이 배치로 바뀌고, 없으면 지금 임시본처럼 한 장 그림을 오른쪽 아래 기준으로 씁니다.
 4. 아이템과 버튼은 한 장에 격자로 생성합니다.
 5. 결과를 `art/rec-obs/journal/`에 저장하고, 잘라낼 사각형을 `local/rec-obs/journal-art.mjs`에 적은 뒤 다시 실행합니다. 정식본이 되면 매니페스트의 `status`를 `final`로 바꿉니다.
 

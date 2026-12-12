@@ -157,6 +157,12 @@
 #stage{--art-size:128px;--art-size-retro:128px}
 .pause-card .state-art{position:absolute;right:24px;top:-100px;image-rendering:pixelated}
 #stage.asset-break-scene .pause-card .state-art{display:none}
+/* Final art comes in two layers: a scene framed from its centre and a cut-in sticker that each aspect places
+   bottom right, beside the dialogue. With only the scene it stays anchored bottom right (the interim crop). */
+.break-cutin{display:none;position:absolute;right:8px;bottom:0;width:480px;height:88%;
+  background:url(assets/break-cutin.png) right bottom/contain no-repeat}
+#stage.asset-break-cutin .break-cutin{display:block}
+#stage.asset-break-scene.asset-break-cutin .state-screen{background-position:center bottom}
 .speaker{font:700 24px/1.25 Galmuri11,'Malgun Gothic',sans-serif;color:var(--accent)}
 .pause-card strong{font:700 48px/1.1 Galmuri11,'Malgun Gothic',sans-serif;color:var(--title-ink)}
 .pause-card p{margin:0;font:24px/1.4 Galmuri11,'Malgun Gothic',sans-serif;color:var(--muted)}
@@ -201,4 +207,5 @@
 #stage.retro #stickerCheer{left:1197px;top:1018px;width:67px;height:70px}
 #stage.retro #stickerPeek{top:493px}
 #stage.retro .pause-card{width:628px;margin:0 0 2px 4px}
+#stage.retro .break-cutin{width:600px;height:72%}
 #stage.retro .pause-card .pause-hint{position:static}

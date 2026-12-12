@@ -110,3 +110,35 @@ for (const mode of ['wide', 'retro'] as const) {
     expect(foot!.y >= y + h || foot!.x >= x + w, '#stickerFoot stays below the game').toBe(true)
   })
 }
+
+// Final break art comes in two layers so each aspect can frame it: the scene is centred, the cut-in sticker sits
+// bottom right inside the game area and under the dialogue. Without the cut-in the scene stays anchored bottom right.
+for (const mode of ['wide', 'retro'] as const) {
+  test(`frames the layered break art inside the game area (${mode})`, async ({ page }) => {
+    const png = await readFile('public/_rec-obs/styles/journal/assets/sticker-priest.png')
+    const scene = await readFile('public/_rec-obs/styles/journal/assets/break-scene.png')
+    let cutin = false
+    await page.route(`${assets}*.png`, route => {
+      const name = new URL(route.request().url()).pathname.split('/').pop()
+      if (name === 'break-scene.png') return route.fulfill({ contentType: 'image/png', body: scene })
+      if (name === 'break-cutin.png' && cutin) return route.fulfill({ contentType: 'image/png', body: png })
+      return route.fulfill({ status: 404, body: 'missing' })
+    })
+    await page.goto(overlay(mode))
+    await show(page, { game: 'PokeRogue', broadcast: 'BREAK' })
+    await expect(page.locator('#stage')).toHaveClass(/\basset-break-scene\b/)
+    await expect(page.locator('.break-cutin')).toBeHidden()
+    await expect(page.locator('.state-screen')).toHaveCSS('background-position', /^100% 100%/)
+
+    cutin = true
+    await page.goto(overlay(mode))
+    await show(page, { game: 'PokeRogue', broadcast: 'BREAK' })
+    await expect(page.locator('#stage')).toHaveClass(/\basset-break-cutin\b/)
+    await expect(page.locator('.state-screen')).toHaveCSS('background-position', /^50% 100%/)
+    const box = (await page.locator('.break-cutin').boundingBox())!
+    const card = (await page.locator('.pause-card').boundingBox())!
+    const [x, y, w, h] = PRESETS[mode].game
+    expect(box.x >= x && box.y >= y && box.x + box.width <= x + w + 1 && box.y + box.height <= y + h + 1, 'cut-in stays in the game area').toBe(true)
+    expect(box.x, 'cut-in leaves the dialogue readable').toBeGreaterThanOrEqual(card.x + card.width - 1)
+  })
+}
