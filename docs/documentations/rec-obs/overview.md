@@ -37,7 +37,7 @@ OBS는 내 컴퓨터(127.0.0.1)에서만 오버레이를 읽습니다. Supabase�
 
 | 스타일 | 어울리는 방송 | BREAK / AFK 화면 |
 |---|---|---|
-| Pixel Journal | PlayREC 기본. 따뜻한 종이·나무 일지 | 종이 카드 |
+| Pixel Journal | PlayREC 기본. 판타지 MMO 상태창(EXP 막대·아이템 칸), 마을 장면, 모험가 차림 마스코트 스티커, 갈무리 도트 글꼴 | 저녁 마을 장면과 NPC 대화 상자 |
 | Tape REC | 녹화·기록 느낌. 타임코드와 날짜 도장 | VCR 파란 화면 |
 | 고전 MMO | 온라인게임 방송. 진행을 EXP 바로 표시 | 알림 창 |
 | 관측 기록지 | 분석·공략 방송. 모눈종이 노트 | 빨간 도장 |
@@ -51,8 +51,19 @@ OBS는 내 컴퓨터(127.0.0.1)에서만 오버레이를 읽습니다. Supabase�
 - 타임코드·접속 시간은 로컬 서버를 켠 시각부터 셉니다. 서버를 다시 켜면 0부터 다시 셉니다.
 - **방송 상태**는 모든 스타일의 상단 바에 큰 배지로 보입니다(PLAYING 빨강·BREAK 노랑·AFK 회색 계열, 스타일마다 색을 맞춤). 상태를 바꾸면 배지가 한 번 튀어 시청자가 알아챕니다.
 - BREAK/AFK에서는 게임 칸 전체를 불투명한 휴식 화면이 덮고, 픽셀 그림(BREAK 머그컵, AFK 빈 의자)을 보여 줍니다. 게임 소리는 그대로 나가므로 필요하면 OBS에서 음소거하세요.
-- 모든 스타일은 채팅창 위에 PlayREC 로고 스티커를 붙입니다. 이 스티커는 로고 설정과 관계없이 항상 보이고, 로고 설정은 상단 바·기록판의 로고만 켜고 끕니다.
+- Pixel Journal을 뺀 모든 스타일은 채팅창 위에 PlayREC 로고 스티커를 붙입니다. 이 스티커는 로고 설정과 관계없이 항상 보이고, 로고 설정은 상단 바·기록판의 로고만 켜고 끕니다. Pixel Journal은 로고 대신 캐릭터 스티커를 상단 바 왼쪽, 하단 바 오른쪽, 채팅창 위에 붙입니다.
+- **캐릭터 애니메이션**(기본 없음): 편집 화면에서 내장 캐릭터 중 하나를 움직이는 썸네일을 보고 고릅니다. Pixel Journal은 그 캐릭터를 하단 바 왼쪽 위에 발을 걸쳐 세우고 대기 동작을 반복합니다. 게임 칸 왼쪽 아래 모서리를 조금 덮고, BREAK/AFK 화면에서는 숨습니다. 다른 스타일은 이 설정을 쓰지 않습니다. 처음 쓰기 전에 Supabase SQL Editor에서 `supabase/migrations/202612120001_rec_obs_sprite.sql`을 실행합니다.
+- 캐릭터 추가: 투명 배경 GIF를 `art/`에 넣고 `node local/rec-obs/sprite-strip.mjs <파일.gif> --id <영문-소문자-id> --name "<보일 이름>"`을 실행합니다. `public/_rec-obs/sprites/`에 `<id>.png`가 생기고 `catalog.json`에 등록되어, 배포하면 편집 화면 목록에 나타납니다. 같은 id로 다시 실행하면 교체됩니다. 시험만 하려면 `--id` 대신 `--out <파일.png>`를 씁니다.
+- 스프라이트 시트(투명 PNG, 격자 배치)도 넣을 수 있습니다: `node local/rec-obs/sprite-strip.mjs <시트.png> --grid <열>x<행> --frame-ms <ms> --id <id> --name "<이름>"`. 칸은 왼쪽에서 오른쪽, 위에서 아래 순서로 읽고, 끝의 빈 칸은 `--frames <개수>`로 뺍니다. 생성기로 만든 시트는 칸마다 캐릭터 위치가 조금씩 달라서, 각 프레임을 첫 프레임과 실루엣이 가장 많이 겹치도록 가로로 맞춥니다. 칸 배치를 그대로 쓰려면 `--no-align`을 붙입니다.
 - 체험: `npm run rec-obs -- --demo --style mmo`
+- **Pixel Journal 화면 구성** (2026-12 리마스터, 결정 배경은 [REC-OBS Remastered 방향](../../meetings/2026-12-11-rec-obs-remastered.md))
+  - 상단 바: 게임명, EXP 막대(진행 `7 / 10`), 회차, 방송 상태 배지, 장식 버튼.
+  - 상태창: 제목 줄의 `Lv`가 회차입니다. 게임명, 목표, EXP 막대와 퍼센트, 아이템 칸 4개(첫 칸이 최고 기록), 최고 기록 설명, 장식 버튼이 이어집니다.
+  - 마을 장면: 상태창 아래 남는 칸을 채웁니다. 메모는 장면 위 말풍선으로 두 줄까지 보이고, 메모가 비면 말풍선을 숨깁니다. 글이 길면 상태창이 늘어나고 장면이 줄어듭니다.
+  - 진행 개수가 올라가면 4초 동안 게임 칸 위쪽 72px에 `LEVEL UP!` 띠가 뜨고, 장면과 하단 바 스티커가 레벨업 그림으로 바뀝니다. 처음 불러온 값과 진행이 줄어든 경우에는 뜨지 않습니다.
+  - 스티커는 게임 칸과 채팅 소스를 가리지 않습니다. 플레이 중 게임 칸을 가리는 것은 레벨업 띠뿐입니다.
+  - 그림은 지금 콘셉트 시안에서 잘라 낸 임시본입니다(`node local/rec-obs/journal-art.mjs`로 자릅니다). 그림이 없거나 깨지면 창·막대·칸은 CSS로 그리고 스티커는 숨깁니다. 휴식 장면이 없으면 예전 픽셀 그림(머그컵·빈 의자)을 대화 상자 위에 보여 줍니다.
+  - 채팅 소스는 YouTube 페이지라 갈무리 글꼴을 불러올 수 없어 맑은 고딕으로 표시됩니다.
 
 ## OBS 설정
 
@@ -111,5 +122,7 @@ npm run rec-obs -- --demo --data <PlayREC data.json 경로>
 - 오버레이 원본: `public/_rec-obs/`. 공통 `runtime.js`(데이터 반영·`data-field` 채우기·스타일 전환)와 `base.css`(Studio 좌표와 같은 배치 칸), 스타일별 `styles/<id>/overlay.html·style.css·chat.css`.
 - 스타일 추가: 폴더를 만들고 `overlay.html`에 `data-style="<id>"`를 적은 뒤, `local/rec-obs/core.mjs`의 `STYLES`, `src/modules/rec-obs/store.ts`의 `styles`, DB check 제약(새 `*_rec_obs_*styles.sql` 마이그레이션)을 함께 고칩니다. 날짜는 `data-format="vhs"`(DEC. 4 2026)나 `"ko"`(12월 4일 (금))로 표시할 수 있습니다. `npm run test:rec-obs`가 세 곳이 맞는지 확인합니다.
 - 상태 배지는 상단 바에 `<div class="state-badge"><i></i><b data-field="broadcast" data-labels='…'></b></div>` 형태로 넣고(`span`도 됨), 모양은 스타일 CSS에서 `--badge-*` 변수로 바꿉니다. BREAK/AFK 그림은 상태 화면 안에 `<img class="state-art" data-art="break|afk" src="/_rec-obs/state/<id>-break|afk.png">`로 넣습니다. 새 스타일은 `local/rec-obs/state-art.mjs`의 `PALETTES`에 팔레트를 추가하고 `npm run rec-obs:art`로 그림을 만듭니다.
+- 그림 에셋: `<html data-assets="/_rec-obs/styles/<id>/assets/">`를 적으면 런타임이 그 폴더의 `manifest.json`을 읽고, 불러온 그림마다 `#stage`에 `asset-<id>` 클래스를 붙입니다. 스타일 CSS는 그 클래스가 있을 때만 그림을 쓰고, 없으면 CSS 그림을 그대로 둡니다. 파일이 없거나 깨져도 오버레이는 멈추지 않습니다. 요청서: [journal 에셋 생성 요청서](journal-asset-requests.md), 시안: [journal 콘셉트 시안 프롬프트](journal-concept-prompts.md)
+- 글꼴: `public/_rec-obs/fonts/`에 둡니다(갈무리, SIL OFL 1.1, 라이선스 파일 동봉). 도트 글꼴은 `data-fit-sizes="36 24"`처럼 정수배 크기만 시도하게 합니다.
 - 로컬 서버: `local/rec-obs/` (Node 22 기본 모듈만 사용, 외부 패키지 없음). Studio와 배치 좌표: `local/rec-obs/studio/` (`layout.mjs`가 좌표의 원본)
-- 테스트: `npm run test:rec-obs`(로컬 서버와 가짜 Supabase), `npm run test:access`(DB 권한), `npx playwright test tests/rec-obs.spec.ts tests/rec-obs-studio.spec.ts`(화면, 가짜 OBS WebSocket)
+- 테스트: `npm run test:rec-obs`(로컬 서버와 가짜 Supabase), `npm run test:access`(DB 권한), `npx playwright test tests/rec-obs.spec.ts tests/rec-obs-studio.spec.ts tests/rec-obs-journal.spec.ts`(화면, 가짜 OBS WebSocket, journal 에셋 대체·글자 맞춤·레벨업·스티커가 게임과 채팅을 가리지 않는지)

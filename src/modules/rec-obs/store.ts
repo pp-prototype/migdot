@@ -10,16 +10,29 @@ export type Overlay = {
   run: string
   best: string
   logo: boolean
+  /** Id of the looping character from the sprite catalog (Pixel Journal: on the bottom bar); null shows none. */
+  sprite: string | null
   current: number | null
   total: number | null
   notes: string
+}
+/** One entry of public/_rec-obs/sprites/catalog.json, written by local/rec-obs/sprite-strip.mjs. */
+export type Sprite = { id: string; name: string; file: string; frames: number; frameMs: number; frameWidth: number; frameHeight: number }
+export const spriteBase = '/_rec-obs/sprites/'
+
+/** The built-in characters the editor offers; an unreadable catalog offers none. */
+export async function loadSprites(): Promise<Sprite[]> {
+  const response = await fetch(spriteBase + 'catalog.json', { cache: 'no-cache' })
+  if (!response.ok) return []
+  const { sprites = [] } = await response.json() as { sprites?: Sprite[] }
+  return sprites
 }
 export type Device = { id: string; label: string; created_at: string; last_seen_at: string | null }
 
 export const limits = { game: 40, goal: 65, run: 12, best: 60, notes: 100 } as const
 /** Overlay styles in public/_rec-obs/styles/. Keep in sync with local/rec-obs/core.mjs and the DB check. */
 export const styles: { id: StyleId; name: string; description: string }[] = [
-  { id: 'journal', name: 'Pixel Journal', description: '따뜻한 종이와 나무 질감의 기록 일지. PlayREC 기본 디자인' },
+  { id: 'journal', name: 'Pixel Journal', description: '판타지 MMO 상태창과 마을 장면, 캐릭터 스티커. PlayREC 기본 디자인' },
   { id: 'tape', name: 'Tape REC', description: '캠코더 화면과 카세트 라벨. 휴식은 VCR 파란 화면' },
   { id: 'mmo', name: '고전 MMO', description: '2000년대 온라인게임 창. 진행은 EXP 바, 휴식은 알림 창' },
   { id: 'lab', name: '관측 기록지', description: '모눈종이 연구 노트. 분석·공략 방송용, 휴식은 도장' },
@@ -27,10 +40,14 @@ export const styles: { id: StyleId; name: string; description: string }[] = [
   { id: 'dot', name: '도트 해피니스', description: '나무 틀과 양피지의 픽셀 농장 일지. 휴식은 밤하늘 대화 상자' },
   { id: 'fancy', name: '팬시 유니버스', description: '흰 외곽선과 형광 라임의 액션 게임 UI. 휴식은 BE RIGHT BACK' },
 ]
-export const emptyOverlay: Overlay = { style: 'journal', mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: true, current: null, total: null, notes: '' }
+export const emptyOverlay: Overlay = { style: 'journal', mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: true, sprite: null, current: null, total: null, notes: '' }
 export const sampleOverlay: Overlay = { ...emptyOverlay, game: 'REC-OBS 체험', goal: '오버레이 표시 확인', run: '1', best: '첫 방송', current: 1, total: 4, notes: '- 체험 모드에서는 저장되지 않습니다' }
 
-const fields = 'style,mode,broadcast,game,goal,run,best,logo,current,total,notes,updated_at'
+const fields = 'style,mode,broadcast,game,goal,run,best,logo,sprite,current,total,notes,updated_at'
+/** Before 202612120001_rec_obs_sprite.sql runs there is no sprite column; loading still works without it. */
+const fieldsWithoutSprite = fields.replace('sprite,', '')
+const missingSprite = ({ code = '', message = '' }: { code?: string; message?: string }) =>
+  (code === '42703' || code === 'PGRST204') && message.includes('sprite')
 
 function client() {
   if (!supabase) throw new Error('저장소에 연결할 수 없습니다.')
@@ -39,14 +56,16 @@ function client() {
 
 /** The shape overlay.html renders, same as the local server's /data. */
 export function toOverlayData(overlay: Overlay, liveSince: string) {
-  return { ...overlay, logo: overlay.logo ? 'on' : 'off', current: overlay.current ?? '', total: overlay.total ?? 0, liveSince }
+  return { ...overlay, logo: overlay.logo ? 'on' : 'off', sprite: overlay.sprite ?? '', current: overlay.current ?? '', total: overlay.total ?? 0, liveSince }
 }
 
 export async function loadOverlay(owner: string): Promise<{ overlay: Overlay; updatedAt: string | null }> {
-  const { data, error } = await client().from('rec_obs_overlays').select(fields).eq('owner_id', owner).maybeSingle()
+  const select = (columns: string) => client().from('rec_obs_overlays').select(columns).eq('owner_id', owner).maybeSingle()
+  let { data, error } = await select(fields)
+  if (error && missingSprite(error)) ({ data, error } = await select(fieldsWithoutSprite))
   if (error) throw error
   if (!data) return { overlay: emptyOverlay, updatedAt: null }
-  const { updated_at, ...overlay } = data as Overlay & { updated_at: string }
+  const { updated_at, ...overlay } = data as unknown as Overlay & { updated_at: string }
   return { overlay: { ...emptyOverlay, ...overlay }, updatedAt: updated_at }
 }
 
@@ -60,6 +79,9 @@ export async function saveOverlay(owner: string, overlay: Overlay): Promise<stri
 /** Explains a failed save. A missing style migration is the likely cause after new styles ship. */
 export function saveErrorMessage(error: unknown): string {
   const { code = '', message = '' } = (error ?? {}) as { code?: string; message?: string }
+  if (missingSprite({ code, message })) {
+    return '데이터베이스에 캐릭터 애니메이션 열이 없습니다. Supabase SQL Editor에서 supabase/migrations/202612120001_rec_obs_sprite.sql을 실행한 뒤 다시 저장하세요.'
+  }
   if (code === '23514' && message.includes('style')) {
     return '데이터베이스가 이 스타일을 아직 허용하지 않습니다. Supabase SQL Editor에서 supabase/migrations/202612040003_rec_obs_more_styles.sql을 실행한 뒤 다시 저장하세요.'
   }

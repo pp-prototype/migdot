@@ -1,0 +1,16 @@
+/**
+ * Copyright (c) 2019–2025 Lee Minseo (quiple@quiple.dev),
+ * with Reserved Font Name "Galmuri".
+ *
+ * This font software is licensed under the SIL Open Font License, Version 1.1.
+ * This license is available with a FAQ at: https://scripts.sil.org/OFL
+ *
+ * Galmuri v2.40.4, unmodified woff2 files (https://github.com/quiple/galmuri). Full license: LICENSE.txt.
+ * Bitmap fonts: use whole multiples of the design size (Galmuri14 15px, Galmuri11 12px, Galmuri9 10px),
+ * e.g. Galmuri11 at 24px or 36px, Galmuri9 at 20px or 30px, Galmuri14 at 30px or 45px.
+ */
+@font-face{font-family:Galmuri14;font-weight:400;font-display:block;src:url('./Galmuri14.woff2') format('woff2')}
+@font-face{font-family:Galmuri11;font-weight:400;font-display:block;src:url('./Galmuri11.woff2') format('woff2')}
+@font-face{font-family:Galmuri11;font-weight:700;font-display:block;src:url('./Galmuri11-Bold.woff2') format('woff2')}
+@font-face{font-family:Galmuri9;font-weight:400;font-display:block;src:url('./Galmuri9.woff2') format('woff2')}
+@font-face{font-family:GalmuriMono11;font-weight:400;font-display:block;src:url('./GalmuriMono11.woff2') format('woff2')}

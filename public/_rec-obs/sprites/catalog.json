@@ -1,0 +1,55 @@
+{
+  "sprites": [
+    {
+      "id": "pipa-girl",
+      "name": "비파 소녀",
+      "file": "pipa-girl.png",
+      "source": "art/rec-obs/journal/concepts/small_anim_ex.gif",
+      "frames": 16,
+      "frameMs": 120,
+      "frameWidth": 279,
+      "frameHeight": 288
+    },
+    {
+      "id": "angelic-buster",
+      "name": "엔젤릭버스터",
+      "file": "angelic-buster.png",
+      "source": "art/rec-obs/journal/concepts/angelic_buster.gif",
+      "frames": 16,
+      "frameMs": 140,
+      "frameWidth": 303,
+      "frameHeight": 268,
+      "note": "MapleStory (Nexon) character, added at the user's request for their own broadcasts; keep it out of themes that are sold or shared."
+    },
+    {
+      "id": "blue-hair-dancer",
+      "name": "파란 머리 댄서",
+      "file": "blue-hair-dancer.png",
+      "source": "art/rec-obs/journal/concepts/blue_hair_girl_dance.png",
+      "frames": 10,
+      "frameMs": 120,
+      "frameWidth": 247,
+      "frameHeight": 288
+    },
+    {
+      "id": "blue-hair-turn",
+      "name": "파란 머리 회전",
+      "file": "blue-hair-turn.png",
+      "source": "art/rec-obs/journal/concepts/blue_hair_girl_rolling.png",
+      "frames": 10,
+      "frameMs": 150,
+      "frameWidth": 183,
+      "frameHeight": 288
+    },
+    {
+      "id": "naya-hat-dance",
+      "name": "나야 햇 댄스",
+      "file": "naya-hat-dance.png",
+      "source": "art/rec-obs/journal/concepts/naya_hat_dance.gif",
+      "frames": 18,
+      "frameMs": 100,
+      "frameWidth": 235,
+      "frameHeight": 287
+    }
+  ]
+}

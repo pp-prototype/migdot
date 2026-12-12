@@ -1,0 +1,137 @@
+{
+  "style": "journal",
+  "reference": "Classic fantasy MMORPG HUD over a small town (grammar only, no game art)",
+  "version": 2,
+  "notes": [
+    "status: missing (CSS fallback or hidden), placeholder (cut from a concept image by local/rec-obs/journal-art.mjs, regenerate before calling it final), final (approved art).",
+    "source names the image in art/rec-obs/journal/concepts/ (a concept, sticker_set.png or break-scene.png); crop rectangles live in local/rec-obs/journal-art.mjs."
+  ],
+  "assets": [
+    {
+      "id": "scene-town",
+      "file": "scene-town.png",
+      "source": "art/rec-obs/journal/concepts/b-3.png",
+      "usage": "Side-column scene during play.",
+      "status": "placeholder"
+    },
+    {
+      "id": "scene-levelup",
+      "file": "scene-levelup.png",
+      "source": "art/rec-obs/journal/concepts/c-3.png",
+      "usage": "Side-column scene for a few seconds after the progress count goes up.",
+      "status": "placeholder"
+    },
+    {
+      "id": "break-scene",
+      "file": "break-scene.png",
+      "source": "art/rec-obs/journal/concepts/break-scene.png",
+      "usage": "BREAK/AFK scene over the game area (no cut-in), framed from its centre when the cut-in loads.",
+      "status": "final"
+    },
+    {
+      "id": "break-cutin",
+      "file": "break-cutin.png",
+      "source": "art/rec-obs/journal/concepts/sticker_set.png",
+      "usage": "BREAK/AFK cut-in sticker (waving wizard girl), bottom right of the game area beside the dialogue (480px wide on 16:9, 600px on 4:3).",
+      "status": "final"
+    },
+    {
+      "id": "item-best",
+      "file": "item-best.png",
+      "source": "art/rec-obs/journal/concepts/a-3.png",
+      "usage": "First item slot: the best record.",
+      "status": "placeholder"
+    },
+    {
+      "id": "item-potion",
+      "file": "item-potion.png",
+      "source": "art/rec-obs/journal/concepts/a-3.png",
+      "usage": "Item slot decoration.",
+      "status": "placeholder"
+    },
+    {
+      "id": "item-scroll",
+      "file": "item-scroll.png",
+      "source": "art/rec-obs/journal/concepts/a-3.png",
+      "usage": "Item slot decoration.",
+      "status": "placeholder"
+    },
+    {
+      "id": "item-gem",
+      "file": "item-gem.png",
+      "source": "art/rec-obs/journal/concepts/a-3.png",
+      "usage": "Item slot decoration.",
+      "status": "placeholder"
+    },
+    {
+      "id": "button-char",
+      "file": "button-char.png",
+      "source": "art/rec-obs/journal/concepts/a-3.png",
+      "usage": "Capsule button (lit).",
+      "status": "placeholder"
+    },
+    {
+      "id": "button-bag",
+      "file": "button-bag.png",
+      "source": "art/rec-obs/journal/concepts/a-3.png",
+      "usage": "Capsule button.",
+      "status": "placeholder"
+    },
+    {
+      "id": "button-sword",
+      "file": "button-sword.png",
+      "source": "art/rec-obs/journal/concepts/a-3.png",
+      "usage": "Capsule button.",
+      "status": "placeholder"
+    },
+    {
+      "id": "button-map",
+      "file": "button-map.png",
+      "source": "art/rec-obs/journal/concepts/a-3.png",
+      "usage": "Capsule button.",
+      "status": "placeholder"
+    },
+    {
+      "id": "button-gear",
+      "file": "button-gear.png",
+      "source": "art/rec-obs/journal/concepts/a-3.png",
+      "usage": "Capsule button.",
+      "status": "placeholder"
+    },
+    {
+      "id": "emblem",
+      "file": "emblem.png",
+      "source": "art/rec-obs/journal/concepts/a-3.png",
+      "usage": "Class emblem before the game name in the status window.",
+      "status": "placeholder"
+    },
+    {
+      "id": "sticker-wizard",
+      "file": "sticker-wizard.png",
+      "source": "art/rec-obs/journal/concepts/sticker_set.png",
+      "usage": "Sticker on the left end of the top bar.",
+      "status": "final"
+    },
+    {
+      "id": "sticker-priest",
+      "file": "sticker-priest.png",
+      "source": "art/rec-obs/journal/concepts/sticker_set.png",
+      "usage": "Sticker on the right end of the bottom bar.",
+      "status": "final"
+    },
+    {
+      "id": "sticker-peek",
+      "file": "sticker-peek.png",
+      "source": "art/rec-obs/journal/concepts/sticker_set.png",
+      "usage": "Sticker peeking from behind the chat panel.",
+      "status": "final"
+    },
+    {
+      "id": "sticker-knight",
+      "file": "sticker-knight.png",
+      "source": "art/rec-obs/journal/concepts/sticker_set.png",
+      "usage": "Replaces the bottom-bar sticker during a level up.",
+      "status": "final"
+    }
+  ]
+}
