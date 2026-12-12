@@ -79,7 +79,8 @@ try {
     const path = resolve(SPRITES, 'catalog.json')
     const catalog = await readFile(path, 'utf8').then(JSON.parse, () => ({ sprites: [] }))
     const old = catalog.sprites.find(sprite => sprite.id === values.id)
-    const entry = { id: values.id, name: values.name ?? old?.name ?? values.id, file: `${values.id}.png`, source: input.replaceAll('\\', '/'), ...meta }
+    // Replacing keeps fields the script does not write, such as a note on where the character may be used.
+    const entry = { ...old, id: values.id, name: values.name ?? old?.name ?? values.id, file: `${values.id}.png`, source: input.replaceAll('\\', '/'), ...meta }
     catalog.sprites = old ? catalog.sprites.map(sprite => sprite === old ? entry : sprite) : [...catalog.sprites, entry]
     await writeFile(path, JSON.stringify(catalog, null, 2) + '\n')
     console.log(old ? 'Replaced' : 'Added', values.id, 'in', path)
