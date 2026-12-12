@@ -30,6 +30,16 @@
       "frameMs": 120,
       "frameWidth": 247,
       "frameHeight": 288
+    },
+    {
+      "id": "blue-hair-turn",
+      "name": "파란 머리 회전",
+      "file": "blue-hair-turn.png",
+      "source": "art/rec-obs/journal/concepts/blue_hair_girl_rolling.png",
+      "frames": 10,
+      "frameMs": 150,
+      "frameWidth": 183,
+      "frameHeight": 288
     }
   ]
 }
