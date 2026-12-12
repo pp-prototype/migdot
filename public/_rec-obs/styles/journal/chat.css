@@ -1,7 +1,8 @@
-/* OBS YouTube pop-out chat custom CSS; may need adjustment after YouTube updates. */
-html, body, yt-live-chat-app, yt-live-chat-renderer, yt-live-chat-item-list-renderer, #items, #item-scroller {background:transparent !important; color:#302820 !important; overflow:hidden !important;}
+/* OBS YouTube pop-out chat custom CSS for Pixel Journal: white lines on the dark chat band, sky-blue names like system lines.
+   The chat source is a YouTube page, so it cannot load the overlay's Galmuri files; it uses Malgun Gothic. */
+html, body, yt-live-chat-app, yt-live-chat-renderer, yt-live-chat-item-list-renderer, #items, #item-scroller {background:transparent !important; color:#ffffff !important; overflow:hidden !important;}
 yt-live-chat-header-renderer, yt-live-chat-message-input-renderer, yt-live-chat-banner-manager, yt-live-chat-ticker-renderer, yt-live-chat-viewer-engagement-message-renderer, #panel-pages, #separator, #show-more {display:none !important;}
-yt-live-chat-text-message-renderer {background:transparent !important; padding:10px 12px !important; border-bottom:1px solid #c7a371 !important;}
-yt-live-chat-text-message-renderer #author-name {color:#75583e !important; font-size:17px !important; display:block !important;}
-yt-live-chat-text-message-renderer #message {color:#302820 !important; font:22px/1.4 'Malgun Gothic',sans-serif !important; overflow-wrap:anywhere !important;}
-#timestamp {display:none !important;}
+yt-live-chat-text-message-renderer {background:transparent !important; padding:6px 10px !important;}
+yt-live-chat-text-message-renderer #author-name {color:#8fe0ff !important; font:700 18px/1.4 'Malgun Gothic',sans-serif !important;}
+yt-live-chat-text-message-renderer #message {color:#ffffff !important; font:22px/1.4 'Malgun Gothic',sans-serif !important; overflow-wrap:anywhere !important; text-shadow:0 2px 0 rgba(0,0,0,.6) !important;}
+#timestamp, #author-photo {display:none !important;}
