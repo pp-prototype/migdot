@@ -11,24 +11,19 @@
   --ink:#283244;--muted:#5d6b80;--accent:#2f6fc0;--sel:#dce9f8;
   --exp-a:#fff09a;--exp-b:#f2b21b;--exp-line:#c9952a;
   --band:rgba(26,32,46,.7);--sys:#8fe0ff;
-  --ground:#e6d3ad;--ground-dark:#d5bd8f;--ground-light:#f2e4c6;
+  --ground:#000;
   --play:#e0473b;--break:#e9a524;--afk:#8a93a0;
   --shadow:3px 5px 0 rgba(84,66,38,.22);
   font:24px/1.5 Galmuri11,'Malgun Gothic',sans-serif;color:var(--ink);
 }
 #stage *{text-rendering:optimizeSpeed}
 
-/* Ground outside the game capture: the game area is cut out so the capture underneath shows through. */
+/* Plain black outside the game capture: the game area is cut out so the capture underneath shows through. */
 #ground{
-  position:absolute;inset:0;pointer-events:none;
-  background:
-    radial-gradient(closest-side,var(--ground-light) 0 72%,var(--ground) 84%,transparent 92%) 0 0/64px 44px,
-    radial-gradient(closest-side,var(--ground-light) 0 72%,var(--ground) 84%,transparent 92%) 32px 22px/64px 44px,
-    var(--ground-dark);
+  position:absolute;inset:0;pointer-events:none;background:var(--ground);
   clip-path:path(evenodd,'M0 0H1920V1080H0Z M24 128H1512V965H24Z');
 }
 #stage.retro #ground{clip-path:path(evenodd,'M0 0H1920V1080H0Z M24 72H1272V1008H24Z')}
-#stage.asset-ground #ground{background:url(assets/ground.png) 0 0/256px 256px}
 
 /* Thin light line around the game capture. */
 #frame{pointer-events:none;border-radius:2px;box-shadow:0 0 0 2px var(--win-line),0 0 0 4px rgba(255,255,255,.85),var(--shadow)}

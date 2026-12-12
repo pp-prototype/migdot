@@ -8,13 +8,6 @@
   ],
   "assets": [
     {
-      "id": "ground",
-      "file": "ground.png",
-      "source": null,
-      "usage": "Ground tile outside the game (seamless, 256px). CSS cobblestones until it exists.",
-      "status": "missing"
-    },
-    {
       "id": "scene-town",
       "file": "scene-town.png",
       "source": "art/rec-obs/journal/concepts/b-3.png",
