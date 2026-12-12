@@ -16,7 +16,7 @@ export function homeDir(env = process.env) {
 
 /** Overlay values in the shape overlay.html renders (kept from PlayREC Studio). */
 export const EMPTY_OVERLAY = Object.freeze({
-  style: 'journal', mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: 'on', current: '', total: 0, notes: '',
+  style: 'journal', mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: 'on', sprite: 'off', current: '', total: 0, notes: '',
 })
 
 const text = (value, max) => typeof value === 'string' ? value.slice(0, max) : ''
@@ -31,6 +31,7 @@ export function toOverlay(row) {
     broadcast: ['PLAYING', 'BREAK', 'AFK'].includes(row.broadcast) ? row.broadcast : 'PLAYING',
     game: text(row.game, 40), goal: text(row.goal, 65), run: text(row.run, 12), best: text(row.best, 60),
     logo: row.logo === false ? 'off' : 'on',
+    sprite: row.sprite === true ? 'on' : 'off',
     current: count(row.current) ?? '', total: count(row.total) ?? 0,
     notes: text(row.notes, 100),
   }
@@ -40,7 +41,7 @@ export function toOverlay(row) {
 export function fromPlayRecData(data) {
   if (!data || typeof data !== 'object') return { ...EMPTY_OVERLAY }
   const number = value => { const parsed = Number(value); return Number.isInteger(parsed) && parsed >= 0 ? parsed : null }
-  return toOverlay({ ...data, logo: data.logo !== 'off', current: number(data.current), total: number(data.total) })
+  return toOverlay({ ...data, logo: data.logo !== 'off', sprite: data.sprite === 'on', current: number(data.current), total: number(data.total) })
 }
 
 /** Approximate HTTP/1.1 header size; TLS and TCP overhead are not included. */

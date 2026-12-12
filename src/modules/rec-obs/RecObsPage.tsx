@@ -88,6 +88,8 @@ function Editor({ initial, owner }: { initial: Overlay; owner?: string }) {
           <option>PLAYING</option><option>BREAK</option><option>AFK</option></select></label>
         <label>로고<select value={overlay.logo ? 'on' : 'off'} onChange={e => set('logo', e.target.value === 'on')}>
           <option value="on">표시</option><option value="off">숨김</option></select></label>
+        <label>캐릭터 애니메이션<select value={overlay.sprite ? 'on' : 'off'} onChange={e => set('sprite', e.target.value === 'on')}>
+          <option value="on">표시</option><option value="off">숨김</option></select></label>
       </div>
       <label>게임명<input value={overlay.game} maxLength={limits.game} onChange={e => set('game', e.target.value)} /></label>
       <label>목표<textarea rows={2} value={overlay.goal} maxLength={limits.goal} onChange={e => set('goal', e.target.value)} /></label>

@@ -23,6 +23,7 @@
 }
 .form textarea { resize: vertical; line-height: 1.5; }
 .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.row:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .hint { font-size: 12px; line-height: 1.6; color: var(--muted); }
 .error { color: #9a4e3f !important; }
 
@@ -63,7 +64,7 @@
 }
 @media (max-width: 480px) {
   .card { padding: 16px; }
-  .row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .row, .row:has(> :nth-child(4)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .row > label:first-child:nth-last-child(3) { grid-column: 1 / -1; }
 }
 

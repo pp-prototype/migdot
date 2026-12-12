@@ -14,6 +14,9 @@
  * Assets: <html data-assets="/_rec-obs/styles/<id>/assets/"> loads manifest.json there and adds
  *   asset-<id> to #stage for every image that loads. Styles draw the image only under that class,
  *   so a missing or broken file falls back to the CSS drawing instead of breaking the overlay.
+ *   A sprite strip (frames laid side by side) lists frames, frameMs, frameWidth and frameHeight; they become
+ *   --<id>-frames, --<id>-ms and --<id>-ratio on #stage so the style's steps() animation fits any strip.
+ * data.sprite ('on'|'off') toggles .sprite-on on #stage: the broadcaster's switch for a style's sprite.
  */
 (() => {
   const q = new URLSearchParams(location.search)
@@ -72,6 +75,7 @@
     stage.classList.toggle('retro', mode === 'retro')
     stage.classList.toggle('wide', mode !== 'retro')
     stage.classList.toggle('logo-on', d.logo !== 'off')
+    stage.classList.toggle('sprite-on', d.sprite === 'on')
     stage.classList.toggle('chat-on', q.has('chat'))
     const state = String(d.broadcast || 'PLAYING').toLowerCase()
     if (real) {
@@ -106,7 +110,7 @@
     first = false
   }
 
-  const empty = { mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: 'on', current: '', total: 0, notes: '', liveSince: null }
+  const empty = { mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: 'on', sprite: 'off', current: '', total: 0, notes: '', liveSince: null }
   async function load() {
     try {
       const response = await fetch('/data', { cache: 'no-store' })
@@ -128,7 +132,16 @@
       for (const asset of assets) {
         if (!/^[a-z0-9-]+$/.test(asset.id) || !/^[\w.-]+\.png$/.test(asset.file)) continue
         const image = new Image()
-        image.onload = () => { if (image.naturalWidth) stage.classList.add('asset-' + asset.id) }
+        image.onload = () => {
+          if (!image.naturalWidth) return
+          const whole = n => Number.isInteger(n) && n > 0
+          if (whole(asset.frames)) {
+            stage.style.setProperty(`--${asset.id}-frames`, asset.frames)
+            if (whole(asset.frameMs)) stage.style.setProperty(`--${asset.id}-ms`, asset.frameMs)
+            if (whole(asset.frameWidth) && whole(asset.frameHeight)) stage.style.setProperty(`--${asset.id}-ratio`, asset.frameWidth / asset.frameHeight)
+          }
+          stage.classList.add('asset-' + asset.id)
+        }
         image.src = base + asset.file
       }
     } catch { /* no manifest: every part stays on its CSS drawing */ }

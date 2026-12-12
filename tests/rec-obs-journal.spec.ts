@@ -142,3 +142,48 @@ for (const mode of ['wide', 'retro'] as const) {
     expect(box.x, 'cut-in leaves the dialogue readable').toBeGreaterThanOrEqual(card.x + card.width - 1)
   })
 }
+
+// The sprite: a small looping character perched on the bottom bar's top-left edge. The broadcaster switches it on and
+// off (data.sprite); it also needs its strip to load. Frames and timing come from the manifest, so another character
+// with a different frame count needs no CSS change.
+for (const mode of ['wide', 'retro'] as const) {
+  test(`shows the sprite only when switched on and its strip loads (${mode})`, async ({ page }) => {
+    const png = await readFile('public/_rec-obs/styles/journal/assets/sticker-wizard.png')
+    let strip = true
+    await page.route(`${assets}manifest.json`, route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({
+      assets: [{ id: 'sprite', file: 'sprite-idle.png', frames: 4, frameMs: 100, frameWidth: 120, frameHeight: 150, status: 'final' }],
+    }) }))
+    await page.route(`${assets}sprite-idle.png`, route => strip
+      ? route.fulfill({ contentType: 'image/png', body: png })
+      : route.fulfill({ status: 404, body: 'missing' }))
+    await page.goto(overlay(mode))
+    await expect(page.locator('#stage')).toHaveClass(/\basset-sprite\b/)
+    const sprite = page.locator('#sprite')
+
+    await show(page, { game: 'PokeRogue' })
+    await expect(sprite, 'off unless switched on').toBeHidden()
+
+    await show(page, { game: 'PokeRogue', sprite: 'on' })
+    await expect(sprite).toBeVisible()
+    await expect(sprite.locator('i')).toHaveCSS('animation-duration', '0.4s')
+    await expect(sprite.locator('i')).toHaveCSS('animation-timing-function', 'steps(4)')
+    const box = (await sprite.boundingBox())!
+    const foot = (await page.locator('#footer').boundingBox())!
+    expect(Math.abs(box.width / box.height - 120 / 150), 'keeps the frame shape').toBeLessThan(0.02)
+    expect(box.y + box.height, 'stands on the bar').toBeGreaterThan(foot.y)
+    expect(box.y + box.height, 'feet stay on the bar edge').toBeLessThan(foot.y + foot.height / 2)
+    expect(box.x, 'at the left end').toBeLessThan(foot.x + 40)
+
+    await show(page, { game: 'PokeRogue', sprite: 'on', broadcast: 'BREAK' })
+    await expect(sprite, 'leaves the break dialogue clear').toBeHidden()
+
+    await show(page, { game: 'PokeRogue', sprite: 'off' })
+    await expect(sprite).toBeHidden()
+
+    strip = false
+    await page.goto(overlay(mode))
+    await show(page, { game: 'PokeRogue', sprite: 'on' })
+    await page.waitForTimeout(300)
+    await expect(sprite, 'no strip, no sprite').toBeHidden()
+  })
+}
