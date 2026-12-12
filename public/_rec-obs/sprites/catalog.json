@@ -40,6 +40,16 @@
       "frameMs": 150,
       "frameWidth": 183,
       "frameHeight": 288
+    },
+    {
+      "id": "naya-hat-dance",
+      "name": "나야 햇 댄스",
+      "file": "naya-hat-dance.png",
+      "source": "art/rec-obs/journal/concepts/naya_hat_dance.gif",
+      "frames": 18,
+      "frameMs": 100,
+      "frameWidth": 235,
+      "frameHeight": 287
     }
   ]
 }

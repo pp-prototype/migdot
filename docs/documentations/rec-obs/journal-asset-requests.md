@@ -38,7 +38,7 @@ journal 오버레이는 고른 콘셉트 시안(`art/rec-obs/journal/concepts/a-
 
 ## 캐릭터 스프라이트
 
-하단 바 왼쪽 위의 캐릭터 애니메이션은 공용 카탈로그 `public/_rec-obs/sprites/catalog.json`에서 고릅니다. 지금은 `pipa-girl`(비파 소녀, 16프레임·120ms)과 `angelic-buster`(엔젤릭버스터, 16프레임·140ms), `blue-hair-dancer`(파란 머리 댄서, 5×2 시트 10프레임·120ms), `blue-hair-turn`(파란 머리 회전, 5×2 시트 10프레임·150ms)이 있습니다. 엔젤릭버스터는 메이플스토리 캐릭터라 본인 방송에서만 쓰고, 판매·배포하는 테마에는 넣지 않습니다(카탈로그의 `note`).
+하단 바 왼쪽 위의 캐릭터 애니메이션은 공용 카탈로그 `public/_rec-obs/sprites/catalog.json`에서 고릅니다. 지금은 `pipa-girl`(비파 소녀, 16프레임·120ms)과 `angelic-buster`(엔젤릭버스터, 16프레임·140ms), `blue-hair-dancer`(파란 머리 댄서, 5×2 시트 10프레임·120ms), `blue-hair-turn`(파란 머리 회전, 5×2 시트 10프레임·150ms), `naya-hat-dance`(나야 햇 댄스, GIF 18프레임·100ms)가 있습니다. 엔젤릭버스터는 메이플스토리 캐릭터라 본인 방송에서만 쓰고, 판매·배포하는 테마에는 넣지 않습니다(카탈로그의 `note`).
 
 - 투명 배경 GIF로 만듭니다. 대기 동작 하나를 끊김 없이 반복하고, 8~16프레임, 프레임당 100~150ms면 충분합니다. 화면에는 높이 144px(4:3은 112px)로 그립니다.
 - `node local/rec-obs/sprite-strip.mjs <파일.gif> --id <id> --name "<이름>"`이 프레임을 가로로 이어 붙여 `<id>.png`를 쓰고, 카탈로그에 프레임 수·간격·크기를 적습니다.
