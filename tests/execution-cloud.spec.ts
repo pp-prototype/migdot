@@ -8,7 +8,7 @@ test.use({ baseURL: 'http://127.0.0.1:5176' })
 const uid = '22222222-2222-4222-8222-222222222222'
 async function setup(page: Page) {
   const db = await PGlite.create()
-  for (const file of ['supabase/tests/bootstrap.sql', 'supabase/migrations/202611170001_common_auth_access.sql', 'supabase/migrations/202611170002_executioner_workspace.sql', 'supabase/migrations/202611220001_execution_routine_goals.sql', 'supabase/migrations/202611220002_execution_habit_coaching.sql', 'supabase/migrations/202611220003_execution_push.sql', 'supabase/migrations/202611270002_habit_ninja_day_independence.sql', 'supabase/migrations/202611270003_execution_task_sessions.sql']) await db.exec(await readFile(file, 'utf8'))
+  for (const file of ['supabase/tests/bootstrap.sql', 'supabase/migrations/202611170001_common_auth_access.sql', 'supabase/migrations/202611170002_executioner_workspace.sql', 'supabase/migrations/202611220001_execution_routine_goals.sql', 'supabase/migrations/202611220002_execution_habit_coaching.sql', 'supabase/migrations/202611220003_execution_push.sql', 'supabase/migrations/202611270002_habit_ninja_day_independence.sql', 'supabase/migrations/202611270003_execution_task_sessions.sql', 'supabase/migrations/202612040004_execution_overrun_guard.sql']) await db.exec(await readFile(file, 'utf8'))
   await db.exec(`insert into auth.users(id,email) values('${uid}','tester@example.invalid'); insert into public.app_members(user_id,role) values('${uid}','owner'); select set_config('request.jwt.claim.sub','${uid}',false);`)
   const user = { id: uid, email: 'tester@example.invalid', aud: 'authenticated', role: 'authenticated', created_at: '2026-11-17T00:00:00Z', app_metadata: { provider: 'google' }, user_metadata: {} }
   const token = `${btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))}.${btoa(JSON.stringify({ sub: uid, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 }))}.test-signature`
@@ -458,5 +458,45 @@ test('새로고침 뒤 집행 중이면 창은 열리지 않고 집행 창 열�
     const reopen = page.waitForEvent('popup')
     await task.getByRole('button', { name: '집행 창 열기', exact: true }).click()
     await expect((await reopen).getByText('자료 조사', { exact: true })).toBeVisible()
+  } finally { await db.close() }
+})
+
+test('카드에서 계속 집행을 저장한다', async ({ page }, testInfo) => {
+  const { db } = await setup(page)
+  try {
+    const task = await addCloudTask(page, '오래 붙잡은 일')
+    await task.getByRole('button', { name: '시작하기', exact: true }).click()
+    await expect(task.getByRole('button', { name: '잠시 멈추기' })).toBeVisible()
+    await db.query("update public.execution_tasks set running_since = now() - interval '91 minutes' where title=$1", ['오래 붙잡은 일'])
+    await page.reload()
+    await expect(task.getByText('아직 집행 중인가?')).toBeVisible()
+    await task.screenshot({ path: testInfo.outputPath('overrun-card-desktop.png') })
+    await page.setViewportSize({ width: 400, height: 900 })
+    await task.screenshot({ path: testInfo.outputPath('overrun-card-mobile.png') })
+    await task.getByRole('button', { name: '계속 집행', exact: true }).click()
+    await expect(task.getByText('아직 집행 중인가?')).toHaveCount(0)
+    await expect.poll(async () => (await db.query<{ checked: boolean }>('select checked_at is not null as checked from public.execution_tasks where title=$1', ['오래 붙잡은 일'])).rows[0].checked).toBe(true)
+  } finally { await db.close() }
+})
+
+test('자동으로 멈춘 과업을 안내하고 확인하면 닫는다', async ({ page }, testInfo) => {
+  const { db } = await setup(page)
+  try {
+    const task = await addCloudTask(page, '잊고 퇴근한 일')
+    await task.getByRole('button', { name: '시작하기', exact: true }).click()
+    await expect(task.getByRole('button', { name: '잠시 멈추기' })).toBeVisible()
+    await db.query("update public.execution_tasks set running_since = now() - interval '3 hours' where title=$1", ['잊고 퇴근한 일'])
+    await db.query("select * from public.claim_execution_overrun_batch(now() - interval '89 minutes')")
+    await db.query('select * from public.claim_execution_overrun_batch(now())')
+    await page.reload()
+    const notice = page.getByRole('status').filter({ hasText: '반응이 없어 멈췄습니다' })
+    await expect(notice).toHaveText(/‘잊고 퇴근한 일’ 타이머를 반응이 없어 멈췄습니다\. 기록된 시간 01:30:00/)
+    await expect(task.getByRole('button', { name: '시작하기', exact: true })).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('auto-stop-desktop.png') })
+    await page.setViewportSize({ width: 400, height: 900 })
+    await page.screenshot({ path: testInfo.outputPath('auto-stop-mobile.png') })
+    await notice.getByRole('button', { name: '확인', exact: true }).click()
+    await expect(notice).toHaveCount(0)
+    await expect.poll(async () => (await db.query<{ cleared: boolean }>('select auto_stopped_at is null as cleared from public.execution_tasks where title=$1', ['잊고 퇴근한 일'])).rows[0].cleared).toBe(true)
   } finally { await db.close() }
 })

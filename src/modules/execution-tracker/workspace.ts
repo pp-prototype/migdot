@@ -26,11 +26,13 @@ export function seoulDay(timestamp: string) { return dayFormat.format(new Date(t
 export function elapsedDays(from: string, to: string) {
   return Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 86400000))
 }
+const optionalTime = (value: unknown) => value === undefined || value === null || (typeof value === 'string' && Number.isFinite(Date.parse(value)))
+
 export function parseWorkspace(value: unknown, owner: string): Workspace {
   const w = value as Workspace
   if (!w || !validDay(w.today) || !Number.isSafeInteger(w.revision) || w.revision < 0 ||
     ![w.tasks, w.events, w.routines, w.checks, w.days].every(Array.isArray)) throw new Error('Invalid workspace')
-  const taskValid = (t: CloudTask) => t && t.owner_id === owner && typeof t.id === 'string' && typeof t.title === 'string' && typeof t.next_action === 'string' && validDay(t.original_date) && validDay(t.scheduled_date) && ['open', 'completed', 'paused', 'cancelled'].includes(t.status) && Number.isFinite(Date.parse(t.created_at)) && (t.completed_at === null || Number.isFinite(Date.parse(t.completed_at)))
+  const taskValid = (t: CloudTask) => t && t.owner_id === owner && typeof t.id === 'string' && typeof t.title === 'string' && typeof t.next_action === 'string' && validDay(t.original_date) && validDay(t.scheduled_date) && ['open', 'completed', 'paused', 'cancelled'].includes(t.status) && Number.isFinite(Date.parse(t.created_at)) && (t.completed_at === null || Number.isFinite(Date.parse(t.completed_at))) && [t.checked_at, t.overrun_warned_at, t.auto_stopped_at].every(optionalTime)
   if (!w.tasks.every(taskValid) || !w.events.every(e => e && typeof e.action === 'string' && Number.isSafeInteger(e.id) && typeof e.task_id === 'string' && Number.isFinite(Date.parse(e.happened_at)) && taskValid(e.snapshot) && e.task_id === e.snapshot.id) ||
     !w.routines.every(r => r && 'owner_id' in r && r.owner_id === owner && typeof r.id === 'string' && typeof r.title === 'string' && validDay(r.created_on) && typeof r.archived === 'boolean' && typeof r.goal === 'string' && typeof r.expected_outcome === 'string' && typeof r.practice_cue === 'string' && typeof r.minimum_action === 'string' && validDay(r.plan_since) && Number.isSafeInteger(r.plan_revision)) ||
     !w.checks.every(c => c && 'owner_id' in c && c.owner_id === owner && typeof c.routine_id === 'string' && validDay(c.day) && typeof c.practice_note === 'string' && Number.isSafeInteger(c.plan_revision) && (c.effort === null || Object.hasOwn(effortLabels, c.effort))) ||

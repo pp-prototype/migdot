@@ -74,3 +74,7 @@
 @media (max-width: 760px) {
   .floating { bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
+/* Overrun guard: running past the threshold, and the auto-stop notice. */
+.overrun { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; color: var(--accent); font-weight: 600; }
+.autoStop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 12px; }
+.autoStop p { margin: 0; }

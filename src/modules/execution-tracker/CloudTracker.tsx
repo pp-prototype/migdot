@@ -14,6 +14,7 @@ import Dialog from './WorkspaceDialog'
 import { useWorkspace } from './useWorkspace'
 import { useWatchWindow } from './useWatchWindow'
 import { WatchWindow } from './WatchWindow'
+import AutoStopNotice from './AutoStopNotice'
 import base from './tracker.module.css'
 import scene from './experience.module.css'
 import styles from './workspace.module.css'
@@ -79,6 +80,7 @@ export default function CloudTracker() {
         <h3>{task.title}</h3>
         {task.next_action && <p>첫 행동 · {task.next_action}</p>}
         <TaskSessionDetails task={task} readOnly={readOnly} available={openToday}
+          confirmRunning={active ? () => void change('confirm_running', { id: task.id }, '계속 집행을 확인했습니다.') : undefined}
           editStep={canPlan ? step => setEditor({ kind: 'step', task, step }) : undefined}
           changeStep={canPlan ? (command, step) => void (command === 'start_step' ? startWatched : change)(command, { id: task.id, step_id: step.id },
             command === 'start_step' ? '실행 단위를 시작했습니다.' : '실행 단위를 마쳤습니다.') : undefined} />
@@ -117,6 +119,7 @@ export default function CloudTracker() {
     {errorPanel}
     {subpath !== '' && !isRecords ? <p className={styles.note}>페이지를 찾을 수 없습니다 · <Link to="/execution-tracker">오늘로 이동</Link></p> : <>
       {!isRecords ? <>
+        <AutoStopNotice tasks={w.tasks} disabled={locked} dismiss={id => void change('dismiss_auto_stop', { id }, '안내를 닫았습니다.')} />
         <div className={styles.toolbar} role="group" aria-label="오늘의 작업">
           <ActionButton icon="plus" label="과업 등록" visibleLabel="과업 등록" tone="primary" disabled={readOnly} onClick={() => setEditor({ kind: 'task' })} />
           {closed
@@ -190,6 +193,7 @@ export default function CloudTracker() {
     {watched && watch.win && <WatchWindow key={watched.id} win={watch.win} title={watched.title} stepTitle={watched.steps?.find(step => step.id === watched.active_step_id)?.title} session={watched} busy={busy}
       onPause={() => change('start_task', { id: watched.id }, '집중 대상을 해제했습니다.')}
       onComplete={async () => { setSealing(watched); const done = await finish(watched); if (!done) setSealing(null); return done }}
-      onDone={() => { setSealing(null); closeWatch() }} />}
+      onDone={() => { setSealing(null); closeWatch() }}
+      onContinue={() => change('confirm_running', { id: watched.id }, '계속 집행을 확인했습니다.')} />}
   </div>
 }

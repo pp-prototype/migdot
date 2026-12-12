@@ -31,4 +31,6 @@
 
 모든 현재 모듈은 `access: restricted`이며 공통 접근 가드로 감쌉니다. 실제 권한은 DB의 `app_modules`와 `app_module_grants`를 기준으로 조회합니다. 새 모듈 추가 시 SQL 마이그레이션에 모듈 ID도 등록해야 합니다. owner도 DB에서 활성화한 모듈만 엽니다.
 
+운영 DB에는 마이그레이션을 SQL Editor에서 직접 실행합니다. 이미 적용한 파일은 다시 실행하지 않고, 새 파일만 번호 순서대로 실행합니다. `create or replace function`만 담은 파일은 다시 실행해도 오류가 나지 않아 최신 함수를 조용히 예전 버전으로 덮어씁니다(2026-12-12 익스큐셔너 장애, `docs/updates/2026-12-12-executioner-workspace-restore.md`).
+
 업무 데이터는 `can_access_module(모듈ID)`와 행 소유권을 함께 확인하는 RLS가 필요합니다. 프런트엔드 카드 숨김은 API 보호나 정적 소스 보호를 대체하지 않습니다. 권한을 `user_metadata`나 임의 localStorage 값으로 부여하지 않습니다.
