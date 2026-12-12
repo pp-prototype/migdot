@@ -14,9 +14,9 @@
  * Assets: <html data-assets="/_rec-obs/styles/<id>/assets/"> loads manifest.json there and adds
  *   asset-<id> to #stage for every image that loads. Styles draw the image only under that class,
  *   so a missing or broken file falls back to the CSS drawing instead of breaking the overlay.
- *   A sprite strip (frames laid side by side) lists frames, frameMs, frameWidth and frameHeight; they become
- *   --<id>-frames, --<id>-ms and --<id>-ratio on #stage so the style's steps() animation fits any strip.
- * data.sprite ('on'|'off') toggles .sprite-on on #stage: the broadcaster's switch for a style's sprite.
+ * Sprite: data.sprite names an entry of /_rec-obs/sprites/catalog.json (empty: none). Once its strip (frames side
+ *   by side) loads, #stage gets .sprite-on and --sprite-url, --sprite-frames, --sprite-ms, --sprite-ratio, so a
+ *   style's steps() animation fits any character. An unknown id or a failed strip leaves the class off.
  */
 (() => {
   const q = new URLSearchParams(location.search)
@@ -75,7 +75,7 @@
     stage.classList.toggle('retro', mode === 'retro')
     stage.classList.toggle('wide', mode !== 'retro')
     stage.classList.toggle('logo-on', d.logo !== 'off')
-    stage.classList.toggle('sprite-on', d.sprite === 'on')
+    showSprite(d.sprite)
     stage.classList.toggle('chat-on', q.has('chat'))
     const state = String(d.broadcast || 'PLAYING').toLowerCase()
     if (real) {
@@ -110,7 +110,7 @@
     first = false
   }
 
-  const empty = { mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: 'on', sprite: 'off', current: '', total: 0, notes: '', liveSince: null }
+  const empty = { mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: 'on', sprite: '', current: '', total: 0, notes: '', liveSince: null }
   async function load() {
     try {
       const response = await fetch('/data', { cache: 'no-store' })
@@ -124,6 +124,35 @@
     } catch { /* keep showing the last values */ }
   }
 
+  const SPRITES = '/_rec-obs/sprites/'
+  let catalog = null
+  let wantedSprite = ''
+  function showSprite(value) {
+    const id = typeof value === 'string' && /^[a-z0-9-]{1,40}$/.test(value) ? value : ''
+    if (id === wantedSprite) return
+    wantedSprite = id
+    stage.classList.remove('sprite-on')
+    if (!id) return
+    catalog ??= fetch(SPRITES + 'catalog.json', { cache: 'no-store' })
+      .then(response => response.ok ? response.json() : { sprites: [] })
+      .catch(() => { catalog = null; return { sprites: [] } })
+    catalog.then(({ sprites = [] }) => {
+      const whole = n => Number.isInteger(n) && n > 0
+      const sprite = sprites.find(entry => entry.id === id)
+      if (!sprite || !/^[\w.-]+\.png$/.test(sprite.file) || ![sprite.frames, sprite.frameMs, sprite.frameWidth, sprite.frameHeight].every(whole)) return
+      const image = new Image()
+      image.onload = () => {
+        if (wantedSprite !== id || !image.naturalWidth) return
+        stage.style.setProperty('--sprite-url', `url("${SPRITES + sprite.file}")`)
+        stage.style.setProperty('--sprite-frames', sprite.frames)
+        stage.style.setProperty('--sprite-ms', sprite.frameMs)
+        stage.style.setProperty('--sprite-ratio', sprite.frameWidth / sprite.frameHeight)
+        stage.classList.add('sprite-on')
+      }
+      image.src = SPRITES + sprite.file
+    })
+  }
+
   async function loadAssets(base) {
     try {
       const response = await fetch(base + 'manifest.json', { cache: 'no-store' })
@@ -132,16 +161,7 @@
       for (const asset of assets) {
         if (!/^[a-z0-9-]+$/.test(asset.id) || !/^[\w.-]+\.png$/.test(asset.file)) continue
         const image = new Image()
-        image.onload = () => {
-          if (!image.naturalWidth) return
-          const whole = n => Number.isInteger(n) && n > 0
-          if (whole(asset.frames)) {
-            stage.style.setProperty(`--${asset.id}-frames`, asset.frames)
-            if (whole(asset.frameMs)) stage.style.setProperty(`--${asset.id}-ms`, asset.frameMs)
-            if (whole(asset.frameWidth) && whole(asset.frameHeight)) stage.style.setProperty(`--${asset.id}-ratio`, asset.frameWidth / asset.frameHeight)
-          }
-          stage.classList.add('asset-' + asset.id)
-        }
+        image.onload = () => { if (image.naturalWidth) stage.classList.add('asset-' + asset.id) }
         image.src = base + asset.file
       }
     } catch { /* no manifest: every part stays on its CSS drawing */ }

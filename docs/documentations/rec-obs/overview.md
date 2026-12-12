@@ -52,8 +52,8 @@ OBS는 내 컴퓨터(127.0.0.1)에서만 오버레이를 읽습니다. Supabase�
 - **방송 상태**는 모든 스타일의 상단 바에 큰 배지로 보입니다(PLAYING 빨강·BREAK 노랑·AFK 회색 계열, 스타일마다 색을 맞춤). 상태를 바꾸면 배지가 한 번 튀어 시청자가 알아챕니다.
 - BREAK/AFK에서는 게임 칸 전체를 불투명한 휴식 화면이 덮고, 픽셀 그림(BREAK 머그컵, AFK 빈 의자)을 보여 줍니다. 게임 소리는 그대로 나가므로 필요하면 OBS에서 음소거하세요.
 - Pixel Journal을 뺀 모든 스타일은 채팅창 위에 PlayREC 로고 스티커를 붙입니다. 이 스티커는 로고 설정과 관계없이 항상 보이고, 로고 설정은 상단 바·기록판의 로고만 켜고 끕니다. Pixel Journal은 로고 대신 캐릭터 스티커를 상단 바 왼쪽, 하단 바 오른쪽, 채팅창 위에 붙입니다.
-- **캐릭터 애니메이션**(표시/숨김, 기본 숨김): Pixel Journal은 하단 바 왼쪽 위에 발을 걸친 작은 캐릭터가 계속 움직이는 대기 동작을 보여 줍니다. 게임 칸 왼쪽 아래 모서리를 조금 덮고, BREAK/AFK 화면에서는 숨습니다. 다른 스타일은 이 설정을 쓰지 않습니다. 처음 쓰기 전에 Supabase SQL Editor에서 `supabase/migrations/202612120001_rec_obs_sprite.sql`을 실행합니다.
-- 캐릭터 바꾸기: 투명 배경 GIF를 `node local/rec-obs/sprite-strip.mjs <파일.gif>`로 변환하면 `sprite-idle.png`와 매니페스트의 프레임 수·간격이 함께 바뀝니다. 다른 파일에 써서 시험만 하려면 `--out <파일.png>`를 붙입니다.
+- **캐릭터 애니메이션**(기본 없음): 편집 화면에서 내장 캐릭터 중 하나를 움직이는 썸네일을 보고 고릅니다. Pixel Journal은 그 캐릭터를 하단 바 왼쪽 위에 발을 걸쳐 세우고 대기 동작을 반복합니다. 게임 칸 왼쪽 아래 모서리를 조금 덮고, BREAK/AFK 화면에서는 숨습니다. 다른 스타일은 이 설정을 쓰지 않습니다. 처음 쓰기 전에 Supabase SQL Editor에서 `supabase/migrations/202612120001_rec_obs_sprite.sql`을 실행합니다.
+- 캐릭터 추가: 투명 배경 GIF를 `art/`에 넣고 `node local/rec-obs/sprite-strip.mjs <파일.gif> --id <영문-소문자-id> --name "<보일 이름>"`을 실행합니다. `public/_rec-obs/sprites/`에 `<id>.png`가 생기고 `catalog.json`에 등록되어, 배포하면 편집 화면 목록에 나타납니다. 같은 id로 다시 실행하면 교체됩니다. 시험만 하려면 `--id` 대신 `--out <파일.png>`를 씁니다.
 - 체험: `npm run rec-obs -- --demo --style mmo`
 - **Pixel Journal 화면 구성** (2026-12 리마스터, 결정 배경은 [REC-OBS Remastered 방향](../../meetings/2026-12-11-rec-obs-remastered.md))
   - 상단 바: 게임명, EXP 막대(진행 `7 / 10`), 회차, 방송 상태 배지, 장식 버튼.

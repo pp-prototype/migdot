@@ -132,13 +132,6 @@
       "source": "art/rec-obs/journal/concepts/sticker_set.png",
       "usage": "Replaces the bottom-bar sticker during a level up.",
       "status": "final"
-    },
-    {
-      "id": "sprite",
-      "file": "sprite-idle.png",
-      "source": null,
-      "usage": "Looping idle sprite on the bottom bar's top-left edge, shown when the broadcaster switches it on. A horizontal strip; write it with local/rec-obs/sprite-strip.mjs, which fills frames, frameMs, frameWidth and frameHeight.",
-      "status": "missing"
     }
   ]
 }

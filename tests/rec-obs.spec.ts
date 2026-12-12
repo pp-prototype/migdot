@@ -109,7 +109,7 @@ test.describe('REC-OBS with an account', () => {
     await page.getByRole('button', { name: '저장', exact: true }).click()
     await expect(page.getByText('저장했습니다.')).toBeVisible()
     expect(state.saves).toHaveLength(1)
-    expect(state.saves[0]).toMatchObject({ owner_id: uid, style: 'tape', game: 'PokeRogue', broadcast: 'BREAK', current: 196, total: 200, logo: true, sprite: false })
+    expect(state.saves[0]).toMatchObject({ owner_id: uid, style: 'tape', game: 'PokeRogue', broadcast: 'BREAK', current: 196, total: 200, logo: true, sprite: null })
 
     await page.getByLabel('화면 비율').selectOption('retro')
     await expect(preview.locator('#stage')).toHaveClass(/retro/)
@@ -139,14 +139,17 @@ test.describe('REC-OBS with an account', () => {
     await expect(preview.locator('.state-badge')).toHaveText('플레이 중')
     await expect(preview.locator('.state-screen')).toBeHidden()
 
-    // The character sprite is the broadcaster's switch, off by default.
-    await expect(page.getByLabel('캐릭터 애니메이션')).toHaveValue('off')
-    await expect(preview.locator('#stage')).not.toHaveClass(/\bsprite-on\b/)
-    await page.getByLabel('캐릭터 애니메이션').selectOption('on')
-    await expect(preview.locator('#stage')).toHaveClass(/\bsprite-on\b/)
+    // The character sprite is picked from the built-in catalog; none by default.
+    const sprites = page.getByRole('group', { name: '캐릭터 애니메이션' })
+    await expect(sprites.getByRole('radio', { name: '없음' })).toBeChecked()
+    await expect(preview.locator('#sprite')).toBeHidden()
+    await sprites.getByRole('radio', { name: /비파 소녀/ }).check()
+    await expect(preview.locator('#sprite')).toBeVisible()
     await page.getByRole('button', { name: '저장', exact: true }).click()
     await expect(page.getByText('저장했습니다.')).toBeVisible()
-    expect(state.saves.at(-1)).toMatchObject({ sprite: true })
+    expect(state.saves.at(-1)).toMatchObject({ sprite: 'pipa-girl' })
+    await sprites.getByRole('radio', { name: '없음' }).check()
+    await expect(preview.locator('#sprite')).toBeHidden()
   })
 
   test('still loads before the sprite migration and explains the failed save', async ({ page }) => {

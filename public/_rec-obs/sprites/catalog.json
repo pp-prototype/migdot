@@ -1,0 +1,14 @@
+{
+  "sprites": [
+    {
+      "id": "pipa-girl",
+      "name": "비파 소녀",
+      "file": "pipa-girl.png",
+      "source": "art/rec-obs/journal/concepts/small_anim_ex.gif",
+      "frames": 16,
+      "frameMs": 120,
+      "frameWidth": 279,
+      "frameHeight": 288
+    }
+  ]
+}

@@ -18,11 +18,12 @@ async function until(check, timeout = 3000) {
 
 describe('core', () => {
   test('converts a database row to overlay values and clamps unexpected input', () => {
-    assert.deepEqual(toOverlay({ style: 'mmo', mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(50), goal: 'goal', run: '3', best: '10 F', logo: false, sprite: true, current: 2, total: 5, notes: 'n' }), {
-      style: 'mmo', mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(40), goal: 'goal', run: '3', best: '10 F', logo: 'off', sprite: 'on', current: 2, total: 5, notes: 'n',
+    assert.deepEqual(toOverlay({ style: 'mmo', mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(50), goal: 'goal', run: '3', best: '10 F', logo: false, sprite: 'pipa-girl', current: 2, total: 5, notes: 'n' }), {
+      style: 'mmo', mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(40), goal: 'goal', run: '3', best: '10 F', logo: 'off', sprite: 'pipa-girl', current: 2, total: 5, notes: 'n',
     })
-    assert.equal(toOverlay({}).sprite, 'off', 'the sprite is off until switched on')
-    assert.equal(toOverlay({ sprite: 'yes' }).sprite, 'off')
+    assert.equal(toOverlay({}).sprite, '', 'no sprite until one is chosen')
+    assert.equal(toOverlay({ sprite: '../x' }).sprite, '', 'only catalog-shaped ids')
+    assert.equal(toOverlay({ sprite: true }).sprite, '')
     assert.equal(toOverlay({ mode: 'x', broadcast: 'LIVE', current: -1 }).mode, 'wide')
     assert.equal(toOverlay({ broadcast: 'LIVE' }).broadcast, 'PLAYING')
     assert.equal(toOverlay({ current: -1 }).current, '')

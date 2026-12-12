@@ -89,12 +89,12 @@
 
 ## 캐릭터 스프라이트 애니메이션
 
-- 하단 바 왼쪽 위에 발을 걸친 작은 캐릭터가 대기 동작을 반복한다. 화면에는 높이 144px(4:3은 112px)로 그린다. MIG DOT 편집 화면의 **캐릭터 애니메이션**(기본 숨김)으로 켜고 끈다. BREAK/AFK에서는 숨는다.
-- DB: `supabase/migrations/202612120001_rec_obs_sprite.sql`이 `rec_obs_overlays.sprite`를 더한다. 실행 전에도 편집 화면은 열리고, 저장하면 실행 안내가 나온다. 로컬 서버는 행 전체를 받으므로 그대로 동작한다.
-- 런타임: 매니페스트 항목의 `frames`·`frameMs`·`frameWidth`·`frameHeight`를 `--<id>-frames`·`--<id>-ms`·`--<id>-ratio`로 넘긴다. 데이터의 `sprite`가 `sprite-on` 클래스를 켠다.
-- `local/rec-obs/sprite-strip.mjs`: GIF를 프레임이 가로로 이어진 PNG로 바꾸고 매니페스트를 채운다.
-- 사용자가 준 예시 GIF는 기존 게임 캐릭터로 보여 송출 에셋에 넣지 않았다. 그래서 그림을 넣기 전까지는 설정을 켜도 보이지 않는다.
-- 테스트: 켜고 끄기, 그림이 없을 때 숨김, 프레임 수에 따른 재생 시간, 하단 바 위 위치(16:9·4:3), 편집 화면 저장, 마이그레이션 전 열기와 저장 안내.
+- 하단 바 왼쪽 위에 발을 걸친 작은 캐릭터가 대기 동작을 반복한다. 화면에는 높이 144px(4:3은 112px)로 그리고, BREAK/AFK에서는 숨는다.
+- **내장 캐릭터 목록**: MIG DOT 편집 화면의 **캐릭터 애니메이션**에서 "없음"과 내장 캐릭터를 움직이는 썸네일로 보고 고른다. 첫 캐릭터는 사용자가 준 GIF로 만든 `pipa-girl`(비파 소녀)이다.
+- **추가**: `node local/rec-obs/sprite-strip.mjs <파일.gif> --id <id> --name "<이름>"`이 `public/_rec-obs/sprites/<id>.png`를 쓰고 `catalog.json`에 등록한다. 배포하면 목록에 나타난다.
+- **DB**: `supabase/migrations/202612120001_rec_obs_sprite.sql`이 `rec_obs_overlays.sprite`(캐릭터 id, null이면 없음)를 더한다. 다시 실행해도 되고, 처음 나간 boolean 판도 text로 바꾼다. 실행 전에도 편집 화면은 열리고, 저장하면 실행 안내가 나온다. 로컬 서버는 행 전체를 받으므로 그대로 동작한다.
+- **런타임**: 데이터의 `sprite` id로 카탈로그를 찾아 그림을 불러온 뒤 `sprite-on`과 `--sprite-url`·`--sprite-frames`·`--sprite-ms`·`--sprite-ratio`를 설정한다. 모르는 id이거나 그림이 깨지면 표시하지 않는다.
+- **테스트**: 캐릭터 고르기와 바꾸기, 모르는 id와 깨진 그림, 프레임 수에 따른 재생 시간, 하단 바 위 위치(16:9·4:3), 편집 화면 선택과 저장, 마이그레이션 전 열기와 저장 안내.
 
 ## 확인
 

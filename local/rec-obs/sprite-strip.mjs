@@ -1,21 +1,27 @@
-// Turns an animated GIF into the journal style's sprite strip: every frame side by side in one PNG.
-// Usage: node local/rec-obs/sprite-strip.mjs <animation.gif> [--height 288] [--out strip.png]
-// Frames are trimmed to the transparent margin they all share, then scaled to --height (twice the 144px the overlay
-// draws, for sharpness). Without --out the strip goes to public/_rec-obs/styles/journal/assets/sprite-idle.png and the
-// manifest's sprite entry gets frames, frameMs, frameWidth and frameHeight. With --out only that file is written,
-// e.g. to try a reference animation without shipping it. The GIF should have a transparent background.
+// Adds an animated GIF to the REC-OBS sprite catalog (public/_rec-obs/sprites/), which the MIG DOT editor lists as
+// character choices and the overlay plays from.
+// Usage: node local/rec-obs/sprite-strip.mjs <animation.gif> --id <id> [--name <shown name>] [--height 288]
+//        node local/rec-obs/sprite-strip.mjs <animation.gif> --out strip.png   (just write a strip, no catalog)
+// Frames are trimmed to the transparent margin they all share, scaled to --height (twice the 144px the overlay draws,
+// for sharpness) and laid side by side in <id>.png. catalog.json gets the entry with frames, frameMs, frameWidth and
+// frameHeight; running it again with the same id replaces that entry. The GIF should have a transparent background.
 /* global ImageDecoder, OffscreenCanvas -- the decoding code runs inside the browser page */
 import { readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { chromium } from 'playwright'
 
-const ASSETS = 'public/_rec-obs/styles/journal/assets'
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { height: { type: 'string', default: '288' }, out: { type: 'string' } } })
+const SPRITES = 'public/_rec-obs/sprites'
+const { values, positionals } = parseArgs({ allowPositionals: true, options: {
+  id: { type: 'string' }, name: { type: 'string' }, height: { type: 'string', default: '288' }, out: { type: 'string' },
+} })
 const [input] = positionals
 const height = Number(values.height)
-if (!input || !Number.isInteger(height) || height <= 0) {
-  console.error('Usage: node local/rec-obs/sprite-strip.mjs <animation.gif> [--height 288] [--out strip.png]')
+// The id goes into the DB, a file name and a URL: keep it to what rec_obs_overlays_sprite_check allows.
+const idOk = values.id === undefined || /^[a-z0-9-]{1,40}$/.test(values.id)
+if (!input || !Number.isInteger(height) || height <= 0 || !idOk || (!values.id && !values.out)) {
+  console.error('Usage: node local/rec-obs/sprite-strip.mjs <animation.gif> --id <a-z0-9-> [--name <shown name>] [--height 288]')
+  console.error('       node local/rec-obs/sprite-strip.mjs <animation.gif> --out strip.png')
   process.exit(1)
 }
 
@@ -65,18 +71,18 @@ try {
   const frameMs = Math.max(20, Math.round(strip.durations.reduce((a, b) => a + b, 0) / strip.frames))
   if (new Set(strip.durations).size > 1) console.warn(`Frame durations differ (${strip.durations.join(', ')} ms); using the average, ${frameMs} ms.`)
   const meta = { frames: strip.frames, frameMs, frameWidth: strip.frameWidth, frameHeight: strip.frameHeight }
-  const out = resolve(values.out ?? `${ASSETS}/sprite-idle.png`)
+  const out = resolve(values.out ?? `${SPRITES}/${values.id}.png`)
   await writeFile(out, Buffer.from(strip.png, 'base64'))
   console.log(out, meta)
 
   if (!values.out) {
-    const path = resolve(ASSETS, 'manifest.json')
-    const manifest = JSON.parse(await readFile(path, 'utf8'))
-    const entry = manifest.assets.find(asset => asset.id === 'sprite')
-    if (!entry) throw new Error('the manifest has no sprite entry')
-    Object.assign(entry, { source: input.replaceAll('\\', '/'), ...meta, status: 'final' })
-    await writeFile(path, JSON.stringify(manifest, null, 2) + '\n')
-    console.log('Updated', path)
+    const path = resolve(SPRITES, 'catalog.json')
+    const catalog = await readFile(path, 'utf8').then(JSON.parse, () => ({ sprites: [] }))
+    const old = catalog.sprites.find(sprite => sprite.id === values.id)
+    const entry = { id: values.id, name: values.name ?? old?.name ?? values.id, file: `${values.id}.png`, source: input.replaceAll('\\', '/'), ...meta }
+    catalog.sprites = old ? catalog.sprites.map(sprite => sprite === old ? entry : sprite) : [...catalog.sprites, entry]
+    await writeFile(path, JSON.stringify(catalog, null, 2) + '\n')
+    console.log(old ? 'Replaced' : 'Added', values.id, 'in', path)
   }
 } finally {
   await browser.close()

@@ -173,15 +173,15 @@
 #stage.leveling .levelup{display:flex;animation:levelup 4s ease-out both}
 @keyframes levelup{0%{opacity:0;transform:translateY(-100%)}8%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
 
-/* Sprite: a small looping character perched on the bottom bar's top-left edge, over the game's corner. Drawn only
-   while the broadcaster switches it on (.sprite-on) and its strip loads, and hidden on BREAK/AFK so the dialogue
-   stays clear. The strip holds the frames side by side; the inner layer slides one frame per step. */
+/* Sprite: a small looping character perched on the bottom bar's top-left edge, over the game's corner. The runtime
+   sets .sprite-on once the chosen catalog character's strip loads; hidden on BREAK/AFK so the dialogue stays clear.
+   The strip holds the frames side by side; the inner layer slides one frame per step. */
 .sprite{position:absolute;z-index:6;left:12px;bottom:calc(100% - 14px);height:144px;width:calc(144px * var(--sprite-ratio,1));
   display:none;overflow:hidden;pointer-events:none;filter:drop-shadow(2px 4px 2px rgba(0,0,0,.35))}
-.sprite i{display:block;height:100%;width:calc(var(--sprite-frames,1) * 100%);background:url(assets/sprite-idle.png) 0 0/100% 100% no-repeat;
+.sprite i{display:block;height:100%;width:calc(var(--sprite-frames,1) * 100%);background:var(--sprite-url) 0 0/100% 100% no-repeat;
   animation:sprite calc(var(--sprite-frames,1) * var(--sprite-ms,120) * 1ms) steps(var(--sprite-frames,1)) infinite}
 @keyframes sprite{to{transform:translateX(-100%)}}
-#stage.sprite-on.asset-sprite[data-state=playing] .sprite{display:block}
+#stage.sprite-on[data-state=playing] .sprite{display:block}
 
 /* Stickers: drawn only when their picture loads. */
 .sticker{position:absolute;display:none;pointer-events:none;background:center bottom/contain no-repeat;filter:drop-shadow(2px 4px 2px rgba(60,40,20,.35))}

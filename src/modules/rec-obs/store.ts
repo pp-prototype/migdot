@@ -10,11 +10,22 @@ export type Overlay = {
   run: string
   best: string
   logo: boolean
-  /** The style's looping character sprite (Pixel Journal: on the bottom bar). Off by default. */
-  sprite: boolean
+  /** Id of the looping character from the sprite catalog (Pixel Journal: on the bottom bar); null shows none. */
+  sprite: string | null
   current: number | null
   total: number | null
   notes: string
+}
+/** One entry of public/_rec-obs/sprites/catalog.json, written by local/rec-obs/sprite-strip.mjs. */
+export type Sprite = { id: string; name: string; file: string; frames: number; frameMs: number; frameWidth: number; frameHeight: number }
+export const spriteBase = '/_rec-obs/sprites/'
+
+/** The built-in characters the editor offers; an unreadable catalog offers none. */
+export async function loadSprites(): Promise<Sprite[]> {
+  const response = await fetch(spriteBase + 'catalog.json', { cache: 'no-cache' })
+  if (!response.ok) return []
+  const { sprites = [] } = await response.json() as { sprites?: Sprite[] }
+  return sprites
 }
 export type Device = { id: string; label: string; created_at: string; last_seen_at: string | null }
 
@@ -29,7 +40,7 @@ export const styles: { id: StyleId; name: string; description: string }[] = [
   { id: 'dot', name: '도트 해피니스', description: '나무 틀과 양피지의 픽셀 농장 일지. 휴식은 밤하늘 대화 상자' },
   { id: 'fancy', name: '팬시 유니버스', description: '흰 외곽선과 형광 라임의 액션 게임 UI. 휴식은 BE RIGHT BACK' },
 ]
-export const emptyOverlay: Overlay = { style: 'journal', mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: true, sprite: false, current: null, total: null, notes: '' }
+export const emptyOverlay: Overlay = { style: 'journal', mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: true, sprite: null, current: null, total: null, notes: '' }
 export const sampleOverlay: Overlay = { ...emptyOverlay, game: 'REC-OBS 체험', goal: '오버레이 표시 확인', run: '1', best: '첫 방송', current: 1, total: 4, notes: '- 체험 모드에서는 저장되지 않습니다' }
 
 const fields = 'style,mode,broadcast,game,goal,run,best,logo,sprite,current,total,notes,updated_at'
@@ -45,7 +56,7 @@ function client() {
 
 /** The shape overlay.html renders, same as the local server's /data. */
 export function toOverlayData(overlay: Overlay, liveSince: string) {
-  return { ...overlay, logo: overlay.logo ? 'on' : 'off', sprite: overlay.sprite ? 'on' : 'off', current: overlay.current ?? '', total: overlay.total ?? 0, liveSince }
+  return { ...overlay, logo: overlay.logo ? 'on' : 'off', sprite: overlay.sprite ?? '', current: overlay.current ?? '', total: overlay.total ?? 0, liveSince }
 }
 
 export async function loadOverlay(owner: string): Promise<{ overlay: Overlay; updatedAt: string | null }> {

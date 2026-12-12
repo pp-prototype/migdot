@@ -143,30 +143,33 @@ for (const mode of ['wide', 'retro'] as const) {
   })
 }
 
-// The sprite: a small looping character perched on the bottom bar's top-left edge. The broadcaster switches it on and
-// off (data.sprite); it also needs its strip to load. Frames and timing come from the manifest, so another character
-// with a different frame count needs no CSS change.
+// The sprite: a small looping character perched on the bottom bar's top-left edge. data.sprite names one entry of the
+// shared catalog (public/_rec-obs/sprites/catalog.json); empty hides it. Frames and timing come from the catalog, so a
+// character with another frame count needs no CSS change. An unknown id or a strip that fails to load shows nothing.
 for (const mode of ['wide', 'retro'] as const) {
-  test(`shows the sprite only when switched on and its strip loads (${mode})`, async ({ page }) => {
+  test(`shows the chosen catalog sprite on the bottom bar (${mode})`, async ({ page }) => {
     const png = await readFile('public/_rec-obs/styles/journal/assets/sticker-wizard.png')
-    let strip = true
-    await page.route(`${assets}manifest.json`, route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({
-      assets: [{ id: 'sprite', file: 'sprite-idle.png', frames: 4, frameMs: 100, frameWidth: 120, frameHeight: 150, status: 'final' }],
+    await page.route('**/_rec-obs/sprites/catalog.json', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({
+      sprites: [
+        { id: 'test-a', name: 'A', file: 'test-a.png', frames: 4, frameMs: 100, frameWidth: 120, frameHeight: 150 },
+        { id: 'test-b', name: 'B', file: 'test-b.png', frames: 2, frameMs: 250, frameWidth: 150, frameHeight: 150 },
+        { id: 'broken', name: 'Broken', file: 'broken.png', frames: 2, frameMs: 100, frameWidth: 100, frameHeight: 100 },
+      ],
     }) }))
-    await page.route(`${assets}sprite-idle.png`, route => strip
-      ? route.fulfill({ contentType: 'image/png', body: png })
-      : route.fulfill({ status: 404, body: 'missing' }))
+    await page.route('**/_rec-obs/sprites/*.png', route => route.request().url().endsWith('/broken.png')
+      ? route.fulfill({ status: 404, body: 'missing' })
+      : route.fulfill({ contentType: 'image/png', body: png }))
     await page.goto(overlay(mode))
-    await expect(page.locator('#stage')).toHaveClass(/\basset-sprite\b/)
     const sprite = page.locator('#sprite')
 
-    await show(page, { game: 'PokeRogue' })
-    await expect(sprite, 'off unless switched on').toBeHidden()
+    await show(page, { game: 'PokeRogue', sprite: '' })
+    await expect(sprite, 'hidden unless a sprite is chosen').toBeHidden()
 
-    await show(page, { game: 'PokeRogue', sprite: 'on' })
+    await show(page, { game: 'PokeRogue', sprite: 'test-a' })
     await expect(sprite).toBeVisible()
     await expect(sprite.locator('i')).toHaveCSS('animation-duration', '0.4s')
     await expect(sprite.locator('i')).toHaveCSS('animation-timing-function', 'steps(4)')
+    await expect(sprite.locator('i')).toHaveCSS('background-image', /sprites\/test-a\.png/)
     const box = (await sprite.boundingBox())!
     const foot = (await page.locator('#footer').boundingBox())!
     expect(Math.abs(box.width / box.height - 120 / 150), 'keeps the frame shape').toBeLessThan(0.02)
@@ -174,16 +177,20 @@ for (const mode of ['wide', 'retro'] as const) {
     expect(box.y + box.height, 'feet stay on the bar edge').toBeLessThan(foot.y + foot.height / 2)
     expect(box.x, 'at the left end').toBeLessThan(foot.x + 40)
 
-    await show(page, { game: 'PokeRogue', sprite: 'on', broadcast: 'BREAK' })
+    await show(page, { game: 'PokeRogue', sprite: 'test-b' })
+    await expect(sprite.locator('i')).toHaveCSS('animation-timing-function', 'steps(2)')
+    await expect(sprite.locator('i')).toHaveCSS('animation-duration', '0.5s')
+    await expect(sprite.locator('i')).toHaveCSS('background-image', /sprites\/test-b\.png/)
+
+    await show(page, { game: 'PokeRogue', sprite: 'test-b', broadcast: 'BREAK' })
     await expect(sprite, 'leaves the break dialogue clear').toBeHidden()
 
-    await show(page, { game: 'PokeRogue', sprite: 'off' })
-    await expect(sprite).toBeHidden()
-
-    strip = false
-    await page.goto(overlay(mode))
-    await show(page, { game: 'PokeRogue', sprite: 'on' })
+    await show(page, { game: 'PokeRogue', sprite: 'nobody' })
+    await expect(sprite, 'unknown id').toBeHidden()
+    await show(page, { game: 'PokeRogue', sprite: 'broken' })
     await page.waitForTimeout(300)
-    await expect(sprite, 'no strip, no sprite').toBeHidden()
+    await expect(sprite, 'strip failed to load').toBeHidden()
+    await show(page, { game: 'PokeRogue', sprite: '' })
+    await expect(sprite).toBeHidden()
   })
 }
