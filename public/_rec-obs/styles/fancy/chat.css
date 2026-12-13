@@ -1,9 +1,13 @@
 /* REC-OBS fancy — OBS YouTube pop-out chat custom CSS; may need adjustment after YouTube updates.
-   Sits on the dark phone screen. The YouTube page cannot load the overlay's web fonts, so it keeps Malgun Gothic. */
-html, body, yt-live-chat-app, yt-live-chat-renderer, yt-live-chat-item-list-renderer, #items, #item-scroller {background:transparent !important; color:#f6f6f0 !important; overflow:hidden !important;}
+   Sits on the near-black phone screen: bold white lines, lime names. High contrast: YouTube's own text colour variables
+   are overridden too, and every line has a dark outline. The YouTube page cannot load the overlay's web fonts, so it
+   keeps Malgun Gothic. */
+html {--yt-live-chat-primary-text-color:#ffffff !important; --yt-live-chat-secondary-text-color:#ffffff !important; --yt-live-chat-tertiary-text-color:#ffffff !important; --yt-live-chat-background-color:transparent !important;}
+html, body, yt-live-chat-app, yt-live-chat-renderer, yt-live-chat-item-list-renderer, #items, #item-scroller {background:transparent !important; color:#ffffff !important; overflow:hidden !important;}
 yt-live-chat-header-renderer, yt-live-chat-message-input-renderer, yt-live-chat-banner-manager, yt-live-chat-ticker-renderer, yt-live-chat-viewer-engagement-message-renderer, #panel-pages, #separator, #show-more {display:none !important;}
-yt-live-chat-text-message-renderer {background:transparent !important; padding:9px 10px !important; border-bottom:2px solid #3a3c42 !important;}
-yt-live-chat-text-message-renderer #author-name {color:#cdf522 !important; font:700 18px 'Malgun Gothic',sans-serif !important; display:block !important;}
-yt-live-chat-text-message-renderer #message {color:#f6f6f0 !important; font:21px/1.4 'Malgun Gothic',sans-serif !important; overflow-wrap:anywhere !important;}
-#timestamp {display:none !important;}
-yt-live-chat-text-message-renderer #message, yt-live-chat-text-message-renderer #author-name {text-shadow:2px 2px 0 #000 !important;}
+yt-live-chat-text-message-renderer {background:transparent !important; padding:9px 10px !important; border-bottom:2px solid #34363d !important;}
+yt-live-chat-text-message-renderer #author-name, yt-live-chat-text-message-renderer #author-name * {color:#cdf522 !important; font:800 19px 'Malgun Gothic',sans-serif !important;}
+yt-live-chat-text-message-renderer #author-name {display:block !important;}
+yt-live-chat-text-message-renderer #message, yt-live-chat-text-message-renderer #message * {color:#ffffff !important; font:700 22px/1.4 'Malgun Gothic',sans-serif !important; overflow-wrap:anywhere !important;}
+yt-live-chat-text-message-renderer #message, yt-live-chat-text-message-renderer #author-name {text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 2px 2px rgba(0,0,0,.8) !important;}
+#timestamp, #author-photo {display:none !important;}

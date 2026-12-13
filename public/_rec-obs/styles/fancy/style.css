@@ -111,7 +111,7 @@
 .signal{width:22px;height:18px;background:linear-gradient(90deg,var(--text) 0 4px,transparent 4px 6px,var(--text) 6px 10px,transparent 10px 12px,var(--text) 12px 16px,transparent 16px 18px,var(--text) 18px);
   clip-path:polygon(0 75%,100% 0,100% 100%,0 100%)}
 .battery{width:30px;height:16px;border:3px solid var(--text);border-radius:4px;background:linear-gradient(90deg,var(--text) 70%,transparent 70%) 2px 2px/calc(100% - 4px) calc(100% - 4px) no-repeat;position:relative}
-.screen{position:absolute;left:16px;right:16px;top:64px;bottom:14px;background:#26282d;border:3px solid #0c0d0f;border-radius:8px}
+.screen{position:absolute;left:16px;right:16px;top:64px;bottom:14px;background:#0e0f12;border:3px solid #0c0d0f;border-radius:8px}
 #chat .chat-placeholder{margin:0;padding:16px 14px;font:600 18px/1.5 var(--kr);color:var(--muted)}
 
 /* Bottom bar: the VCR display. */
