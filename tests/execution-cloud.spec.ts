@@ -21,16 +21,6 @@ async function setup(page: Page) {
     if (req.method() === 'OPTIONS') return json({})
     if (path.endsWith('/user')) return json(user)
     if (path.endsWith('/get_app_access')) return json({ user_id: uid, approved: true, role: 'owner', module_ids: ['execution-tracker'] })
-    const pushCommand = path.split('/').at(-1)
-    if (pushCommand === 'enable_execution_push' || pushCommand === 'has_execution_push_subscription' || pushCommand === 'disable_execution_push') {
-      const { push_endpoint, encryption_key, browser_secret } = req.postDataJSON()
-      const result = pushCommand === 'enable_execution_push'
-        ? await db.query('select public.enable_execution_push($1,$2,$3)', [push_endpoint, encryption_key, browser_secret])
-        : pushCommand === 'disable_execution_push'
-          ? await db.query('select public.disable_execution_push($1)', [push_endpoint])
-          : await db.query<{ enabled: boolean }>('select public.has_execution_push_subscription($1) as enabled', [push_endpoint])
-      return json('enabled' in (result.rows[0] ?? {}) ? result.rows[0].enabled : null)
-    }
     if (path.endsWith('/get_execution_workspace')) {
       if (controls.failRead) return json({ code: 'unavailable' }, 503)
       const result = await db.query<{ data: unknown }>('select public.get_execution_workspace() as data')
@@ -57,10 +47,8 @@ test('실제 SQL로 개인 과업·루틴·마감을 저장하고 새로고침�
     await expect(page.getByRole('heading', { name: '익스큐셔너', level: 1, exact: true })).toHaveCount(1)
     const trackerMenu = page.getByRole('navigation', { name: '실행 트래커 메뉴' })
     await expect(trackerMenu).toHaveCount(1)
-    await trackerMenu.getByRole('link', { name: '알림 설정' }).click()
-    await expect(page.getByRole('heading', { name: '알림 설정' })).toBeVisible()
-    await expect(page.getByRole('button', { name: '알림 켜기' })).toBeEnabled()
-    await trackerMenu.getByRole('link', { name: '오늘', exact: true }).click()
+    // Notices are set on the main page (tests/notifications.spec.ts).
+    await expect(trackerMenu.getByRole('link', { name: '알림 설정' })).toHaveAttribute('href', '/notifications')
     await expect(page.getByText('아직 오늘 계획한 과업이 없습니다. 작은 일 하나부터 등록하세요.')).toBeVisible()
     await page.getByRole('button', { name: '과업 등록', exact: true }).click()
     const dialog = page.getByRole('dialog')
@@ -292,52 +280,6 @@ test('루틴 상세 기록을 복원하고 반복과 난이도에 따라 실천�
   } finally { await db.close() }
 })
 
-
-test('기기 알림을 켜고 새로고침한 뒤 끄면 구독이 해제된다', async ({ page }) => {
-  const { db } = await setup(page)
-  try {
-    await page.context().grantPermissions(['notifications'])
-    const cdp = await page.context().newCDPSession(page)
-    let registrationId: string | undefined
-    cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => {
-      registrationId = registrations.find(registration => registration.scopeURL === 'http://127.0.0.1:5176/' && !registration.isDeleted)?.registrationId ?? registrationId
-    })
-    await cdp.send('ServiceWorker.enable')
-    await page.addInitScript(() => {
-      Object.defineProperty(Notification, 'permission', { value: 'granted' })
-      const endpoint = 'https://fcm.googleapis.com/fcm/send/local-ui-test'
-      const subscription = {
-        endpoint,
-        toJSON: () => ({ endpoint, keys: { p256dh: 'A'.repeat(87), auth: 'A'.repeat(22) } }),
-        unsubscribe: async () => { sessionStorage.removeItem('test-push-endpoint'); return true },
-      }
-      PushManager.prototype.getSubscription = async () =>
-        sessionStorage.getItem('test-push-endpoint') ? subscription as PushSubscription : null
-      PushManager.prototype.subscribe = async () => {
-        sessionStorage.setItem('test-push-endpoint', endpoint)
-        return subscription as PushSubscription
-      }
-    })
-    await page.goto('/execution-tracker/reminders')
-    await page.getByRole('button', { name: '알림 켜기' }).click()
-    await expect(page.getByRole('button', { name: '알림 끄기' })).toBeEnabled()
-    await page.reload()
-    await expect(page.getByRole('button', { name: '알림 끄기' })).toBeEnabled()
-    await expect.poll(() => registrationId).toBeDefined()
-    await cdp.send('ServiceWorker.deliverPushMessage', {
-      origin: 'http://127.0.0.1:5176',
-      registrationId: registrationId!,
-      data: JSON.stringify({ kind: 'routines', count: 2, day: '2026-11-22' }),
-    })
-    await expect.poll(() => page.evaluate(async () => {
-      const registration = await navigator.serviceWorker.ready
-      return (await registration.getNotifications({ tag: 'execution-routines-2026-11-22' })).map(item => item.body)
-    })).toContain('오늘 실천 기록이 없는 루틴이 2개 있어요.')
-    await page.getByRole('button', { name: '알림 끄기' }).click()
-    await expect(page.getByRole('button', { name: '알림 켜기' })).toBeEnabled()
-    expect((await db.query('select id from public.execution_push_subscriptions')).rows).toHaveLength(0)
-  } finally { await db.close() }
-})
 
 test('확정한 과업만 일괄 저장하고 단위별 타이머와 회고를 복원한다', async ({ page }, testInfo) => {
   const { db } = await setup(page)

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { Icon } from '../../shared/Icon'
 import { days, sampleDay, shiftDay, validDay } from './data'
 import styles from './tracker.module.css'
@@ -12,7 +12,6 @@ import Judgment from './Judgment'
 import { useAuth } from '../../shared/auth/context'
 import CloudTracker from './CloudTracker'
 import TrackerHeader from './TrackerHeader'
-import ReminderSettingsPage from './ReminderSettingsPage'
 
 const root = '/execution-tracker'
 function TaskList({ items }: { items: Mission[] }) {
@@ -23,7 +22,7 @@ export default function TrackerPage() {
   const auth = useAuth()
   const { '*': subpath } = useParams()
   return <div className={styles.surface}>
-    {auth.status === 'preview' ? <PreviewTracker /> : subpath === 'reminders' ? <ReminderSettingsPage /> : <CloudTracker />}
+    {subpath === 'reminders' ? <Navigate replace to="/notifications" /> : auth.status === 'preview' ? <PreviewTracker /> : <CloudTracker />}
   </div>
 }
 function PreviewTracker() {
@@ -38,7 +37,6 @@ function PreviewTracker() {
     if (!validDay(day) || day < days[0] || day > sampleDay) return
     setParams({ date: day })
   }
-  if (subpath === 'reminders') return <ReminderSettingsPage />
   return <div className={styles.tracker}>
     <TrackerHeader day={sampleDay} preview />
     <div className={styles.notice}><Icon name="documentations" /><p>예시 데이터로 체험 중 · 변경 내용은 저장되지 않고 새로고침하거나 모듈을 벗어나면 초기화됩니다</p></div>

@@ -1,8 +1,9 @@
 import { randomId } from '../../shared/lib/uuid'
 import PlanAccounts, { type AccountEditor, type AccountPayment, type PlanAccount } from './PlanAccounts'
 import MonthReportCard, { type ReportSettings } from './MonthReport'
-import { dayTotal, defaultKeywords, findPattern, monthReport, resistedIn, normalizeJournal, previousMonthResult, reviewTopics, spentSince, type Day, type Journal, type LegacyEntry, type Resist, type Spend } from './journal'
+import { dayTotal, defaultKeywords, findPattern, monthReport, resistedIn, previousMonthResult, reviewTopics, spentSince, type Day, type Journal, type Resist, type Spend } from './journal'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { blank, normalize, project, type Event, type Plan, type StoredShape, type Workspace } from './forecast'
 import { useSearchParams } from 'react-router-dom'
 import SpendEditor from './SpendEditor'
 import TodayView from './TodayView'
@@ -26,13 +27,6 @@ type Pocket = typeof pockets[number]
 const belongsToPocket = (pocket: Pocket, category: string) => pocket.categories.some(item => item === category)
 
 type View = 'today' | 'history' | 'plan'
-type Event = { id: string; date: string; title: string; category: string; amount: number; topic?: string; settledOn?: string; accountId?: string }
-type PlanChange = { date: string; before?: Event; after?: Event; dailyBefore: number | null; dailyAfter: number | null }
-type Plan = { balance: number | null; confirmed: string; confirmedAt?: string; horizon: string; events: Event[]; history?: PlanChange[]; accounts?: PlanAccount[] }
-type Workspace = { journal: Journal; plan: Plan; settings?: ReportSettings; resisted?: Resist[] }
-type StoredShape = Omit<Workspace, 'journal'> & { journal?: Record<string, Day | LegacyEntry> }
-const blank: Workspace = { journal: {}, plan: { balance: null, confirmed: '', horizon: '', events: [] } }
-const normalize = (workspace: StoredShape): Workspace => ({ ...workspace, journal: normalizeJournal(workspace.journal) })
 
 function makeSample(today: string): Workspace {
   const month = today.slice(0, 7)
@@ -63,32 +57,6 @@ function makeSample(today: string): Workspace {
       { id: 'rent', date: offsetDate(today, 10), title: '월세', category: '고정비', amount: 700000 },
     ] },
   }
-}
-
-function project(plan: Plan, today: string) {
-  const ordered = [...plan.events].sort((a, b) => a.date.localeCompare(b.date))
-  const unsettled = ordered.filter(item => !item.settledOn)
-  const pending = unsettled
-    .filter(item => item.date >= today || ['상환', '고정비', '특수비', '필수 지출'].includes(item.category))
-    .map(item => ({ ...item, cashDate: item.date < today ? today : item.date }))
-    .sort((a, b) => a.cashDate.localeCompare(b.cashDate)
-      || Number(b.category === '수입') - Number(a.category === '수입'))
-  let balance = plan.balance ?? 0
-  let minimum = balance
-  let shortage: { date: string; amount: number } | undefined
-  const timeline = pending.map((item, index) => {
-    balance += item.category === '수입' ? item.amount : -item.amount
-    if (pending[index + 1]?.cashDate !== item.cashDate) {
-      minimum = Math.min(minimum, balance)
-      if (balance < 0 && !shortage) shortage = { date: item.cashDate, amount: -balance }
-    }
-    return { ...item, balance }
-  })
-  const days = dayDistance(today, plan.horizon)
-  const available = Math.max(0, minimum)
-  const ready = plan.balance !== null && days > 0
-  return { timeline, past: unsettled.filter(item => !pending.some(projected => projected.id === item.id)), settled: ordered.filter(item => item.settledOn), shortage: plan.balance === null ? undefined : shortage,
-    available, days, daily: ready ? Math.floor(available / days) : null }
 }
 
 type Draft = { id?: string; accountId?: string; title: string; amount: string; date: string; category: string; topic?: string }

@@ -1,6 +1,8 @@
 import { Suspense, useEffect } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import TodayBoard from './TodayBoard'
+import NotificationsPage from './NotificationsPage'
 import { availableApps, modules } from './modules'
 import { ModuleBoundary } from '../shared/ModuleBoundary'
 import { Icon } from '../shared/Icon'
@@ -22,8 +24,10 @@ function Home() {
   const records = documents.filter(doc => (doc.category === 'meetings' || doc.category === 'updates') && auth.canAccess(doc.category))
   const recent = records.slice(0, 4)
   const lastDate = records[0]?.date?.replaceAll('-', '.')
+  // Signed-in members (and the local preview) start with today's state; the welcome shrinks to a header.
+  const board = auth.status === 'preview' || (auth.status === 'ready' && auth.access?.approved === true)
   return <>
-    <section className="welcome" aria-labelledby="hub-title">
+    <section className={board ? 'welcome welcome-compact' : 'welcome'} aria-labelledby="hub-title">
       <div className="welcome-copy">
         <p className="eyebrow"><span className="gold-dot" />{workspaceName(auth.user)}</p>
         <h1 id="hub-title">MIG DOT</h1>
@@ -36,6 +40,7 @@ function Home() {
       </div>
       <Constellation names={apps.map(app => app.title)} />
     </section>
+    {board && <TodayBoard />}
     {auth.status === 'ready' && !auth.access?.approved && <section className="auth-callout"><h2>이용 승인을 기다리고 있습니다</h2><p>운영자가 앱의 권한 관리 화면에서 계정을 확인할 수 있습니다. 승인 후 이용 가능한 앱이 표시됩니다. 아래 ID는 문의할 때만 사용하세요.</p><p className="account-id">{auth.user?.id}</p><button onClick={() => void auth.refresh()}>권한 다시 확인</button></section>}
     {auth.status === 'loading' && <p role="status">이용 가능한 공간을 확인하는 중입니다…</p>}
     {auth.status === 'error' && <div className="auth-callout" role="alert"><p>{auth.error}</p><button onClick={() => void auth.refresh()}>다시 확인</button></div>}
@@ -100,7 +105,7 @@ function useAppIdentity() {
     const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
     if (!link) return
     link.href = favicon ?? '/favicon.svg'
-    link.type = favicon ? 'image/png' : 'image/svg+xml'
+    link.type = favicon?.endsWith('.png') ? 'image/png' : 'image/svg+xml'
   }, [favicon, title])
 }
 
@@ -120,5 +125,5 @@ export default function App() {
   const auth = useAuth()
   useAppIdentity()
   const recordModules = modules.filter(module => module.kind === 'records' && auth.canAccess(module.id))
-  return <div className="app"><a className="skip-link" href="#main">본문으로 이동</a><header className="site-header"><div className="header-inner"><Link className="brand" to="/" aria-label="MIG DOT 메인">MIG<span className="brand-dot" />DOT</Link><nav aria-label="주 메뉴" style={{ gridTemplateColumns: `repeat(${recordModules.length + 1}, 1fr)` }}><NavLink to="/" end><Icon name="home" /><span>메인</span></NavLink>{recordModules.map(module => <NavLink key={module.id} to={module.path}><Icon name={module.id} /><span>{module.title}</span></NavLink>)}</nav><div className="auth-controls">{auth.status === 'ready' && auth.user ? <><span className="account-name" title={auth.user.email}>내 계정</span>{auth.access?.role === 'owner' && <Link to="/settings/access">권한 관리</Link>}<button onClick={() => void auth.signOut()}>로그아웃</button></> : <Link to="/login">{auth.status === 'preview' ? '로그인 설정' : '로그인'}</Link>}</div></div></header><AppNavigation /><main id="main" className="main-container"><Routes><Route path="/" element={<Home />} /><Route path="/login" element={<LoginPage />} /><Route path="/auth/callback" element={<AuthCallbackPage />} /><Route path="/settings/access" element={<RequireAccess ownerOnly><AccessAdminPage /></RequireAccess>} />{modules.map(({ id, accessId, path, kind, component: Page }) => <Route key={id} path={kind === 'app' ? `${path}/*` : path} element={<RequireAccess moduleId={accessId ?? id}><ModuleBoundary key={`${id}:${auth.user?.id ?? 'preview'}`}><Suspense fallback={<p role="status">모듈을 불러오는 중입니다…</p>}><Page /></Suspense></ModuleBoundary></RequireAccess>} />)}<Route path="*" element={<section className="not-found"><p className="eyebrow">404</p><h1>페이지를 찾을 수 없습니다</h1><Link className="text-link" to="/">메인으로 이동 <Icon name="arrow" /></Link></section>} /></Routes></main><footer><span className="footer-brand">MIG<span className="brand-dot" />DOT</span><span>작은 도구들이 연결되는 곳</span><span className="footer-note">goldvedio</span></footer></div>
+  return <div className="app"><a className="skip-link" href="#main">본문으로 이동</a><header className="site-header"><div className="header-inner"><Link className="brand" to="/" aria-label="MIG DOT 메인">MIG<span className="brand-dot" />DOT</Link><nav aria-label="주 메뉴" style={{ gridTemplateColumns: `repeat(${recordModules.length + 1}, 1fr)` }}><NavLink to="/" end><Icon name="home" /><span>메인</span></NavLink>{recordModules.map(module => <NavLink key={module.id} to={module.path}><Icon name={module.id} /><span>{module.title}</span></NavLink>)}</nav><div className="auth-controls">{auth.status === 'ready' && auth.user ? <><span className="account-name" title={auth.user.email}>내 계정</span>{auth.access?.role === 'owner' && <Link to="/settings/access">권한 관리</Link>}<button onClick={() => void auth.signOut()}>로그아웃</button></> : <Link to="/login">{auth.status === 'preview' ? '로그인 설정' : '로그인'}</Link>}</div></div></header><AppNavigation /><main id="main" className="main-container"><Routes><Route path="/" element={<Home />} /><Route path="/login" element={<LoginPage />} /><Route path="/auth/callback" element={<AuthCallbackPage />} /><Route path="/settings/access" element={<RequireAccess ownerOnly><AccessAdminPage /></RequireAccess>} /><Route path="/notifications" element={<RequireAccess member><NotificationsPage /></RequireAccess>} />{modules.map(({ id, accessId, path, kind, component: Page }) => <Route key={id} path={kind === 'app' ? `${path}/*` : path} element={<RequireAccess moduleId={accessId ?? id}><ModuleBoundary key={`${id}:${auth.user?.id ?? 'preview'}`}><Suspense fallback={<p role="status">모듈을 불러오는 중입니다…</p>}><Page /></Suspense></ModuleBoundary></RequireAccess>} />)}<Route path="*" element={<section className="not-found"><p className="eyebrow">404</p><h1>페이지를 찾을 수 없습니다</h1><Link className="text-link" to="/">메인으로 이동 <Icon name="arrow" /></Link></section>} /></Routes></main><footer><span className="footer-brand">MIG<span className="brand-dot" />DOT</span><span>작은 도구들이 연결되는 곳</span><span className="footer-note">goldvedio</span></footer></div>
 }

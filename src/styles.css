@@ -188,3 +188,86 @@ html:has(.app-nav) {
     scroll-padding-top: 104px;
   }
 }
+
+/* main page "today" board: compact welcome, then one card per app */
+.welcome-compact{grid-template-columns:1fr;margin-bottom:32px}
+.welcome-compact .constellation,.welcome-compact .welcome-lede{display:none}
+.welcome-compact .welcome-copy{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;column-gap:32px;padding:28px 32px}
+.welcome-compact h1{font-size:32px;margin:10px 0 0}
+.welcome-compact .welcome-meta{grid-column:2;grid-row:1/3;margin:0;padding:0;border:0}
+.today-board{margin-bottom:48px}
+.today-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.today-card{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:188px;padding:20px;background:var(--surface);border:1px solid var(--border);border-radius:16px}
+.today-card header{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.today-card h3{min-width:0;font-size:13px;font-weight:500;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.preview-label{flex:none;padding:2px 8px;border-radius:999px;background:var(--sunken);color:var(--muted);font-size:11px;font-weight:500;line-height:1.5;white-space:nowrap}
+.today-card .preview-label{margin-left:auto}
+.today-icon{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:10px;background:var(--sunken);color:var(--text-2)}
+.today-icon svg{width:16px;height:16px}
+.today-headline{font-size:19px;font-weight:600;line-height:1.4;letter-spacing:-.01em;color:var(--ink);word-break:keep-all;overflow-wrap:anywhere}
+.today-placeholder{font-weight:500;color:var(--muted)}
+.today-detail{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:13px;line-height:1.6;color:var(--text-2);word-break:keep-all;overflow-wrap:anywhere}
+.today-action{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;margin-top:auto;min-height:44px;padding:0;border:0;background:none;font:inherit;font-size:14px;font-weight:500;color:var(--accent-ink);cursor:pointer}
+.today-action svg{width:14px;height:14px;transition:transform .15s var(--ease)}
+.today-action:hover svg{transform:translateX(2px)}
+.today-action:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+@media(max-width:760px){
+  .welcome-compact{margin-bottom:24px}
+  .welcome-compact .welcome-copy{grid-template-columns:1fr}
+  .welcome-compact h1{font-size:28px}
+  .welcome-compact .welcome-copy{padding:18px 20px}
+  .welcome-compact h1{margin-top:6px}
+  .welcome-compact .welcome-meta{display:none}
+  .today-board .section-heading p{display:block;font-size:13px}
+  .today-board{margin-bottom:32px}
+  .today-grid{grid-template-columns:1fr;gap:8px}
+  .today-card{min-height:0;padding:16px 18px}
+  .today-card header{margin-bottom:6px}
+  .today-headline{font-size:17px}
+}
+
+/* Main-page notifications (/notifications) */
+.notify-page{max-width:760px}
+.notify-card{margin:0 0 20px;background:var(--surface);border:1px solid var(--border);border-radius:16px}
+.notify-device-head,.notify-card-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:20px 24px}
+.notify-device-head h2,.notify-card-head h2{font-size:17px;font-weight:600}
+.notify-device-head p{margin-top:4px;font-size:14px;color:var(--muted)}
+.notify-card-head span{font-size:13px;color:var(--muted)}
+.notify-button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface);color:var(--ink);font-size:14px;font-weight:500}
+.notify-button[data-tone=primary]{border-color:var(--ink);background:var(--ink);color:#fff}
+.notify-button:disabled{opacity:.5;cursor:default}
+.notify-button svg{width:16px;height:16px}
+.notify-install{padding:0 24px 20px;font-size:14px;color:var(--muted)}
+.notify-install summary{cursor:pointer;color:var(--text-2);min-height:32px}
+.notify-install ul{margin:8px 0 0;padding-left:20px}
+.notify-install strong{color:var(--text-2);font-weight:500}
+.notify-list{margin:0;padding:0;list-style:none}
+.notify-row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:14px;padding:16px 24px;border-top:1px solid var(--border)}
+.notify-icon{width:40px;height:40px;border-radius:10px;object-fit:cover}
+.notify-row[data-off] .notify-icon{filter:grayscale(1);opacity:.5}
+.notify-copy{min-width:0}
+.notify-copy h3{font-size:15px;font-weight:500;color:var(--ink)}
+.notify-copy p{margin-top:2px;font-size:13px;line-height:1.6;color:var(--muted);word-break:keep-all}
+.notify-row[data-off] .notify-copy h3{color:var(--muted)}
+.notify-controls{display:flex;align-items:center;gap:16px}
+.notify-time{display:flex;gap:4px}
+.notify-time select{min-height:40px;padding:0 8px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px}
+.notify-time select:disabled{color:var(--muted);background:var(--sunken)}
+.notify-row[data-off] .notify-time{opacity:.5}
+.notify-switch{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:13px;color:var(--text-2);cursor:pointer}
+.notify-switch input{appearance:none;width:40px;height:24px;margin:0;border-radius:12px;background:var(--line-strong);cursor:pointer;transition:background-color .15s var(--ease)}
+.notify-switch input:before{content:"";display:block;width:18px;height:18px;margin:3px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .15s var(--ease)}
+.notify-switch input:checked{background:var(--green)}
+.notify-switch input:checked:before{transform:translateX(16px)}
+.notify-switch input:disabled{opacity:.5;cursor:default}
+.notify-switch input:focus-visible{outline:3px solid var(--accent-ink);outline-offset:3px}
+.notify-switch span{min-width:2.5em}
+.notify-note{padding:0 24px;margin:12px 0;font-size:13px;color:var(--muted)}
+.notify-note:empty{display:none}
+.notify-failure{margin:0 24px 16px;padding:12px 14px;border-radius:9px;background:#fff2ed;color:#9a4e3f;font-size:13px}
+@media (max-width:640px){
+  .notify-row{grid-template-columns:40px minmax(0,1fr);padding:16px 20px}
+  .notify-controls{grid-column:1/-1;justify-content:space-between}
+  .notify-device-head,.notify-card-head{padding:18px 20px}
+  .notify-install,.notify-note{padding-left:20px;padding-right:20px}
+}

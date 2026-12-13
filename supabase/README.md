@@ -102,6 +102,17 @@ npm run test:ui
 
 익스큐셔너 브라우저 테스트는 Auth 응답을 대체하고 실제 마이그레이션을 실행한 로컬 PGlite SQL 함수에 연결합니다. 원격 Supabase에 업무 데이터를 쓰지 않습니다.
 
+### 과업 출처 열 되돌리기 (2026-12-13)
+
+`202612130002_execution_task_sources.sql`로 추가한 골. 키퍼 → 익스큐셔너 연결은 출시 전에 폐기했습니다. 그 파일을 실행한 프로젝트라면 [되돌리기 마이그레이션](migrations/202612130003_drop_execution_task_sources.sql)을 한 번 실행합니다. `send_execution_task` 함수와 `execution_tasks.source_*` 열을 지웁니다. 과업과 기록은 그대로이고, 다시 실행해도 안전합니다. 새 프로젝트는 두 파일을 순서대로 실행하거나 둘 다 건너뛰어도 됩니다.
+
+**완료 확인** 아래가 `true`면 됩니다.
+
+```sql
+select not exists(select 1 from pg_proc where proname = 'send_execution_task')
+   and not exists(select 1 from information_schema.columns where table_name = 'execution_tasks' and column_name = 'source_module');
+```
+
 ## 포스트잇 러너 개인 기록 적용
 
 공통 인증이 설정된 환경에 [학습 기록 마이그레이션](migrations/202611180001_learning_records.sql)을 적용합니다. 이 마이그레이션은 `learning_topics`와 `learning_notes`를 만들며 공통 인증 테이블의 모듈 등록을 재사용합니다. 이어 [주제 썸네일 마이그레이션](migrations/202611180002_learning_topic_thumbnails.sql)을 적용합니다. 이 파일은 기존 주제에 선택 썸네일 열을 추가합니다. 마지막으로 [포스트잇 사진 마이그레이션](migrations/202611180003_learning_note_photos.sql)을 적용합니다. 썸네일과 포스트잇 사진은 압축본을 각 레코드에 저장합니다.
@@ -110,11 +121,11 @@ npm run test:ui
 
 프로젝트 DB 백업의 복원은 별도 검증 환경에서 진행합니다. 테이블, RLS, 계정별 레코드 수를 확인한 뒤 운영 적용 여부를 결정합니다. 로컬 SQL 검증은 `npm run test:access`로 실행합니다.
 
-## 익스큐셔너 Web Push 설정
+## Web Push 설정 (메인 알림)
 
 처음 설정한다면 1번부터 진행하세요. 이미 **Cron → Jobs**에 활성 상태인 `send-execution-reminders`가 보이고 1~4번을 마쳤다면 [6번 웹사이트 배포](#6-웹사이트-배포)로 이어가면 됩니다.
 
-설정이 끝나면 한국 시간 오후 5시에 미완료 과업, 오후 9시에 오늘 실천 기록이 없는 루틴을 확인해 알림을 보냅니다. 서버가 발송할 수 있게 준비하는 곳은 **Supabase 대시보드**, 사용자의 알림 켜기 화면을 배포하는 곳은 **MIG DOT 웹사이트 호스팅 대시보드**입니다. 터미널은 키를 만들고 로컬 발송 함수를 Supabase에 올릴 때 사용합니다.
+설정이 끝나면 사용자가 메인 **알림 설정**에서 정한 시각(기본: 아침 요약 08:00, 골. 키퍼 점검 12:00, 미완료 과업 17:00, 메타 월렛 저녁 기록 20:00, 루틴 실천 21:00, 한국 시간)에 보낼 내용이 있으면 알림을 보냅니다. 잊은 타이머 경고·자동 멈춤도 같은 함수가 보냅니다. 서버가 발송할 수 있게 준비하는 곳은 **Supabase 대시보드**, 사용자의 알림 켜기 화면을 배포하는 곳은 **MIG DOT 웹사이트 호스팅 대시보드**입니다. 터미널은 키를 만들고 로컬 발송 함수를 Supabase에 올릴 때 사용합니다.
 
 ### 1. 푸시 DB 마이그레이션
 
@@ -126,6 +137,20 @@ npm run test:ui
 select
   to_regclass('public.execution_push_subscriptions') as subscriptions,
   to_regclass('public.execution_push_deliveries') as deliveries;
+```
+
+#### 1-1. 메인 알림 마이그레이션 (2026-12-13)
+
+이어서 [메인 알림 마이그레이션](migrations/202612130004_today_push.sql)을 같은 방법으로 한 번 실행합니다. 알림별 설정을 저장하는 `push_preferences`, 승인된 멤버면 구독할 수 있는 `enable_push`·`disable_push`·`has_push_subscription`, 사용자가 정한 시각으로 발송 대상을 고르는 `claim_push_batch`, 알림 문구에 쓸 데이터를 읽는 `push_context`를 만듭니다. 골. 키퍼와 메타 월렛 마이그레이션이 먼저 적용돼 있어야 합니다. 다시 실행해도 안전합니다.
+
+예전 함수(`enable_execution_push` 등, `claim_execution_push_batch`)는 남겨 둡니다. 4번에서 발송 함수를 다시 배포하기 전까지는 예전 함수가 오후 5시·9시 알림을 그대로 보내고, 두 방식이 같은 발송 기록을 보므로 바꾸는 날에도 두 번 가지 않습니다.
+
+**완료 확인** 아래가 `true`면 됩니다.
+
+```sql
+select to_regclass('public.push_preferences') is not null
+   and exists(select 1 from pg_proc where proname = 'claim_push_batch')
+   and exists(select 1 from pg_proc where proname = 'push_context');
 ```
 
 ### 2. 공개 키, 비공개 키, 예약 비밀값 만들기
@@ -172,6 +197,8 @@ npx supabase functions deploy send-execution-reminders --project-ref YOUR_PROJEC
 
 `--project-ref`가 이 배포의 대상을 직접 지정하므로 `supabase link`는 생략할 수 있습니다. 대시보드에 보이는 `hello-world`는 예시 함수입니다. MIG DOT의 발송 함수는 이미 [저장소에 있습니다](functions/send-execution-reminders/index.ts). [Supabase CLI 배포 안내](https://supabase.com/docs/guides/functions/deploy)
 
+함수가 [알림 문구 파일](functions/_shared/today-push.ts)을 함께 가져가므로, 알림 문구나 계산을 바꾼 뒤에도 같은 명령으로 다시 배포합니다.
+
 **완료 확인** **Edge Functions → Functions** 목록을 새로고침했을 때 `send-execution-reminders`가 보이면 배포가 완료된 것입니다. CLI 로그인 성공 메시지는 이 목록을 확인하기 전까지 배포 완료 기준으로 사용하지 않습니다.
 
 ### 5. Cron에 발송 시간 등록
@@ -199,7 +226,7 @@ Edge Functions의 시크릿은 함수가 읽고, Vault의 시크릿은 Cron이 �
 2. 새 쿼리에 [예약 등록 SQL 파일](operations/schedule-execution-reminders.sql) **전체**를 붙여넣고 **Run**을 누릅니다. 파일에서 시크릿 이름으로 값을 가져오므로 비밀값을 SQL 창에 직접 붙여넣을 필요는 없습니다.
 3. **Integrations → Cron → Jobs**로 돌아가 `send-execution-reminders`가 활성 상태인지 확인합니다.
 
-예약은 08:00 UTC와 12:00 UTC, 즉 한국 시간 오후 5시와 9시에 시작합니다. 밀린 대상은 시작 후 20분까지 5분 간격으로 나누어 조회합니다. 발송을 시도한 기기는 같은 날 같은 종류의 알림을 다시 요청하지 않습니다.
+예약은 하루 종일 5분마다(`*/5 * * * *`) 실행됩니다. 사용자가 시각을 5분 단위로 고르므로, 예전처럼 오후 5시·9시 근처에만 돌면 다른 알림이 가지 않습니다. 이미 등록돼 있다면 예약 SQL을 다시 실행하면 같은 이름의 작업이 새 일정으로 바뀝니다. 정한 시각부터 25분 안에 실행되면 보내고, 발송을 시도한 기기는 같은 날 같은 종류의 알림을 다시 받지 않습니다.
 
 ### 6. 웹사이트 배포
 
@@ -211,19 +238,20 @@ Edge Functions의 시크릿은 함수가 읽고, Vault의 시크릿은 Cron이 �
 2. 이름은 `VITE_EXECUTION_VAPID_PUBLIC_KEY`, 값은 3번의 `VAPID_PUBLIC_KEY`로 저장합니다. 웹사이트에는 공개 키만 넣습니다. Vercel에서 **Keep This Value Private** 경고가 보이면 **Change to Config**를 누르고 `VITE_` 접두사는 유지하세요. 브라우저가 구독에 사용하는 공개 키이므로 클라이언트 빌드에 포함됩니다. 비공개 키와 Cron 비밀값은 각각 3번과 5번의 서버 설정에 보관합니다. [Vite 환경 변수 안내](https://vite.dev/guide/env-and-mode.html#env-variables)
 3. 푸시 기능 코드가 들어 있는 커밋으로 **새 운영 배포**를 실행합니다. 배포 화면에서 해당 커밋이 운영 도메인에 반영됐는지 확인합니다. 기존 배포는 환경 변수를 저장한 뒤에도 예전 빌드를 계속 사용합니다.
 
-**완료 확인** 배포된 HTTPS 사이트에서 **익스큐셔너 → 알림 설정**을 열었을 때 발송 설정이 연결되지 않았다는 안내가 사라집니다. iPhone·iPad는 Safari에서 **홈 화면에 추가**한 후 홈 화면 아이콘으로 앱을 다시 열어야 알림 권한을 요청할 수 있습니다. Android에서는 Chrome에서 앱을 설치해 확인할 수 있습니다. [Apple 홈 화면 Web Push 안내](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
+**완료 확인** 배포된 HTTPS 사이트에서 메인 **알림 설정**을 열었을 때 발송 설정이 연결되지 않았다는 안내가 사라집니다. iPhone·iPad는 Safari에서 **홈 화면에 추가**한 후 홈 화면 아이콘으로 앱을 다시 열어야 알림 권한을 요청할 수 있습니다. Android에서는 Chrome에서 앱을 설치해 확인할 수 있습니다. [Apple 홈 화면 Web Push 안내](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
 
 ### 휴대전화에서 최종 확인
 
-1. 홈 화면에서 MIG DOT를 열고 익스큐셔너 권한이 있는 계정으로 로그인합니다.
-2. **익스큐셔너 → 알림 설정 → 알림 켜기**를 누르고 기기 권한을 허용합니다. 화면에 `이 기기에서 과업과 루틴 알림을 받습니다.`가 보이면 구독이 완료된 것입니다.
-3. 한국 시간 오후 5시 전에는 미완료 과업 1개, 오후 9시 전에는 오늘 실천 기록이 없는 활성 루틴 1개를 남겨 테스트합니다. 홈 화면으로 나간 뒤 각 알림을 받고, 알림을 눌러 익스큐셔너 **오늘** 화면이 열리는지 확인합니다.
+1. 홈 화면에서 MIG DOT를 열고 승인된 계정으로 로그인합니다.
+2. 메인 **오늘** 보드의 **알림 설정 → 알림 켜기**를 누르고 기기 권한을 허용합니다. 화면에 `이 기기에서 아래 알림을 받습니다.`가 보이면 구독이 완료된 것입니다.
+3. 확인할 알림의 시각을 지금보다 10분쯤 뒤로 바꿉니다(예: 미완료 과업). 보낼 내용이 있게 준비합니다(미완료 과업 1개, 기록 없는 루틴 1개, 오늘 점검할 Objective 등). 홈 화면으로 나가 알림을 받고, 눌러서 해당 앱 화면이 열리는지 확인합니다. 확인이 끝나면 시각을 되돌립니다.
 
 | 화면이나 로그에서 보이는 증상 | 확인할 부분 |
 | --- | --- |
 | 알림 설정 메뉴 자체가 없음 | 운영 배포에 푸시 기능이 들어 있는 커밋이 반영됐는지 확인합니다. |
 | ‘이 환경의 푸시 발송 설정이 아직 연결되지 않았습니다’ | 6번 변수의 이름, 배포 대상 환경, 변수 저장 후 새 빌드 여부를 확인합니다. |
-| 구독 저장에 실패함 | 1번 DB 마이그레이션, 로그인 계정의 익스큐셔너 권한, 기기 알림 권한을 확인합니다. |
+| 구독 저장에 실패함 | 1번·1-1번 DB 마이그레이션, 로그인 계정의 승인 상태, 기기 알림 권한을 확인합니다. |
+| 오후 5시·9시 알림만 오고 아침·점심·저녁 알림이 없음 | 4번 발송 함수를 다시 배포했는지, Cron 일정이 `*/5 * * * *`인지 확인합니다. |
 | Cron 작업이 목록에 없음 | 5번의 Vault 이름과 예약 등록 SQL의 실행 결과를 확인합니다. |
 | Cron 로그에 `schema "net" does not exist`가 표시됨 | 운영 DB에서 `pg_net`을 활성화하고 다음 예약을 확인합니다. [장애 복구 기록](../docs/documentations/execution-tracker/push-cron-recovery.md) |
 | Cron 이력은 성공인데 알림이 없음 | Cron 성공은 HTTP 요청을 큐에 넣었다는 뜻일 수 있습니다. **Edge Functions → send-execution-reminders → Logs**에서 응답을 확인하세요. `401`이면 Vault와 함수의 예약 비밀값이 같은지 확인합니다. 정상 호출이어도 미완료·미기록 대상이 없거나 알림 권한이 꺼져 있으면 받을 알림이 없습니다. |

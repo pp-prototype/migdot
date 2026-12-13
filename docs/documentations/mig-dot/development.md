@@ -11,12 +11,28 @@
 ## 모듈 추가
 
 1. `src/modules/<모듈명>/`에 기본 export 페이지를 작성합니다.
-2. `src/shell/modules.ts`에 고유 ID, 제목, 설명, 경로와 `lazy` import를 등록합니다. 기능 앱은 `kind: app`, 기록 페이지는 `kind: records`로 구분합니다.
+2. `src/shell/modules.ts`에 고유 ID, 제목, 설명, 경로와 `lazy` import를 등록합니다. 기능 앱은 `kind: app`, 기록 페이지는 `kind: records`로 구분합니다. 홈 **오늘** 보드에 요약을 보이려면 `TodayCard.tsx`를 만들어 `today`에 `lazy`로 등록합니다(아래 '오늘 카드').
 3. `docs/documentations/<모듈명>/`에 현재 제공 기능과 사용법을 작성합니다.
 4. 주요 결정은 `docs/meetings/`, 변경 결과는 `docs/updates/`에 기록합니다.
 5. `npm run check`로 검증합니다.
 
 등록된 기능 앱은 내 앱 카드와 하위 경로 라우트에, 기록 페이지는 안내 카드와 공통 메뉴에 반영되며 지연 로딩 및 오류 경계가 적용됩니다. 모듈끼리 내부 코드를 직접 참조하지 말고 공통 기능은 `shared/`로 추출합니다. Routine, Game, Finance는 설계 문서의 예시이며 아직 구현하지 않았습니다.
+
+## 오늘 카드
+
+- 카드는 `src/modules/<모듈명>/TodayCard.tsx`의 기본 export이고, 보드가 `{ id, title, icon }`을 넘깁니다. `shared/today/`의 `useTodayData`로 자기 데이터를 불러와 `TodayCardFrame`에 핵심 한 줄(`headline`), 보조 한 줄(`detail`), 행동 하나(`action`)를 넘깁니다.
+- 요약 계산은 같은 폴더의 `today.ts`에 순수 함수로 둡니다. 앱 화면과 같은 계산을 써야 하면 화면 컴포넌트에서 함수로 빼서 함께 씁니다(예: 메타 월렛 `forecast.ts`).
+- 카드는 읽기만 합니다. 저장은 앱 화면에서 합니다.
+- 보드 순서는 `modules.ts`의 `todayOrder`가 정합니다. 카드마다 오류 경계가 있어 하나가 실패해도 메인과 다른 카드는 유지됩니다.
+
+## 알림 추가
+
+- 메인 알림은 종류마다 서버가 문구를 만들고 서비스 워커가 그대로 띄웁니다. 새 종류를 더하려면 다음을 함께 바꿉니다.
+  1. 새 마이그레이션: `push_preferences`·`execution_push_deliveries`의 `kind` 제약과 `app_private.push_kinds()`(필요한 모듈, 기본 시각)
+  2. `supabase/functions/_shared/today-push.ts`: `pushKinds`와 `noticeFor` 문구. 앱 계산을 다시 쓰면 `tests/today-push.spec.ts`에 앱 함수와 같은 결과인지 비교를 넣습니다.
+  3. 필요한 데이터가 새로 있으면 `push_context`
+  4. `src/shell/NotificationsPage.tsx`의 목록, 앱 아이콘이 새로 필요하면 `public/execution-reminders-sw.js`의 `noticeApps`
+- 앱 아이콘(탭·알림·배지)은 `node scripts/app-icons.mjs`로 만듭니다. 새 앱은 스크립트의 `apps`에 글리프와 색을 넣고 `modules.ts`의 `favicon`에 `/icons/<앱>.svg`를 적습니다.
 
 ## 문서 작성
 

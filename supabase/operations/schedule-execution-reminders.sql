@@ -1,5 +1,6 @@
 -- Run after setting the two named Vault secrets and deploying the Edge Function.
--- Supabase Cron runs in UTC. 08:00 and 12:00 UTC are 17:00 and 21:00 in Seoul.
+-- Runs every five minutes all day: each user picks the time of each daily notice (claim_push_batch),
+-- and forgotten timers are checked on every run. Re-running updates the existing job of the same name.
 do $$
 begin
   if (select count(distinct name) from vault.decrypted_secrets
@@ -12,7 +13,7 @@ $$;
 
 select cron.schedule(
   'send-execution-reminders',
-  '0,5,10,15,20 8,12 * * *',
+  '*/5 * * * *',
   $job$
     select net.http_post(
       url := (select decrypted_secret from vault.decrypted_secrets where name = 'execution_push_url')
