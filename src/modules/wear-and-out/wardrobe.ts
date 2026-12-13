@@ -26,6 +26,8 @@ export type Item = {
   max: number | null
   photo: string
   boardPhoto?: string
+  /** The uploaded photo before its background was removed, kept so the cut can be redone. */
+  originalPhoto?: string
   sourceUrl?: string
   photoEdited?: boolean
   placement?: Placement
@@ -73,23 +75,27 @@ export const colors = ['#f4efe3', '#ccb69b', '#775343', '#853c49', '#8f9b78', '#
 export function readWardrobe(key: string): Wardrobe {
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as Wardrobe | null
-    if (!saved) return emptyWardrobe
-    if (saved.samplesAdded) return {
-      ...saved,
-      presets: saved.presets ?? [],
-      items: saved.items.map(item => {
-        const sample = sampleItems.find(candidate => candidate.id === item.id && candidate.photo === item.photo)
-        // Shoe boxes from the old squashed top-down view are too short for photos kept in proportion.
-        const placement = item.category === 'shoes' && item.placement && item.placement.height < 8 ? undefined : item.placement
-        return sample ? {
-          ...item, boardPhoto: sample.boardPhoto, placement: placement ?? sample.placement,
-        } : { ...item, placement }
-      }),
-    }
-    return { ...saved, presets: saved.presets ?? [], samplesAdded: true, items: [...saved.items, ...sampleItems] }
+    return saved ? normalizeWardrobe(saved) : emptyWardrobe
   } catch {
     return emptyWardrobe
   }
+}
+
+/** Brings a saved wardrobe up to the current shape (sample art, placements, presets). */
+export function normalizeWardrobe(saved: Wardrobe): Wardrobe {
+  if (saved.samplesAdded) return {
+    ...saved,
+    presets: saved.presets ?? [],
+    items: saved.items.map(item => {
+      const sample = sampleItems.find(candidate => candidate.id === item.id && candidate.photo === item.photo)
+      // Shoe boxes from the old squashed top-down view are too short for photos kept in proportion.
+      const placement = item.category === 'shoes' && item.placement && item.placement.height < 8 ? undefined : item.placement
+      return sample ? {
+        ...item, boardPhoto: sample.boardPhoto, placement: placement ?? sample.placement,
+      } : { ...item, placement }
+    }),
+  }
+  return { ...saved, presets: saved.presets ?? [], samplesAdded: true, items: [...saved.items, ...sampleItems] }
 }
 
 export function dateAtLocation(date: Date, timezone?: string) {

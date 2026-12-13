@@ -93,6 +93,15 @@ export function autoRemoveBackground(source: ImageData) {
   return source
 }
 
+/** The whole image, background included, as a compact WEBP data URL. */
+export function exportImage(image: ImageData) {
+  const canvas = document.createElement('canvas')
+  canvas.width = image.width
+  canvas.height = image.height
+  canvas.getContext('2d')!.putImageData(image, 0, 0)
+  return canvas.toDataURL('image/webp', .82)
+}
+
 export function exportCutout(image: ImageData) {
   const { width, height, data } = image
   let left = width, right = -1, top = height, bottom = -1

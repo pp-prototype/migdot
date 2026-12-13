@@ -1,12 +1,16 @@
-import { Children, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Children, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useAuth } from '../../shared/auth/context'
+import { supabase } from '../../shared/lib/supabase'
+import { randomId } from '../../shared/lib/uuid'
 import { Fitting, ItemPreview } from './Fitting'
 import ItemEditor from './ItemEditor'
 import OutfitBoard from './OutfitBoard'
+import { PhotoSource } from './photoSource'
+import { cloudPhoto, cloudStore, localStore, photoRefs, signedFor, WardrobeConflict, type WardrobeStore } from './store'
 import { basicItems } from './basics'
 import { sampleItems } from './samples'
 import {
-  ago, categories, comboKey, dateAtLocation, daysSince, description, feelings, getWeather, outfitName, readWardrobe, recentDays, slotCategory, slots, wearIds, wearSlots,
+  ago, categories, comboKey, dateAtLocation, daysSince, description, feelings, getWeather, outfitName, recentDays, slotCategory, slots, wearIds, wearSlots,
   type Category, type Item, type Outfit, type Preset, type Profile, type Selection, type Wardrobe, type Wear, type Weather,
 } from './wardrobe'
 import s from './wear.module.css'
@@ -42,17 +46,24 @@ function Carousel({ label, children }: { label: string; children: ReactNode }) {
 
 function Review({ wear, onSave, onDelete, onClose }: {
   wear: Wear
-  onSave: (wear: Wear) => boolean
-  onDelete?: () => boolean
+  onSave: (wear: Wear) => Promise<boolean>
+  onDelete?: () => Promise<boolean>
   onClose: () => void
 }) {
   const [feel, setFeel] = useState(wear.feel)
   const [note, setNote] = useState(wear.note)
   const [error, setError] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [busy, setBusy] = useState(false)
+  async function run(action: () => Promise<boolean>) {
+    setBusy(true)
+    const done = await action()
+    setBusy(false)
+    if (!done) setError(true)
+  }
   return <form className={s.form} onSubmit={event => {
     event.preventDefault()
-    if (!onSave({ ...wear, feel, note: note.trim() })) setError(true)
+    void run(() => onSave({ ...wear, feel, note: note.trim() }))
   }}>
     <h2>착용 기록</h2>
     <p>{wear.date} · {outfitName(wear.outfit)}</p>
@@ -62,15 +73,15 @@ function Review({ wear, onSave, onDelete, onClose }: {
       {feelings.map(value => <option key={value}>{value}</option>)}
     </select></label>
     <label>착용감과 후기<textarea rows={3} maxLength={500} value={note} onChange={event => setNote(event.target.value)} /></label>
-    {error && <p role="alert">저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.</p>}
+    {error && <p role="alert">저장하지 못했습니다. 연결이나 저장 공간을 확인해 주세요.</p>}
     {deleting && <p>이 착용 기록을 삭제할까요?</p>}
     <div className={s.actions}>
       {onDelete && <button type="button" onClick={() => {
         if (!deleting) setDeleting(true)
-        else if (!onDelete()) setError(true)
-      }}>{deleting ? '삭제 확인' : '기록 삭제'}</button>}
+        else void run(onDelete)
+      }} disabled={busy}>{deleting ? '삭제 확인' : '기록 삭제'}</button>}
       <button type="button" onClick={onClose}>닫기</button>
-      <button className={s.primary} disabled={deleting}>기록 저장</button>
+      <button className={s.primary} disabled={deleting || busy}>기록 저장</button>
     </div>
   </form>
 }
@@ -105,13 +116,20 @@ function PresetCard({ preset, items, lastWorn, onApply, onDelete }: {
   </article>
 }
 
-function Workspace({ storageKey }: { storageKey: string }) {
-  const [data, setData] = useState(() => readWardrobe(storageKey))
+// Re-sign cloud photos well before their signed URLs run out.
+const resignAfter = signedFor * 1000 / 2
+
+function Workspace({ store, initial }: { store: WardrobeStore; initial: Wardrobe }) {
+  const [data, setData] = useState(initial)
+  const latest = useRef(initial)
+  const saving = useRef<Promise<unknown>>(Promise.resolve())
+  const [photoUrls, setPhotoUrls] = useState<{ urls: Record<string, string>; at: number }>({ urls: {}, at: 0 })
+  const resolving = useRef(new Set<string>())
   const [filter, setFilter] = useState<Category | 'all'>('all')
   const category: Category = filter === 'all' ? 'top' : filter
   const [selected, setSelected] = useState<Selection>({})
   const [sort, setSort] = useState<'default' | 'rest'>('default')
-  const [view, setView] = useState<'presets' | 'wears'>(() => readWardrobe(storageKey).presets.length ? 'presets' : 'wears')
+  const [view, setView] = useState<'presets' | 'wears'>(() => initial.presets.length ? 'presets' : 'wears')
   const catalogRef = useRef<HTMLElement>(null)
   const [relatedId, setRelatedId] = useState<string>()
   const [editor, setEditor] = useState<{ item?: Item }>()
@@ -129,6 +147,18 @@ function Workspace({ storageKey }: { storageKey: string }) {
     return () => window.clearInterval(timer)
   }, [])
   useEffect(() => () => request.current?.abort(), [])
+
+  useEffect(() => {
+    const stale = clock.getTime() - photoUrls.at > resignAfter
+    const wanted = [...photoRefs(data)].filter(ref => (stale || !photoUrls.urls[ref]) && !resolving.current.has(ref))
+    if (!wanted.length) return
+    wanted.forEach(ref => resolving.current.add(ref))
+    const at = Date.now()
+    void store.resolve(wanted).then(urls => {
+      setPhotoUrls(current => ({ urls: { ...current.urls, ...urls }, at: stale || !current.at ? at : current.at }))
+    }).catch(() => undefined).finally(() => wanted.forEach(ref => resolving.current.delete(ref)))
+  }, [data, clock, photoUrls, store])
+  const photoSource = useCallback((photo: string) => photo.startsWith(cloudPhoto) ? photoUrls.urls[photo] : photo, [photoUrls])
 
   const outfit: Outfit = {}
   for (const slot of wearSlots) {
@@ -168,14 +198,28 @@ function Workspace({ storageKey }: { storageKey: string }) {
     .sort((a, b) => distance(a) - distance(b))[0]
   const catalog = recommended ? [recommended, ...matchingWears.filter(wear => wear.id !== recommended.id)] : matchingWears
 
-  function commit(next: Wardrobe) {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next))
+  /** Saves in order, each change built on the last saved wardrobe. Photos nothing uses anymore are removed afterwards. */
+  function commit(change: (current: Wardrobe) => Wardrobe) {
+    const run = saving.current.then(async () => {
+      const before = latest.current
+      const next = change(before)
+      try {
+        await store.save(next)
+      } catch (error) {
+        setMessage(error instanceof WardrobeConflict
+          ? '다른 기기나 탭에서 옷장이 바뀌었어요. 새로고침한 뒤 다시 저장해 주세요.'
+          : '저장하지 못했어요. 연결이나 저장 공간을 확인해 주세요.')
+        return false
+      }
+      latest.current = next
       setData(next)
+      const kept = photoRefs(next)
+      const unused = [...photoRefs(before)].filter(ref => !kept.has(ref))
+      if (unused.length) void store.removePhotos(unused).catch(() => undefined)
       return true
-    } catch {
-      return false
-    }
+    })
+    saving.current = run
+    return run
   }
 
   function loadWeather() {
@@ -240,9 +284,9 @@ function Workspace({ storageKey }: { storageKey: string }) {
     setMessage(omitted ? `착장을 불러왔어요. 현재 옷장에서 함께 입힐 수 없는 옷 ${omitted}개가 빠졌어요.` : '착장을 불러왔어요.')
   }
 
-  function savePreset() {
-    const preset: Preset = { id: crypto.randomUUID(), outfit: Object.fromEntries(wearSlots.flatMap(slot => outfit[slot] ? [[slot, outfit[slot]!.id]] : [])), createdAt: new Date().toISOString() }
-    if (!commit({ ...data, presets: [preset, ...data.presets] })) return setMessage('조합을 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.')
+  async function savePreset() {
+    const preset: Preset = { id: randomId(), outfit: Object.fromEntries(wearSlots.flatMap(slot => outfit[slot] ? [[slot, outfit[slot]!.id]] : [])), createdAt: new Date().toISOString() }
+    if (!await commit(current => ({ ...current, presets: [preset, ...current.presets] }))) return
     setView('presets')
     setMessage('조합을 저장했어요.')
   }
@@ -256,19 +300,20 @@ function Workspace({ storageKey }: { storageKey: string }) {
     const snapshot: Outfit = {}
     for (const slot of wearSlots) {
       const item = outfit[slot]
-      if (item) snapshot[slot] = { ...item }
+      // The record keeps the item as it was, but not the original photo kept only for re-editing.
+      if (item) snapshot[slot] = { ...item, originalPhoto: undefined }
     }
     setReview({ existing: false, wear: {
-      id: crypto.randomUUID(), date: dateAtLocation(new Date(), activeWeather?.timezone), outfit: snapshot,
+      id: randomId(), date: dateAtLocation(new Date(), activeWeather?.timezone), outfit: snapshot,
       weather: activeWeather, feel: '', note: '',
     } })
   }
 
   function updateProfile(profile: Profile) {
-    if (!commit({ ...data, profile })) setMessage('아바타 설정을 저장하지 못했어요.')
+    void commit(current => ({ ...current, profile }))
   }
 
-  return <div className={s.workspace}>
+  return <PhotoSource.Provider value={photoSource}><div className={s.workspace}>
     <header className={s.masthead}>
       <h1>Wear &amp; Out<span>웨어 앤 아웃</span></h1>
       <div className={s.weather}>
@@ -294,7 +339,7 @@ function Workspace({ storageKey }: { storageKey: string }) {
         {hasSelection && <p className={s.muted}>{lastCombo ? `이 조합 ${comboCount.get(combination)}회 착용 · 마지막 ${ago(daysSince(lastCombo, today))}` : '아직 입은 적 없는 조합이에요.'}</p>}
         {hasSelection && recentCombo && <p className={s.warning}>최근 {recentDays}일 안에 입은 조합이에요. 한두 벌을 바꿔 보세요.</p>}
         <div className={s.actions}>
-          <button disabled={!hasSelection || savedPreset} onClick={savePreset}>{savedPreset ? '저장한 조합' : '조합 저장'}</button>
+          <button disabled={!hasSelection || savedPreset} onClick={() => void savePreset()}>{savedPreset ? '저장한 조합' : '조합 저장'}</button>
           <button className={s.primary} disabled={!hasSelection || plannedInOutfit.length > 0} onClick={startReview}>오늘 입었어요</button>
         </div>
         {plannedInOutfit.length > 0 && <p className={s.muted}>구매 예정인 옷이 있어 입은 기록은 남길 수 없어요({plannedInOutfit.join(', ')}). 사고 나면 편집에서 상태를 '보유'로 바꿔 주세요.</p>}
@@ -309,13 +354,11 @@ function Workspace({ storageKey }: { storageKey: string }) {
         {!data.basicsOffered && <div className={s.offer}>
           <p>기본 옷장 계획의 {basicItems.length}벌(보유 {basicItems.filter(item => item.status === 'owned').length}벌 · 구매 예정 {basicItems.filter(item => item.status === 'planned').length}벌)을 일러스트로 옷장에 넣을 수 있어요.</p>
           <div className={s.actions}>
-            <button onClick={() => {
-              const ids = new Set(data.items.map(item => item.id))
-              if (!commit({ ...data, basicsOffered: true, items: [...data.items, ...basicItems.filter(item => !ids.has(item.id))] })) {
-                setMessage('기본 옷장을 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.')
-              }
-            }}>기본 옷장 불러오기</button>
-            <button onClick={() => commit({ ...data, basicsOffered: true })}>괜찮아요</button>
+            <button onClick={() => void commit(current => {
+              const ids = new Set(current.items.map(item => item.id))
+              return { ...current, basicsOffered: true, items: [...current.items, ...basicItems.filter(item => !ids.has(item.id))] }
+            })}>기본 옷장 불러오기</button>
+            <button onClick={() => void commit(current => ({ ...current, basicsOffered: true }))}>괜찮아요</button>
           </div>
         </div>}
         <label className={s.sort}>정렬<select value={sort} onChange={event => setSort(event.target.value as typeof sort)}>
@@ -360,10 +403,8 @@ function Workspace({ storageKey }: { storageKey: string }) {
             return <PresetCard key={preset.id} preset={preset} items={data.items}
               lastWorn={last && `${last} (${ago(daysSince(last, today))})`}
               onApply={() => apply(preset.outfit)}
-              onDelete={() => {
-                if (commit({ ...data, presets: data.presets.filter(current => current.id !== preset.id) })) setMessage('저장한 조합을 삭제했어요.')
-                else setMessage('조합을 삭제하지 못했어요.')
-              }} />
+              onDelete={() => void commit(current => ({ ...current, presets: current.presets.filter(other => other.id !== preset.id) }))
+                .then(done => { if (done) setMessage('저장한 조합을 삭제했어요.') })} />
           })}
         </Carousel> : <p className={s.empty}>{relatedId ? '이 옷이 들어간 저장 조합이 없어요.' : '마음에 드는 조합을 만들고 "조합 저장"을 누르면 여기에 모여요.'}</p>
         : catalog.length ? <Carousel key={`wears-${relatedId ?? 'all'}`} label="착용 기록">
@@ -390,9 +431,22 @@ function Workspace({ storageKey }: { storageKey: string }) {
     {message && <p className={s.status} role="status">{message}</p>}
 
     {editor && <Modal label={editor.item ? '옷 편집' : '옷 추가'} onClose={() => setEditor(undefined)}>
-      <ItemEditor item={editor.item} category={category} outfit={outfit} profile={data.profile} onClose={() => setEditor(undefined)} onSave={item => {
-        const items = editor.item ? data.items.map(current => current.id === item.id ? item : current) : [...data.items, item]
-        if (!commit({ ...data, items })) return false
+      <ItemEditor item={editor.item} category={category} outfit={outfit} profile={data.profile} onClose={() => setEditor(undefined)} onSave={async edited => {
+        let stored: Awaited<ReturnType<WardrobeStore['storePhotos']>>
+        try {
+          stored = await store.storePhotos(edited)
+        } catch {
+          return false
+        }
+        const item = stored.item
+        const saved = await commit(current => ({
+          ...current,
+          items: editor.item ? current.items.map(other => other.id === item.id ? item : other) : [...current.items, item],
+        }))
+        if (!saved) {
+          void store.removePhotos(stored.added).catch(() => undefined)
+          return false
+        }
         if (editor.item && editor.item.category !== item.category && selected[editor.item.category] === item.id) {
           setSelected({ ...selected, [editor.item.category]: undefined, [item.category]: item.id })
         }
@@ -400,8 +454,8 @@ function Workspace({ storageKey }: { storageKey: string }) {
         if (filter !== 'all') setFilter(item.category)
         setEditor(undefined)
         return true
-      }} onDelete={id => {
-        if (!commit({ ...data, items: data.items.filter(item => item.id !== id) })) return false
+      }} onDelete={async id => {
+        if (!await commit(current => ({ ...current, items: current.items.filter(item => item.id !== id) }))) return false
         setSelected(Object.fromEntries(Object.entries(selected).filter(([, selectedId]) => selectedId !== id)))
         if (relatedId === id) setRelatedId(undefined)
         setEditor(undefined)
@@ -411,15 +465,18 @@ function Workspace({ storageKey }: { storageKey: string }) {
 
     {review && <Modal label="착용 기록" onClose={() => setReview(undefined)}>
       <Review wear={review.wear} onClose={() => setReview(undefined)}
-        onDelete={review.existing ? () => {
-          if (!commit({ ...data, wears: data.wears.filter(wear => wear.id !== review.wear.id) })) return false
+        onDelete={review.existing ? async () => {
+          if (!await commit(current => ({ ...current, wears: current.wears.filter(wear => wear.id !== review.wear.id) }))) return false
           setReview(undefined)
           setMessage('착용 기록을 삭제했어요.')
           return true
         } : undefined}
-        onSave={wear => {
-          const wears = review.existing ? data.wears.map(current => current.id === wear.id ? wear : current) : [wear, ...data.wears]
-          if (!commit({ ...data, wears })) return false
+        onSave={async wear => {
+          const saved = await commit(current => ({
+            ...current,
+            wears: review.existing ? current.wears.map(other => other.id === wear.id ? wear : other) : [wear, ...current.wears],
+          }))
+          if (!saved) return false
           setReview(undefined)
           setRelatedId(undefined)
           setView('wears')
@@ -441,11 +498,32 @@ function Workspace({ storageKey }: { storageKey: string }) {
         <button className={s.primary} onClick={() => setProfileOpen(false)}>완료</button>
       </div>
     </Modal>}
+  </div></PhotoSource.Provider>
+}
+
+function Loader({ store }: { store: WardrobeStore }) {
+  const [wardrobe, setWardrobe] = useState<Wardrobe>()
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    let canceled = false
+    void store.load().then(result => { if (!canceled) setWardrobe(result) })
+      .catch(() => { if (!canceled) setFailed(true) })
+    return () => { canceled = true }
+  }, [store, attempt])
+  if (failed) return <div className={s.workspace}>
+    <p role="alert">옷장을 불러오지 못했어요.</p>
+    <button onClick={() => { setFailed(false); setAttempt(value => value + 1) }}>다시 불러오기</button>
   </div>
+  if (!wardrobe) return <div className={s.workspace}><p role="status">옷장을 불러오는 중…</p></div>
+  return <Workspace store={store} initial={wardrobe} />
 }
 
 export default function WearPage() {
   const { user } = useAuth()
-  const storageKey = `migdot:wear-and-out:v1:${user?.id ?? 'preview'}`
-  return <Workspace key={storageKey} storageKey={storageKey} />
+  const owner = user?.id
+  const storageKey = `migdot:wear-and-out:v1:${owner ?? 'preview'}`
+  // Signed-in accounts keep their wardrobe in Supabase; local preview keeps it in this browser.
+  const store = useMemo(() => owner && supabase ? cloudStore(owner, storageKey) : localStore(storageKey), [owner, storageKey])
+  return <Loader key={storageKey} store={store} />
 }

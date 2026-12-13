@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Fitting } from './Fitting'
+import { randomId } from '../../shared/lib/uuid'
 import PhotoEditor from './PhotoEditor'
-import { autoRemoveBackground, exportCutout, photoURL, readPhoto } from './photo'
+import { autoRemoveBackground, exportCutout, exportImage, photoURL, readPhoto } from './photo'
+import { usePhotoSource } from './photoSource'
 import { basicItems } from './basics'
 import { sampleCredits, sampleItems } from './samples'
 import { categories, colors, defaultPlacement, slots, type Category, type Item, type Outfit, type Profile, type Placement } from './wardrobe'
@@ -12,12 +14,12 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
   category: Category
   outfit: Outfit
   profile: Profile
-  onSave: (item: Item) => boolean
-  onDelete: (id: string) => boolean
+  onSave: (item: Item) => Promise<boolean>
+  onDelete: (id: string) => Promise<boolean>
   onClose: () => void
 }) {
   const [draft, setDraft] = useState<Item>(item ?? {
-    id: crypto.randomUUID(), name: '', category, color: colors[0], fit: '',
+    id: randomId(), name: '', category, color: colors[0], fit: '',
     warmth: '', min: null, max: null, photo: '',
   })
   const [error, setError] = useState('')
@@ -26,6 +28,7 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
   const [link, setLink] = useState('')
   const [original, setOriginal] = useState<{ source: ImageData; initial: ImageData }>()
   const [source, setSource] = useState<ImageData>()
+  const photoSource = usePhotoSource()
   const originalPlacement = [...sampleItems, ...basicItems].find(sample => (
     sample.id === draft.id && sample.photo === draft.photo && sample.category === draft.category
   ))?.placement ?? defaultPlacement[draft.category]
@@ -50,7 +53,9 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
       const photo = exportCutout(autoRemoveBackground(raw))
       if (!photo) throw new Error('빈 사진')
       setSource(raw)
-      setDraft(current => ({ ...current, photo, sourceUrl, boardPhoto: undefined, photoEdited: true, placement: undefined }))
+      setDraft(current => ({
+        ...current, photo, originalPhoto: exportImage(raw), sourceUrl, boardPhoto: undefined, photoEdited: true, placement: undefined,
+      }))
       setOriginal(undefined)
       setLink('')
       return true
@@ -83,7 +88,10 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
     setBusy(true)
     setError('')
     try {
-      setOriginal(source ? { source, initial: autoRemoveBackground(source) } : await readPhoto(draft.photo).then(image => ({ source: image, initial: image })))
+      // Start from the kept original when there is one, so a bad cut can be redone from the full photo.
+      const kept = source ?? (draft.originalPhoto ? await readPhoto(photoSource(draft.originalPhoto) ?? '') : undefined)
+      setOriginal(kept ? { source: kept, initial: autoRemoveBackground(kept) }
+        : await readPhoto(photoSource(draft.photo) ?? '').then(image => ({ source: image, initial: image })))
     } catch {
       setError('사진을 편집용으로 열지 못했어요. 사진을 다시 선택해 주세요.')
     } finally {
@@ -91,7 +99,7 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
     }
   }
 
-  function save(event: FormEvent) {
+  async function save(event: FormEvent) {
     event.preventDefault()
     const name = draft.name.trim()
     if (!name) return setError('옷 이름을 입력해 주세요.')
@@ -99,10 +107,13 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
     if (draft.min !== null && draft.max !== null && draft.min > draft.max) {
       return setError('최저 체감온도는 최고 체감온도 이하여야 합니다.')
     }
-    if (!onSave({ ...draft, name })) setError('저장 공간이 부족합니다. 사용하지 않는 옷을 삭제한 뒤 다시 시도해 주세요.')
+    setBusy(true)
+    const saved = await onSave({ ...draft, name })
+    setBusy(false)
+    if (!saved) setError('저장하지 못했어요. 연결이나 저장 공간을 확인한 뒤 다시 시도해 주세요.')
   }
 
-  return <form className={s.form} onSubmit={save}>
+  return <form className={s.form} onSubmit={event => void save(event)}>
     <h2>{item ? '옷 편집' : '옷 추가'}</h2>
 
     {original ? <>
@@ -112,7 +123,7 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
       }} />
       <button type="button" onClick={() => setOriginal(undefined)}>배경 편집 취소</button>
     </> : <div className={s.photoPicker}>
-      {ready ? <div className={s.itemImage}><img src={draft.boardPhoto ?? draft.photo} alt="선택한 사진" /></div>
+      {ready ? <div className={s.itemImage}><img src={photoSource(draft.boardPhoto ?? draft.photo)} alt="선택한 사진" /></div>
         : <div className={`${s.itemImage} ${s.photoEmpty}`}><span>옷 사진을 선택해 주세요</span></div>}
       <div className={s.photoActions}>
         <label className={s.upload} data-busy={busy}>
@@ -183,7 +194,7 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
     <div className={s.actions}>
       {item && <button type="button" onClick={() => {
         if (deleting) {
-          if (!onDelete(item.id)) setError('삭제를 저장하지 못했습니다.')
+          void onDelete(item.id).then(done => { if (!done) setError('삭제를 저장하지 못했습니다.') })
         } else setDeleting(true)
       }}>{deleting ? '삭제 확인' : '삭제'}</button>}
       <button type="button" onClick={onClose}>닫기</button>
