@@ -31,9 +31,19 @@ export type Item = {
   sourceUrl?: string
   photoEdited?: boolean
   placement?: Placement
-  /** Not bought yet: can be tried on the mannequin but not recorded as worn. */
+  /** Not bought yet (on the wishlist): can be tried on the mannequin but not recorded as worn. */
   status?: 'owned' | 'planned'
+  /** Wishlist details, kept after purchase. */
+  shopUrl?: string
+  price?: number | null
+  priority?: Priority
+  memo?: string
+  addedAt?: string
+  purchasedAt?: string
+  purchasePrice?: number | null
 }
+export const priorities = { high: '꼭 사고 싶음', normal: '보통', low: '언젠가' } as const
+export type Priority = keyof typeof priorities
 export const defaultPlacement: Record<Category, Placement> = {
   top: { x: 50, y: 16, width: 49, height: 30 },
   bottom: { x: 50, y: 43, width: 34, height: 49 },

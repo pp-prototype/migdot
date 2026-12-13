@@ -6,12 +6,13 @@ import { Fitting, ItemPreview } from './Fitting'
 import ItemEditor from './ItemEditor'
 import OutfitBoard from './OutfitBoard'
 import { PhotoSource } from './photoSource'
+import { isWish, newOutfits, shopLink, similarOwned, sortWishes, won, type WishSort } from './wishlist'
 import { cloudPhoto, cloudStore, localStore, photoRefs, signedFor, WardrobeConflict, type WardrobeStore } from './store'
 import { basicItems } from './basics'
 import { sampleItems } from './samples'
 import {
-  ago, categories, comboKey, dateAtLocation, daysSince, description, feelings, getWeather, outfitName, recentDays, slotCategory, slots, wearIds, wearSlots,
-  type Category, type Item, type Outfit, type Preset, type Profile, type Selection, type Wardrobe, type Wear, type Weather,
+  ago, categories, comboKey, dateAtLocation, daysSince, description, feelings, getWeather, outfitName, recentDays, slotCategory, slotLabel, slots, wearIds, wearSlots,
+  type Category, type Item, type Outfit, priorities, type Preset, type Profile, type Selection, type Wardrobe, type Wear, type Weather,
 } from './wardrobe'
 import s from './wear.module.css'
 
@@ -129,6 +130,8 @@ function Workspace({ store, initial }: { store: WardrobeStore; initial: Wardrobe
   const category: Category = filter === 'all' ? 'top' : filter
   const [selected, setSelected] = useState<Selection>({})
   const [sort, setSort] = useState<'default' | 'rest'>('default')
+  const [shelf, setShelf] = useState<'owned' | 'wish'>('owned')
+  const [wishSort, setWishSort] = useState<WishSort>('priority')
   const [view, setView] = useState<'presets' | 'wears'>(() => initial.presets.length ? 'presets' : 'wears')
   const catalogRef = useRef<HTMLElement>(null)
   const [relatedId, setRelatedId] = useState<string>()
@@ -185,8 +188,19 @@ function Workspace({ store, initial }: { store: WardrobeStore; initial: Wardrobe
   const lastCombo = comboLastWorn.get(combination)
   const recentCombo = lastCombo !== undefined && daysSince(lastCombo, today) < recentDays
   const savedPreset = data.presets.some(preset => comboKey(preset.outfit) === combination)
-  const filtered = data.items.filter(item => filter === 'all' || item.category === filter)
-  const shown = sort === 'default' ? filtered : [...filtered].sort((a, b) => (itemLastWorn.get(a.id) ?? '').localeCompare(itemLastWorn.get(b.id) ?? ''))
+  const wishes = data.items.filter(isWish)
+  const ownedCount = data.items.length - wishes.length
+  const priced = wishes.filter(item => item.price != null)
+  const filtered = data.items.filter(item => (shelf === 'wish') === isWish(item) && (filter === 'all' || item.category === filter))
+  const shown = shelf === 'wish' ? sortWishes(filtered, wishSort)
+    : sort === 'default' ? filtered : [...filtered].sort((a, b) => (itemLastWorn.get(a.id) ?? '').localeCompare(itemLastWorn.get(b.id) ?? ''))
+  // Other wishes of the same kind, to swap in place of a wish being tried on.
+  const candidates = wearSlots.flatMap(slot => {
+    const current = outfit[slot]
+    if (!current || !isWish(current)) return []
+    const items = wishes.filter(item => item.photoEdited && item.category === current.category && item.id !== current.id && !Object.values(selected).includes(item.id))
+    return items.length ? [{ slot, items }] : []
+  })
   const presets = data.presets.filter(preset => !relatedId || Object.values(preset.outfit).includes(relatedId))
   const itemIds = new Set(data.items.filter(item => item.photoEdited).map(item => item.id))
   const matchingWears = data.wears.filter(wear => !relatedId || wearSlots.some(slot => wear.outfit[slot]?.id === relatedId))
@@ -291,6 +305,21 @@ function Workspace({ store, initial }: { store: WardrobeStore; initial: Wardrobe
     setMessage('조합을 저장했어요.')
   }
 
+  function swap(slot: keyof Selection, id: string) {
+    setSelected({ ...selected, [slot]: id })
+    setMessage('')
+  }
+
+  async function purchase(item: Item) {
+    const day = dateAtLocation(new Date(), activeWeather?.timezone)
+    const done = await commit(current => ({
+      ...current,
+      items: current.items.map(other => other.id === item.id
+        ? { ...other, status: 'owned' as const, purchasedAt: day, purchasePrice: other.price ?? null } : other),
+    }))
+    if (done) setMessage(`${item.name} 구매를 기록하고 보유 옷으로 옮겼어요.`)
+  }
+
   function showRelated(id: string) {
     setRelatedId(relatedId === id ? undefined : id)
     catalogRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
@@ -342,11 +371,20 @@ function Workspace({ store, initial }: { store: WardrobeStore; initial: Wardrobe
           <button disabled={!hasSelection || savedPreset} onClick={() => void savePreset()}>{savedPreset ? '저장한 조합' : '조합 저장'}</button>
           <button className={s.primary} disabled={!hasSelection || plannedInOutfit.length > 0} onClick={startReview}>오늘 입었어요</button>
         </div>
-        {plannedInOutfit.length > 0 && <p className={s.muted}>구매 예정인 옷이 있어 입은 기록은 남길 수 없어요({plannedInOutfit.join(', ')}). 사고 나면 편집에서 상태를 '보유'로 바꿔 주세요.</p>}
+        {candidates.map(({ slot, items }) => <div key={slot} className={s.candidates} role="group" aria-label={`${slotLabel(slot)} 위시 후보 바꿔 입기`}>
+          <span>{slotLabel(slot)} 후보</span>
+          {items.map(item => <button key={item.id} onClick={() => swap(slot, item.id)}>{item.name}</button>)}
+        </div>)}
+        {plannedInOutfit.length > 0 && <p className={s.muted}>위시리스트의 옷이 있어 입은 기록은 남길 수 없어요({plannedInOutfit.join(', ')}). 사면 위시리스트에서 "샀어요"를 눌러 주세요.</p>}
       </section>
 
       <section className={s.panel} aria-labelledby="wear-wardrobe-title">
-        <div className={s.heading}><h2 id="wear-wardrobe-title">옷장</h2><button onClick={() => setEditor({})}>+ 옷 추가</button></div>
+        <div className={s.heading}><h2 id="wear-wardrobe-title">옷장</h2>
+          <button onClick={() => setEditor({})}>{shelf === 'wish' ? '+ 위시 추가' : '+ 옷 추가'}</button></div>
+        <div className={s.shelves} aria-label="옷장 보기">
+          <button aria-pressed={shelf === 'owned'} onClick={() => setShelf('owned')}>보유 옷 {ownedCount}</button>
+          <button aria-pressed={shelf === 'wish'} onClick={() => setShelf('wish')}>위시리스트 {wishes.length}</button>
+        </div>
         <div className={s.filters} aria-label="옷 카테고리">
           <button aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>전체</button>
           {slots.map(slot => <button key={slot} aria-pressed={filter === slot} onClick={() => setFilter(slot)}>{categories[slot].label}</button>)}
@@ -361,12 +399,39 @@ function Workspace({ store, initial }: { store: WardrobeStore; initial: Wardrobe
             <button onClick={() => void commit(current => ({ ...current, basicsOffered: true }))}>괜찮아요</button>
           </div>
         </div>}
-        <label className={s.sort}>정렬<select value={sort} onChange={event => setSort(event.target.value as typeof sort)}>
+        {shelf === 'wish' ? <div className={s.wishBar}>
+          <label className={s.sort}>정렬<select value={wishSort} onChange={event => setWishSort(event.target.value as WishSort)}>
+            <option value="priority">우선순위순</option>
+            <option value="added">담은 순</option>
+            <option value="price">가격 낮은 순</option>
+          </select></label>
+          {priced.length > 0 && <p className={s.muted}>합계 {won(priced.reduce((sum, item) => sum + item.price!, 0))}{priced.length < wishes.length && ` (가격 입력한 ${priced.length}벌)`}</p>}
+        </div> : <label className={s.sort}>정렬<select value={sort} onChange={event => setSort(event.target.value as typeof sort)}>
           <option value="default">등록순</option>
           <option value="rest">오래 안 입은 순</option>
-        </select></label>
+        </select></label>}
         {shown.length ? <div className={s.grid}>
           {shown.map(item => {
+            if (shelf === 'wish') {
+              const outfits = newOutfits(item, data.items)
+              const similar = similarOwned(item, data.items)
+              const link = item.shopUrl && shopLink(item.shopUrl)
+              return <article key={item.id} className={s.gridCard} data-wish>
+                <button className={s.itemButton} aria-pressed={selected[item.category] === item.id || selected.inner === item.id} onClick={() => choose(item)}>
+                  <ItemPreview item={item} />
+                  <strong>{item.name}</strong>
+                </button>
+                <p>{[priorities[item.priority ?? 'normal'], item.price != null && won(item.price), filter === 'all' && categories[item.category].label, !item.photoEdited && '사진 필요'].filter(Boolean).join(' · ')}</p>
+                <p className={s.insight}>{outfits ? `보유 옷과 조합 ${outfits}개` : '함께 입을 보유 옷이 아직 없어요'}</p>
+                {similar && <p className={s.insight} data-similar>비슷한 색 보유: {similar.name}</p>}
+                {item.memo && <p>{item.memo}</p>}
+                {link && <a className={s.shopLink} href={link} target="_blank" rel="noreferrer noopener">상품 페이지</a>}
+                <div className={s.actions}>
+                  <button aria-label={`${item.name} 샀어요`} onClick={() => void purchase(item)}>샀어요</button>
+                  <button aria-label={`${item.name} 편집`} onClick={() => setEditor({ item })}>편집</button>
+                </div>
+              </article>
+            }
             const count = data.wears.filter(wear => wearSlots.some(slot => wear.outfit[slot]?.id === item.id)).length
             const last = itemLastWorn.get(item.id)
             const outsideRange = activeWeather && ((item.min !== null && activeWeather.feels < item.min) || (item.max !== null && activeWeather.feels > item.max))
@@ -384,7 +449,9 @@ function Workspace({ store, initial }: { store: WardrobeStore; initial: Wardrobe
               </div>
             </article>
           })}
-        </div> : <p className={s.empty}>{filter === 'all' ? '아직 등록한 옷이 없어요. 사진 한 장으로 첫 옷을 추가해 보세요.' : `등록한 ${categories[filter].label}이 아직 없어요.`}</p>}
+        </div> : <p className={s.empty}>{shelf === 'wish'
+          ? filter === 'all' ? '사고 싶은 옷을 담아 보세요. 보유한 옷과 함께 입혀 보고, 몇 가지 조합이 생기는지 알려 드려요.' : `위시리스트에 ${categories[filter].label}이 없어요.`
+          : filter === 'all' ? '아직 등록한 옷이 없어요. 사진 한 장으로 첫 옷을 추가해 보세요.' : `등록한 ${categories[filter].label}이 아직 없어요.`}</p>}
       </section>
 
       <section ref={catalogRef} className={s.panel} aria-labelledby="wear-catalog-title">
@@ -431,7 +498,7 @@ function Workspace({ store, initial }: { store: WardrobeStore; initial: Wardrobe
     {message && <p className={s.status} role="status">{message}</p>}
 
     {editor && <Modal label={editor.item ? '옷 편집' : '옷 추가'} onClose={() => setEditor(undefined)}>
-      <ItemEditor item={editor.item} category={category} outfit={outfit} profile={data.profile} onClose={() => setEditor(undefined)} onSave={async edited => {
+      <ItemEditor item={editor.item} category={category} status={shelf === 'wish' ? 'planned' : 'owned'} outfit={outfit} profile={data.profile} onClose={() => setEditor(undefined)} onSave={async edited => {
         let stored: Awaited<ReturnType<WardrobeStore['storePhotos']>>
         try {
           stored = await store.storePhotos(edited)
@@ -452,6 +519,7 @@ function Workspace({ store, initial }: { store: WardrobeStore; initial: Wardrobe
         }
         if (item.category !== 'top' && selected.inner === item.id) setSelected(current => ({ ...current, inner: undefined }))
         if (filter !== 'all') setFilter(item.category)
+        setShelf(isWish(item) ? 'wish' : 'owned')
         setEditor(undefined)
         return true
       }} onDelete={async id => {

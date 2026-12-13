@@ -6,12 +6,15 @@ import { autoRemoveBackground, exportCutout, exportImage, photoURL, readPhoto } 
 import { usePhotoSource } from './photoSource'
 import { basicItems } from './basics'
 import { sampleCredits, sampleItems } from './samples'
-import { categories, colors, defaultPlacement, slots, type Category, type Item, type Outfit, type Profile, type Placement } from './wardrobe'
+import { categories, colors, dateAtLocation, defaultPlacement, priorities, slots, type Category, type Item, type Outfit, type Priority, type Profile, type Placement } from './wardrobe'
+import { shopLink } from './wishlist'
 import s from './wear.module.css'
 
-export default function ItemEditor({ item, category, outfit, profile, onSave, onDelete, onClose }: {
+export default function ItemEditor({ item, category, status = 'owned', outfit, profile, onSave, onDelete, onClose }: {
   item?: Item
   category: Category
+  /** For a new item: 'planned' adds it to the wishlist. */
+  status?: Item['status']
   outfit: Outfit
   profile: Profile
   onSave: (item: Item) => Promise<boolean>
@@ -20,7 +23,7 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
 }) {
   const [draft, setDraft] = useState<Item>(item ?? {
     id: randomId(), name: '', category, color: colors[0], fit: '',
-    warmth: '', min: null, max: null, photo: '',
+    warmth: '', min: null, max: null, photo: '', status,
   })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -103,12 +106,25 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
     event.preventDefault()
     const name = draft.name.trim()
     if (!name) return setError('옷 이름을 입력해 주세요.')
-    if (!ready) return setError('옷 사진을 선택해 주세요.')
+    const wish = draft.status === 'planned'
+    // A wish can be kept from just a link; it needs a photo only to be tried on.
+    if (!ready && !wish) return setError('옷 사진을 선택해 주세요.')
+    const link = draft.shopUrl?.trim() ? shopLink(draft.shopUrl) : ''
+    if (link === undefined) return setError('상품 링크는 https://로 시작하는 주소로 입력해 주세요.')
+    if ([draft.price, draft.purchasePrice].some(value => value != null && (!Number.isFinite(value) || value < 0))) {
+      return setError('가격은 0원 이상으로 입력해 주세요.')
+    }
     if (draft.min !== null && draft.max !== null && draft.min > draft.max) {
       return setError('최저 체감온도는 최고 체감온도 이하여야 합니다.')
     }
     setBusy(true)
-    const saved = await onSave({ ...draft, name })
+    const today = dateAtLocation(new Date())
+    const bought = item?.status === 'planned' && !wish && !draft.purchasedAt
+    const saved = await onSave({
+      ...draft, name, shopUrl: link || undefined, memo: draft.memo?.trim() || undefined,
+      addedAt: draft.addedAt ?? (wish ? today : undefined),
+      ...bought ? { purchasedAt: today, purchasePrice: draft.price ?? null } : {},
+    })
     setBusy(false)
     if (!saved) setError('저장하지 못했어요. 연결이나 저장 공간을 확인한 뒤 다시 시도해 주세요.')
   }
@@ -158,8 +174,28 @@ export default function ItemEditor({ item, category, outfit, profile, onSave, on
     </div>
     <label>상태<select value={draft.status ?? 'owned'} onChange={e => setDraft({ ...draft, status: e.target.value as Item['status'] })}>
       <option value="owned">보유</option>
-      <option value="planned">구매 예정</option>
+      <option value="planned">위시리스트 (구매 예정)</option>
     </select></label>
+    {draft.status === 'planned' && <fieldset className={s.wishFields}>
+      <legend>위시 정보</legend>
+      <label>상품 링크<input type="url" inputMode="url" placeholder="https://…" value={draft.shopUrl ?? ''}
+        onChange={e => setDraft({ ...draft, shopUrl: e.target.value })} /></label>
+      <div className={s.fields}>
+        <label>가격(원)<input type="number" min="0" step="100" inputMode="numeric" value={draft.price ?? ''}
+          onChange={e => setDraft({ ...draft, price: e.target.value === '' ? null : e.target.valueAsNumber })} /></label>
+        <label>우선순위<select value={draft.priority ?? 'normal'} onChange={e => setDraft({ ...draft, priority: e.target.value as Priority })}>
+          {Object.entries(priorities).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select></label>
+      </div>
+      <label>메모<input maxLength={120} placeholder="사이즈, 색상 옵션 등" value={draft.memo ?? ''}
+        onChange={e => setDraft({ ...draft, memo: e.target.value })} /></label>
+      {!ready && <p className={s.muted}>사진 없이도 담을 수 있어요. 입혀 보려면 사진을 올려 주세요.</p>}
+    </fieldset>}
+    {draft.status !== 'planned' && draft.purchasedAt && <div className={s.fields}>
+      <label>구매일<input type="date" value={draft.purchasedAt} onChange={e => setDraft({ ...draft, purchasedAt: e.target.value || undefined })} /></label>
+      <label>구매 가격(원)<input type="number" min="0" step="100" inputMode="numeric" value={draft.purchasePrice ?? ''}
+        onChange={e => setDraft({ ...draft, purchasePrice: e.target.value === '' ? null : e.target.valueAsNumber })} /></label>
+    </div>}
 
     <details className={s.more}>
       <summary>더 입력하기 (색상 · 온도 · 마네킹 위치)</summary>
