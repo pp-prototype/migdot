@@ -53,8 +53,37 @@ export function formatElapsed(ms: number): string {
   return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map(n => String(n).padStart(2, '0')).join(':')
 }
 
-/** Left alone this long since the window opened or was last calmed, the executioner peeks at the user (peek design, section 1). */
-export const PEEK_AFTER_MS = 30 * MINUTE
-export function peekDue(since: number, now: number): boolean {
-  return now - since >= PEEK_AFTER_MS
+/** Growth (presence design follow-up): over this long the executioner grows until it is pressed flat against the window. */
+export const GROW_MS = 30 * MINUTE
+/** Progress points: head reaches the ceiling, then the face is pressed against the glass. */
+export const GROW_CEILING = 0.4
+export const GROW_PRESSED = 0.8
+const SPRITE_W = 108
+/** Drawn part of the 126 px sprite, from the hat tip to the bottom edge (rows 7–63 of 63 at 2×). The rest is empty canvas. */
+const VISIBLE_H = 112
+
+export function growthProgress(grownMs: number): number {
+  return Math.min(1, Math.max(0, grownMs / GROW_MS))
+}
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math.max(0, t))
+/**
+ * Sprite scale for a growth progress inside a stage of the given size. Grows evenly until the hat touches the ceiling,
+ * then cannot grow taller: it bulges sideways under the ceiling, and at the end fills the width as if squashed against the glass.
+ * Height overshoots the ceiling a little once pressed, so the hat tip is cut off by the window edge.
+ * Phase: 0 growing, 1 squashed under the ceiling, 2 pressed against the glass.
+ */
+export function growthShape(progress: number, stageW: number, stageH: number): { x: number; y: number; phase: 0 | 1 | 2 } {
+  const ceiling = Math.max(1, stageH / VISIBLE_H)
+  if (progress < GROW_CEILING) {
+    const s = lerp(1, ceiling, progress / GROW_CEILING)
+    return { x: s, y: s, phase: 0 }
+  }
+  if (progress < GROW_PRESSED) {
+    const t = (progress - GROW_CEILING) / (GROW_PRESSED - GROW_CEILING)
+    return { x: ceiling * lerp(1, 1.6, t), y: ceiling * lerp(1, 1.04, t), phase: 1 }
+  }
+  const t = (progress - GROW_PRESSED) / (1 - GROW_PRESSED)
+  const full = Math.max(ceiling * 1.6, (stageW / SPRITE_W) * 1.15)
+  return { x: lerp(ceiling * 1.6, full, t), y: ceiling * lerp(1.04, 1.08, t), phase: 2 }
 }

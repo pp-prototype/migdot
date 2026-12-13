@@ -8,6 +8,14 @@ import { isOverrun } from './overrun'
 import styles from './watch.module.css'
 
 type Result = Promise<boolean> | boolean
+/** Smallest watch window (useWatchWindow opens it at this size). */
+const MIN_W = 220, MIN_H = 170
+/** If the user enlarged the PiP window, a click on the executioner shrinks it back. Chrome allows resizing only inside a user gesture. */
+function shrinkWindow(win: Window) {
+  const dw = Math.max(0, win.innerWidth - MIN_W), dh = Math.max(0, win.innerHeight - MIN_H)
+  if (!dw && !dh) return
+  try { win.resizeBy(-dw, -dh) } catch { /* not allowed here: keep the size */ }
+}
 export function WatchWindow({ win, title, stepTitle, session, busy, onPause, onComplete, onDone, onContinue, away = null, inline = false }: {
   win: Window; title: string; stepTitle?: string; session: TaskSession; busy: boolean
   /** Presence: null when unknown. While true the executioner hunts and the clock is held. */
@@ -42,7 +50,7 @@ export function WatchWindow({ win, title, stepTitle, session, busy, onPause, onC
   const asking = !!onContinue && !finishing && isOverrun(session, now)
   const held = !finishing && !session.running_since
   const watch = <div className={styles.window} data-open={asking || failed || finishing || undefined}>
-    <WatchStage win={win} elapsedMs={elapsed} finishing={finishing} asking={asking} away={finishing ? null : away} />
+    <WatchStage win={win} elapsedMs={elapsed} finishing={finishing} asking={asking} away={finishing ? null : away} onShrink={inline ? undefined : () => shrinkWindow(win)} />
     <div className={styles.header}>
       <div className={styles.titles}><strong>{title}</strong>{stepTitle && <span>└ {stepTitle}</span>}</div>
     </div>

@@ -496,7 +496,8 @@ test('카드에서 계속 집행을 저장한다', async ({ page }, testInfo) =>
     const task = await addCloudTask(page, '오래 붙잡은 일')
     await task.getByRole('button', { name: '시작하기', exact: true }).click()
     await expect(task.getByRole('button', { name: '잠시 멈추기' })).toBeVisible()
-    await db.query("update public.execution_tasks set running_since = now() - interval '91 minutes' where title=$1", ['오래 붙잡은 일'])
+    // A watch window elsewhere keeps sending heartbeats; without one the page would settle the clock at the last heartbeat.
+    await db.query("update public.execution_tasks set running_since = now() - interval '91 minutes', last_seen_at = now() where title=$1", ['오래 붙잡은 일'])
     await page.reload()
     await expect(task.getByText('아직 집행 중인가?')).toBeVisible()
     await task.screenshot({ path: testInfo.outputPath('overrun-card-desktop.png') })

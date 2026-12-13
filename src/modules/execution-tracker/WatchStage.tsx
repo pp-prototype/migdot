@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { nextWatchStep, peekDue, type WatchAction, type WatchStep } from './watchBehavior'
+import { growthProgress, growthShape, nextWatchStep, type WatchAction, type WatchStep } from './watchBehavior'
 import styles from './watch.module.css'
 
 const base = `${import.meta.env.BASE_URL}executioner/`
@@ -54,19 +54,37 @@ function useReducedMotion(win: Window) {
   return reduced
 }
 
+/** Size of the stage in CSS pixels, observed with the watch window's own ResizeObserver. */
+function useStageSize(win: Window) {
+  const [node, setNode] = useState<HTMLDivElement | null>(null)
+  const [size, setSize] = useState({ w: 220, h: 170 })
+  useEffect(() => {
+    if (!node) return
+    const Observer = (win as typeof window).ResizeObserver ?? ResizeObserver
+    const observer = new Observer(([entry]) => setSize({ w: entry.contentRect.width, h: entry.contentRect.height }))
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [win, node])
+  return [setNode, size] as const
+}
+
 /**
  * Every timer runs on the watch window itself: the opener tab is throttled once it is hidden.
- * `away`: null when presence is unknown (the 30-minute peek rule applies); otherwise the executioner hunts exactly while the user is away
- * and calms down by itself when they return.
+ * While the user is here the executioner slowly grows until it is pressed flat against the window; a click springs it back.
+ * `away` (null when unknown): while true it hunts with the magnifier, and calms down by itself when the user returns.
+ * Growth pauses while it hunts. `onShrink` runs on that click, inside the user gesture.
  */
-export default function WatchStage({ win, elapsedMs, finishing, asking = false, away = null }: { win: Window; elapsedMs: number; finishing: boolean; asking?: boolean; away?: boolean | null }) {
+export default function WatchStage({ win, elapsedMs, finishing, asking = false, away = null, onShrink }: { win: Window; elapsedMs: number; finishing: boolean; asking?: boolean; away?: boolean | null; onShrink?: () => void }) {
   const reduced = useReducedMotion(win)
   const elapsed = useRef(elapsedMs)
   const [step, setStep] = useState<WatchStep | null>(null)
   const [x, setX] = useState(0.5)
   const [left, setLeft] = useState(false)
   const [frame, setFrame] = useState<{ pose: Pose; index: number }>({ pose: 'idle', index: 0 })
-  const [since, setSince] = useState(() => Date.now())
+  const [now, setNow] = useState(() => Date.now())
+  const [growth, setGrowth] = useState<{ since: number; pausedAt: number | null }>(() => ({ since: Date.now(), pausedAt: null }))
+  const [spring, setSpring] = useState(false)
+  const [stageRef, stage] = useStageSize(win)
   const [peeking, setPeeking] = useState(false)
   const [calming, setCalming] = useState(false)
   const [spot, setSpot] = useState<Spot>(HOME)
@@ -80,6 +98,28 @@ export default function WatchStage({ win, elapsedMs, finishing, asking = false, 
     if (away === false && peeking) { setPeeking(false); setCalming(true) }
   }
   if (away === true && !peeking && !calming) { setStep(null); setPeeking(true) }
+
+  /* Growth pauses while the executioner hunts, calms down or stamps; the paused span is added back to `since`. */
+  const paused = peeking || calming || finishing
+  if (paused && growth.pausedAt === null) setGrowth({ ...growth, pausedAt: now })
+  if (!paused && growth.pausedAt !== null) setGrowth({ since: growth.since + Math.max(0, now - growth.pausedAt), pausedAt: null })
+  const progress = growthProgress((growth.pausedAt ?? now) - growth.since)
+  const shape = growthShape(progress, stage.w, stage.h)
+  const pressed = !paused && shape.phase > 0
+  useEffect(() => {
+    const timer = win.setInterval(() => setNow(Date.now()), 1000)
+    return () => win.clearInterval(timer)
+  }, [win])
+  useEffect(() => {
+    if (!spring) return
+    const timer = win.setTimeout(() => setSpring(false), 500)
+    return () => win.clearTimeout(timer)
+  }, [win, spring])
+  function shrink() {
+    const at = Date.now()
+    setNow(at); setGrowth({ since: at, pausedAt: null }); setSpring(true)
+    onShrink?.()
+  }
 
   const hunting = peeking && away === true && !reduced && !finishing && !asking
   useEffect(() => {
@@ -95,19 +135,13 @@ export default function WatchStage({ win, elapsedMs, finishing, asking = false, 
   }, [win, hunting])
 
   useEffect(() => {
-    if (away !== null || peeking || calming) return
-    const timer = win.setInterval(() => { if (peekDue(since, Date.now())) { setStep(null); setPeeking(true) } }, 1000)
-    return () => win.clearInterval(timer)
-  }, [win, since, peeking, calming, away])
-
-  useEffect(() => {
     if (!calming) return
-    const timer = win.setTimeout(() => { setCalming(false); setSince(Date.now()) }, CALM_MS)
+    const timer = win.setTimeout(() => setCalming(false), CALM_MS)
     return () => win.clearTimeout(timer)
   }, [win, calming])
 
   useEffect(() => {
-    if (reduced || finishing || asking || peeking || calming) return
+    if (reduced || finishing || asking || peeking || calming || pressed) return
     let timer = 0
     const next = (previous: WatchAction | null, from: number) => {
       const chosen = nextWatchStep({ elapsedMs: elapsed.current, previous, x: from, random: Math.random })
@@ -120,11 +154,12 @@ export default function WatchStage({ win, elapsedMs, finishing, asking = false, 
     }
     timer = win.setTimeout(() => next(null, 0.5), 300)
     return () => win.clearTimeout(timer)
-  }, [win, reduced, finishing, asking, peeking, calming])
+  }, [win, reduced, finishing, asking, peeking, calming, pressed])
 
   const pose: Pose = finishing ? 'finish' : asking ? 'glare'
     : calming ? (reduced ? 'calm-still' : 'calm')
     : peeking ? (reduced ? 'peek-still' : hunting ? 'hunt' : 'peek')
+    : pressed ? 'glare'
     : reduced ? 'idle' : step?.action ?? 'idle'
   const { frames, ms, loopFrom = 0 } = FRAMES[pose]
   useEffect(() => {
@@ -137,15 +172,20 @@ export default function WatchStage({ win, elapsedMs, finishing, asking = false, 
   }, [win, pose, ms, frames.length, loopFrom])
 
   const name = frames[frame.pose === pose ? Math.min(frame.index, frames.length - 1) : 0]
-  const moving = pose === 'run' && step && !asking
+  const moving = pose === 'run' && step && !asking && !pressed
   const watching = pose === 'peek' || pose === 'hunt' || pose === 'peek-still'
   const marked = watching ? 'peek' : pose === 'calm' || pose === 'calm-still' ? 'calm' : reduced ? undefined : pose
-  const settled = reduced || watching || pose === 'calm' || pose === 'calm-still'
+  const settled = reduced || watching || pressed || pose === 'calm' || pose === 'calm-still'
+  const growing = !paused
   const place = hunting
     ? { left: `calc(${spot.x} * (100% - 108px))`, bottom: `max(0px, calc(${spot.y} * (100% - 126px)))`, '--zoom': spot.zoom, '--tilt': `${spot.tilt}deg` }
-    : { left: `calc(${reduced ? 0.5 : x} * (100% - 108px))`, transition: moving ? `left ${step.durationMs}ms linear` : 'none' }
-  return <div className={styles.stage} data-action={marked} data-away={away === true || undefined} data-reduced={reduced || undefined}>
+    : { left: `calc(${reduced || pressed ? 0.5 : x} * (100% - 108px))`, transition: moving ? `left ${step.durationMs}ms linear` : 'none',
+        ...(growing ? { '--gx': shape.x.toFixed(3), '--gy': shape.y.toFixed(3) } : {}) }
+  return <div className={styles.stage} ref={stageRef} data-action={marked} data-away={away === true || undefined} data-reduced={reduced || undefined}
+    data-growth={growing ? progress.toFixed(2) : undefined}>
+    {growing && !asking && <button type="button" className={styles.shrink} aria-label="집행관 줄이기" title="집행관 줄이기" onClick={shrink} />}
     <div className={styles.actor} data-pose={pose} data-left={(left && !settled) || undefined} data-hunt={hunting || undefined}
+      data-grow={growing ? shape.phase : undefined} data-spring={spring || undefined}
       style={place as CSSProperties}>
       <img className={styles.sprite} src={`${base}${spriteFile(name)}.png`} data-frame={name} width={108} height={126} alt="" aria-hidden="true" draggable={false} />
       {watching && <button type="button" className={styles.calm} aria-label="집행관 진정시키기" title="집행관 진정시키기"

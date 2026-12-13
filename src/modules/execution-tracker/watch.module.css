@@ -12,6 +12,17 @@
 @keyframes shake { 50% { translate: 3px -2px; } }
 @keyframes alarm { 50% { box-shadow: inset 0 0 0 3px #c2413a, inset 0 0 36px #c2413a66; } }
 .sprite { display: block; width: 108px; height: 126px; max-width: none; image-rendering: pixelated; user-select: none; transform-origin: bottom center; }
+/* Growth: the executioner swells until its head meets the ceiling, then is squashed flat against the window (phases 1, 2).
+   A click anywhere on the stage springs it back. Comes after the glare rule so the growth scale wins. */
+.actor[data-grow] { pointer-events: none; }
+.actor[data-grow] .sprite { scale: var(--gx, 1) var(--gy, 1); transition: scale 1s linear; }
+.actor[data-spring] .sprite { transition: scale 480ms cubic-bezier(.3, 1.8, .5, 1); }
+.actor[data-grow="1"] { transform-origin: bottom center; animation: squish 3.2s ease-in-out infinite; }
+.actor[data-grow="2"] { transform-origin: bottom center; animation: squish 1.4s ease-in-out infinite; }
+/* Bulging under the ceiling: it can only push outwards. */
+@keyframes squish { 50% { transform: scaleX(1.07); } }
+.shrink { position: absolute; inset: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.shrink:focus-visible { outline: 2px solid #e2b65c; outline-offset: -3px; }
 /* While peeking, the executioner sits above the button bar so a click on it calms it instead of hitting 완료/멈춤. */
 .actor:has(.calm) { z-index: 2; }
 .calm { position: absolute; inset: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }

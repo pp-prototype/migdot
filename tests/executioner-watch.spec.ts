@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { passJudgment, removePip, setIdle, stubIdle, stubPip } from './helpers/pip'
-import { PEEK_AFTER_MS, formatElapsed, nextWatchStep, peekDue, watchLevel, type WatchAction } from '../src/modules/execution-tracker/watchBehavior'
+import { GROW_CEILING, GROW_PRESSED, formatElapsed, growthProgress, growthShape, nextWatchStep, watchLevel, type WatchAction } from '../src/modules/execution-tracker/watchBehavior'
 
 /** Small deterministic PRNG so behaviour statistics are repeatable. */
 function mulberry32(seed: number) {
@@ -94,10 +94,32 @@ test('제자리 동작의 길이', () => {
   }
 })
 
-test('방치 30분이 되면 감시한다', () => {
-  expect(PEEK_AFTER_MS).toBe(30 * MIN)
-  expect(peekDue(1_000, 1_000 + 30 * MIN - 1)).toBe(false)
-  expect(peekDue(1_000, 1_000 + 30 * MIN)).toBe(true)
+test('30분에 걸쳐 자란다', () => {
+  expect(growthProgress(0)).toBe(0)
+  expect(growthProgress(15 * MIN)).toBe(0.5)
+  expect(growthProgress(45 * MIN)).toBe(1)
+  expect(growthProgress(-5)).toBe(0)
+})
+
+test('천장에 닿을 때까지 고르게 자라고, 그 뒤로는 눌려 납작해지다가 창 너비를 채운다', () => {
+  const [w, h] = [220, 170]
+  expect(growthShape(0, w, h)).toEqual({ x: 1, y: 1, phase: 0 })
+  const ceiling = growthShape(GROW_CEILING - 1e-9, w, h)
+  expect(ceiling.x).toBeCloseTo(h / 112, 5)
+  expect(ceiling.y).toBeCloseTo(h / 112, 5)
+  const squashed = growthShape((GROW_CEILING + GROW_PRESSED) / 2, w, h)
+  expect(squashed.phase).toBe(1)
+  expect(squashed.x).toBeGreaterThan(squashed.y)
+  const full = growthShape(1, w, h)
+  expect(full.phase).toBe(2)
+  expect(full.x * 108).toBeGreaterThanOrEqual(w)
+  for (let p = 0; p <= 1; p += 0.01) {
+    const shape = growthShape(p, w, h)
+    // The drawn part (112 px of the 126 px sprite) stays within the window until it reaches the ceiling, then stays pressed against it.
+    if (p < GROW_CEILING) expect(shape.y * 112).toBeLessThanOrEqual(h + 0.5)
+    else expect(shape.y * 112).toBeGreaterThanOrEqual(h - 0.5)
+    expect(shape.x).toBeGreaterThanOrEqual(shape.y - 1e-9)
+  }
 })
 
 test('경과 시간 표시', () => {
@@ -282,22 +304,13 @@ test.describe('집행 창 (체험 모드)', () => {
     await expect(watch.locator('[class*="actions"]')).toHaveCSS('opacity', '1')
   })
 
-  test('29분에는 감시하지 않고 30분이 지나면 감시한다', async ({ page }) => {
-    await page.context().clock.install()
-    const { watch } = await startWatched(page, '감시 대기')
-    await page.context().clock.fastForward('29:00')
-    await expect(watch.locator('[data-action="peek"]')).toHaveCount(0)
-    await page.context().clock.fastForward('01:05')
-    await expect(watch.locator('[data-action="peek"]')).toHaveCount(1)
-    await expect(watch.locator('img[data-frame]')).toHaveAttribute('data-frame', PEEK)
-    await expect(watch.locator('img[data-frame]')).toHaveAttribute('src', /peek-[a-z]+\.png$/)
-  })
-
-  test('감시 중에는 다른 동작으로 바뀌지 않는다', async ({ page }) => {
+  test('자리를 비우면 감시하고 다른 동작으로 바뀌지 않는다', async ({ page }) => {
+    await stubIdle(page)
     await page.context().clock.install()
     const { watch } = await startWatched(page, '감시 유지')
-    await page.context().clock.fastForward('30:05')
+    await setIdle(page, 'idle')
     await expect(watch.locator('[data-action="peek"]')).toHaveCount(1)
+    await expect(watch.locator('img[data-frame]')).toHaveAttribute('src', /peek-[a-z]+\.png$/)
     for (let i = 0; i < 12; i++) {
       await page.context().clock.runFor(250)
       await expect(watch.locator('[data-action]')).toHaveAttribute('data-action', 'peek')
@@ -305,51 +318,39 @@ test.describe('집행 창 (체험 모드)', () => {
     }
   })
 
-  test('잡으면 진정하고 30분 뒤 다시 감시한다', async ({ page }) => {
+  test('자리를 비운 채 잡으면 진정했다가 다시 감시한다', async ({ page }) => {
+    await stubIdle(page)
     await page.context().clock.install()
     const { watch } = await startWatched(page, '잡기')
-    await page.context().clock.fastForward('30:05')
+    await setIdle(page, 'idle')
     await watch.getByRole('button', { name: '집행관 진정시키기', exact: true }).click()
     await expect(watch.locator('[data-action="calm"]')).toHaveCount(1)
     await expect(watch.locator('img[data-frame]')).toHaveAttribute('data-frame', /^(peek-lower|calm-nod)$/)
     await page.context().clock.runFor(2000)
-    await expect(watch.locator('[data-action="peek"], [data-action="calm"]')).toHaveCount(0)
-    await expect(watch.getByRole('button', { name: '집행관 진정시키기', exact: true })).toHaveCount(0)
-    await page.context().clock.fastForward('29:00')
-    await expect(watch.locator('[data-action="peek"]')).toHaveCount(0)
-    await page.context().clock.fastForward('01:05')
     await expect(watch.locator('[data-action="peek"]')).toHaveCount(1)
   })
 
   test('키보드로 진정시킬 수 있다', async ({ page }) => {
-    await page.context().clock.install()
+    await stubIdle(page)
     const { watch } = await startWatched(page, '키보드 진정')
-    await page.context().clock.fastForward('30:05')
+    await setIdle(page, 'idle')
     const calm = watch.getByRole('button', { name: '집행관 진정시키기', exact: true })
     await calm.focus()
     await watch.keyboard.press('Enter')
     await expect(watch.locator('[data-action="calm"]')).toHaveCount(1)
   })
 
-  test('오버레이가 보여도 집행관을 잡을 수 있다', async ({ page }) => {
-    await page.context().clock.install()
-    const { watch } = await startWatched(page, '오버레이 너머')
-    await watch.setViewportSize({ width: 220, height: 170 })
-    await page.context().clock.fastForward('30:05')
-    await watch.mouse.move(110, 85)
-    await expect(watch.locator('[class*="actions"]')).toHaveCSS('opacity', '1')
-    await watch.getByRole('button', { name: '집행관 진정시키기', exact: true }).click()
-    await expect(watch.locator('[data-action="calm"]')).toHaveCount(1)
-  })
-
   test('오른쪽 끝에서 감시해도 집행관 아래쪽을 누르면 버튼이 아니라 집행관을 잡는다', async ({ page }) => {
-    await page.context().clock.install()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await stubIdle(page)
     const { watch } = await startWatched(page, '버튼 위 집행관')
+    await watch.emulateMedia({ reducedMotion: 'reduce' })
     await watch.setViewportSize({ width: 320, height: 220 })
-    await page.context().clock.fastForward('30:05')
+    await setIdle(page, 'idle')
     const actor = watch.locator('[data-pose^="peek"]')
     await actor.evaluate(el => { (el as HTMLElement).style.left = 'calc(100% - 108px)' })
     await watch.mouse.move(160, 110)
+    await expect(watch.locator('[class*="actions"]')).toHaveCSS('opacity', '1')
     const calm = watch.getByRole('button', { name: '집행관 진정시키기', exact: true })
     const box = (await calm.boundingBox())!
     for (const [dx, dy] of [[0.5, 0.92], [0.85, 0.92], [0.2, 0.85]]) {
@@ -359,44 +360,83 @@ test.describe('집행 창 (체험 모드)', () => {
     }
   })
 
-  test('넘침 확인이 감시보다 먼저다', async ({ page }) => {
+  test('넘침 질문 중에 자리를 비우면 시간이 멈추고 감시로 바뀐다', async ({ page }) => {
+    await stubIdle(page)
     await page.context().clock.install()
     const { watch } = await startWatched(page, '넘침과 감시')
     await page.context().clock.fastForward('01:30:05')
     await expect(watch.getByText('아직 집행 중인가?')).toBeVisible()
-    await expect(watch.locator('[data-action]')).toHaveAttribute('data-action', 'glare')
     await expect(watch.locator('img[data-frame]')).toHaveAttribute('data-frame', 'glare')
-    await expect(watch.getByRole('button', { name: '집행관 진정시키기', exact: true })).toHaveCount(0)
-    await watch.getByRole('button', { name: '계속 집행', exact: true }).click()
+    await expect(watch.getByRole('button', { name: '집행관 줄이기', exact: true })).toHaveCount(0)
+    await setIdle(page, 'idle')
+    await expect(watch.getByText('아직 집행 중인가?')).toHaveCount(0)
     await expect(watch.locator('[data-action]')).toHaveAttribute('data-action', 'peek')
-    await expect(watch.getByRole('button', { name: '집행관 진정시키기', exact: true })).toHaveCount(1)
-  })
-
-  test('과업이 바뀌면 30분을 처음부터 센다', async ({ page }) => {
-    await page.context().clock.install()
-    const { watch } = await startWatched(page, '첫 감시 과업')
-    await page.context().clock.fastForward('20:00')
-    const second = await addTask(page, '둘째 감시 과업')
-    await second.getByRole('button', { name: '시작하기', exact: false }).click()
-    await expect(watch.getByText('둘째 감시 과업', { exact: true })).toBeVisible()
-    await page.context().clock.fastForward('20:00')
-    await expect(watch.locator('[data-action="peek"]')).toHaveCount(0)
-    await page.context().clock.fastForward('10:05')
-    await expect(watch.locator('[data-action="peek"]')).toHaveCount(1)
   })
 
   test('움직임 줄이기에서도 감시하고 잡으면 진정한다', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
+    await stubIdle(page)
     await page.context().clock.install()
     const { watch } = await startWatched(page, '조용한 감시')
     await watch.emulateMedia({ reducedMotion: 'reduce' })
-    await page.context().clock.fastForward('30:05')
+    await setIdle(page, 'idle')
     for (let i = 0; i < 4; i++) {
       await expect(watch.locator('img[data-frame]')).toHaveAttribute('data-frame', 'peek-center')
       await page.context().clock.runFor(500)
     }
+    await expect(watch.locator('[data-hunt]')).toHaveCount(0)
     await watch.getByRole('button', { name: '집행관 진정시키기', exact: true }).click()
     await expect(watch.locator('img[data-frame]')).toHaveAttribute('data-frame', 'calm-nod')
+  })
+
+  test('집중하는 동안 자라다가 창에 눌려 납작해지고, 누르면 처음 크기로 돌아온다', async ({ page }, testInfo) => {
+    await page.context().clock.install()
+    const { watch } = await startWatched(page, '자라는 집행관')
+    await watch.setViewportSize({ width: 220, height: 170 })
+    const actor = watch.locator('[data-grow]')
+    const scale = async () => Number(await actor.evaluate(el => getComputedStyle(el).getPropertyValue('--gx')))
+    await expect(actor).toHaveAttribute('data-grow', '0')
+    await page.context().clock.fastForward('10:00')
+    await expect(actor).toHaveAttribute('data-grow', '0')
+    expect(await scale()).toBeGreaterThan(1.1)
+    await page.context().clock.fastForward('05:00')
+    await expect(actor).toHaveAttribute('data-grow', '1')
+    await expect(watch.locator('img[data-frame]')).toHaveAttribute('data-frame', 'glare')
+    await page.context().clock.fastForward('10:00')
+    await expect(actor).toHaveAttribute('data-grow', '2')
+    await page.context().clock.runFor(1500)
+    await watch.screenshot({ path: testInfo.outputPath('watch-pressed.png') })
+    await watch.mouse.click(110, 100)
+    await expect(watch.locator('[data-growth]')).toHaveAttribute('data-growth', '0.00')
+    await expect(actor).toHaveAttribute('data-grow', '0')
+    await page.context().clock.fastForward('10:00')
+    expect(await scale()).toBeGreaterThan(1.1)
+  })
+
+  test('자리를 비운 동안은 자라지 않는다', async ({ page }) => {
+    await stubIdle(page)
+    await page.context().clock.install()
+    const { watch } = await startWatched(page, '멈춘 성장')
+    await page.context().clock.fastForward('09:00')
+    const growth = async () => Number(await watch.locator('[data-growth]').getAttribute('data-growth'))
+    await expect.poll(growth).toBeGreaterThanOrEqual(0.29)
+    await setIdle(page, 'idle')
+    await expect(watch.locator('[data-growth]')).toHaveCount(0)
+    await page.context().clock.fastForward('15:00')
+    await setIdle(page, 'active')
+    await page.context().clock.runFor(2000)
+    await expect.poll(growth).toBeLessThanOrEqual(0.32)
+  })
+
+  test('과업이 바뀌면 처음 크기부터 다시 자란다', async ({ page }) => {
+    await page.context().clock.install()
+    const { watch } = await startWatched(page, '첫 성장 과업')
+    await page.context().clock.fastForward('20:00')
+    await expect(watch.locator('[data-grow]')).toHaveAttribute('data-grow', '1')
+    const second = await addTask(page, '둘째 성장 과업')
+    await second.getByRole('button', { name: '시작하기', exact: false }).click()
+    await expect(watch.getByText('둘째 성장 과업', { exact: true })).toBeVisible()
+    await expect(watch.locator('[data-grow]')).toHaveAttribute('data-grow', '0')
   })
 
   test('창의 타이머는 창 객체의 것을 쓴다', async ({ page }) => {
