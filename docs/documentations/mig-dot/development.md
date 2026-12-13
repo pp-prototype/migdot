@@ -16,7 +16,7 @@
 4. 주요 결정은 `docs/meetings/`, 변경 결과는 `docs/updates/`에 기록합니다.
 5. `npm run check`로 검증합니다.
 
-등록된 기능 앱은 내 앱 카드와 하위 경로 라우트에, 기록 페이지는 안내 카드와 공통 메뉴에 반영되며 지연 로딩 및 오류 경계가 적용됩니다. 모듈끼리 내부 코드를 직접 참조하지 말고 공통 기능은 `shared/`로 추출합니다. 다른 앱이 써야 하는 기능은 아래 '모듈 간 연결'처럼 `ports.ts`로만 내보냅니다. Routine, Game, Finance는 설계 문서의 예시이며 아직 구현하지 않았습니다.
+등록된 기능 앱은 내 앱 카드와 하위 경로 라우트에, 기록 페이지는 안내 카드와 공통 메뉴에 반영되며 지연 로딩 및 오류 경계가 적용됩니다. 모듈끼리 내부 코드를 직접 참조하지 말고 공통 기능은 `shared/`로 추출합니다. Routine, Game, Finance는 설계 문서의 예시이며 아직 구현하지 않았습니다.
 
 ## 오늘 카드
 
@@ -25,11 +25,14 @@
 - 카드는 읽기만 합니다. 저장은 앱 화면에서 합니다.
 - 보드 순서는 `modules.ts`의 `todayOrder`가 정합니다. 카드마다 오류 경계가 있어 하나가 실패해도 메인과 다른 카드는 유지됩니다.
 
-## 모듈 간 연결
+## 알림 추가
 
-- 다른 앱이 쓸 기능은 모듈마다 `ports.ts` 한 파일로 내보내고, 다른 모듈은 그 파일만 가져다 씁니다. 내부 화면·저장 구조가 바뀌어도 연결이 깨지지 않게 하기 위해서입니다. 해빗 닌자는 익스큐셔너와 같은 권한과 데이터를 쓰는 짝이라 예외입니다.
-- 첫 연결은 골. 키퍼 → 익스큐셔너입니다. `execution-tracker/ports.ts`의 `executionPort(preview)`가 `sendTask`(출처를 붙여 오늘 과업 만들기)와 `linkedTasks`(보낸 과업 상태 읽기)를 제공합니다. 서버 쪽은 `send_execution_task` 함수와 `execution_tasks.source_*` 열입니다(`202612130002_execution_task_sources.sql`).
-- 연결을 받는 쪽 데이터에는 출처(모듈 ID, 참조, 표시 이름)를 남겨서, 받은 앱 화면에서 어디서 왔는지 보이게 합니다.
+- 메인 알림은 종류마다 서버가 문구를 만들고 서비스 워커가 그대로 띄웁니다. 새 종류를 더하려면 다음을 함께 바꿉니다.
+  1. 새 마이그레이션: `push_preferences`·`execution_push_deliveries`의 `kind` 제약과 `app_private.push_kinds()`(필요한 모듈, 기본 시각)
+  2. `supabase/functions/_shared/today-push.ts`: `pushKinds`와 `noticeFor` 문구. 앱 계산을 다시 쓰면 `tests/today-push.spec.ts`에 앱 함수와 같은 결과인지 비교를 넣습니다.
+  3. 필요한 데이터가 새로 있으면 `push_context`
+  4. `src/shell/NotificationsPage.tsx`의 목록, 앱 아이콘이 새로 필요하면 `public/execution-reminders-sw.js`의 `noticeApps`
+- 앱 아이콘(탭·알림·배지)은 `node scripts/app-icons.mjs`로 만듭니다. 새 앱은 스크립트의 `apps`에 글리프와 색을 넣고 `modules.ts`의 `favicon`에 `/icons/<앱>.svg`를 적습니다.
 
 ## 문서 작성
 

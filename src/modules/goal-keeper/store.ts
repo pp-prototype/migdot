@@ -1,5 +1,4 @@
 import { createContext, useContext } from 'react'
-import type { ExecutionPort } from '../execution-tracker/ports'
 import type { Day, Workspace } from './model'
 
 export type KeeperStore = {
@@ -8,8 +7,6 @@ export type KeeperStore = {
   busy: boolean
   /** Saves the whole workspace once; resolves false when the save did not happen. */
   save: (next: Workspace) => Promise<boolean>
-  /** Sends plan lines to the executioner; null without access to it. */
-  execution: ExecutionPort | null
 }
 
 export const KeeperContext = createContext<KeeperStore | null>(null)

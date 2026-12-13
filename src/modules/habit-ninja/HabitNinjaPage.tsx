@@ -1,11 +1,10 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
 import { useAuth } from '../../shared/auth/context'
 import { Icon } from '../../shared/Icon'
 import { validDay } from '../execution-tracker/data'
 import { effortLabels, FIRST_LEVEL_DAYS, routineProgress, type Routine, type RoutineCheck, type Workspace } from '../execution-tracker/workspace'
 import { useWorkspace } from '../execution-tracker/useWorkspace'
-import ReminderSettingsPage from '../execution-tracker/ReminderSettingsPage'
 import Dialog from '../execution-tracker/WorkspaceDialog'
 import base from '../execution-tracker/workspace.module.css'
 import { createPreview } from './preview'
@@ -99,7 +98,6 @@ function Practice({ workspace, change, notice, editor, setEditor, busy = false, 
     if (saved) setEditor(null)
   }
 
-  if (subpath === 'reminders') return <ReminderSettingsPage habit />
   if (subpath && subpath !== 'records') return <p className={styles.notice}>페이지를 찾을 수 없습니다 · <Link to="/habit-ninja">오늘로 이동</Link></p>
   return <>
     {subpath !== 'records' && <section className={styles.stage} data-dashes={run} aria-label="오늘 실천">
@@ -153,12 +151,14 @@ export default function HabitNinjaPage() {
   const auth = useAuth()
   const { '*': subpath } = useParams()
   const [editor, setEditor] = useState<Editor | null>(null)
+  // Notices moved to the main page's settings.
+  if (subpath === 'reminders') return <Navigate replace to="/notifications" />
   return <section className={styles.page}>
     <header className={styles.header}><div><h1>Habit Ninja</h1><p>작은 실천이 쌓이면 습관이 돼요</p></div>
       <nav className={styles.tabs} aria-label="Habit Ninja 메뉴">
         <Link to="/habit-ninja" aria-current={!subpath ? 'page' : undefined}>오늘</Link>
         <Link to="/habit-ninja/records" aria-current={subpath === 'records' ? 'page' : undefined}>실천 기록</Link>
-        <Link to="/habit-ninja/reminders" aria-current={subpath === 'reminders' ? 'page' : undefined}>알림 설정</Link>
+        <Link to="/notifications">알림 설정</Link>
       </nav>
     </header>
     {auth.status === 'preview' ? <Preview editor={editor} setEditor={setEditor} /> : <CloudPractice editor={editor} setEditor={setEditor} />}

@@ -46,8 +46,6 @@ export type Project = { id: string; goalId: string | null; areaId: string | null
 /** Weekly to-dos from the first version; still read for history, no longer created. */
 export type WeeklyTask = { id: string; projectId: string; reviewId: string; text: string; done: boolean }
 
-/** A project's plan line sent to the executioner as a task (links.ts). `status` mirrors the task as last seen. */
-export type TaskLink = { taskId: string; projectId: string; sentOn: Day; text: string; status: 'open' | 'completed' | 'paused' | 'cancelled'; /** Completion day already put on the 7-day row. */ appliedOn?: Day }
 export type Review = {
   id: string
   goalId: string
@@ -91,8 +89,6 @@ export type Workspace = {
   reviews: Review[]
   /** Added after the first release; older workspaces lack it. */
   retros?: Retro[]
-  /** Added with the executioner link; older workspaces lack it. */
-  links?: TaskLink[]
 }
 
 export const DEFAULT_ACTIVE_LIMIT = 3
@@ -107,7 +103,7 @@ export function isWorkspace(value: unknown): value is Workspace {
   if (!value || typeof value !== 'object') return false
   const w = value as Record<string, unknown>
   const settings = w.settings as Record<string, unknown> | undefined
-  return w.version === 1 && !!settings && typeof settings.activeLimit === 'number' && lists.every(key => Array.isArray(w[key])) && (w.links === undefined || Array.isArray(w.links))
+  return w.version === 1 && !!settings && typeof settings.activeLimit === 'number' && lists.every(key => Array.isArray(w[key]))
 }
 
 export const newId = () => crypto.randomUUID()

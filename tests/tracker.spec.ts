@@ -56,7 +56,7 @@ test('실행 미리보기의 과업·루틴 구분과 날짜별 기록 탐색', 
 test('실행 미리보기 모바일 레이아웃과 공통 메뉴 유지', async ({ page }, testInfo) => {
   for (const width of [320, 390, 440, 768]) {
     await page.setViewportSize({ width, height: 844 })
-    for (const path of ['/execution-tracker', '/execution-tracker/records', '/execution-tracker/reminders']) {
+    for (const path of ['/execution-tracker', '/execution-tracker/records']) {
       await page.goto(path)
       await expect(page.getByRole('heading', { name: '익스큐셔너', exact: true, level: 1 })).toHaveCount(1)
       const appTabs = page.getByRole('navigation', { name: '실행 트래커 메뉴' })
@@ -65,7 +65,7 @@ test('실행 미리보기 모바일 레이아웃과 공통 메뉴 유지', async
       await expect(page.locator('main')).toHaveCSS('background-color', 'rgb(23, 22, 26)')
       await expect(page.getByRole('heading', { name: '익스큐셔너', exact: true })).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-      if (width === 390 && !path.endsWith('reminders')) await page.screenshot({ path: testInfo.outputPath(`tracker-${path.endsWith('records') ? 'records' : 'today'}-mobile.png`), fullPage: true })
+      if (width === 390) await page.screenshot({ path: testInfo.outputPath(`tracker-${path.endsWith('records') ? 'records' : 'today'}-mobile.png`), fullPage: true })
     }
   }
   await page.setViewportSize({ width: 390, height: 844 })
@@ -177,25 +177,24 @@ test('미완료가 남아도 회고와 하루 마감, 다시 열기를 체험한
 })
 
 
-test('알림 설정에서 오후 5시와 9시를 확인하고 임시 기록으로 돌아간다', async ({ page }) => {
+test('알림 설정은 메인 알림 화면에서 오후 5시와 9시를 보여 주고 뒤로 가면 익스큐셔너로 돌아온다', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 })
   await page.goto('/execution-tracker')
   await passJudgment(page)
   await page.getByRole('button', { name: '이번 주 기획안 완성하기 완료', exact: true }).click()
   const tabs = page.getByRole('navigation', { name: '실행 트래커 메뉴' })
   await tabs.getByRole('link', { name: '알림 설정' }).click()
-  await expect(page).toHaveURL('/execution-tracker/reminders')
-  await expect(tabs.getByRole('link', { name: '알림 설정' })).toHaveAttribute('aria-current', 'page')
-  await expect(page.locator('time')).toHaveText(['오후 5시'])
+  await expect(page).toHaveURL('/notifications')
+  await expect(page.getByRole('combobox', { name: '익스큐셔너 미완료 과업 시' })).toHaveValue('17')
+  await expect(page.getByRole('combobox', { name: 'Habit Ninja 루틴 실천 시' })).toHaveValue('21')
   await expect(page.getByRole('button', { name: '알림 켜기' })).toBeDisabled()
   await page.getByText('홈 화면에 추가하는 방법', { exact: true }).click()
   await expect(page.getByText('iPhone·iPad', { exact: true })).toBeVisible()
   await expect(page.getByText('Android', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await tabs.getByRole('link', { name: '오늘', exact: true }).click()
-  await expect(page.getByRole('progressbar', { name: '필수 과업 완료' })).toHaveAttribute('aria-valuenow', '2')
-  await page.goto('/habit-ninja/reminders')
-  await expect(page.locator('time')).toHaveText(['오후 9시'])
+  await page.goBack()
+  await expect(page).toHaveURL('/execution-tracker')
+  await expect(page.getByRole('heading', { name: '익스큐셔너', exact: true, level: 1 })).toBeVisible()
 })
 
 test('판결 규칙은 저장된 사실로만 말한다', () => {
@@ -284,7 +283,8 @@ test('익스큐셔너에 들어오면 탭 아이콘과 제목이 바뀌고 나�
   expect((await page.request.get('/executioner/icon-192.png')).headers()['content-type']).toContain('image/png')
   await page.getByRole('navigation', { name: '내 앱' }).getByRole('link', { name: 'Habit Ninja' }).click()
   await expect(page).toHaveTitle('Habit Ninja · MIG DOT')
-  await expect(icon).toHaveAttribute('href', '/favicon.svg')
+  await expect(icon).toHaveAttribute('href', '/icons/habit-ninja.svg')
   await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '메인', exact: true }).click()
   await expect(page).toHaveTitle('MIG DOT')
+  await expect(icon).toHaveAttribute('href', '/favicon.svg')
 })

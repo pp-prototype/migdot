@@ -14,7 +14,10 @@ test('허브와 문서 페이지의 이동·검색·새로고침', async ({ page
   page.on('response', response => { if (response.status() >= 400) console.log('HTTP error:', response.status(), response.url()) })
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'MIG DOT', exact: true })).toBeVisible()
-  await expect(page.locator('main a.card')).toHaveCount(8)
+  // One card per app the preview can open (same list as the app tabs) plus the three record pages.
+  const appCount = await page.getByRole('navigation', { name: '내 앱' }).getByRole('link').count()
+  expect(appCount).toBeGreaterThan(5)
+  await expect(page.locator('main a.card')).toHaveCount(appCount + 3)
   await expect(page.locator('.apps-section').getByRole('link', { name: /포스트잇 러너/ })).toBeVisible()
   await expect(page.locator('.recent-list a')).toHaveCount(4)
   await page.screenshot({ path: testInfo.outputPath('hub-desktop.png'), fullPage: true })
@@ -40,7 +43,7 @@ test('허브와 문서 페이지의 이동·검색·새로고침', async ({ page
     await expect(page.locator('main > h1')).toHaveText(item.title)
   }
   await page.goto('/unknown-page')
-  await expect(page.getByRole('heading', { name: '페이지를 찾을 수 없습니다.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '페이지를 찾을 수 없습니다' })).toBeVisible()
   expect(errors).toEqual([])
 })
 
@@ -94,13 +97,15 @@ test('앱 탭은 데스크톱과 모바일에서 상단에 고정되고 앱으�
     await page.setViewportSize({ width, height: 600 })
     await page.goto('/')
     const cards = page.locator('.apps-section a.card')
-    await expect(cards).toHaveCount(5)
+    await expect(cards).toHaveCount(await appNav.getByRole('link').count())
     await expect(page.locator('.apps-section').getByRole('heading', { name: '포스트잇 러너', exact: true })).toBeVisible()
     await expect(page.locator('.apps-section').getByRole('heading', { name: '메타 월렛', exact: true })).toHaveCount(0)
     await expect(appNav.getByRole('link', { name: 'Habit Ninja' })).toHaveAttribute('href', '/habit-ninja')
     const hrefs = await cards.evaluateAll(links => links.map(link => link.getAttribute('href')))
     await expect.poll(() => appNav.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')))).toEqual(hrefs)
-    for (const link of await appNav.getByRole('link').all()) await expect(link).toBeInViewport()
+    // On narrow screens the tab row scrolls sideways once there are more apps than fit.
+    if (width === 1440) for (const link of await appNav.getByRole('link').all()) await expect(link).toBeInViewport()
+    else await expect(appNav.getByRole('link').first()).toBeInViewport()
 
     expect((await appNav.boundingBox())!.y).toBeGreaterThan(0)
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))

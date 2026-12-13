@@ -1,9 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Route, Routes } from 'react-router-dom'
 import { useAuth } from '../../shared/auth/context'
 import { currentSeoulDay, type Workspace } from './model'
-import { executionPort } from '../execution-tracker/ports'
-import { applyLinked, pendingLinkIds } from './links'
 import { sampleWorkspace } from './samples'
 import { loadWorkspace, saveWorkspace, WorkspaceConflict, type Snapshot } from './storage'
 import { KeeperContext, type KeeperStore } from './store'
@@ -25,8 +23,6 @@ export default function GoalKeeperPage() {
 }
 
 function Keeper({ owner, preview }: { owner?: string; preview?: boolean }) {
-  const { canAccess } = useAuth()
-  const execution = canAccess('execution-tracker') ? executionPort(!!preview) : null
   const [today] = useState(currentSeoulDay)
   const [snapshot, setSnapshot] = useState<Snapshot | null>(() => (preview ? { workspace: sampleWorkspace(currentSeoulDay()), revision: null } : null))
   const [loadError, setLoadError] = useState('')
@@ -64,30 +60,7 @@ function Keeper({ owner, preview }: { owner?: string; preview?: boolean }) {
     }
   }, [owner, snapshot])
 
-  const store = useMemo<KeeperStore | null>(() => (snapshot ? { ws: snapshot.workspace, today, busy, save, execution } : null), [snapshot, today, busy, save, execution])
-
-  // Tasks sent to the executioner tick their project's day once completed: on open and whenever the window regains focus.
-  const latest = useRef({ snapshot, save, busy })
-  useEffect(() => { latest.current = { snapshot, save, busy } })
-  const loaded = snapshot !== null
-  useEffect(() => {
-    if (!loaded || !execution) return
-    let live = true
-    const sync = async () => {
-      const ids = latest.current.snapshot ? pendingLinkIds(latest.current.snapshot.workspace, today) : []
-      if (!ids.length) return
-      try {
-        const tasks = await execution.linkedTasks(ids)
-        const now = latest.current
-        if (!live || !now.snapshot || now.busy) return
-        const next = applyLinked(now.snapshot.workspace, tasks, today)
-        if (next) await now.save(next)
-      } catch { /* Keep the last known state; the next focus tries again. */ }
-    }
-    void sync()
-    window.addEventListener('focus', sync)
-    return () => { live = false; window.removeEventListener('focus', sync) }
-  }, [loaded, execution, today])
+  const store = useMemo<KeeperStore | null>(() => (snapshot ? { ws: snapshot.workspace, today, busy, save } : null), [snapshot, today, busy, save])
 
   return <div className={styles.app}>
     <header className={styles.header}>
