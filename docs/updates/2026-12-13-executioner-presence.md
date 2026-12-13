@@ -17,7 +17,7 @@
 
 ## 서버
 
-`supabase/migrations/202612130001_execution_presence.sql`
+`supabase/migrations/202612130002_execution_presence.sql`
 
 - `execution_tasks`에 `last_seen_at`, `held_step_id` 열 추가
 - 새 RPC `mark_execution_presence(task_id, present, since)`: 시계 멈춤·재개·하트비트. 작업 공간 revision은 올리지 않는다.
