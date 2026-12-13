@@ -13,6 +13,7 @@
     "test:ui": "playwright test",
     "test:access": "node scripts/test-access-db.mjs",
     "test:rec-obs": "node --test local/rec-obs/",
+    "test:wear-store": "node scripts/test-wear-store.mjs",
     "rec-obs": "node local/rec-obs/server.mjs",
     "rec-obs:setup": "node local/rec-obs/setup.mjs",
     "rec-obs:usage": "node local/rec-obs/usage.mjs",

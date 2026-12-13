@@ -104,33 +104,11 @@
   height: 405px;
   aspect-ratio: 220 / 400;
 }
-.figure canvas {
+.figure svg {
   display: block;
   width: 100%;
   height: 100%;
-}
-.figure[data-shape=broad] { --body-width: 1.16; }
-.figure[data-shape=soft] { --body-width: 1.07; }
-.photoLayer {
-  position: absolute;
-  left: 50%;
-  object-fit: contain;
-  object-position: center top;
-  transform: translateX(-50%) scaleX(calc(var(--fit) * var(--body-width, 1)));
-  pointer-events: none;
-}
-.photoLayer[data-slot=shoes] { object-position: center bottom; }
-/* Prepared sample cutouts are drawn to fill their boxes; uploads keep their proportions. */
-.photoLayer[data-sample=true] { object-fit: fill; }
-/* The inner is drawn a little wider and longer so its collar, cuffs and hem show around the top. */
-.photoLayer[data-slot=inner] {
-  transform-origin: center top;
-  transform: translateX(-50%) scale(calc(var(--fit) * var(--body-width, 1) * 1.04), 1.08);
-}
-/* Worn over a top, the outer is shown unbuttoned: its front opens so the top shows through. */
-.photoLayer[data-open=true] {
-  -webkit-mask-image: linear-gradient(to right, #000 37.5%, transparent 38.5%, transparent 61.5%, #000 62.5%);
-  mask-image: linear-gradient(to right, #000 37.5%, transparent 38.5%, transparent 61.5%, #000 62.5%);
+  overflow: visible;
 }
 .track {
   display: grid;
@@ -161,8 +139,8 @@
 .catalogCard > p { color: var(--muted-wear); font-size: .75rem; }
 .catalogCard > .recommend { color: var(--accent); font-weight: 700; }
 .catalogCard .actions { margin-top: auto; }
-.catalogStage { height: 180px; }
-.catalogStage .figure { height: 174px; }
+.catalogStage { height: 320px; }
+.catalogStage .figure { height: 300px; }
 .workspace .itemButton { padding: 4px; display: grid; gap: 4px; text-align: left; width: 100%; }
 .itemImage { height: 120px; width: 100%; }
 .itemImage img { position: absolute; inset: 0; height: 100%; width: 100%; object-fit: contain; padding: 7px; }
@@ -407,3 +385,39 @@
   background: #f2dfd4;
   font-size: .78rem;
 }
+
+/* Wishlist */
+.shelves { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.workspace .shelves button { border: 0; border-radius: 0; min-height: 38px; background: none; font-weight: 600; }
+.workspace .shelves button + button { border-left: 1px solid var(--line); }
+.workspace .shelves button[aria-pressed=true] { background: #f2dfd4; color: var(--accent); }
+.wishBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.wishBar p { margin: 0; }
+.gridCard > .insight { color: var(--ink); font-weight: 600; }
+.gridCard > .insight[data-similar] { color: var(--accent); }
+.shopLink { font-size: .72rem; color: var(--accent); }
+.wishFields { display: grid; gap: 10px; margin: 0; padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.wishFields legend { padding: 0 4px; font-size: .8rem; font-weight: 700; }
+.wishFields p { margin: 0; }
+.candidates { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .76rem; color: var(--muted-wear); }
+.workspace .candidates button { min-height: 30px; padding: 3px 9px; font-size: .74rem; }
+
+.measures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.measures legend { padding: 0 4px; font-size: .76rem; font-weight: 700; }
+.measures p { grid-column: 1 / -1; margin: 0; }
+.measures input[type=number] { width: 100%; }
+.dialog input[type=range] { accent-color: var(--accent); }
+
+/* Guide frame */
+.frameEditor { display: grid; gap: 8px; align-content: start; }
+.frameStage {
+  position: relative; width: 100%; max-height: 320px; overflow: hidden; touch-action: none; cursor: grab;
+  border-radius: 8px; background: repeating-conic-gradient(#f3ece2 0 25%, #fbf7f1 0 50%) 0 0 / 16px 16px;
+}
+.frameStage img { position: absolute; max-width: none; height: auto; pointer-events: none; user-select: none; }
+.frameStage svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.frameStage line { stroke: var(--accent); stroke-width: .5; stroke-dasharray: 2 1.5; }
+.frameStage circle { fill: none; stroke: var(--accent); stroke-width: .7; }
+.frameEditor input[type=range] { width: 100%; accent-color: var(--accent); }
+.comparison { grid-column: 1 / -1; margin: 0; font-size: .8rem; font-weight: 700; color: var(--accent); }
+.measures .check, .check { grid-column: 1 / -1; display: flex; grid-template-columns: none; align-items: center; gap: 6px; font-size: .8rem; }
