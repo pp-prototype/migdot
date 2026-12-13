@@ -2,12 +2,13 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../../shared/auth/context'
 import { Icon } from '../../shared/Icon'
-import { days, records, routines as examples, sampleDay, validDay } from '../execution-tracker/data'
+import { validDay } from '../execution-tracker/data'
 import { effortLabels, FIRST_LEVEL_DAYS, routineProgress, type Routine, type RoutineCheck, type Workspace } from '../execution-tracker/workspace'
 import { useWorkspace } from '../execution-tracker/useWorkspace'
 import ReminderSettingsPage from '../execution-tracker/ReminderSettingsPage'
 import Dialog from '../execution-tracker/WorkspaceDialog'
 import base from '../execution-tracker/workspace.module.css'
+import { createPreview } from './preview'
 import RoutinePanel, { RoutineCheckDetails } from './RoutinePanel'
 import styles from './habit.module.css'
 
@@ -16,19 +17,6 @@ const NINJA_SPRITE: string | null = null
 
 type Editor = { kind: 'routine'; routine?: Routine } | { kind: 'check'; routine: Routine; check?: RoutineCheck }
 type Change = ReturnType<typeof useWorkspace>['change']
-
-function createPreview(): Workspace {
-  const routines = examples.map(example => ({
-    id: example.id, title: example.title, minimum_action: example.detail, created_on: example.createdOn,
-    archived: false, goal: '', expected_outcome: '', practice_cue: '', plan_since: example.createdOn, plan_revision: 0,
-  }))
-  return {
-    today: sampleDay, revision: 0, active_id: null, tasks: [], events: [], days: [], routines,
-    checks: routines.flatMap(routine => days.filter(day => records[`${routine.id}:${day}`]).map(day => ({
-      routine_id: routine.id, day, practice_note: '', effort: null, plan_revision: 0,
-    }))),
-  }
-}
 
 function Preview({ editor, setEditor }: EditorProps) {
   const [workspace, setWorkspace] = useState(createPreview)

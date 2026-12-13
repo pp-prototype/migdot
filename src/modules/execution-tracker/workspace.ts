@@ -7,6 +7,8 @@ export type CloudTask = TaskSession & {
   original_date: string; scheduled_date: string
   status: 'open' | 'completed' | 'paused' | 'cancelled'
   completed_at: string | null; created_at: string
+  /** Set when another module sent the task (see ports.ts); absent before 202612130002. */
+  source_module?: string | null; source_ref?: string | null; source_label?: string | null
 }
 export type TaskEvent = { id: number; task_id: string; action: string; happened_at: string; snapshot: CloudTask }
 export type Routine = { id: string; title: string; created_on: string; archived: boolean

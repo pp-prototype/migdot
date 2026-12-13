@@ -102,6 +102,19 @@ npm run test:ui
 
 익스큐셔너 브라우저 테스트는 Auth 응답을 대체하고 실제 마이그레이션을 실행한 로컬 PGlite SQL 함수에 연결합니다. 원격 Supabase에 업무 데이터를 쓰지 않습니다.
 
+### 다른 앱에서 보낸 과업 (골. 키퍼 → 익스큐셔너)
+
+익스큐셔너 마이그레이션이 모두 적용된 프로젝트의 SQL Editor에서 [과업 출처 마이그레이션](migrations/202612130002_execution_task_sources.sql)을 한 번 실행합니다. `execution_tasks`에 `source_module`, `source_ref`, `source_label` 열(모두 비어 있어도 됨)을 추가하고, 출처를 붙여 오늘 과업을 만드는 `send_execution_task` 함수를 만듭니다. `change_execution_workspace`는 다시 정의하지 않으므로 기존 과업과 명령은 그대로입니다. 다시 실행해도 안전합니다.
+
+**완료 확인** 아래가 `true`면 됩니다.
+
+```sql
+select exists(select 1 from pg_proc where proname = 'send_execution_task')
+   and exists(select 1 from information_schema.columns where table_name = 'execution_tasks' and column_name = 'source_module');
+```
+
+적용 전에는 골. 키퍼의 **실행에 보내기**가 '익스큐셔너에 보내지 못했어요'로 실패하고, 연결된 과업 상태를 읽지 못해 7일 칸 자동 체크도 일어나지 않습니다. 다른 기능에는 영향이 없습니다.
+
 ## 포스트잇 러너 개인 기록 적용
 
 공통 인증이 설정된 환경에 [학습 기록 마이그레이션](migrations/202611180001_learning_records.sql)을 적용합니다. 이 마이그레이션은 `learning_topics`와 `learning_notes`를 만들며 공통 인증 테이블의 모듈 등록을 재사용합니다. 이어 [주제 썸네일 마이그레이션](migrations/202611180002_learning_topic_thumbnails.sql)을 적용합니다. 이 파일은 기존 주제에 선택 썸네일 열을 추가합니다. 마지막으로 [포스트잇 사진 마이그레이션](migrations/202611180003_learning_note_photos.sql)을 적용합니다. 썸네일과 포스트잇 사진은 압축본을 각 레코드에 저장합니다.

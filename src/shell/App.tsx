@@ -1,6 +1,7 @@
 import { Suspense, useEffect } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import TodayBoard from './TodayBoard'
 import { availableApps, modules } from './modules'
 import { ModuleBoundary } from '../shared/ModuleBoundary'
 import { Icon } from '../shared/Icon'
@@ -22,8 +23,10 @@ function Home() {
   const records = documents.filter(doc => (doc.category === 'meetings' || doc.category === 'updates') && auth.canAccess(doc.category))
   const recent = records.slice(0, 4)
   const lastDate = records[0]?.date?.replaceAll('-', '.')
+  // Signed-in members (and the local preview) start with today's state; the welcome shrinks to a header.
+  const board = auth.status === 'preview' || (auth.status === 'ready' && auth.access?.approved === true)
   return <>
-    <section className="welcome" aria-labelledby="hub-title">
+    <section className={board ? 'welcome welcome-compact' : 'welcome'} aria-labelledby="hub-title">
       <div className="welcome-copy">
         <p className="eyebrow"><span className="gold-dot" />{workspaceName(auth.user)}</p>
         <h1 id="hub-title">MIG DOT</h1>
@@ -36,6 +39,7 @@ function Home() {
       </div>
       <Constellation names={apps.map(app => app.title)} />
     </section>
+    {board && <TodayBoard />}
     {auth.status === 'ready' && !auth.access?.approved && <section className="auth-callout"><h2>이용 승인을 기다리고 있습니다</h2><p>운영자가 앱의 권한 관리 화면에서 계정을 확인할 수 있습니다. 승인 후 이용 가능한 앱이 표시됩니다. 아래 ID는 문의할 때만 사용하세요.</p><p className="account-id">{auth.user?.id}</p><button onClick={() => void auth.refresh()}>권한 다시 확인</button></section>}
     {auth.status === 'loading' && <p role="status">이용 가능한 공간을 확인하는 중입니다…</p>}
     {auth.status === 'error' && <div className="auth-callout" role="alert"><p>{auth.error}</p><button onClick={() => void auth.refresh()}>다시 확인</button></div>}

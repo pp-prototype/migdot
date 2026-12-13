@@ -1,9 +1,10 @@
-import { useState, type CSSProperties } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import { formatDay, weekdayNames, weekdayOf, type Day, type GrassColor, type Project } from './model'
 import { checkedOn, currentVersion, planOf, recentDays, setPlan, toggleCheck, type Stages } from './rules'
 import { dailyPrinciples, measureValue, percent } from './format'
 import { coverHex } from './calendar'
 import { useKeeper } from './store'
+import { addLink, linkFor, type TaskLink } from './links'
 import styles from './goal-keeper.module.css'
 
 /** Achievement as a large light number with its name above it. */
@@ -74,14 +75,47 @@ export function ProjectRoutine({ projects }: { projects: Project[] }) {
   </div>
 }
 
+const sentLabels: Record<TaskLink['status'], string> = { open: '실행 중', paused: '실행 보류', completed: '실행 완료', cancelled: '실행 취소됨' }
+
 function PlanLine({ project, onSave }: { project: Project; onSave: (text: string) => void }) {
-  const { today } = useKeeper()
+  const { ws, today, busy, save, execution } = useKeeper()
   const plan = planOf(project, today)
   const [text, setText] = useState(plan.today)
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+  const sendButton = useRef<HTMLButtonElement>(null)
   const commit = () => { if (text.trim() !== plan.today) onSave(text) }
-  return <label className={styles.planLine}>
-    <span>오늘</span>
-    <input value={text} onChange={e => setText(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit() } }}
-      aria-label={`${project.title} 오늘 할 일`} placeholder={plan.previous ? `지난번: ${plan.previous.text}` : '오늘 이 프로젝트에서 할 한 가지'} />
-  </label>
+  const sent = linkFor(ws, project.id, today)
+  const live = sent && sent.status !== 'cancelled'
+  const line = text.trim()
+
+  /** Sends the line as typed; an unsaved edit is saved together with the link so the two writes cannot race. */
+  async function send() {
+    if (!execution || !line) return
+    setSending(true)
+    setError('')
+    try {
+      const taskId = await execution.sendTask(line, { module: 'goal-keeper', ref: project.id, label: project.title })
+      const base = line !== plan.today ? setPlan(ws, project.id, line, today) : ws
+      if (!await save(addLink(base, { taskId, projectId: project.id, sentOn: today, text: line }))) setError('익스큐셔너에는 보냈지만 여기에 표시하지 못했어요. 새로고침해 주세요.')
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : '보내지 못했어요.')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return <div className={styles.planRow}>
+    <label className={styles.planLine}>
+      <span>오늘</span>
+      <input value={text} onChange={e => setText(e.target.value)} onBlur={e => { if (e.relatedTarget !== sendButton.current) commit() }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit() } }}
+        aria-label={`${project.title} 오늘 할 일`} placeholder={plan.previous ? `지난번: ${plan.previous.text}` : '오늘 이 프로젝트에서 할 한 가지'} />
+    </label>
+    {live
+      ? <span className={styles.sentState} data-status={sent.status}>{sentLabels[sent.status]}{plan.today && sent.text !== plan.today ? ' · 보낸 뒤 고침' : ''}</span>
+      : execution && line && <button ref={sendButton} type="button" className={styles.textButton} disabled={busy || sending} onClick={() => void send()} aria-label={`${project.title} 오늘 할 일을 익스큐셔너에 보내기`}>
+        {sending ? '보내는 중…' : '실행에 보내기'}
+      </button>}
+    {error && <p className={styles.sendError} role="alert">{error}</p>}
+  </div>
 }

@@ -19,6 +19,9 @@ import base from './tracker.module.css'
 import scene from './experience.module.css'
 import styles from './workspace.module.css'
 
+/** Display names of modules that can send tasks here (ports.ts). */
+const sourceNames: Record<string, string> = { 'goal-keeper': '골. 키퍼' }
+
 type Editor = { kind: 'task'; task?: CloudTask } | { kind: 'schedule'; task: CloudTask } | { kind: 'journal'; day: string } | { kind: 'step'; task: CloudTask; step?: ExecutionStep } | { kind: 'review'; task: CloudTask }
 export default function CloudTracker() {
   const [strike, setStrike] = useState(0)
@@ -78,6 +81,7 @@ export default function CloudTracker() {
       <div>
         <span className={styles.tag}>{task.status === 'completed' ? '집행 완료' : active ? '지금 실행하는 일' : task.status === 'paused' ? '보류' : task.scheduled_date > today ? '예정' : task.scheduled_date < today ? '이어온 과업' : '오늘 계획'}</span>
         <h3>{task.title}</h3>
+        {task.source_module && <p className={styles.meta}>{sourceNames[task.source_module] ?? task.source_module}에서 보냄{task.source_label ? ` · ${task.source_label}` : ''}</p>}
         {task.next_action && <p>첫 행동 · {task.next_action}</p>}
         <TaskSessionDetails task={task} readOnly={readOnly} available={openToday}
           confirmRunning={active ? () => void change('confirm_running', { id: task.id }, '계속 집행을 확인했습니다.') : undefined}
