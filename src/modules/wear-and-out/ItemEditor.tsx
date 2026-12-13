@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { Fitting } from './Fitting'
 import { randomId } from '../../shared/lib/uuid'
+import { Fitting } from './Fitting'
+import { useFrame, wornPhoto } from './frame'
+import { fitDiff } from './fit'
+import FrameEditor from './FrameEditor'
 import PhotoEditor from './PhotoEditor'
-import { garmentKind, garmentKinds, kindsOf, type GarmentKind } from './figure'
 import { autoRemoveBackground, dominantColor, exportCutout, exportImage, photoURL, readPhoto } from './photo'
 import { usePhotoSource } from './photoSource'
 import { sampleCredits } from './samples'
@@ -10,14 +12,17 @@ import { categories, colors, dateAtLocation, measureLabels, measuresOf, prioriti
 import { shopLink } from './wishlist'
 import s from './wear.module.css'
 
-export default function ItemEditor({ item, category, status = 'owned', outfit, profile, onSave, onDelete, onClose }: {
+export default function ItemEditor({ item, category, status = 'owned', outfit, profile, referenceOf, onSave, onDelete, onClose }: {
   item?: Item
   category: Category
   /** For a new item: 'planned' adds it to the wishlist. */
   status?: Item['status']
   outfit: Outfit
   profile: Profile
-  onSave: (item: Item) => Promise<boolean>
+  /** The category's reference item for size comparison, if one is set. */
+  referenceOf: (category: Category) => Item | undefined
+  /** `reference`: make this item its category's reference. */
+  onSave: (item: Item, reference: boolean) => Promise<boolean>
   onDelete: (id: string) => Promise<boolean>
   onClose: () => void
 }) {
@@ -32,7 +37,11 @@ export default function ItemEditor({ item, category, status = 'owned', outfit, p
   const [original, setOriginal] = useState<{ source: ImageData; initial: ImageData }>()
   const [source, setSource] = useState<ImageData>()
   const photoSource = usePhotoSource()
-  const kind = garmentKind(draft)
+  const reference = referenceOf(draft.category)
+  const [asReference, setAsReference] = useState(Boolean(item && reference?.id === item.id))
+  const comparison = reference && reference.id !== draft.id ? fitDiff(draft, reference) : undefined
+  const wornSrc = draft.photo ? photoSource(wornPhoto(draft)) : undefined
+  const frame = useFrame(draft, wornSrc)
   const setMeasure = (key: Measure, value: number) => {
     const measure = { ...draft.measure, [key]: Number.isFinite(value) && value > 0 ? value : undefined }
     setDraft({ ...draft, measure })
@@ -53,8 +62,7 @@ export default function ItemEditor({ item, category, status = 'owned', outfit, p
       if (!photo) throw new Error('빈 사진')
       setSource(raw)
       setDraft(current => ({
-        ...current, photo, originalPhoto: exportImage(raw), sourceUrl, boardPhoto: undefined, photoEdited: true,
-        // The mannequin draws the garment in its main color, so take it from the photo.
+        ...current, photo, originalPhoto: exportImage(raw), sourceUrl, boardPhoto: undefined, photoEdited: true, frame: undefined,
         color: dominantColor(cut) ?? current.color,
       }))
       setOriginal(undefined)
@@ -122,7 +130,7 @@ export default function ItemEditor({ item, category, status = 'owned', outfit, p
       ...draft, name, shopUrl: link || undefined, memo: draft.memo?.trim() || undefined,
       addedAt: draft.addedAt ?? (wish ? today : undefined),
       ...bought ? { purchasedAt: today, purchasePrice: draft.price ?? null } : {},
-    })
+    }, asReference)
     setBusy(false)
     if (!saved) setError('저장하지 못했어요. 연결이나 저장 공간을 확인한 뒤 다시 시도해 주세요.')
   }
@@ -132,7 +140,7 @@ export default function ItemEditor({ item, category, status = 'owned', outfit, p
 
     {original ? <>
       <PhotoEditor original={original.source} initial={original.initial} onApply={photo => {
-        setDraft(current => ({ ...current, photo, boardPhoto: undefined, photoEdited: true }))
+        setDraft(current => ({ ...current, photo, boardPhoto: undefined, photoEdited: true, frame: undefined }))
         setOriginal(undefined)
       }} />
       <button type="button" onClick={() => setOriginal(undefined)}>배경 편집 취소</button>
@@ -158,11 +166,20 @@ export default function ItemEditor({ item, category, status = 'owned', outfit, p
         </details>
       </div>
     </div>}
+    {ready && !original && wornSrc && frame && <details className={s.more} open={!item}>
+      <summary>마네킹에 맞추기 (자동으로 맞췄어요)</summary>
+      <div className={s.alignment}>
+        <FrameEditor src={wornSrc} category={draft.category} frame={frame}
+          onChange={next => setDraft(current => ({ ...current, frame: next }))}
+          onReset={() => setDraft(current => ({ ...current, frame: undefined }))} />
+        <div className={s.alignmentStage}><Fitting outfit={previewOutfit} profile={profile} /></div>
+      </div>
+    </details>}
     {credits && <p className={s.muted}><a href={credits.page} target="_blank" rel="noreferrer">{credits.author}의 원본 사진</a> · <a href={credits.licenseUrl} target="_blank" rel="noreferrer">{credits.license}</a> · 배경 및 여백 편집</p>}
 
     <label>옷 이름<input autoFocus required maxLength={60} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
     <div className={s.fields}>
-      <label>카테고리<select value={draft.category} onChange={e => setDraft({ ...draft, category: e.target.value as Category, fit: '', kind: undefined, measure: undefined })}>
+      <label>카테고리<select value={draft.category} onChange={e => setDraft({ ...draft, category: e.target.value as Category, fit: '', frame: undefined, measure: undefined })}>
         {slots.map(slot => <option key={slot} value={slot}>{categories[slot].label}</option>)}
       </select></label>
       <label>핏<select value={draft.fit} disabled={!categories[draft.category].fits.length} onChange={e => setDraft({ ...draft, fit: e.target.value })}>
@@ -196,23 +213,18 @@ export default function ItemEditor({ item, category, status = 'owned', outfit, p
     </div>}
 
     <details className={s.more}>
-      <summary>더 입력하기 (마네킹 모양 · 실측 · 색상 · 온도)</summary>
+      <summary>더 입력하기 (사이즈 · 색상 · 온도)</summary>
       <div className={s.form}>
-        <div className={s.alignment}>
-          <div className={s.alignmentStage}><Fitting outfit={previewOutfit} profile={profile} /></div>
-          <div className={s.alignmentControls}>
-            {kindsOf(draft.category).length > 1 && <label>마네킹 모양<select value={kind} onChange={e => setDraft({ ...draft, kind: e.target.value as GarmentKind })}>
-              {kindsOf(draft.category).map(value => <option key={value} value={value}>{garmentKinds[value].label}</option>)}
-            </select></label>}
-            {measuresOf(draft.category).length > 0 && <fieldset className={s.measures}>
-              <legend>실측 (cm, 평평하게 놓고 잰 값)</legend>
-              {measuresOf(draft.category).map(key => <label key={key}>{measureLabels[key]}
-                <input type="number" min="1" max="200" step=".5" inputMode="decimal" placeholder={key === 'length' ? String(garmentKinds[kind].length) : ''}
-                  value={draft.measure?.[key] ?? ''} onChange={e => setMeasure(key, e.target.valueAsNumber)} /></label>)}
-              <p className={s.muted}>비워 두면 핏 선택으로 그려요. 쇼핑몰 사이즈표 값을 넣으면 마네킹에서 기장과 품을 확인할 수 있어요.</p>
-            </fieldset>}
-          </div>
-        </div>
+        {measuresOf(draft.category).length > 0 && <fieldset className={s.measures}>
+          <legend>사이즈 (cm, 사이즈표 실측)</legend>
+          {measuresOf(draft.category).map(key => <label key={key}>{measureLabels[key]}
+            <input type="number" min="1" max="200" step=".5" inputMode="decimal"
+              value={draft.measure?.[key] ?? ''} onChange={e => setMeasure(key, e.target.valueAsNumber)} /></label>)}
+          {comparison && <p className={s.comparison} role="status">{reference!.name} 대비 {comparison}</p>}
+          {!reference && <p className={s.muted}>잘 맞는 옷 하나를 기준으로 정하면, 다른 옷의 사이즈를 그 옷과 비교해 보여 줘요.</p>}
+          <label className={s.check}><input type="checkbox" checked={asReference} onChange={e => setAsReference(e.target.checked)} />
+            이 옷을 {categories[draft.category].label} 기준 옷으로 쓰기</label>
+        </fieldset>}
         <div className={s.palette}>
           <label>대표 색상<input type="color" value={draft.color} onChange={e => setDraft({ ...draft, color: e.target.value })} /></label>
           {colors.map(color => <button key={color} type="button" style={{ background: color }} aria-label={color} aria-pressed={draft.color === color} onClick={() => setDraft({ ...draft, color })} />)}

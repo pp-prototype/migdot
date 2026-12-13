@@ -6,6 +6,7 @@ import { Fitting, ItemPreview } from './Fitting'
 import ItemEditor from './ItemEditor'
 import OutfitBoard from './OutfitBoard'
 import { PhotoSource } from './photoSource'
+import { fitDiff } from './fit'
 import { isWish, newOutfits, shopLink, similarOwned, sortWishes, won, type WishSort } from './wishlist'
 import { cloudPhoto, cloudStore, localStore, photoRefs, signedFor, WardrobeConflict, type WardrobeStore } from './store'
 import { basicItems } from './basics'
@@ -306,6 +307,11 @@ function Workspace({ store, initial }: { store: WardrobeStore; initial: Wardrobe
     setMessage('조합을 저장했어요.')
   }
 
+  const referenceOf = (category: Category) => {
+    const id = data.references?.[category]
+    return data.items.find(item => item.id === id && item.category === category)
+  }
+
   function swap(slot: keyof Selection, id: string) {
     setSelected({ ...selected, [slot]: id })
     setMessage('')
@@ -418,6 +424,8 @@ function Workspace({ store, initial }: { store: WardrobeStore; initial: Wardrobe
             if (shelf === 'wish') {
               const outfits = newOutfits(item, data.items)
               const similar = similarOwned(item, data.items)
+              const reference = referenceOf(item.category)
+              const size = reference && reference.id !== item.id ? fitDiff(item, reference) : undefined
               const link = item.shopUrl && shopLink(item.shopUrl)
               return <article key={item.id} className={s.gridCard} data-wish>
                 <button className={s.itemButton} aria-pressed={selected[item.category] === item.id || selected.inner === item.id} onClick={() => choose(item)}>
@@ -427,6 +435,7 @@ function Workspace({ store, initial }: { store: WardrobeStore; initial: Wardrobe
                 <p>{[priorities[item.priority ?? 'normal'], item.price != null && won(item.price), filter === 'all' && categories[item.category].label, !item.photoEdited && '사진 필요'].filter(Boolean).join(' · ')}</p>
                 <p className={s.insight}>{outfits ? `보유 옷과 조합 ${outfits}개` : '함께 입을 보유 옷이 아직 없어요'}</p>
                 {similar && <p className={s.insight} data-similar>비슷한 색 보유: {similar.name}</p>}
+                {size && <p className={s.insight}>기준 옷 대비 {size}</p>}
                 {item.memo && <p>{item.memo}</p>}
                 {link && <a className={s.shopLink} href={link} target="_blank" rel="noreferrer noopener">상품 페이지</a>}
                 <div className={s.actions}>
@@ -501,7 +510,7 @@ function Workspace({ store, initial }: { store: WardrobeStore; initial: Wardrobe
     {message && <p className={s.status} role="status">{message}</p>}
 
     {editor && <Modal label={editor.item ? '옷 편집' : '옷 추가'} onClose={() => setEditor(undefined)}>
-      <ItemEditor item={editor.item} category={category} status={shelf === 'wish' ? 'planned' : 'owned'} outfit={outfit} profile={data.profile} onClose={() => setEditor(undefined)} onSave={async edited => {
+      <ItemEditor item={editor.item} category={category} status={shelf === 'wish' ? 'planned' : 'owned'} outfit={outfit} profile={data.profile} referenceOf={referenceOf} onClose={() => setEditor(undefined)} onSave={async (edited, asReference) => {
         let stored: Awaited<ReturnType<WardrobeStore['storePhotos']>>
         try {
           stored = await store.storePhotos(edited)
@@ -509,10 +518,16 @@ function Workspace({ store, initial }: { store: WardrobeStore; initial: Wardrobe
           return false
         }
         const item = stored.item
-        const saved = await commit(current => ({
-          ...current,
-          items: editor.item ? current.items.map(other => other.id === item.id ? item : other) : [...current.items, item],
-        }))
+        const saved = await commit(current => {
+          const references = { ...current.references }
+          if (asReference) references[item.category] = item.id
+          // Unticked, or moved to another category: it stops being a reference anywhere else.
+          for (const key of slots) if (references[key] === item.id && (!asReference || key !== item.category)) delete references[key]
+          return {
+            ...current, references,
+            items: editor.item ? current.items.map(other => other.id === item.id ? item : other) : [...current.items, item],
+          }
+        })
         if (!saved) {
           void store.removePhotos(stored.added).catch(() => undefined)
           return false

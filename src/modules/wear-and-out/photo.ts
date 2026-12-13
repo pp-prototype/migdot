@@ -1,3 +1,62 @@
+import { guides } from './figure'
+import type { Category, Frame } from './wardrobe'
+
+const lastIndex = (counts: number[], min: number) => {
+  for (let i = counts.length - 1; i >= 0; i--) if (counts[i] > min) return i
+  return -1
+}
+
+/**
+ * Places a cut-out garment in its category's guide frame without user input: tops by the width
+ * just below the collar (the shoulders), bottoms by waistband-to-hem length, shoes by their width.
+ */
+export function autoFrame(image: ImageData, category: Category): Frame {
+  const { width, height, data } = image
+  const opaque = (x: number, y: number) => data[(y * width + x) * 4 + 3] > 8
+  // Row and column coverage; stray specks left by the background cut are ignored.
+  const rows = new Array<number>(height).fill(0)
+  const cols = new Array<number>(width).fill(0)
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (opaque(x, y)) { rows[y]++; cols[x]++ }
+  const rowMin = width * .02
+  const colMin = height * .02
+  let top = rows.findIndex(n => n > rowMin)
+  let bottom = lastIndex(rows, rowMin)
+  const left = cols.findIndex(n => n > colMin)
+  const right = lastIndex(cols, colMin)
+  if (top < 0 || left < 0) { top = height; bottom = -1 }
+  const extent = (y: number) => {
+    let start = -1, end = -1
+    for (let x = left; x <= right; x++) if (opaque(x, y)) { if (start < 0) start = x; end = x }
+    return start < 0 ? { start: 0, end: -1, span: 0 } : { start, end, span: end - start + 1 }
+  }
+  const aspect = height / width
+  const guide = guides[category]
+  if (bottom < top || right < left) return { x: .5, y: .5, scale: .8, aspect }
+  const across = (x: number) => .5 + (.5 - x / width)
+  if (category === 'bottom') {
+    const tall = (guide.lines[1] - guide.lines[0]) / ((bottom - top + 1) / height)
+    const scale = tall * guide.aspect / aspect
+    return { x: across((left + right + 1) / 2) * scale + (1 - scale) * .5, y: guide.lines[0] - top / height * tall + tall / 2, scale, aspect }
+  }
+  if (category === 'shoes') {
+    const scale = .8 / ((right - left + 1) / width)
+    const tall = scale * aspect / guide.aspect
+    return { x: across((left + right + 1) / 2) * scale + (1 - scale) * .5, y: guide.lines[0] - (bottom + 1) / height * tall + tall / 2, scale, aspect }
+  }
+  // The shoulders: the first row, from the top, that reaches half the garment's widest row.
+  let widest = 0
+  for (let y = top; y <= bottom; y++) widest = Math.max(widest, extent(y).span)
+  let row = top
+  while (row < bottom && extent(row).span < widest * .5) row++
+  row = Math.min(bottom, row + Math.round((bottom - top) * .02))
+  const shoulders = extent(row)
+  const span = shoulders.span || (right - left + 1) * .6
+  const middle = shoulders.span ? (shoulders.start + shoulders.end + 1) / 2 : (left + right + 1) / 2
+  const scale = .4 / (span / width)
+  const tall = scale * aspect / guide.aspect
+  return { x: across(middle) * scale + (1 - scale) * .5, y: guide.marks[0][1] - row / height * tall + tall / 2, scale, aspect }
+}
+
 export function photoURL(value: string) {
   const url = new URL(value.trim())
   if (url.protocol !== 'https:' || url.username || url.password) throw new Error('HTTPS 이미지 주소를 입력해 주세요.')

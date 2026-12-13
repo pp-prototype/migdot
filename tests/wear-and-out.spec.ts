@@ -130,11 +130,10 @@ test('웨어 앤 아웃: 배경이 있는 옷 사진은 올리자마자 배경�
   await page.getByRole('button', { name: /버건디 셔츠/ }).first().click()
   const mannequin = page.getByRole('button', { name: '마네킹 보기' })
   if (await mannequin.getAttribute('aria-pressed') !== 'true') await mannequin.click()
-  // The mannequin draws the upload as a shirt illustration in the photo's main color.
+  // The mannequin wears the cut-out photo itself, placed through the top's guide frame.
   const layer = page.locator('#wear-fitting g[data-slot="top"]')
   await expect(layer).toHaveAttribute('aria-label', '버건디 셔츠')
-  await expect(layer).toHaveAttribute('data-kind', 'shirt')
-  await expect(layer).toHaveAttribute('data-color', /^#8[0-9a-f]3[0-9a-f]4[0-9a-f]$/)
+  await expect(layer.locator('image')).toHaveAttribute('href', /^data:image\/webp/)
 })
 
 test('웨어 앤 아웃: 기본 옷장을 불러오고, 위시리스트의 옷은 입혀 보되 입은 기록은 막는다', async ({ page }) => {
@@ -243,32 +242,57 @@ test('웨어 앤 아웃: 위시리스트에 담고, 보유 옷과의 조합 수�
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
-test('웨어 앤 아웃: 마네킹은 옷을 일러스트로 그리고, 실측과 아바타 키에 따라 기장이 달라진다', async ({ page }) => {
+test('웨어 앤 아웃: 가이드 틀에 자동으로 맞춘 사진을 입히고, 사이즈는 기준 옷과 숫자로 비교한다', async ({ page }) => {
   await page.goto('/wear-and-out')
   const wardrobe = page.getByRole('region', { name: '옷장' })
-  await wardrobe.getByRole('button', { name: '그래픽 반팔 티셔츠 그래픽 반팔 티셔츠' }).click()
-  await page.getByRole('button', { name: '마네킹 보기' }).click()
-  const fitting = page.locator('#wear-fitting')
-  await expect(fitting.locator('img')).toHaveCount(0)
-  const tee = fitting.locator('g[data-slot="top"]')
-  await expect(tee).toHaveAttribute('data-kind', 'tee')
-  const hem = () => tee.locator('path').first().evaluate(path => (path as SVGPathElement).getBBox().y + (path as SVGPathElement).getBBox().height)
-  const regular = await hem()
+  await wardrobe.getByRole('button', { name: '+ 옷 추가' }).click()
+  const dialog = page.getByRole('dialog', { name: '옷 추가' })
+  await dialog.getByLabel('사진 선택').setInputFiles(photo)
+  // The guide frame opens with the photo already placed; dragging it moves the photo on the mannequin too.
+  const frame = dialog.getByRole('group', { name: '가이드 맞추기' })
+  await expect(frame.getByRole('img', { name: '가이드에 맞춘 사진' })).toBeVisible()
+  const preview = dialog.locator('g[data-slot="top"] image')
+  await expect(preview).toHaveCount(1)
+  const before = Number(await preview.getAttribute('y'))
+  const box = (await frame.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 40, { steps: 4 })
+  await page.mouse.up()
+  expect(Number(await preview.getAttribute('y'))).toBeGreaterThan(before + 5)
 
-  await wardrobe.getByRole('button', { name: '그래픽 반팔 티셔츠 편집' }).click()
-  const dialog = page.getByRole('dialog', { name: '옷 편집' })
+  await dialog.getByLabel('옷 이름').fill('잘 맞는 티')
   await dialog.getByText('더 입력하기').click()
-  await dialog.getByLabel('총장').fill('80')
+  await dialog.getByLabel('총장').fill('70')
+  await dialog.getByLabel('어깨너비').fill('46')
+  await dialog.getByLabel('이 옷을 상의 기준 옷으로 쓰기').check()
   await dialog.getByRole('button', { name: '저장' }).click()
-  const longer = await hem()
-  expect(longer - regular).toBeGreaterThan(15)
+  await expect(dialog).toBeHidden()
 
+  await wardrobe.getByRole('button', { name: /^위시리스트/ }).click()
+  await wardrobe.getByRole('button', { name: '+ 위시 추가' }).click()
+  const wish = page.getByRole('dialog', { name: '옷 추가' })
+  await wish.getByLabel('옷 이름').fill('오버핏 티')
+  await wish.getByText('더 입력하기').click()
+  await wish.getByLabel('총장').fill('74')
+  await wish.getByLabel('어깨너비').fill('54')
+  await expect(wish.getByRole('status')).toHaveText('잘 맞는 티 대비 총장 +4 · 어깨너비 +8')
+  await wish.getByRole('button', { name: '저장' }).click()
+  await expect(wardrobe.locator('article').filter({ hasText: '오버핏 티' })).toContainText('기준 옷 대비 총장 +4 · 어깨너비 +8')
+
+  await page.reload()
+  await page.getByRole('region', { name: '옷장' }).getByRole('button', { name: /^위시리스트/ }).click()
+  await expect(page.getByRole('region', { name: '옷장' }).locator('article').filter({ hasText: '오버핏 티' })).toContainText('기준 옷 대비 총장 +4')
+})
+
+test('웨어 앤 아웃: 아바타 키를 바꾸면 닫을 때 한 번 저장하고 새로고침 뒤에도 유지한다', async ({ page }) => {
+  await page.goto('/wear-and-out')
+  await page.getByRole('button', { name: '마네킹 보기' }).click()
   await page.getByRole('button', { name: '아바타 설정' }).click()
   const avatar = page.getByRole('dialog', { name: '아바타 설정' })
   await avatar.getByRole('slider', { name: /^키/ }).press('End')
   await avatar.getByRole('button', { name: '완료' }).click()
-  // On a taller body the same 80cm top ends higher up the figure.
-  expect(await hem()).toBeLessThan(longer - 10)
+  await expect(page.locator('#wear-fitting svg')).toHaveAttribute('aria-label', '키 200cm 마네킹')
   await page.reload()
   await page.getByRole('button', { name: '마네킹 보기' }).click()
   await expect(page.locator('#wear-fitting svg')).toHaveAttribute('aria-label', '키 200cm 마네킹')

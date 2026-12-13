@@ -14,6 +14,8 @@ export type Slot = Category | 'inner'
 export const wearSlots: Slot[] = ['outer', 'top', 'inner', 'bottom', 'shoes']
 export const slotCategory = (slot: Slot): Category => slot === 'inner' ? 'top' : slot
 export const slotLabel = (slot: Slot) => slot === 'inner' ? '이너 상의' : categories[slot].label
+/** Photo centre (x in frame widths, y in frame heights), photo width in frame widths, photo height ÷ width. */
+export type Frame = { x: number; y: number; scale: number; aspect: number }
 /** Garment measurements in centimetres, measured flat: 총장, 어깨너비, 가슴단면, 소매길이, 허리단면, 밑단단면. */
 export type Measure = 'length' | 'shoulder' | 'chest' | 'sleeve' | 'waist' | 'hem'
 export const measureLabels: Record<Measure, string> = {
@@ -35,9 +37,10 @@ export type Item = {
   originalPhoto?: string
   sourceUrl?: string
   photoEdited?: boolean
-  /** Mannequin illustration (figure.ts garmentKinds); guessed from the name when missing. */
-  kind?: string
+  /** Size-chart measurements, compared with the category's reference item. */
   measure?: Partial<Record<Measure, number>>
+  /** How the photo sits in its category's guide frame; worked out from the photo when missing. */
+  frame?: Frame
   /** Not bought yet (on the wishlist): can be tried on the mannequin but not recorded as worn. */
   status?: 'owned' | 'planned'
   /** Wishlist details, kept after purchase. */
@@ -77,7 +80,11 @@ export type Wear = {
 }
 export type Selection = Partial<Record<Slot, string>>
 export type Preset = { id: string; outfit: Selection; createdAt: string }
-export type Wardrobe = { items: Item[]; wears: Wear[]; presets: Preset[]; profile: Profile; samplesAdded?: boolean; basicsOffered?: boolean }
+export type Wardrobe = {
+  items: Item[]; wears: Wear[]; presets: Preset[]; profile: Profile; samplesAdded?: boolean; basicsOffered?: boolean
+  /** Per category, the well-fitting item other items' measurements are compared with. */
+  references?: Partial<Record<Category, string>>
+}
 
 export const emptyWardrobe: Wardrobe = {
   items: sampleItems, wears: [], presets: [], samplesAdded: true, profile: defaultProfile,
