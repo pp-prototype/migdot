@@ -1,41 +1,71 @@
-import { useLayoutEffect, useRef, type CSSProperties } from 'react'
-import { drawMannequin } from './mannequin'
+import { Fragment, useId } from 'react'
+import { bodyOf, garmentKind, garmentShape, mannequin, tones } from './figure'
 import { usePhotoSource } from './photoSource'
-import { sampleItems } from './samples'
-import { defaultPlacement, slotCategory, type Item, type Outfit, type Profile, type Slot } from './wardrobe'
+import type { Item, Outfit, Profile, Slot } from './wardrobe'
 import s from './wear.module.css'
 
-// Shoes sit over the trouser hem so their shape stays visible; the inner sits under the top.
-const layerOrder: Slot[] = ['bottom', 'shoes', 'inner', 'top', 'outer']
-const fitWidths: Record<string, number> = { 슬림: .94, 오버: 1.1, 와이드: 1.14 }
+// Shoes go under the trouser hem, arms under the sleeves; the inner sits under the top.
+const below: Slot[] = ['shoes', 'bottom']
+const above: Slot[] = ['inner', 'top', 'outer']
 
+function Garment({ item, slot, open, body, shade }: { item: Item; slot: Slot; open: boolean; body: ReturnType<typeof bodyOf>; shade: string }) {
+  const shape = garmentShape(body, item, slot, open)
+  const tone = tones(item.color)
+  const fill = (value = 'base') => value in tone ? tone[value as keyof typeof tone] : value
+  return <g data-slot={slot} data-kind={garmentKind(item)} data-color={tone.base} aria-label={item.name}>
+    {shape.fills.map((part, index) => <Fragment key={index}>
+      <path d={part.d} fill={fill(part.tone)} stroke={tone.line} strokeWidth=".7" strokeLinejoin="round" />
+      {part.shade !== false && <path d={part.d} fill={`url(#${shade})`} />}
+    </Fragment>)}
+    {shape.lines.length > 0 && <path d={shape.lines.join(' ')} fill="none" stroke={tone.detail} strokeWidth=".6" strokeLinecap="round" strokeLinejoin="round" />}
+    {shape.stitches?.length ? <path d={shape.stitches.join(' ')} fill="none" stroke="#cf9a52" strokeWidth=".55" strokeDasharray="1.6 1.2" /> : null}
+    {shape.dots?.map(([cx, cy], index) => <circle key={index} cx={cx} cy={cy} r=".95" fill={tone.detail} stroke={tone.line} strokeWidth=".3" />)}
+  </g>
+}
+
+/** The avatar wearing the outfit, every piece drawn as an illustration from its kind, fit and measurements. */
 export function Fitting({ outfit, profile }: { outfit: Outfit; profile: Profile }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  const photo = usePhotoSource()
-  useLayoutEffect(() => {
-    if (ref.current) drawMannequin(ref.current, profile)
-  }, [profile])
-  return <div className={s.figure} data-shape={profile.shape}>
-    <canvas ref={ref} width={440} height={800} role="img" aria-label="175cm 전신 마네킹" />
-    {layerOrder.map(slot => {
-      const item = outfit[slot]
-      const category = slotCategory(slot)
-      const placement = item?.placement ?? defaultPlacement[category]
-      if (!item?.photo || !item.photoEdited) return null
-      // Shoes are shown as photographed (product angle), never squashed into a top-down view.
-      const shoes = category === 'shoes'
-      const src = photo(shoes ? item.boardPhoto ?? item.photo : item.photo)
-      if (!src) return null
-      return <img key={slot} alt={item.name} src={src}
-        className={s.photoLayer} data-slot={slot}
-        data-sample={!shoes && sampleItems.some(sample => sample.id === item.id && sample.photo === item.photo)}
-        data-open={slot === 'outer' && Boolean(outfit.top ?? outfit.inner)}
-        style={{
-          '--fit': fitWidths[item.fit] ?? 1,
-          left: `${placement.x}%`, top: `${placement.y}%`,
-          width: `${placement.width}%`, height: `${placement.height}%`,
-        } as CSSProperties} draggable={false} />
-    })}
+  const id = useId().replaceAll(':', '')
+  const body = bodyOf(profile)
+  const figure = mannequin(body)
+  const skin = `${id}-skin`
+  const shade = `${id}-shade`
+  const open = Boolean(outfit.top ?? outfit.inner)
+  const layer = (slot: Slot) => {
+    const item = outfit[slot]
+    return item ? <Garment key={slot} item={item} slot={slot} open={slot === 'outer' && open} body={body} shade={shade} /> : null
+  }
+  return <div className={s.figure}>
+    <svg viewBox="0 0 220 400" role="img" aria-label={`키 ${profile.height}cm 마네킹`}>
+      <defs>
+        {/* One light across the whole figure, so torso, limbs and head shade as a single body. */}
+        <linearGradient id={skin} gradientUnits="userSpaceOnUse" x1="52" x2="168" y1="0" y2="0">
+          <stop offset="0" stopColor="#b9aa9a" /><stop offset=".38" stopColor="#e4d9cc" />
+          <stop offset=".6" stopColor="#efe7dc" /><stop offset="1" stopColor="#c2b3a3" />
+        </linearGradient>
+        <linearGradient id={shade} x1="0" x2="1">
+          <stop offset="0" stopColor="#000" stopOpacity=".2" /><stop offset=".25" stopColor="#000" stopOpacity="0" />
+          <stop offset=".55" stopColor="#fff" stopOpacity=".1" /><stop offset=".82" stopColor="#000" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity=".22" />
+        </linearGradient>
+        <radialGradient id={`${id}-floor`}>
+          <stop offset="0" stopColor="#4d3a2c" stopOpacity=".28" /><stop offset="1" stopColor="#4d3a2c" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="110" cy={body.floor} rx="54" ry="7" fill={`url(#${id}-floor)`} />
+      {/* Outline pass, then a fill pass on top, so the parts read as one smooth figure. */}
+      <g fill="#8d7a6a" stroke="#8d7a6a" strokeOpacity=".55" strokeWidth="1.2" strokeLinejoin="round">
+        {[...figure.legs, ...figure.feet, figure.torso, figure.neck, figure.head].map((d, index) => <path key={index} d={d} />)}
+      </g>
+      <g fill={`url(#${skin})`}>
+        {[...figure.legs, ...figure.feet, figure.torso, figure.neck, figure.head].map((d, index) => <path key={index} d={d} />)}
+      </g>
+      {below.map(layer)}
+      <g fill={`url(#${skin})`} stroke="#8d7a6a" strokeOpacity=".45" strokeWidth=".6" strokeLinejoin="round">
+        {figure.arms.map((d, index) => <path key={index} d={d} />)}
+      </g>
+      {above.map(layer)}
+    </svg>
   </div>
 }
 

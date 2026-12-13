@@ -14,7 +14,12 @@ export type Slot = Category | 'inner'
 export const wearSlots: Slot[] = ['outer', 'top', 'inner', 'bottom', 'shoes']
 export const slotCategory = (slot: Slot): Category => slot === 'inner' ? 'top' : slot
 export const slotLabel = (slot: Slot) => slot === 'inner' ? '이너 상의' : categories[slot].label
-export type Placement = { x: number; y: number; width: number; height: number }
+/** Garment measurements in centimetres, measured flat: 총장, 어깨너비, 가슴단면, 소매길이, 허리단면, 밑단단면. */
+export type Measure = 'length' | 'shoulder' | 'chest' | 'sleeve' | 'waist' | 'hem'
+export const measureLabels: Record<Measure, string> = {
+  length: '총장', shoulder: '어깨너비', chest: '가슴단면', sleeve: '소매길이', waist: '허리단면', hem: '밑단단면',
+}
+export const measuresOf = (category: Category): Measure[] => category === 'bottom' ? ['length', 'waist', 'hem'] : category === 'shoes' ? [] : ['length', 'shoulder', 'chest', 'sleeve']
 export type Item = {
   id: string
   name: string
@@ -30,7 +35,9 @@ export type Item = {
   originalPhoto?: string
   sourceUrl?: string
   photoEdited?: boolean
-  placement?: Placement
+  /** Mannequin illustration (figure.ts garmentKinds); guessed from the name when missing. */
+  kind?: string
+  measure?: Partial<Record<Measure, number>>
   /** Not bought yet (on the wishlist): can be tried on the mannequin but not recorded as worn. */
   status?: 'owned' | 'planned'
   /** Wishlist details, kept after purchase. */
@@ -44,15 +51,11 @@ export type Item = {
 }
 export const priorities = { high: '꼭 사고 싶음', normal: '보통', low: '언젠가' } as const
 export type Priority = keyof typeof priorities
-export const defaultPlacement: Record<Category, Placement> = {
-  top: { x: 50, y: 16, width: 49, height: 30 },
-  bottom: { x: 50, y: 43, width: 34, height: 49 },
-  outer: { x: 50, y: 15, width: 60, height: 36 },
-  shoes: { x: 50, y: 79, width: 34, height: 17 },
-}
 export type Outfit = Partial<Record<Slot, Item>>
-export type Shape = 'straight' | 'soft' | 'broad'
-export type Profile = { shape: Shape; face: 'round' | 'oval' }
+export type Build = 'slim' | 'regular' | 'solid'
+/** The avatar: height and shoulder width in centimetres, and build. */
+export type Profile = { height: number; shoulder: number; build: Build }
+export const defaultProfile: Profile = { height: 175, shoulder: 45, build: 'regular' }
 export type Weather = {
   temp: number
   feels: number
@@ -77,7 +80,7 @@ export type Preset = { id: string; outfit: Selection; createdAt: string }
 export type Wardrobe = { items: Item[]; wears: Wear[]; presets: Preset[]; profile: Profile; samplesAdded?: boolean; basicsOffered?: boolean }
 
 export const emptyWardrobe: Wardrobe = {
-  items: sampleItems, wears: [], presets: [], samplesAdded: true, profile: { shape: 'straight', face: 'oval' },
+  items: sampleItems, wears: [], presets: [], samplesAdded: true, profile: defaultProfile,
 }
 export const feelings = ['추웠어요', '적당했어요', '더웠어요']
 export const colors = ['#f4efe3', '#ccb69b', '#775343', '#853c49', '#8f9b78', '#3b566f', '#24272c']
@@ -91,21 +94,28 @@ export function readWardrobe(key: string): Wardrobe {
   }
 }
 
-/** Brings a saved wardrobe up to the current shape (sample art, placements, presets). */
+// Profiles saved before 2026-12-13 had a body shape and a face; map the shape onto build and shoulders.
+function normalizeProfile(saved: unknown): Profile {
+  const value = (saved ?? {}) as Partial<Profile> & { shape?: string }
+  if (typeof value.height === 'number' && typeof value.shoulder === 'number' && value.build) return value as Profile
+  if (value.shape === 'soft') return { ...defaultProfile, build: 'solid' }
+  if (value.shape === 'broad') return { ...defaultProfile, shoulder: 49 }
+  return defaultProfile
+}
+
+/** Brings a saved wardrobe up to the current shape (sample art, presets, avatar). */
 export function normalizeWardrobe(saved: Wardrobe): Wardrobe {
+  const profile = normalizeProfile(saved.profile)
   if (saved.samplesAdded) return {
     ...saved,
+    profile,
     presets: saved.presets ?? [],
     items: saved.items.map(item => {
       const sample = sampleItems.find(candidate => candidate.id === item.id && candidate.photo === item.photo)
-      // Shoe boxes from the old squashed top-down view are too short for photos kept in proportion.
-      const placement = item.category === 'shoes' && item.placement && item.placement.height < 8 ? undefined : item.placement
-      return sample ? {
-        ...item, boardPhoto: sample.boardPhoto, placement: placement ?? sample.placement,
-      } : { ...item, placement }
+      return sample ? { ...item, boardPhoto: sample.boardPhoto } : item
     }),
   }
-  return { ...saved, presets: saved.presets ?? [], samplesAdded: true, items: [...saved.items, ...sampleItems] }
+  return { ...saved, profile, presets: saved.presets ?? [], samplesAdded: true, items: [...saved.items, ...sampleItems] }
 }
 
 export function dateAtLocation(date: Date, timezone?: string) {

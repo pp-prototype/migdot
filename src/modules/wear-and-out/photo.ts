@@ -93,6 +93,26 @@ export function autoRemoveBackground(source: ImageData) {
   return source
 }
 
+/** The garment's main color: the most common color among the kept (opaque) pixels. */
+export function dominantColor(image: ImageData) {
+  const counts = new Map<number, { n: number; r: number; g: number; b: number }>()
+  const { data } = image
+  for (let i = 0; i < data.length; i += 16) {
+    if (data[i + 3] < 200) continue
+    const key = (data[i] >> 4) << 8 | (data[i + 1] >> 4) << 4 | data[i + 2] >> 4
+    const bucket = counts.get(key) ?? { n: 0, r: 0, g: 0, b: 0 }
+    bucket.n++
+    bucket.r += data[i]
+    bucket.g += data[i + 1]
+    bucket.b += data[i + 2]
+    counts.set(key, bucket)
+  }
+  let best: { n: number; r: number; g: number; b: number } | undefined
+  for (const bucket of counts.values()) if (!best || bucket.n > best.n) best = bucket
+  if (!best) return undefined
+  return '#' + [best.r, best.g, best.b].map(sum => Math.round(sum / best.n).toString(16).padStart(2, '0')).join('')
+}
+
 /** The whole image, background included, as a compact WEBP data URL. */
 export function exportImage(image: ImageData) {
   const canvas = document.createElement('canvas')

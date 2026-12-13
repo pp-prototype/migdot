@@ -1,8 +1,8 @@
-import type { Category, Item, Placement } from './wardrobe'
+import type { Category, Item } from './wardrobe'
 
 // The basic wardrobe plan (기본 옷장 구축 계획, 2026-12-03): owned items plus the
 // core and optional purchases. Illustrations come from scripts/wear-basics-art.mjs.
-type Basic = [id: string, name: string, category: Category, color: string, fit: string, warmth: string, status: Item['status'], placement?: Placement]
+type Basic = [id: string, name: string, category: Category, color: string, fit: string, warmth: string, status: Item['status']]
 
 const basics: Basic[] = [
   ['gray-sweatshirt', '그레이 맨투맨', 'top', '#9b9b99', '레귤러', '보통', 'owned'],
@@ -23,10 +23,10 @@ const basics: Basic[] = [
   ['white-long-tee', '화이트 긴팔티', 'top', '#f4f2ed', '레귤러', '보통', 'planned'],
   ['charcoal-cardigan', '차콜 가디건', 'outer', '#4a4b4f', '레귤러', '보통', 'planned'],
   ['black-blouson', '블랙 블루종', 'outer', '#25272b', '레귤러', '보통', 'planned'],
-  ['charcoal-coat', '차콜 발마칸 코트', 'outer', '#4b4c50', '레귤러', '따뜻함', 'planned', { x: 50, y: 15, width: 60, height: 54 }],
+  ['charcoal-coat', '차콜 발마칸 코트', 'outer', '#4b4c50', '레귤러', '따뜻함', 'planned'],
 ]
 
-export const basicItems: Item[] = basics.map(([id, name, category, color, fit, warmth, status, placement]) => ({
-  id: `basic-${id}`, name, category, color, fit, warmth, status, placement,
+export const basicItems: Item[] = basics.map(([id, name, category, color, fit, warmth, status]) => ({
+  id: `basic-${id}`, name, category, color, fit, warmth, status,
   min: null, max: null, photo: `/wear-and-out/basics/${id}.svg`, photoEdited: true,
 }))

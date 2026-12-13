@@ -137,7 +137,8 @@ function Workspace({ store, initial }: { store: WardrobeStore; initial: Wardrobe
   const [relatedId, setRelatedId] = useState<string>()
   const [editor, setEditor] = useState<{ item?: Item }>()
   const [review, setReview] = useState<{ wear: Wear; existing: boolean }>()
-  const [profileOpen, setProfileOpen] = useState(false)
+  // The avatar being adjusted; saved once when the dialog closes, not on every slider step.
+  const [profileDraft, setProfileDraft] = useState<Profile>()
   const [showMannequin, setShowMannequin] = useState(false)
   const [weather, setWeather] = useState<Weather | null>(null)
   const [weatherStatus, setWeatherStatus] = useState('')
@@ -338,8 +339,10 @@ function Workspace({ store, initial }: { store: WardrobeStore; initial: Wardrobe
     } })
   }
 
-  function updateProfile(profile: Profile) {
-    void commit(current => ({ ...current, profile }))
+  function closeProfile() {
+    const profile = profileDraft
+    setProfileDraft(undefined)
+    if (profile && JSON.stringify(profile) !== JSON.stringify(data.profile)) void commit(current => ({ ...current, profile }))
   }
 
   return <PhotoSource.Provider value={photoSource}><div className={s.workspace}>
@@ -359,7 +362,7 @@ function Workspace({ store, initial }: { store: WardrobeStore; initial: Wardrobe
         <div className={s.heading}><h2 id="wear-fitting-title">시뮬레이터</h2>
           <div className={s.actions}>
             <button aria-pressed={showMannequin} onClick={() => setShowMannequin(!showMannequin)}>마네킹 보기</button>
-            {showMannequin && <button onClick={() => setProfileOpen(true)}>아바타 설정</button>}
+            {showMannequin && <button onClick={() => setProfileDraft(data.profile)}>아바타 설정</button>}
           </div>
         </div>
         {showMannequin ? <div className={s.stage}><Fitting outfit={outfit} profile={data.profile} /></div>
@@ -553,17 +556,21 @@ function Workspace({ store, initial }: { store: WardrobeStore; initial: Wardrobe
         }} />
     </Modal>}
 
-    {profileOpen && <Modal label="아바타 설정" onClose={() => setProfileOpen(false)}>
+    {profileDraft && <Modal label="아바타 설정" onClose={closeProfile}>
       <div className={s.form}>
         <h2>아바타 설정</h2>
-        <div className={s.catalogStage}><Fitting outfit={outfit} profile={data.profile} /></div>
-        <label>체형<select value={data.profile.shape} onChange={event => updateProfile({ ...data.profile, shape: event.target.value as Profile['shape'] })}>
-          <option value="straight">균형형</option><option value="soft">둥근형</option><option value="broad">넓은 어깨</option>
+        <div className={s.catalogStage}><Fitting outfit={outfit} profile={profileDraft} /></div>
+        <label>키 <span className={s.alignmentValue}>{profileDraft.height}cm</span>
+          <input type="range" min="150" max="200" step="1" value={profileDraft.height}
+            onChange={event => setProfileDraft({ ...profileDraft, height: event.target.valueAsNumber })} /></label>
+        <label>어깨너비 <span className={s.alignmentValue}>{profileDraft.shoulder}cm</span>
+          <input type="range" min="36" max="56" step=".5" value={profileDraft.shoulder}
+            onChange={event => setProfileDraft({ ...profileDraft, shoulder: event.target.valueAsNumber })} /></label>
+        <p className={s.muted}>어깨너비는 잘 맞는 상의의 어깨 실측과 같게 두면 옷 실측과 비교하기 쉬워요.</p>
+        <label>체형<select value={profileDraft.build} onChange={event => setProfileDraft({ ...profileDraft, build: event.target.value as Profile['build'] })}>
+          <option value="slim">마른 체형</option><option value="regular">보통</option><option value="solid">듬직한 체형</option>
         </select></label>
-        <label>얼굴 실루엣<select value={data.profile.face} onChange={event => updateProfile({ ...data.profile, face: event.target.value as Profile['face'] })}>
-          <option value="oval">타원형</option><option value="round">둥근형</option>
-        </select></label>
-        <button className={s.primary} onClick={() => setProfileOpen(false)}>완료</button>
+        <button className={s.primary} onClick={closeProfile}>완료</button>
       </div>
     </Modal>}
   </div></PhotoSource.Provider>

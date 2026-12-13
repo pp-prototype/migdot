@@ -2,11 +2,11 @@ import { useState, type FormEvent } from 'react'
 import { Fitting } from './Fitting'
 import { randomId } from '../../shared/lib/uuid'
 import PhotoEditor from './PhotoEditor'
-import { autoRemoveBackground, exportCutout, exportImage, photoURL, readPhoto } from './photo'
+import { garmentKind, garmentKinds, kindsOf, type GarmentKind } from './figure'
+import { autoRemoveBackground, dominantColor, exportCutout, exportImage, photoURL, readPhoto } from './photo'
 import { usePhotoSource } from './photoSource'
-import { basicItems } from './basics'
-import { sampleCredits, sampleItems } from './samples'
-import { categories, colors, dateAtLocation, defaultPlacement, priorities, slots, type Category, type Item, type Outfit, type Priority, type Profile, type Placement } from './wardrobe'
+import { sampleCredits } from './samples'
+import { categories, colors, dateAtLocation, measureLabels, measuresOf, priorities, slots, type Category, type Item, type Measure, type Outfit, type Priority, type Profile } from './wardrobe'
 import { shopLink } from './wishlist'
 import s from './wear.module.css'
 
@@ -32,19 +32,14 @@ export default function ItemEditor({ item, category, status = 'owned', outfit, p
   const [original, setOriginal] = useState<{ source: ImageData; initial: ImageData }>()
   const [source, setSource] = useState<ImageData>()
   const photoSource = usePhotoSource()
-  const originalPlacement = [...sampleItems, ...basicItems].find(sample => (
-    sample.id === draft.id && sample.photo === draft.photo && sample.category === draft.category
-  ))?.placement ?? defaultPlacement[draft.category]
-  const placement = draft.placement ?? originalPlacement
+  const kind = garmentKind(draft)
+  const setMeasure = (key: Measure, value: number) => {
+    const measure = { ...draft.measure, [key]: Number.isFinite(value) && value > 0 ? value : undefined }
+    setDraft({ ...draft, measure })
+  }
   const previewOutfit = { ...outfit }
   if (item && item.category !== draft.category) delete previewOutfit[item.category]
   previewOutfit[draft.category] = draft
-  const controls: { key: keyof Placement; label: string; min: number; max: number }[] = [
-    { key: 'x', label: '좌우 위치', min: 25, max: 75 },
-    { key: 'y', label: '상하 위치', min: 8, max: 95 },
-    { key: 'width', label: '너비', min: 8, max: 95 },
-    { key: 'height', label: '높이', min: 3, max: 60 },
-  ]
   const credits = item && item.photo === draft.photo && sampleCredits[item.id]
   const ready = Boolean(draft.photo && draft.photoEdited)
 
@@ -53,11 +48,14 @@ export default function ItemEditor({ item, category, status = 'owned', outfit, p
     setError('')
     try {
       const raw = await readPhoto(source)
-      const photo = exportCutout(autoRemoveBackground(raw))
+      const cut = autoRemoveBackground(raw)
+      const photo = exportCutout(cut)
       if (!photo) throw new Error('빈 사진')
       setSource(raw)
       setDraft(current => ({
-        ...current, photo, originalPhoto: exportImage(raw), sourceUrl, boardPhoto: undefined, photoEdited: true, placement: undefined,
+        ...current, photo, originalPhoto: exportImage(raw), sourceUrl, boardPhoto: undefined, photoEdited: true,
+        // The mannequin draws the garment in its main color, so take it from the photo.
+        color: dominantColor(cut) ?? current.color,
       }))
       setOriginal(undefined)
       setLink('')
@@ -164,7 +162,7 @@ export default function ItemEditor({ item, category, status = 'owned', outfit, p
 
     <label>옷 이름<input autoFocus required maxLength={60} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
     <div className={s.fields}>
-      <label>카테고리<select value={draft.category} onChange={e => setDraft({ ...draft, category: e.target.value as Category, fit: '', placement: undefined })}>
+      <label>카테고리<select value={draft.category} onChange={e => setDraft({ ...draft, category: e.target.value as Category, fit: '', kind: undefined, measure: undefined })}>
         {slots.map(slot => <option key={slot} value={slot}>{categories[slot].label}</option>)}
       </select></label>
       <label>핏<select value={draft.fit} disabled={!categories[draft.category].fits.length} onChange={e => setDraft({ ...draft, fit: e.target.value })}>
@@ -198,8 +196,23 @@ export default function ItemEditor({ item, category, status = 'owned', outfit, p
     </div>}
 
     <details className={s.more}>
-      <summary>더 입력하기 (색상 · 온도 · 마네킹 위치)</summary>
+      <summary>더 입력하기 (마네킹 모양 · 실측 · 색상 · 온도)</summary>
       <div className={s.form}>
+        <div className={s.alignment}>
+          <div className={s.alignmentStage}><Fitting outfit={previewOutfit} profile={profile} /></div>
+          <div className={s.alignmentControls}>
+            {kindsOf(draft.category).length > 1 && <label>마네킹 모양<select value={kind} onChange={e => setDraft({ ...draft, kind: e.target.value as GarmentKind })}>
+              {kindsOf(draft.category).map(value => <option key={value} value={value}>{garmentKinds[value].label}</option>)}
+            </select></label>}
+            {measuresOf(draft.category).length > 0 && <fieldset className={s.measures}>
+              <legend>실측 (cm, 평평하게 놓고 잰 값)</legend>
+              {measuresOf(draft.category).map(key => <label key={key}>{measureLabels[key]}
+                <input type="number" min="1" max="200" step=".5" inputMode="decimal" placeholder={key === 'length' ? String(garmentKinds[kind].length) : ''}
+                  value={draft.measure?.[key] ?? ''} onChange={e => setMeasure(key, e.target.valueAsNumber)} /></label>)}
+              <p className={s.muted}>비워 두면 핏 선택으로 그려요. 쇼핑몰 사이즈표 값을 넣으면 마네킹에서 기장과 품을 확인할 수 있어요.</p>
+            </fieldset>}
+          </div>
+        </div>
         <div className={s.palette}>
           <label>대표 색상<input type="color" value={draft.color} onChange={e => setDraft({ ...draft, color: e.target.value })} /></label>
           {colors.map(color => <button key={color} type="button" style={{ background: color }} aria-label={color} aria-pressed={draft.color === color} onClick={() => setDraft({ ...draft, color })} />)}
@@ -211,17 +224,6 @@ export default function ItemEditor({ item, category, status = 'owned', outfit, p
           <label>최저 체감온도 °C<input type="number" value={draft.min ?? ''} onChange={e => setDraft({ ...draft, min: e.target.value === '' ? null : e.target.valueAsNumber })} /></label>
           <label>최고 체감온도 °C<input type="number" value={draft.max ?? ''} onChange={e => setDraft({ ...draft, max: e.target.value === '' ? null : e.target.valueAsNumber })} /></label>
         </div>
-        {ready && !original && <div className={s.alignment}>
-          <div className={s.alignmentStage}><Fitting outfit={previewOutfit} profile={profile} /></div>
-          <div className={s.alignmentControls}>
-            {controls.map(({ key, label, min, max }) => <label key={key}>
-              <span>{label} <span className={s.alignmentValue} aria-hidden="true">{placement[key]}%</span></span>
-              <input type="range" aria-label={label} min={min} max={max} step=".5" value={placement[key]}
-                onChange={event => setDraft({ ...draft, placement: { ...placement, [key]: event.target.valueAsNumber } })} />
-            </label>)}
-            <button type="button" onClick={() => setDraft({ ...draft, placement: originalPlacement })}>기본 위치로</button>
-          </div>
-        </div>}
       </div>
     </details>
 
