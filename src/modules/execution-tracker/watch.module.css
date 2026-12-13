@@ -4,6 +4,13 @@
 .actor[data-left] .sprite { transform: scaleX(-1); }
 .actor[data-pose="jump"] { animation: hop 500ms ease-out; }
 .actor[data-pose="glare"] .sprite { scale: 1.15; transform-origin: bottom center; }
+/* Away: the executioner bursts around the whole window with the magnifier, oversized and shaking, under a red alarm. */
+.actor[data-hunt] { transition: left 160ms cubic-bezier(.2,.9,.3,1.3), bottom 160ms cubic-bezier(.2,.9,.3,1.3); }
+.actor[data-hunt] .sprite { scale: var(--zoom, 1.4); rotate: var(--tilt, 0deg); animation: shake 110ms steps(2) infinite; }
+.stage[data-away] { box-shadow: inset 0 0 0 3px #c2413a; animation: alarm 700ms steps(2) infinite; }
+.stage[data-away][data-reduced] { animation: none; }
+@keyframes shake { 50% { translate: 3px -2px; } }
+@keyframes alarm { 50% { box-shadow: inset 0 0 0 3px #c2413a, inset 0 0 36px #c2413a66; } }
 .sprite { display: block; width: 108px; height: 126px; max-width: none; image-rendering: pixelated; user-select: none; transform-origin: bottom center; }
 /* While peeking, the executioner sits above the button bar so a click on it calms it instead of hitting 완료/멈춤. */
 .actor:has(.calm) { z-index: 2; }
@@ -15,7 +22,7 @@
 }
 @keyframes hop { 40% { translate: 0 -12px; } 100% { translate: 0 0; } }
 @keyframes seal-in { to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .seal { animation: none; opacity: 1; } .actor { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .seal { animation: none; opacity: 1; } .actor, .actor .sprite, .stage { animation: none !important; } }
 /* Character-first: the stage fills the window, only the clock stays. Titles and buttons fade in on hover/focus,
    and stay up while the window needs an answer (overrun, save error, completion). PiP windows are always opaque. */
 .window { position: relative; box-sizing: border-box; height: 100vh; overflow: hidden; background: #17161a; color: #f2eee6; font: 13px/1.35 system-ui, sans-serif; }
@@ -35,3 +42,9 @@
 .error { position: absolute; left: 6px; right: 6px; bottom: 44px; z-index: 2; margin: 0; color: #f2a7a7; font-size: 12px; }
 .asking { position: absolute; top: 22px; right: 6px; z-index: 2; margin: 0; padding: 2px 8px; border-radius: 4px; background: #1f1e23; color: #e2b65c; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .header, .actions { transition: none; } }
+/* Presence: shown while the clock is held. */
+.away { position: absolute; top: 20px; right: 6px; z-index: 2; margin: 0; padding: 1px 6px; border-radius: 4px; background: #c2413a; color: #fff; font-size: 11px; font-weight: 700; }
+/* No Document PiP: the same watch floats in the page corner. */
+.inline { position: fixed; right: 16px; bottom: 16px; z-index: 20; width: 300px; height: 190px; border-radius: 10px; overflow: hidden; box-shadow: 0 8px 28px #0006; }
+.inline .window { height: 100%; }
+@media (max-width: 520px) { .inline { right: 8px; bottom: calc(80px + env(safe-area-inset-bottom)); width: 200px; height: 140px; } }

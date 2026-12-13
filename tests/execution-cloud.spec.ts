@@ -2,13 +2,13 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 import { dayRows, elapsedDays, parseWorkspace, seoulDay, type Workspace } from '../src/modules/execution-tracker/workspace'
-import { stubPip } from './helpers/pip'
+import { setIdle, stubIdle, stubPip } from './helpers/pip'
 
 test.use({ baseURL: 'http://127.0.0.1:5176' })
 const uid = '22222222-2222-4222-8222-222222222222'
 async function setup(page: Page) {
   const db = await PGlite.create()
-  for (const file of ['supabase/tests/bootstrap.sql', 'supabase/migrations/202611170001_common_auth_access.sql', 'supabase/migrations/202611170002_executioner_workspace.sql', 'supabase/migrations/202611220001_execution_routine_goals.sql', 'supabase/migrations/202611220002_execution_habit_coaching.sql', 'supabase/migrations/202611220003_execution_push.sql', 'supabase/migrations/202611270002_habit_ninja_day_independence.sql', 'supabase/migrations/202611270003_execution_task_sessions.sql', 'supabase/migrations/202612040004_execution_overrun_guard.sql']) await db.exec(await readFile(file, 'utf8'))
+  for (const file of ['supabase/tests/bootstrap.sql', 'supabase/migrations/202611170001_common_auth_access.sql', 'supabase/migrations/202611170002_executioner_workspace.sql', 'supabase/migrations/202611220001_execution_routine_goals.sql', 'supabase/migrations/202611220002_execution_habit_coaching.sql', 'supabase/migrations/202611220003_execution_push.sql', 'supabase/migrations/202611270002_habit_ninja_day_independence.sql', 'supabase/migrations/202611270003_execution_task_sessions.sql', 'supabase/migrations/202612040004_execution_overrun_guard.sql', 'supabase/migrations/202612120002_execution_workspace_restore.sql', 'supabase/migrations/202612120003_execution_overrun_fixes.sql', 'supabase/migrations/202612130001_execution_presence.sql']) await db.exec(await readFile(file, 'utf8'))
   await db.exec(`insert into auth.users(id,email) values('${uid}','tester@example.invalid'); insert into public.app_members(user_id,role) values('${uid}','owner'); select set_config('request.jwt.claim.sub','${uid}',false);`)
   const user = { id: uid, email: 'tester@example.invalid', aud: 'authenticated', role: 'authenticated', created_at: '2026-11-17T00:00:00Z', app_metadata: { provider: 'google' }, user_metadata: {} }
   const token = `${btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))}.${btoa(JSON.stringify({ sub: uid, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 }))}.test-signature`
@@ -44,6 +44,11 @@ async function setup(page: Page) {
         if (controls.loseResponse) { controls.loseResponse = false; return json({ code: 'unavailable' }, 503) }
         return json(result.rows[0].data)
       } catch (err) { return json({ code: (err as { code: string }).code }, 409) }
+    }
+    if (path.endsWith('/mark_execution_presence')) {
+      const body = req.postDataJSON()
+      const result = await db.query<{ data: unknown }>('select public.mark_execution_presence($1,$2,$3) as data', [body.task_id, body.present, body.since])
+      return json(result.rows[0].data)
     }
     return json({ code: 'unexpected' }, 400)
   })
@@ -458,6 +463,30 @@ test('새로고침 뒤 집행 중이면 창은 열리지 않고 집행 창 열�
     const reopen = page.waitForEvent('popup')
     await task.getByRole('button', { name: '집행 창 열기', exact: true }).click()
     await expect((await reopen).getByText('자료 조사', { exact: true })).toBeVisible()
+  } finally { await db.close() }
+})
+
+test('집행 창을 닫거나 자리를 비우면 서버의 시계가 멈추고 돌아오면 다시 흐른다', async ({ page }) => {
+  await stubPip(page)
+  await stubIdle(page)
+  const { db } = await setup(page)
+  const clock = async () => (await db.query<{ running_since: string | null; last_seen_at: string | null; held: number }>(
+    "select running_since, last_seen_at, (select count(*)::int from public.execution_task_events e where e.task_id=t.id and e.action='hold_clock') as held from public.execution_tasks t where title='발표 준비'")).rows[0]
+  try {
+    const task = await addCloudTask(page, '발표 준비')
+    const popup = page.waitForEvent('popup')
+    await task.getByRole('button', { name: '시작하기', exact: true }).click()
+    const watch = await popup
+    await expect.poll(async () => (await clock()).last_seen_at).not.toBeNull()
+    await setIdle(page, 'idle')
+    await expect(watch.getByText('자리 비움 · 기록 멈춤')).toBeVisible()
+    await expect.poll(async () => (await clock()).running_since).toBeNull()
+    await setIdle(page, 'active')
+    await expect.poll(async () => (await clock()).running_since).not.toBeNull()
+    await watch.close()
+    await expect(task.getByText('집행 창이 닫혀 시간이 멈췄습니다', { exact: false })).toBeVisible()
+    expect(await clock()).toMatchObject({ running_since: null, held: 2 })
+    await expect(task.getByText('지금 실행하는 일')).toBeVisible()
   } finally { await db.close() }
 })
 

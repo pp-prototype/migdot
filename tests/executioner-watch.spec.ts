@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { passJudgment, removePip, stubPip } from './helpers/pip'
+import { passJudgment, removePip, setIdle, stubIdle, stubPip } from './helpers/pip'
 import { PEEK_AFTER_MS, formatElapsed, nextWatchStep, peekDue, watchLevel, type WatchAction } from '../src/modules/execution-tracker/watchBehavior'
 
 /** Small deterministic PRNG so behaviour statistics are repeatable. */
@@ -148,14 +148,63 @@ test.describe('집행 창 (체험 모드)', () => {
     await expect(task.getByText('지금 실행하는 일')).toHaveCount(0)
   })
 
-  test('창을 직접 닫아도 집행은 계속되고 집행 창 열기로 다시 연다', async ({ page }) => {
+  test('창을 직접 닫으면 시간이 멈추고 집행 창 열기로 다시 흐른다', async ({ page }) => {
+    await page.context().clock.install()
     const { task, watch } = await startWatched(page, '자료 읽기')
+    await page.context().clock.fastForward('05:00')
     await watch.close()
     await expect(task.getByText('지금 실행하는 일')).toBeVisible()
+    await expect(task.getByText('집행 창이 닫혀 시간이 멈췄습니다', { exact: false })).toBeVisible()
+    await page.context().clock.fastForward('10:00')
     const reopen = page.waitForEvent('popup')
     await task.getByRole('button', { name: '집행 창 열기', exact: true }).click()
-    await expect((await reopen).getByText('자료 읽기', { exact: true })).toBeVisible()
+    const again = await reopen
+    await expect(again.getByText('자료 읽기', { exact: true })).toBeVisible()
+    await expect(again.getByLabel('집행 시간')).toHaveText(/^00:05:0\d$/)
+    await expect(task.getByText('집행 창이 닫혀 시간이 멈췄습니다', { exact: false })).toHaveCount(0)
     await expect(task.getByRole('button', { name: '집행 창 열기', exact: true })).toHaveCount(0)
+  })
+
+  test('자리를 비우면 비운 시각부터 기록을 멈추고 집행관이 돋보기로 날뛴다', async ({ page }, testInfo) => {
+    await stubIdle(page)
+    await page.context().clock.install()
+    const { task, watch } = await startWatched(page, '자리 비움')
+    await page.context().clock.fastForward('10:00')
+    await expect(watch.locator('[data-action="peek"]')).toHaveCount(0)
+    await setIdle(page, 'idle')
+    await expect(watch.getByText('자리 비움 · 기록 멈춤')).toBeVisible()
+    await expect(watch.getByLabel('집행 시간')).toHaveText(/^00:07:0\d$/)
+    await expect(watch.locator('[data-away]')).toHaveCount(1)
+    await expect(watch.locator('[data-action="peek"]')).toHaveCount(1)
+    await expect(watch.locator('[data-hunt]')).toHaveCount(1)
+    await expect(watch.locator('img[data-frame]')).toHaveAttribute('data-frame', PEEK)
+    await expect(task.getByText('자리를 비워 시간이 멈췄습니다', { exact: false })).toBeVisible()
+    await watch.setViewportSize({ width: 320, height: 220 })
+    await page.context().clock.runFor(1500)
+    await watch.screenshot({ path: testInfo.outputPath('watch-hunting.png') })
+    await page.context().clock.fastForward('20:00')
+    await expect(watch.getByLabel('집행 시간')).toHaveText(/^00:07:0\d$/)
+    await setIdle(page, 'active')
+    await expect(watch.locator('[data-action="calm"]')).toHaveCount(1)
+    await expect(watch.getByText('자리 비움 · 기록 멈춤')).toHaveCount(0)
+    await expect(task.getByText('자리를 비워 시간이 멈췄습니다', { exact: false })).toHaveCount(0)
+    await page.context().clock.runFor(2000)
+    await expect(watch.locator('[data-action="peek"], [data-action="calm"]')).toHaveCount(0)
+  })
+
+  test('화면이 잠기면 자리 비움이다', async ({ page }) => {
+    await stubIdle(page)
+    const { watch } = await startWatched(page, '잠금')
+    await setIdle(page, 'active', 'locked')
+    await expect(watch.getByText('자리 비움 · 기록 멈춤')).toBeVisible()
+  })
+
+  test('자리에 있으면 30분이 지나도 돋보기를 들지 않는다', async ({ page }) => {
+    await stubIdle(page)
+    await page.context().clock.install()
+    const { watch } = await startWatched(page, '자리 지킴')
+    await page.context().clock.fastForward('31:00')
+    await expect(watch.locator('[data-action="peek"]')).toHaveCount(0)
   })
 
   test('창이 열린 채 다른 과업을 시작하면 창 내용만 바뀐다', async ({ page }) => {
@@ -374,7 +423,7 @@ test.describe('집행 창 (체험 모드)', () => {
   })
 })
 
-test('PiP를 지원하지 않으면 집행 창이 열리지 않고 버튼도 없다', async ({ page }) => {
+test('PiP를 지원하지 않으면 페이지 구석에 집행 창을 띄우고 화면을 벗어나면 시간이 멈춘다', async ({ page }) => {
   await removePip(page)
   await page.goto('/execution-tracker')
   await passJudgment(page)
@@ -384,5 +433,17 @@ test('PiP를 지원하지 않으면 집행 창이 열리지 않고 버튼도 없
   await task.getByRole('button', { name: '시작하기', exact: false }).click()
   await expect(task.getByText('지금 실행하는 일')).toBeVisible()
   await expect(task.getByRole('button', { name: '집행 창 열기', exact: true })).toHaveCount(0)
+  const inline = page.getByRole('region', { name: '집행 창' })
+  await expect(inline.getByText('창 없는 집행', { exact: true })).toBeAttached()
   expect(popups).toBe(0)
+  const hide = (state: 'hidden' | 'visible') => page.evaluate(value => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, state)
+  await hide('hidden')
+  await expect(task.getByText('이 화면을 벗어나 시간이 멈췄습니다', { exact: false })).toBeVisible()
+  await hide('visible')
+  await expect(task.getByText('이 화면을 벗어나 시간이 멈췄습니다', { exact: false })).toHaveCount(0)
+  await task.getByRole('button', { name: '잠시 멈추기', exact: false }).click()
+  await expect(inline).toHaveCount(0)
 })

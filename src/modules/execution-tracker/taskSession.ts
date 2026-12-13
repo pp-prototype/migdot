@@ -18,6 +18,9 @@ export type TaskSession = {
   checked_at?: string | null
   overrun_warned_at?: string | null
   auto_stopped_at?: string | null
+  /** Presence (202612130001): last watch-window heartbeat, and the step to resume after a hold. */
+  last_seen_at?: string | null
+  held_step_id?: string | null
   result_note?: string
   review_note?: string
 }

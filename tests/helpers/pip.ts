@@ -26,3 +26,28 @@ export async function passJudgment(page: Page) {
 export async function removePip(page: Page) {
   await page.addInitScript(() => { delete (window as { documentPictureInPicture?: unknown }).documentPictureInPicture })
 }
+
+/** Stand-in for the Idle Detection API, already granted. Drive it with `setIdle(page, 'idle')`. */
+export async function stubIdle(page: Page) {
+  await page.addInitScript(() => {
+    type Fake = EventTarget & { userState: string; screenState: string }
+    const detectors = new Set<Fake>()
+    class FakeIdleDetector extends EventTarget {
+      userState = 'active'; screenState = 'unlocked'
+      constructor() { super(); detectors.add(this) }
+      start() { return Promise.resolve() }
+      static requestPermission() { return Promise.resolve('granted') }
+    }
+    Object.defineProperty(window, 'IdleDetector', { configurable: true, value: FakeIdleDetector })
+    const query = navigator.permissions.query.bind(navigator.permissions)
+    navigator.permissions.query = (descriptor: PermissionDescriptor) => descriptor.name === ('idle-detection' as PermissionName)
+      ? Promise.resolve(Object.assign(new EventTarget(), { state: 'granted', name: 'idle-detection', onchange: null }) as unknown as PermissionStatus)
+      : query(descriptor)
+    ;(window as unknown as { __setIdle: (user: string, screen: string) => void }).__setIdle = (user, screen) => {
+      for (const detector of detectors) { detector.userState = user; detector.screenState = screen; detector.dispatchEvent(new Event('change')) }
+    }
+  })
+}
+export async function setIdle(page: Page, user: 'active' | 'idle', screen: 'locked' | 'unlocked' = 'unlocked') {
+  await page.evaluate(([u, s]) => (window as unknown as { __setIdle: (user: string, screen: string) => void }).__setIdle(u, s), [user, screen])
+}

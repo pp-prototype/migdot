@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { shiftDay, validDay } from './data'
 import { dayRows, elapsedDays, seoulDay, type CloudTask } from './workspace'
@@ -13,6 +13,8 @@ import TrackerDisclosure from './TrackerDisclosure'
 import Dialog from './WorkspaceDialog'
 import { useWorkspace } from './useWorkspace'
 import { useWatchWindow } from './useWatchWindow'
+import { useWatchPresence } from './presence'
+import PresenceNote from './PresenceNote'
 import { WatchWindow } from './WatchWindow'
 import AutoStopNotice from './AutoStopNotice'
 import base from './tracker.module.css'
@@ -25,13 +27,17 @@ export default function CloudTracker() {
   const [editor, setEditor] = useState<Editor | null>(null)
   const { '*': subpath = '' } = useParams()
   const [params, setParams] = useSearchParams()
-  const { workspace, busy, error, notice, reloadRequired, online, load, change } = useWorkspace(!!editor)
+  const { workspace, busy, error, notice, reloadRequired, online, load, change, presence } = useWorkspace(!!editor)
   /** Keeps the just-completed task in the watch window while its stamp plays. */
   const [sealing, setSealing] = useState<CloudTask | null>(null)
   const activeTask = workspace?.tasks.find(t => t.id === workspace.active_id && t.status === 'open' && t.scheduled_date <= workspace.today)
   const watched = activeTask ?? sealing
   const watch = useWatchWindow(!!watched, () => setSealing(null))
   const closeWatch = watch.close
+  const present = useCallback((id: string) => presence(id, true), [presence])
+  const hold = useCallback((id: string, at: number) => presence(id, false, at), [presence])
+  const watchPresence = useWatchPresence({ task: activeTask ?? null, watched: !!watched, win: watch.win, supported: watch.supported, hold, resume: present, touch: present })
+  const watchWin = watch.win ?? (watchPresence.inline ? window : null)
   const errorPanel = <div className={styles.feedback}>{!online && <p role="alert">오프라인입니다. 연결이 돌아온 후 저장할 수 있습니다.</p>}{error && <div role="alert"><p>{error}</p><p>연결·모듈 권한·Supabase 마이그레이션 적용 상태를 확인하세요.</p><ActionButton icon="refresh" label="최신 기록 불러오기" visibleLabel="최신 기록 불러오기" disabled={busy} onClick={() => void load()} /></div>}<p role="status">{notice}</p>{busy && <p role="status">서버에 저장하는 중입니다…</p>}</div>
   if (!workspace) return <section className={`${base.tracker} ${styles.workspace}`}><TrackerHeader />{errorPanel}{!error && <p role="status">나의 집행록을 불러오는 중입니다…</p>}</section>
   const w = workspace
@@ -85,6 +91,8 @@ export default function CloudTracker() {
           changeStep={canPlan ? (command, step) => void (command === 'start_step' ? startWatched : change)(command, { id: task.id, step_id: step.id },
             command === 'start_step' ? '실행 단위를 시작했습니다.' : '실행 단위를 마쳤습니다.') : undefined} />
         <TaskReview task={task} />
+        {active && <PresenceNote className={styles.note} held={!task.running_since} away={watchPresence.away} supported={watch.supported}
+          askable={watchPresence.idle.askable && watch.supported} ask={watchPresence.idle.request} />}
       </div>
       <div className={styles.actions}>
         {openToday && <>
@@ -190,7 +198,7 @@ export default function CloudTracker() {
         <ActionButton icon="check" label={saveLabel} visibleLabel={saveLabel} tone="primary" type="submit" disabled={locked} />{busy && <p role="status">저장 중…</p>}<p className={styles.note}>서버 저장을 확인한 뒤 화면에 반영합니다.</p></fieldset>
       </form>
     </Dialog>}
-    {watched && watch.win && <WatchWindow key={watched.id} win={watch.win} title={watched.title} stepTitle={watched.steps?.find(step => step.id === watched.active_step_id)?.title} session={watched} busy={busy}
+    {watched && watchWin && <WatchWindow key={watched.id} win={watchWin} inline={!watch.win} away={watchPresence.away} title={watched.title} stepTitle={watched.steps?.find(step => step.id === watched.active_step_id)?.title} session={watched} busy={busy}
       onPause={() => change('start_task', { id: watched.id }, '집중 대상을 해제했습니다.')}
       onComplete={async () => { setSealing(watched); const done = await finish(watched); if (!done) setSealing(null); return done }}
       onDone={() => { setSealing(null); closeWatch() }}

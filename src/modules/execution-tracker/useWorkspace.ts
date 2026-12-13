@@ -65,5 +65,17 @@ export function useWorkspace(editing: boolean) {
       return false
     } finally { writeLock.current = false; setBusy(false) }
   }
-  return { workspace, busy, error, notice, reloadRequired, online, load, change }
+  /** Holds or resumes the active task's clock, or records a heartbeat. Quiet: no notice, no revision, never blocks other saves. */
+  const presence = useCallback(async (id: string, present: boolean, since?: number) => {
+    if (writeLock.current || !navigator.onLine) return false
+    const request = sequence.current
+    try {
+      const { data, error } = await supabase!.rpc('mark_execution_presence', { task_id: id, present, since: since === undefined ? null : new Date(since).toISOString() })
+      if (error) throw error
+      const next = parseWorkspace(data, owner)
+      if (request === sequence.current && !writeLock.current) setWorkspace(next)
+      return true
+    } catch { return false }
+  }, [owner])
+  return { workspace, busy, error, notice, reloadRequired, online, load, change, presence }
 }
