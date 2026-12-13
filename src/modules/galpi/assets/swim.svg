@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <!-- 쉼갈피: a made bed under a crescent moon -->
+  <path d="M35.2 3.8a5.8 5.8 0 1 0 7.2 8.1 4.6 4.6 0 0 1-7.2-8.1Z" fill="#f3c64a" stroke="#221f1b" stroke-width="1.6"/>
+  <path d="M25.5 6.5h4l-4 4.2h4" stroke="#b3aa9d" stroke-width="1.7"/>
+  <path d="M20 11.5h2.6L20 14.3h2.6" stroke="#b3aa9d" stroke-width="1.5"/>
+  <rect x="4" y="15" width="8.5" height="25" rx="2.2" fill="#8a5a32" stroke="#221f1b" stroke-width="2"/>
+  <path d="M8.2 18.5v14" stroke="#a87346" stroke-width="1.4"/>
+  <rect x="12" y="19.5" width="11.5" height="9" rx="3.8" fill="#fffdf9" stroke="#221f1b" stroke-width="1.8"/>
+  <path d="M19 31.5V27c0-4.2 3.2-7.2 7.5-7.2 4.2 0 6.2 2.6 10 3 4.6.5 7.5 2.4 7.5 6.2v2.5Z" fill="#6a4c93" stroke="#221f1b" stroke-width="2"/>
+  <path d="M19 31.5V27c0-2.8 1.4-5 3.6-6.2l1.6 10.7Z" fill="#fffdf9" stroke="#221f1b" stroke-width="1.6"/>
+  <path d="M28.5 25.6c4.2.3 8.4 1.3 12.4 2.8" stroke="#8d72b8" stroke-width="1.6"/>
+  <rect x="4" y="31.5" width="40" height="7" rx="1.6" fill="#a87346" stroke="#221f1b" stroke-width="2"/>
+  <path d="M15 35h25" stroke="#8a5a32" stroke-width="1.2"/>
+  <rect x="6.5" y="38.5" width="3.2" height="4" rx=".7" fill="#221f1b"/>
+  <rect x="38.3" y="38.5" width="3.2" height="4" rx=".7" fill="#221f1b"/>
+</svg>

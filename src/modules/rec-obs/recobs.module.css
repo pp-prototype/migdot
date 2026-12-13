@@ -77,3 +77,16 @@
 .styleOption strong { font-size: 14px; font-weight: 600; color: var(--ink); }
 .form .styleOption small { font-size: 12px; line-height: 1.5; color: var(--muted); }
 @media (max-width: 480px) { .styles { grid-template-columns: minmax(0, 1fr); } }
+
+/* Sprite picker: each character plays its strip (frames side by side) one frame per step. */
+.sprites { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.sprites legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 500; color: var(--text-2); }
+.sprites .hint { flex-basis: 100%; }
+.form .spriteOption { position: relative; display: grid; justify-items: center; gap: 6px; width: 104px; padding: 10px 8px 8px; border: 1px solid var(--line-strong); border-radius: 10px; cursor: pointer; font-size: 13px; color: var(--ink); text-align: center; }
+.form .spriteOption:has(input:checked) { border-color: var(--ink); background: var(--sunken); }
+.form .spriteOption input { position: absolute; top: 7px; left: 7px; width: 14px; height: 14px; margin: 0; padding: 0; accent-color: var(--ink); }
+.spriteThumb, .spriteNone { display: grid; place-items: center; width: 72px; height: 72px; }
+.spriteNone { font-size: 20px; color: var(--muted); }
+.spriteThumb i { display: block; height: 72px; width: calc(72px * var(--ratio, 1)); background-repeat: no-repeat; background-size: calc(var(--frames) * 100%) 100%; animation: sprite-thumb calc(var(--frames) * var(--ms) * 1ms) steps(var(--frames)) infinite; }
+/* With the strip n boxes wide, position p shifts it by (n - 1) * p boxes: n / (n - 1) * 100% is n whole frames. */
+@keyframes sprite-thumb { to { background-position-x: calc(var(--frames) / (var(--frames) - 1) * 100%); } }

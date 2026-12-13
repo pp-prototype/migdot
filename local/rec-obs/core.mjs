@@ -16,7 +16,7 @@ export function homeDir(env = process.env) {
 
 /** Overlay values in the shape overlay.html renders (kept from PlayREC Studio). */
 export const EMPTY_OVERLAY = Object.freeze({
-  style: 'journal', mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: 'on', current: '', total: 0, notes: '',
+  style: 'journal', mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: 'on', sprite: '', current: '', total: 0, notes: '',
 })
 
 const text = (value, max) => typeof value === 'string' ? value.slice(0, max) : ''
@@ -31,6 +31,7 @@ export function toOverlay(row) {
     broadcast: ['PLAYING', 'BREAK', 'AFK'].includes(row.broadcast) ? row.broadcast : 'PLAYING',
     game: text(row.game, 40), goal: text(row.goal, 65), run: text(row.run, 12), best: text(row.best, 60),
     logo: row.logo === false ? 'off' : 'on',
+    sprite: typeof row.sprite === 'string' && /^[a-z0-9-]{1,40}$/.test(row.sprite) ? row.sprite : '',
     current: count(row.current) ?? '', total: count(row.total) ?? 0,
     notes: text(row.notes, 100),
   }

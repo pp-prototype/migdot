@@ -2,14 +2,17 @@ import { useEffect, useState } from 'react'
 import ActionButton from './ActionButton'
 import { Icon } from '../../shared/Icon'
 import { elapsedTime, formatDuration, type ExecutionStep, type TaskSession } from './taskSession'
+import { isOverrun } from './overrun'
 import styles from './executionFlow.module.css'
 
-export function TaskSessionDetails({ task, readOnly, available, changeStep, editStep }: {
+export function TaskSessionDetails({ task, readOnly, available, changeStep, editStep, confirmRunning }: {
   task: TaskSession
   readOnly?: boolean
   available?: boolean
   changeStep?: (command: 'start_step' | 'complete_step', step: ExecutionStep) => void
   editStep?: (step?: ExecutionStep) => void
+  /** Shown once the running task passes the overrun threshold (overrun.ts). */
+  confirmRunning?: () => void
 }) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
@@ -26,6 +29,7 @@ export function TaskSessionDetails({ task, readOnly, available, changeStep, edit
       <span>{task.running_since ? '실행 중' : '실행 시간'}</span> <time>{formatDuration(elapsedTime(task.elapsed_ms, task.running_since, now))}</time>
       {task.target_minutes && <small>목표 {task.target_minutes}분</small>}
     </p>}
+    {confirmRunning && isOverrun(task, now) && <p className={styles.overrun}>아직 집행 중인가? <ActionButton icon="play" label="계속 집행" visibleLabel="계속 집행" disabled={readOnly} onClick={confirmRunning} /></p>}
     {!!steps.length && <ol className={styles.steps} aria-label="실행 단위">{steps.map(step => {
       const running = step.id === task.active_step_id && !!task.step_started_at
       return <li key={step.id} data-done={step.completed} data-running={running}>

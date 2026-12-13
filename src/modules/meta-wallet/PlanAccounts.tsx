@@ -1,3 +1,4 @@
+import { randomId } from '../../shared/lib/uuid'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import styles from './wallet.module.css'
 
@@ -74,21 +75,28 @@ function AccountForm({ editor, payment, close, save }: {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { heading.current?.focus() }, [])
   const isSavings = kind === '저축'
-  const valid = Boolean(name.trim()) && (isSavings ? numeric(balance) : balance === '' || numeric(balance))
-    && (!isSavings || goal === '' || (numeric(goal) && Number(goal) > 0))
-    && (!schedule || (numeric(amount) && Number(amount) > 0 && Boolean(date)))
+  const problems = [
+    !name.trim() && (isSavings ? '계좌 이름' : '부채 이름'),
+    !(isSavings ? numeric(balance) : balance === '' || numeric(balance)) && (isSavings ? '현재 저축액' : '남은 부채(숫자만)'),
+    isSavings && goal !== '' && !(numeric(goal) && Number(goal) > 0) && '목표 저축액',
+    schedule && !(numeric(amount) && Number(amount) > 0) && (isSavings ? '다음 납입액' : '다음 상환액'),
+    schedule && !date && (isSavings ? '다음 납입일' : '다음 납부일'),
+  ].filter(Boolean) as string[]
+  const valid = problems.length === 0
+  const [tried, setTried] = useState(false)
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    setTried(true)
     if (!valid) return
-    save({ id: account?.id ?? crypto.randomUUID(), kind, name: name.trim(),
+    save({ id: account?.id ?? randomId(), kind, name: name.trim(),
       balance: balance === '' ? null : Number(balance), goal: isSavings && goal !== '' ? Number(goal) : null },
     schedule ? { date, amount: Number(amount) } : undefined)
   }
 
   return <section className={styles.panel}>
     <h2 tabIndex={-1} ref={heading}>{isSavings ? '저축 계좌' : '부채·카드·대출'} {account ? '수정' : '추가'}</h2>
-    <form className={styles.form} onSubmit={submit}>
+    <form className={styles.form} onSubmit={submit} noValidate>
       <div className={styles.accountFields}>
         {!isSavings && <label>종류<select value={kind} onChange={event => setKind(event.target.value as AccountKind)}>{debtKinds.map(item => <option key={item}>{item}</option>)}</select></label>}
         <label>{isSavings ? '계좌 이름' : '부채 이름'}<input required maxLength={60} value={name} onChange={event => setName(event.target.value)} /></label>
@@ -101,7 +109,8 @@ function AccountForm({ editor, payment, close, save }: {
         <label>{isSavings ? '다음 납입일' : '다음 납부일'}<input type="date" required value={date} onChange={event => setDate(event.target.value)} /></label>
       </div>}
       <p className={styles.detail}>입력한 다음 일정이 예정 입출금에 연결돼요.</p>
-      <div className={styles.entryOptions}><button className={styles.submit} disabled={!valid}>계좌 저장</button><button type="button" className={styles.ghost} onClick={close}>취소</button></div>
+      {tried && !valid && <p className={styles.alert} role="alert">{problems.join(', ')}을 채워 주세요</p>}
+      <div className={styles.entryOptions}><button className={styles.submit}>계좌 저장</button><button type="button" className={styles.ghost} onClick={close}>취소</button></div>
     </form>
   </section>
 }

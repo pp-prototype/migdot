@@ -11,7 +11,7 @@ import {
 
 const ASSETS = fileURLToPath(new URL('../../public/_rec-obs/', import.meta.url))
 const STUDIO = fileURLToPath(new URL('./studio/', import.meta.url))
-const TYPES = { '.mjs': 'text/javascript; charset=utf-8', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.json': 'application/json' }
+const TYPES = { '.mjs': 'text/javascript; charset=utf-8', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' }
 
 async function writeJson(file, value) {
   await mkdir(dirname(file), { recursive: true })

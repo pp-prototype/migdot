@@ -4,11 +4,19 @@
  *   data-labels='{"PLAYING":"..."}'  (broadcast text per state)
  *   data-progress (hidden when there is no total) · data-progress-fill (width = percent)
  *   data-fit="maxHeight" data-fit-retro="maxHeight" data-fit-number="40" data-fit-text="26" (shrink to fit)
+ *   data-fit-sizes="33 22 18" (try only these sizes, largest first: whole multiples keep pixel fonts sharp)
  *   data-bump (short pulse when the value changes) · data-format="vhs|ko" on date
  *   .state-badge (flashes once when the broadcast state changes)
+ *   window.recObsRender(data, stage, real): optional style hook after each render; real is false for the placeholder
  * Local server: polls /data every second and reloads when the chosen style changes or the server restarts
  * (liveSince changes), so OBS picks up updated files without a manual refresh.
  * MIG DOT preview (?embed): receives data by postMessage from the parent page.
+ * Assets: <html data-assets="/_rec-obs/styles/<id>/assets/"> loads manifest.json there and adds
+ *   asset-<id> to #stage for every image that loads. Styles draw the image only under that class,
+ *   so a missing or broken file falls back to the CSS drawing instead of breaking the overlay.
+ * Sprite: data.sprite names an entry of /_rec-obs/sprites/catalog.json (empty: none). Once its strip (frames side
+ *   by side) loads, #stage gets .sprite-on and --sprite-url, --sprite-frames, --sprite-ms, --sprite-ratio, so a
+ *   style's steps() animation fits any character. An unknown id or a failed strip leaves the class off.
  */
 (() => {
   const q = new URLSearchParams(location.search)
@@ -38,11 +46,20 @@
   function fit(el) {
     const retro = stage.classList.contains('retro')
     const max = Number((retro && el.dataset.fitRetro) || el.dataset.fit) || 100
+    const fits = () => el.scrollHeight <= max + 1 && el.scrollWidth <= el.clientWidth + 1
+    if (el.dataset.fitSizes) {
+      el.style.maxHeight = max + 'px'
+      for (const size of el.dataset.fitSizes.split(/\s+/).map(Number)) {
+        el.style.fontSize = size + 'px'
+        if (fits()) break
+      }
+      return
+    }
     const numeric = /^\s*[0-9,.]+\s*(?:F|층|점|%|초|분|시간|위)?\s*$/i.test(el.textContent)
     el.style.maxHeight = max + 'px'
     for (let size = Number(numeric ? el.dataset.fitNumber || 40 : el.dataset.fitText || 26); size >= 14; size--) {
       el.style.fontSize = size + 'px'
-      if (el.scrollHeight <= max + 1 && el.scrollWidth <= el.clientWidth + 1) break
+      if (fits()) break
     }
   }
   function tick() {
@@ -58,6 +75,7 @@
     stage.classList.toggle('retro', mode === 'retro')
     stage.classList.toggle('wide', mode !== 'retro')
     stage.classList.toggle('logo-on', d.logo !== 'off')
+    showSprite(d.sprite)
     stage.classList.toggle('chat-on', q.has('chat'))
     const state = String(d.broadcast || 'PLAYING').toLowerCase()
     if (real) {
@@ -88,11 +106,11 @@
     for (const el of document.querySelectorAll('[data-progress-fill]')) el.style.width = percent + '%'
     for (const el of document.querySelectorAll('[data-fit]')) fit(el)
     tick()
-    if (typeof window.recObsRender === 'function') window.recObsRender(d, stage)
+    if (typeof window.recObsRender === 'function') window.recObsRender(d, stage, real)
     first = false
   }
 
-  const empty = { mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: 'on', current: '', total: 0, notes: '', liveSince: null }
+  const empty = { mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: 'on', sprite: '', current: '', total: 0, notes: '', liveSince: null }
   async function load() {
     try {
       const response = await fetch('/data', { cache: 'no-store' })
@@ -106,7 +124,51 @@
     } catch { /* keep showing the last values */ }
   }
 
+  const SPRITES = '/_rec-obs/sprites/'
+  let catalog = null
+  let wantedSprite = ''
+  function showSprite(value) {
+    const id = typeof value === 'string' && /^[a-z0-9-]{1,40}$/.test(value) ? value : ''
+    if (id === wantedSprite) return
+    wantedSprite = id
+    stage.classList.remove('sprite-on')
+    if (!id) return
+    catalog ??= fetch(SPRITES + 'catalog.json', { cache: 'no-store' })
+      .then(response => response.ok ? response.json() : { sprites: [] })
+      .catch(() => { catalog = null; return { sprites: [] } })
+    catalog.then(({ sprites = [] }) => {
+      const whole = n => Number.isInteger(n) && n > 0
+      const sprite = sprites.find(entry => entry.id === id)
+      if (!sprite || !/^[\w.-]+\.png$/.test(sprite.file) || ![sprite.frames, sprite.frameMs, sprite.frameWidth, sprite.frameHeight].every(whole)) return
+      const image = new Image()
+      image.onload = () => {
+        if (wantedSprite !== id || !image.naturalWidth) return
+        stage.style.setProperty('--sprite-url', `url("${SPRITES + sprite.file}")`)
+        stage.style.setProperty('--sprite-frames', sprite.frames)
+        stage.style.setProperty('--sprite-ms', sprite.frameMs)
+        stage.style.setProperty('--sprite-ratio', sprite.frameWidth / sprite.frameHeight)
+        stage.classList.add('sprite-on')
+      }
+      image.src = SPRITES + sprite.file
+    })
+  }
+
+  async function loadAssets(base) {
+    try {
+      const response = await fetch(base + 'manifest.json', { cache: 'no-store' })
+      if (!response.ok) return
+      const { assets = [] } = await response.json()
+      for (const asset of assets) {
+        if (!/^[a-z0-9-]+$/.test(asset.id) || !/^[\w.-]+\.png$/.test(asset.file)) continue
+        const image = new Image()
+        image.onload = () => { if (image.naturalWidth) stage.classList.add('asset-' + asset.id) }
+        image.src = base + asset.file
+      }
+    } catch { /* no manifest: every part stays on its CSS drawing */ }
+  }
+
   render(empty, false)
+  if (document.documentElement.dataset.assets) loadAssets(document.documentElement.dataset.assets)
   if (embed) {
     addEventListener('message', event => {
       if (event.origin === location.origin && event.data?.type === 'rec-obs:data') render({ ...empty, ...event.data.data })

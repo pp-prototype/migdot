@@ -18,9 +18,12 @@ async function until(check, timeout = 3000) {
 
 describe('core', () => {
   test('converts a database row to overlay values and clamps unexpected input', () => {
-    assert.deepEqual(toOverlay({ style: 'mmo', mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(50), goal: 'goal', run: '3', best: '10 F', logo: false, current: 2, total: 5, notes: 'n' }), {
-      style: 'mmo', mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(40), goal: 'goal', run: '3', best: '10 F', logo: 'off', current: 2, total: 5, notes: 'n',
+    assert.deepEqual(toOverlay({ style: 'mmo', mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(50), goal: 'goal', run: '3', best: '10 F', logo: false, sprite: 'pipa-girl', current: 2, total: 5, notes: 'n' }), {
+      style: 'mmo', mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(40), goal: 'goal', run: '3', best: '10 F', logo: 'off', sprite: 'pipa-girl', current: 2, total: 5, notes: 'n',
     })
+    assert.equal(toOverlay({}).sprite, '', 'no sprite until one is chosen')
+    assert.equal(toOverlay({ sprite: '../x' }).sprite, '', 'only catalog-shaped ids')
+    assert.equal(toOverlay({ sprite: true }).sprite, '')
     assert.equal(toOverlay({ mode: 'x', broadcast: 'LIVE', current: -1 }).mode, 'wide')
     assert.equal(toOverlay({ broadcast: 'LIVE' }).broadcast, 'PLAYING')
     assert.equal(toOverlay({ current: -1 }).current, '')
@@ -186,6 +189,7 @@ describe('local server with a fake Supabase', () => {
       assert.equal((await fetch(`${base}/_rec-obs/styles/journal/style.css`)).status, 200)
       assert.equal((await fetch(`${base}/_rec-obs/runtime.js`)).headers.get('content-type'), 'text/javascript; charset=utf-8')
       assert.equal((await fetch(`${base}/_rec-obs/state/journal-break.png`)).headers.get('content-type'), 'image/png')
+      assert.equal((await fetch(`${base}/_rec-obs/fonts/galmuri/Galmuri11-Bold.woff2`)).headers.get('content-type'), 'font/woff2')
       assert.match(await (await fetch(`${base}/chat.css`)).text(), /yt-live-chat/)
       assert.equal((await fetch(`${base}/_rec-obs/..%2F..%2Flocal%2Frec-obs%2Fserver.mjs`)).status, 404)
       assert.equal((await fetch(`${base}/_rec-obs/styles/%2E%2E/%2E%2E/%2E%2E/local/rec-obs/server.mjs`)).status, 404)

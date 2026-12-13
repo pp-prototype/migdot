@@ -14,7 +14,7 @@ async function signIn(page: Page) {
 }
 
 type Row = Record<string, unknown>
-async function mockSupabase(page: Page, state: { overlay: Row | null; devices: Row[]; saves: Row[]; allowedStyles?: string[] }) {
+async function mockSupabase(page: Page, state: { overlay: Row | null; devices: Row[]; saves: Row[]; allowedStyles?: string[]; noSpriteColumn?: boolean }) {
   const user = await signIn(page)
   await page.route('http://127.0.0.1:54329/**', async route => {
     const request = route.request()
@@ -32,10 +32,16 @@ async function mockSupabase(page: Page, state: { overlay: Row | null; devices: R
     if (pathname.endsWith('/rec_obs_overlays')) {
       if (method === 'GET') {
         expect(searchParams.get('owner_id')).toBe('eq.' + uid)
+        if (state.noSpriteColumn && searchParams.get('select')?.split(',').includes('sprite')) {
+          return json({ code: '42703', details: null, hint: null, message: 'column rec_obs_overlays.sprite does not exist' }, 400)
+        }
         return json(state.overlay ? (single ? state.overlay : [state.overlay]) : (single ? null : []))
       }
       const body = request.postDataJSON()
       expect(searchParams.get('on_conflict')).toBe('owner_id')
+      if (state.noSpriteColumn && 'sprite' in body) {
+        return json({ code: 'PGRST204', details: null, hint: null, message: "Could not find the 'sprite' column of 'rec_obs_overlays' in the schema cache" }, 400)
+      }
       if (state.allowedStyles && !state.allowedStyles.includes(String(body.style))) {
         return json({ code: '23514', details: null, hint: null, message: 'new row for relation "rec_obs_overlays" violates check constraint "rec_obs_overlays_style_check"' }, 400)
       }
@@ -103,7 +109,7 @@ test.describe('REC-OBS with an account', () => {
     await page.getByRole('button', { name: '저장', exact: true }).click()
     await expect(page.getByText('저장했습니다.')).toBeVisible()
     expect(state.saves).toHaveLength(1)
-    expect(state.saves[0]).toMatchObject({ owner_id: uid, style: 'tape', game: 'PokeRogue', broadcast: 'BREAK', current: 196, total: 200, logo: true })
+    expect(state.saves[0]).toMatchObject({ owner_id: uid, style: 'tape', game: 'PokeRogue', broadcast: 'BREAK', current: 196, total: 200, logo: true, sprite: null })
 
     await page.getByLabel('화면 비율').selectOption('retro')
     await expect(preview.locator('#stage')).toHaveClass(/retro/)
@@ -120,17 +126,41 @@ test.describe('REC-OBS with an account', () => {
       await expect(preview.locator('.state-art[data-art=afk]')).toBeHidden()
     }
 
-    // The top bar badge follows the state and flashes when it changes; AFK swaps the art.
+    // The top bar badge follows the state and flashes when it changes; AFK swaps the dialogue.
+    // Pixel Journal draws a town scene here and keeps the state art only as a fallback for a missing scene.
     await page.getByRole('radio', { name: /Pixel Journal/ }).check()
     await expect(preview.locator('.state-badge')).toHaveText('쉬는 중')
     await page.getByLabel('방송 상태').selectOption('AFK')
     await expect(preview.locator('.state-badge')).toHaveText('자리 비움')
     await expect(preview.locator('.state-badge')).toHaveClass(/flash/)
-    await expect(preview.locator('.state-art[data-art=afk]')).toBeVisible()
-    await expect(preview.locator('.state-art[data-art=break]')).toBeHidden()
+    await expect(preview.locator('.state-screen')).toBeVisible()
+    await expect(preview.locator('.pause-card strong')).toHaveText('자리 비움')
     await page.getByLabel('방송 상태').selectOption('PLAYING')
     await expect(preview.locator('.state-badge')).toHaveText('플레이 중')
     await expect(preview.locator('.state-screen')).toBeHidden()
+
+    // The character sprite is picked from the built-in catalog; none by default.
+    const sprites = page.getByRole('group', { name: '캐릭터 애니메이션' })
+    await expect(sprites.getByRole('radio', { name: '없음' })).toBeChecked()
+    await expect(preview.locator('#sprite')).toBeHidden()
+    await sprites.getByRole('radio', { name: /비파 소녀/ }).check()
+    await expect(preview.locator('#sprite')).toBeVisible()
+    await page.getByRole('button', { name: '저장', exact: true }).click()
+    await expect(page.getByText('저장했습니다.')).toBeVisible()
+    expect(state.saves.at(-1)).toMatchObject({ sprite: 'pipa-girl' })
+    await sprites.getByRole('radio', { name: '없음' }).check()
+    await expect(preview.locator('#sprite')).toBeHidden()
+  })
+
+  test('still loads before the sprite migration and explains the failed save', async ({ page }) => {
+    const state = { overlay: { style: 'journal', mode: 'wide', broadcast: 'PLAYING', game: '거상', goal: '', run: '1', best: '', logo: true, current: null, total: null, notes: '', updated_at: '2026-12-04T01:00:00+00:00' } as Row, devices: [], saves: [] as Row[], noSpriteColumn: true }
+    await mockSupabase(page, state)
+    await page.goto('/rec-obs')
+    await expect(page.getByLabel('게임명')).toHaveValue('거상')
+    await page.getByLabel('게임명').fill('PokeRogue')
+    await page.getByRole('button', { name: '저장', exact: true }).click()
+    await expect(page.getByText('202612120001_rec_obs_sprite.sql')).toBeVisible()
+    expect(state.saves).toHaveLength(0)
   })
 
   test('Launch is enabled only in the browser that linked the computer', async ({ page, context }) => {

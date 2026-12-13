@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { useAuth } from '../../shared/auth/context'
 import {
-  createDevice, deleteDevice, limits, linkedDevice, listDevices, loadOverlay, sampleOverlay, saveErrorMessage, saveOverlay, seenRecently, setupCommand, styles, toOverlayData,
-  type Device, type Overlay,
+  createDevice, deleteDevice, limits, linkedDevice, listDevices, loadOverlay, loadSprites, sampleOverlay, saveErrorMessage, saveOverlay, seenRecently, setupCommand, spriteBase, styles, toOverlayData,
+  type Device, type Overlay, type Sprite,
 } from './store'
 import s from './recobs.module.css'
 
@@ -89,6 +89,7 @@ function Editor({ initial, owner }: { initial: Overlay; owner?: string }) {
         <label>로고<select value={overlay.logo ? 'on' : 'off'} onChange={e => set('logo', e.target.value === 'on')}>
           <option value="on">표시</option><option value="off">숨김</option></select></label>
       </div>
+      <SpritePicker value={overlay.sprite} onChange={id => set('sprite', id)} />
       <label>게임명<input value={overlay.game} maxLength={limits.game} onChange={e => set('game', e.target.value)} /></label>
       <label>목표<textarea rows={2} value={overlay.goal} maxLength={limits.goal} onChange={e => set('goal', e.target.value)} /></label>
       <div className={s.row}>
@@ -109,6 +110,32 @@ function Editor({ initial, owner }: { initial: Overlay; owner?: string }) {
       </div>
     </form>
   </section>
+}
+
+/** Built-in characters from the sprite catalog, each playing its own animation. Add one with sprite-strip.mjs. */
+function SpritePicker({ value, onChange }: { value: string | null; onChange: (id: string | null) => void }) {
+  const [sprites, setSprites] = useState<Sprite[]>([])
+  useEffect(() => {
+    let canceled = false
+    loadSprites().then(list => { if (!canceled) setSprites(list) }).catch(() => {})
+    return () => { canceled = true }
+  }, [])
+  return <fieldset className={s.sprites}>
+    <legend>캐릭터 애니메이션</legend>
+    <label className={s.spriteOption}>
+      <input type="radio" name="rec-obs-sprite" checked={!value} onChange={() => onChange(null)} />
+      <span className={s.spriteNone} aria-hidden="true">—</span><span>없음</span>
+    </label>
+    {sprites.map(sprite => <label key={sprite.id} className={s.spriteOption}>
+      <input type="radio" name="rec-obs-sprite" checked={value === sprite.id} onChange={() => onChange(sprite.id)} />
+      <span className={s.spriteThumb} aria-hidden="true"><i style={{
+        '--frames': sprite.frames, '--ms': sprite.frameMs, '--ratio': sprite.frameWidth / sprite.frameHeight,
+        backgroundImage: `url("${spriteBase}${sprite.file}")`,
+      } as CSSProperties} /></span>
+      <span>{sprite.name}</span>
+    </label>)}
+    <p className={s.hint}>Pixel Journal의 하단 바 왼쪽 위에 서 있고, 휴식 화면에서는 숨습니다.</p>
+  </fieldset>
 }
 
 /** Renders the real overlay.html scaled down; values arrive by postMessage, not from a server. */

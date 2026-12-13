@@ -9,3 +9,7 @@ dist/
 playwright-report/
 test-results/
 temp/
+
+# REC-OBS concept art: keep only the approved concepts the art scripts read
+art/**/templates/
+art/rec-obs/journal/concepts/*-[12].png

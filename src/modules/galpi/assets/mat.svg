@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <!-- 맛갈피: a bowl of 짬뽕 -->
+  <g stroke="#b3aa9d" stroke-width="1.8">
+    <path d="M16 13c-1.6-1.6 1.6-3.2 0-5"/>
+    <path d="M22 11c-1.6-1.6 1.6-3.2 0-5"/>
+  </g>
+  <g stroke="#8a5a32" stroke-width="2.2">
+    <path d="M27 18 43.5 5"/>
+    <path d="M30 19.5 45.5 9"/>
+  </g>
+  <path d="M5 24h38c0 9-7.6 16-19 16S5 33 5 24Z" fill="#fffdf9" stroke="#221f1b" stroke-width="2"/>
+  <path d="M9.4 31.4c6 2 23.2 2 29.2 0" stroke="#c2412d" stroke-width="2.2"/>
+  <path d="M19 40.2h10l-1 3h-8Z" fill="#221f1b" stroke="#221f1b" stroke-width="1.4"/>
+  <ellipse cx="24" cy="24" rx="19" ry="5" fill="#d8432b" stroke="#221f1b" stroke-width="2"/>
+  <path d="M10.5 24.5c2-1.8 3.6 1.4 5.6 0s3.6 1.4 5.6 0 3.6 1.4 5.6 0" stroke="#f6d88f" stroke-width="1.7"/>
+  <path d="M13 22.3c2-1.6 3.4 1.2 5.4 0" stroke="#f6d88f" stroke-width="1.7"/>
+  <ellipse cx="31.5" cy="23" rx="3.6" ry="2" fill="#2d2440" stroke="#221f1b" stroke-width="1.2" transform="rotate(-12 31.5 23)"/>
+  <path d="M36.5 25.4c1.8-.4 3-1.6 2.6-3" stroke="#f3a25b" stroke-width="2.2"/>
+  <circle cx="20" cy="21.3" r="1" fill="#5fae5a"/>
+  <circle cx="25.5" cy="26.2" r="1" fill="#5fae5a"/>
+  <circle cx="34.5" cy="20.6" r="1" fill="#5fae5a"/>
+</svg>

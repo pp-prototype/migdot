@@ -13,6 +13,16 @@ type Delivery = {
   day: string
 }
 
+type Target = Pick<Delivery, 'subscription_id' | 'owner_id' | 'endpoint' | 'p256dh' | 'auth_key'>
+type Overrun = {
+  owner_id: string
+  task_id: string
+  kind: 'overrun' | 'auto_stopped'
+  title: string
+  minutes: number | null
+  elapsed_ms: number | string
+}
+
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 const EXECUTION_PUSH_CRON_SECRET = Deno.env.get('EXECUTION_PUSH_CRON_SECRET')
@@ -47,27 +57,19 @@ Deno.serve(async request => {
   try { webPush.setVapidDetails(vapidDetails.subject, vapidDetails.publicKey, vapidDetails.privateKey) }
   catch { return Response.json({ error: 'Invalid VAPID configuration' }, { status: 503 }) }
   const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } })
-  const { data, error } = await db.rpc('claim_execution_push_batch')
-  if (error) {
-    console.error('Reminder claim failed', error.code)
-    return Response.json({ error: 'Unable to claim reminders' }, { status: 500 })
-  }
+  const results = { sent: 0, expired: 0, failed: 0 }
+  const overrunResults = { sent: 0, expired: 0, failed: 0 }
 
-  async function send(delivery: Delivery) {
+  async function send(target: Target, message: Record<string, unknown>, topic: string) {
     try {
-      if (!isPushEndpoint(delivery.endpoint)) return 'failed'
-      const payload = JSON.stringify({
-        kind: delivery.kind,
-        day: delivery.day,
-        count: delivery.remaining_count,
-      })
+      if (!isPushEndpoint(target.endpoint)) return 'failed'
       const outgoing = webPush.generateRequestDetails({
-        endpoint: delivery.endpoint,
-        keys: { p256dh: delivery.p256dh, auth: delivery.auth_key },
-      }, payload, {
+        endpoint: target.endpoint,
+        keys: { p256dh: target.p256dh, auth: target.auth_key },
+      }, JSON.stringify(message), {
         vapidDetails,
         TTL: 1800,
-        topic: `execution-${delivery.kind}`,
+        topic,
       })
       const headers = new Headers()
       for (const [name, value] of Object.entries(outgoing.headers)) headers.set(name, String(value))
@@ -83,7 +85,7 @@ Deno.serve(async request => {
       await response.body?.cancel()
       if (response.status === 404 || response.status === 410) {
         const { error } = await db.from('execution_push_subscriptions').delete()
-          .eq('id', delivery.subscription_id).eq('owner_id', delivery.owner_id)
+          .eq('id', target.subscription_id).eq('owner_id', target.owner_id)
         if (error) console.error('Expired subscription cleanup failed', error.code)
         return error ? 'failed' : 'expired'
       }
@@ -94,12 +96,43 @@ Deno.serve(async request => {
       return 'failed'
     }
   }
-
-  const deliveries = data as Delivery[]
-  const results = { sent: 0, expired: 0, failed: 0 }
-  for (let start = 0; start < deliveries.length; start += 20) {
-    const batch = await Promise.all(deliveries.slice(start, start + 20).map(send))
-    for (const result of batch) results[result]++
+  async function sendAll(jobs: (() => Promise<'sent' | 'expired' | 'failed'>)[], tally: typeof results) {
+    for (let start = 0; start < jobs.length; start += 20) {
+      const batch = await Promise.all(jobs.slice(start, start + 20).map(job => job()))
+      for (const result of batch) tally[result]++
+    }
   }
-  return Response.json(results, { status: results.failed ? 502 : 200 })
+
+  // Daily reminders (17:00 tasks, 21:00 routines). A failure here must not block the overrun check.
+  const reminders = await db.rpc('claim_execution_push_batch')
+  if (reminders.error) console.error('Reminder claim failed', reminders.error.code)
+  else await sendAll((reminders.data as Delivery[]).map(delivery => () => send(
+    { subscription_id: delivery.subscription_id, owner_id: delivery.owner_id, endpoint: delivery.endpoint, p256dh: delivery.p256dh, auth_key: delivery.auth_key },
+    { kind: delivery.kind, day: delivery.day, count: delivery.remaining_count },
+    `execution-${delivery.kind}`,
+  )), results)
+
+  // Forgotten timers: the claim already changed task state, so it runs even for users without a device.
+  const overruns = await db.rpc('claim_execution_overrun_batch')
+  let overrunFailed = !!overruns.error
+  if (overruns.error) console.error('Overrun claim failed', overruns.error.code)
+  else if ((overruns.data as Overrun[]).length) {
+    const rows = overruns.data as Overrun[]
+    const { data: subscriptions, error } = await db.from('execution_push_subscriptions')
+      .select('id, owner_id, endpoint, p256dh, auth_key').in('owner_id', [...new Set(rows.map(row => row.owner_id))])
+    if (error) { console.error('Overrun subscription lookup failed', error.code); overrunFailed = true }
+    else await sendAll(rows.flatMap(row => (subscriptions as { id: string; owner_id: string; endpoint: string; p256dh: string; auth_key: string }[])
+      .filter(subscription => subscription.owner_id === row.owner_id)
+      .map(subscription => () => send(
+        { subscription_id: subscription.id, owner_id: subscription.owner_id, endpoint: subscription.endpoint, p256dh: subscription.p256dh, auth_key: subscription.auth_key },
+        row.kind === 'overrun'
+          ? { kind: row.kind, task_id: row.task_id, title: row.title, minutes: row.minutes }
+          : { kind: row.kind, task_id: row.task_id, title: row.title, elapsed_ms: Number(row.elapsed_ms) },
+        `overrun-${row.task_id.slice(0, 24)}`,
+      ))), overrunResults)
+  }
+
+  const failed = !!reminders.error || overrunFailed
+  return Response.json({ ...results, overrun: overrunResults },
+    { status: failed ? 500 : results.failed || overrunResults.failed ? 502 : 200 })
 })
