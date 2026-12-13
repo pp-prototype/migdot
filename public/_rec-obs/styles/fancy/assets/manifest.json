@@ -1,0 +1,53 @@
+{
+  "style": "fancy",
+  "reference": "Urban action game UI over a neighbourhood video rental shop (grammar only, no game art)",
+  "version": 1,
+  "notes": [
+    "status: missing (CSS fallback or hidden), placeholder (cut from a concept image by local/rec-obs/fancy-art.mjs, regenerate before calling it final), final (approved art).",
+    "source names the image in art/rec-obs/fancy/concepts/; crop rectangles live in local/rec-obs/fancy-art.mjs. Requests: docs/documentations/rec-obs/fancy-asset-requests.md."
+  ],
+  "assets": [
+    {
+      "id": "scene-shop",
+      "file": "scene-shop.png",
+      "source": "art/rec-obs/fancy/concepts/combat-play-3.png",
+      "usage": "Side-column diorama during play: the shop owner robot in a tactical vest on the counter with its VHS hammer.",
+      "status": "placeholder"
+    },
+    {
+      "id": "break-scene",
+      "file": "break-scene.png",
+      "source": "art/rec-obs/fancy/concepts/combat-break-1.png",
+      "usage": "BREAK/AFK scene over the game area: the squad resting under the TV wall. Framed from its centre.",
+      "status": "placeholder"
+    },
+    {
+      "id": "break-cutin",
+      "file": "break-cutin.png",
+      "source": "art/rec-obs/fancy/concepts/combat-break-1.png",
+      "usage": "BREAK/AFK cut-in sticker (the owner with its VHS hammer, thumbs up), bottom right of the game area beside the dialogue.",
+      "status": "placeholder"
+    },
+    {
+      "id": "sticker-blade",
+      "file": "sticker-blade.png",
+      "source": "art/rec-obs/fancy/concepts/combat-play-2.png",
+      "usage": "Sticker on the left end of the top bar: the blade fighter mid-slash, guitar case on the back. Cut flat at the bottom.",
+      "status": "placeholder"
+    },
+    {
+      "id": "sticker-laptop",
+      "file": "sticker-laptop.png",
+      "source": "art/rec-obs/fancy/concepts/combat-break-1.png",
+      "usage": "Sticker in the chat window's head row: the pink-haired girl with her laptop, hands on the screen's top edge. Cut flat at the bottom.",
+      "status": "placeholder"
+    },
+    {
+      "id": "sticker-gunner",
+      "file": "sticker-gunner.png",
+      "source": "art/rec-obs/fancy/concepts/combat-play-3.png",
+      "usage": "Sticker on the right end of the bottom bar: the heavy courier firing the rotary cannon from his delivery box. Cut flat at the bottom.",
+      "status": "placeholder"
+    }
+  ]
+}
