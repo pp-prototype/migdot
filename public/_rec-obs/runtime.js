@@ -69,6 +69,12 @@
   }
 
   /** real is false for the placeholder drawn before data arrives; only real changes flash the badge. */
+  // A web font that arrives after the first render, or a picture that loads and adds an asset class, changes the room
+  // text has: fit again then. (A style's own class observer registers first, so its layout changes land before this.)
+  const refit = () => { for (const el of document.querySelectorAll('[data-fit]')) fit(el) }
+  if (document.fonts) document.fonts.addEventListener('loadingdone', refit)
+  new MutationObserver(refit).observe(stage, { attributes: true, attributeFilter: ['class'] })
+
   function render(d, real = true) {
     current = d
     const mode = q.get('mode') || d.mode || 'wide'

@@ -1,0 +1,6 @@
+/**
+ * Copyright 2021 The Gowun Batang Project Authors. SIL Open Font License, Version 1.1. Full license: OFL.txt.
+ * Subset of GowunBatang-Bold.ttf from github.com/google/fonts (ofl/gowunbatang) to Latin, Hangul and common symbols
+ * (no Hanja), converted to woff2 with fontTools pyftsubset. No Reserved Font Name is declared.
+ */
+@font-face{font-family:'Gowun Batang';font-weight:700;font-display:block;src:url('./GowunBatang-Bold.woff2') format('woff2')}

@@ -74,7 +74,7 @@ test.describe('REC-OBS with an account', () => {
     await page.goto('/rec-obs')
     await page.getByRole('radio', { name: /사이버 RTS/ }).check()
     await page.getByRole('button', { name: '저장', exact: true }).click()
-    await expect(page.getByText('202612040003_rec_obs_more_styles.sql')).toBeVisible()
+    await expect(page.getByText('202612140001_rec_obs_yokai_styles.sql')).toBeVisible()
     expect(state.saves).toHaveLength(0)
     await page.getByRole('radio', { name: /Tape REC/ }).check()
     await page.getByRole('button', { name: '저장', exact: true }).click()
@@ -125,6 +125,13 @@ test.describe('REC-OBS with an account', () => {
       await expect(preview.locator('.state-art[data-art=break]')).toBeVisible()
       await expect(preview.locator('.state-art[data-art=afk]')).toBeHidden()
     }
+
+    // 월하 요괴담 shows its teahouse break scene instead of the pixel art.
+    await page.getByRole('radio', { name: /월하 요괴담/ }).check()
+    await expect(preview.locator('html')).toHaveAttribute('data-style', 'yokai')
+    await expect(preview.locator('h1[data-field=game]')).toHaveText('PokeRogue')
+    await expect(preview.locator('.pause-card strong')).toHaveText('잠시 쉬어 가는 밤')
+    await expect(preview.locator('.state-art[data-art=break]')).toBeHidden()
 
     // 팬시 유니버스 draws the shop's TV wall here and keeps the state art only as a fallback for a missing scene.
     await page.getByRole('radio', { name: /팬시 유니버스/ }).check()

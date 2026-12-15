@@ -1,0 +1,75 @@
+{
+  "style": "yokai",
+  "reference": "Hand-painted 2D feudal-Japan action game look (style only, no game art)",
+  "version": 1,
+  "notes": [
+    "status: final (approved character sheet, prepared by local/rec-obs/yokai-art.mjs).",
+    "source names the sheet in art/rec-obs/yokai/characters/; prompts: docs/documentations/rec-obs/yokai-concept-prompts.md. break-cutin is not made yet, so the break screen shows no cut-in.",
+    "plate-*: the 16:9 background plate (concepts/plate-wide.png, from the user's design play-5) in four pieces, used only in 16:9; 4:3 keeps the CSS panels until a 4:3 plate exists."
+  ],
+  "assets": [
+    {
+      "id": "plate-head",
+      "file": "plate-head.png",
+      "status": "final",
+      "source": "concepts/plate-wide",
+      "use": "상단 바 배경판(16:9)"
+    },
+    {
+      "id": "plate-side",
+      "file": "plate-side.png",
+      "status": "final",
+      "source": "concepts/plate-wide",
+      "use": "오른쪽 열 배경판: 기록판, 메모 두루마리, 초상 창(16:9)"
+    },
+    {
+      "id": "plate-chat",
+      "file": "plate-chat.png",
+      "status": "final",
+      "source": "concepts/plate-wide",
+      "use": "채팅 창 배경판(16:9)"
+    },
+    {
+      "id": "plate-foot",
+      "file": "plate-foot.png",
+      "status": "final",
+      "source": "concepts/plate-wide",
+      "use": "하단 바 배경판(16:9)"
+    },
+    {
+      "id": "chara-head",
+      "file": "chara-head.png",
+      "status": "final",
+      "source": "chara-head",
+      "use": "상단 바 왼쪽 끝의 승병"
+    },
+    {
+      "id": "chara-peek",
+      "file": "chara-peek.png",
+      "status": "final",
+      "source": "chara-peek",
+      "use": "채팅 창 위의 무녀와 등롱 요괴"
+    },
+    {
+      "id": "chara-foot",
+      "file": "chara-foot.png",
+      "status": "final",
+      "source": "chara-foot",
+      "use": "하단 바 오른쪽 끝의 마스코트 떠돌이 무사"
+    },
+    {
+      "id": "scene-portrait",
+      "file": "scene-portrait.png",
+      "status": "final",
+      "source": "scene-portrait",
+      "use": "초상 창의 여우 가면 검사"
+    },
+    {
+      "id": "break-scene",
+      "file": "break-scene.png",
+      "status": "final",
+      "source": "break-scene",
+      "use": "휴식 화면: 찻집의 밤"
+    }
+  ]
+}

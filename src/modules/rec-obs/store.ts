@@ -1,6 +1,6 @@
 import { supabase } from '../../shared/lib/supabase'
 
-export type StyleId = 'journal' | 'tape' | 'mmo' | 'lab' | 'rts' | 'dot' | 'fancy'
+export type StyleId = 'journal' | 'tape' | 'mmo' | 'lab' | 'rts' | 'dot' | 'fancy' | 'yokai'
 export type Overlay = {
   style: StyleId
   mode: 'wide' | 'retro'
@@ -39,6 +39,7 @@ export const styles: { id: StyleId; name: string; description: string }[] = [
   { id: 'rts', name: '사이버 RTS', description: '금속 콘솔과 초록 계기판. 자원 카운터와 유닛 정보, 휴식은 작전 정지' },
   { id: 'dot', name: '도트 해피니스', description: '나무 틀과 양피지의 픽셀 농장 일지. 휴식은 밤하늘 대화 상자' },
   { id: 'fancy', name: '팬시 유니버스', description: '비디오 대여점과 CRT TV의 도시 액션 게임 UI, 캐릭터 스티커. 휴식은 PLEASE STAND BY' },
+  { id: 'yokai', name: '월하 요괴담', description: '달밤의 요괴 사냥. 옻칠과 금박 창, 붓글씨, 진행은 혼불. 휴식은 찻집' },
 ]
 export const emptyOverlay: Overlay = { style: 'journal', mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: true, sprite: null, current: null, total: null, notes: '' }
 export const sampleOverlay: Overlay = { ...emptyOverlay, game: 'REC-OBS 체험', goal: '오버레이 표시 확인', run: '1', best: '첫 방송', current: 1, total: 4, notes: '- 체험 모드에서는 저장되지 않습니다' }
@@ -83,10 +84,10 @@ export function saveErrorMessage(error: unknown): string {
     return '데이터베이스에 캐릭터 애니메이션 열이 없습니다. Supabase SQL Editor에서 supabase/migrations/202612120001_rec_obs_sprite.sql을 실행한 뒤 다시 저장하세요.'
   }
   if (code === '23514' && message.includes('style')) {
-    return '데이터베이스가 이 스타일을 아직 허용하지 않습니다. Supabase SQL Editor에서 supabase/migrations/202612040003_rec_obs_more_styles.sql을 실행한 뒤 다시 저장하세요.'
+    return '데이터베이스가 이 스타일을 아직 허용하지 않습니다. Supabase SQL Editor에서 supabase/migrations/202612140001_rec_obs_yokai_styles.sql을 실행한 뒤 다시 저장하세요.'
   }
   if ((code === 'PGRST204' || code === '42703') && message.includes('style')) {
-    return '데이터베이스에 스타일 열이 없습니다. Supabase SQL Editor에서 202612040002_rec_obs_styles.sql과 202612040003_rec_obs_more_styles.sql을 차례로 실행하세요.'
+    return '데이터베이스에 스타일 열이 없습니다. Supabase SQL Editor에서 202612040002_rec_obs_styles.sql과 202612140001_rec_obs_yokai_styles.sql을 차례로 실행하세요.'
   }
   return '저장하지 못했습니다. 연결을 확인하고 다시 시도하세요.'
 }

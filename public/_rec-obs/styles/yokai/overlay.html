@@ -1,0 +1,136 @@
+<!doctype html><html lang="ko" data-style="yokai" data-assets="/_rec-obs/styles/yokai/assets/"><meta charset="utf-8"><title>REC-OBS · 월하 요괴담</title>
+<link rel="stylesheet" href="/_rec-obs/base.css"><link rel="stylesheet" href="/_rec-obs/fonts/shippori-mincho/shippori-mincho.css"><link rel="stylesheet" href="/_rec-obs/fonts/nanum-myeongjo/nanum-myeongjo.css"><link rel="stylesheet" href="/_rec-obs/fonts/gowun-batang/gowun-batang.css"><link rel="stylesheet" href="/_rec-obs/styles/yokai/style.css">
+<!-- A moonlit yokai-hunt action game UI: black lacquer boxes with thin gold rules, brush titles, vermilion seals and blue
+     soul flames, on an indigo night with gold-leaf mist bands. The panels are CSS; only the characters are pictures.
+     Decisions: docs/meetings/2026-12-13-rec-obs-yokai-style.md -->
+<div id="stage">
+  <div id="ground"></div>
+  <!-- 16:9 background plate in four pieces (assets/plate-*.png), under every panel; see local/rec-obs/yokai-art.mjs. -->
+  <div class="plate" id="plateHead"></div><div class="plate" id="plateSide"></div><div class="plate" id="plateChat"></div><div class="plate" id="plateFoot"></div>
+  <div class="slot-game" id="frame"></div>
+
+  <!-- Top bar: a lacquer board. The left end makes room for the head character once its picture loads. -->
+  <div class="slot-head panel" id="header">
+    <img id="headerLogo" data-logo src="/_rec-obs/watermark.png" alt="PlayREC">
+    <strong id="headGame" data-field="game" data-empty="게임 준비 중"></strong>
+    <div class="state-badge"><i></i><b data-field="broadcast" data-labels='{"PLAYING":"ON AIR","BREAK":"BREAK","AFK":"AWAY"}'></b></div>
+  </div>
+
+  <!-- Side column: the record box, then the portrait window. -->
+  <div class="slot-log" id="side">
+    <div class="panel" id="log">
+      <div class="title">
+        <h1 data-field="game" data-empty="게임 준비 중" data-fit="60" data-fit-retro="88" data-fit-sizes="36 32 28 24 20 18 16"></h1>
+        <span class="ep">EP.<b id="run" data-field="run" data-bump data-fit="30" data-fit-sizes="24 20 16 14"></b></span>
+      </div>
+      <p id="goal" data-field="goal" data-empty="목표 미정"></p>
+      <div class="souls" id="progress" data-progress>
+        <div class="flames" id="flames"></div>
+        <b class="count" data-field="progress" data-bump></b>
+      </div>
+      <div class="best">
+        <i class="seal" aria-hidden="true">최고</i>
+        <b id="best" data-field="best" data-empty="기록 없음" data-bump data-fit="52" data-fit-retro="88" data-fit-sizes="22 20 18 16"></b>
+      </div>
+    </div>
+    <div id="scene">
+      <i class="moon" aria-hidden="true"></i><i class="hills" aria-hidden="true"></i>
+      <p class="slip" id="noteBlock"><span id="notes" data-field="notes"></span></p>
+      <!-- Damage number: the new progress count, popped by the hook only when it really goes up. "필살" at the goal. -->
+      <div class="hit" id="hit" aria-hidden="true">
+        <svg class="ink" viewBox="0 0 200 80" preserveAspectRatio="none"><path d="M4 60C60 20 130 8 196 4 140 22 80 44 20 76Z"/></svg>
+        <i id="hitLabel"></i><b id="hitNum"></b>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chat: a lacquer box. The YouTube chat source sits on the dark inner screen (70px into the panel). -->
+  <div class="chara" id="charaPeek"></div>
+  <div class="slot-chat panel" id="chat">
+    <div class="screen"><p class="chat-placeholder">채팅이 여기에 표시됩니다</p></div>
+  </div>
+  <!-- The LIVE CHAT tag sits above the shrine maiden, so it is not inside the chat panel's layer. -->
+  <span class="tag" id="chatTag">LIVE CHAT</span>
+
+  <!-- Bottom bar: a lacquer board with a soul flame, the state and the elapsed time. -->
+  <div class="slot-foot" id="footer">
+    <div class="sprite" id="sprite"><i></i></div>
+    <div class="panel board">
+      <span class="mode"><i class="wisp" aria-hidden="true"></i><b data-field="broadcast" data-labels='{"PLAYING":"PLAY","BREAK":"BREAK","AFK":"AWAY"}'></b></span>
+      <span class="tc" data-field="elapsed"></span>
+      <span id="footGame"><span data-field="game" data-empty="게임 준비 중"></span> · EP.<span data-field="run"></span></span>
+    </div>
+  </div>
+
+  <!-- BREAK / AFK: a moonlit night over the game area, a dialogue box and the mascot cut-in once its picture loads. -->
+  <div class="slot-game state-screen" data-for="break afk">
+    <i class="moon" aria-hidden="true"></i><i class="hills" aria-hidden="true"></i>
+    <i class="break-cutin"></i>
+    <div class="dialog pause-card">
+      <!-- Pixel art from state-art.mjs, shown only while break-scene.png is missing. -->
+      <img class="state-art" data-art="break" src="/_rec-obs/state/yokai-break.png" alt=""><img class="state-art" data-art="afk" src="/_rec-obs/state/yokai-afk.png" alt="">
+      <b class="speaker">「PlayREC」</b>
+      <strong data-field="broadcast" data-labels='{"BREAK":"잠시 쉬어 가는 밤","AFK":"자리를 비웠습니다"}'></strong>
+      <p><span data-field="game"></span> · <span class="tc-small" data-field="elapsed"></span></p>
+      <p class="pause-hint" data-field="broadcast" data-labels='{"BREAK":"차 한 잔 하고 돌아옵니다.","AFK":"조금만 기다려 주세요."}'></p>
+    </div>
+  </div>
+
+  <!-- CLEAR +1: a few seconds after the progress count goes up. -->
+  <div class="slot-game" id="eventZone"><div class="clear"><svg class="cut cut-strip" viewBox="0 0 1488 72" preserveAspectRatio="none" aria-hidden="true"><path d="M20 66C480 34 1000 12 1470 4 1000 20 500 46 20 66Z"/></svg><span>CLEAR +1</span></div></div>
+
+  <!-- Characters on the bar and panel edges, drawn only when their picture loads; never over the game or the chat source. -->
+  <div class="chara" id="charaHead"></div>
+  <div class="chara" id="charaFoot"></div>
+
+  <!-- A brush-ink sword trail along the top bar on a clear. It stays on the bar, never over the game. -->
+  <svg class="fx" id="fxHead" viewBox="0 0 760 88" preserveAspectRatio="none" aria-hidden="true">
+    <path class="cut" d="M0 80C240 30 490 8 760 2 510 34 260 62 0 88Z"/>
+  </svg>
+</div>
+<script>
+// Yokai hook: one soul flame per progress step (by percent past --max flames: 20, or 10 on the 16:9 plate), CLEAR +1 with an ink sword trail
+// and a damage number (the new count; "필살" at the goal) when the count goes up, and the paper slip only with notes.
+(() => {
+  const SHOW_MS = 4000
+  const flames = document.getElementById('flames')
+  const hit = document.getElementById('hit'), hitNum = document.getElementById('hitNum'), hitLabel = document.getElementById('hitLabel')
+  let last = null, timer = 0, shown = null
+  // The plate loads after the first render and changes --max: draw the flames again when the stage's classes change.
+  const stageEl = document.getElementById('stage')
+  new MutationObserver(() => { if (shown) window.recObsRender(shown, stageEl, false) }).observe(stageEl, { attributes: true, attributeFilter: ['class'] })
+  window.recObsRender = (d, stage, real) => {
+    shown = d
+    stage.classList.toggle('has-notes', String(d.notes ?? '').trim() !== '')
+    const total = Math.max(0, Math.floor(Number(d.total) || 0))
+    const done = Math.max(0, Number(d.current) || 0)
+    const max = Number(getComputedStyle(flames).getPropertyValue('--max')) || 20
+    const count = Math.min(total, max)
+    const lit = total > max ? Math.round(max * Math.min(done, total) / total) : Math.min(Math.floor(done), count)
+    if (flames.children.length !== count) flames.replaceChildren(...Array.from({ length: count }, () => document.createElement('i')))
+    flames.style.setProperty('--n', count)
+    // The local server re-renders every second; the newest flame keeps flaring until CLEAR +1 is over.
+    const leveling = stage.classList.contains('leveling')
+    Array.from(flames.children).forEach((flame, i) => { flame.classList.toggle('on', i < lit); if (!leveling) flame.classList.remove('new') })
+    if (!real) return
+    const now = Number(d.current) || 0
+    if (last !== null && now > last && total > 0) {
+      stage.classList.remove('leveling')
+      void stage.offsetWidth
+      stage.classList.add('leveling')
+      flames.children[lit - 1]?.classList.add('new')
+      const crit = now >= total
+      hitNum.textContent = String(Math.floor(now))
+      hitLabel.textContent = crit ? '필살' : '베기'
+      hit.classList.toggle('crit', crit)
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        stage.classList.remove('leveling')
+        for (const flame of flames.children) flame.classList.remove('new')
+      }, SHOW_MS)
+    }
+    last = now
+  }
+})()
+</script>
+<script src="/_rec-obs/runtime.js"></script></html>
