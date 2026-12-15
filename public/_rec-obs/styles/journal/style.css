@@ -10,7 +10,7 @@
   --title-a:#ffffff;--title-b:#d9e7f7;--title-ink:#2a3f6b;
   --ink:#283244;--muted:#5d6b80;--accent:#2f6fc0;--sel:#dce9f8;
   --exp-a:#fff09a;--exp-b:#f2b21b;--exp-line:#c9952a;
-  --band:rgba(26,32,46,.7);--sys:#8fe0ff;
+  --band:#111827;--sys:#8fe0ff;
   --ground:#000;
   --play:#e0473b;--break:#e9a524;--afk:#8a93a0;
   --shadow:3px 5px 0 rgba(84,66,38,.22);
@@ -129,7 +129,8 @@
 
 /* Chat: title bar, then the dark band the chat source sits on (source top is 70px into the panel). */
 #chat{z-index:3}
-#chat .band{position:absolute;left:12px;right:12px;top:58px;bottom:10px;background:var(--band);border-radius:6px;box-shadow:inset 0 2px 0 rgba(0,0,0,.35)}
+/* The chat band is opaque near-black so the YouTube chat's white text stays readable over any window colour. */
+#chat .band{position:absolute;left:12px;right:12px;top:58px;bottom:10px;background:var(--band);border:2px solid var(--win-line-dark);border-radius:6px;box-shadow:inset 0 2px 0 rgba(0,0,0,.5)}
 #chat .chat-placeholder{margin:0;padding:18px 14px;font:20px/1.5 Galmuri9,'Malgun Gothic',sans-serif;color:var(--sys)}
 
 /* Bottom bar: the chat input line. The right end is kept clear for the foot sticker. */

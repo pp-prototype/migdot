@@ -20,6 +20,7 @@ export const PALETTES = {
   rts: { outline: '#05080a', body: '#35a85a', shade: '#1d5a33', light: '#5dff86', accent: '#ffc23d', liquid: '#03120a', steam: '#5dff86', dark: '#56646c', metal: '#6fd8ff' },
   dot: { outline: '#4a2410', body: '#d68b3f', shade: '#9b5a25', light: '#f5b36a', accent: '#e2483d', liquid: '#4a2410', steam: '#fde7b0', dark: '#8a4a1e', metal: '#5bbf3a' },
   fancy: { outline: '#0d0d12', body: '#f6f6f0', shade: '#9a9aa8', light: '#ffffff', accent: '#ff3e8a', liquid: '#17171f', steam: '#d4ff2a', dark: '#6a6a80', metal: '#3ad6ff' },
+  yokai: { outline: '#120c10', body: '#e9dcc0', shade: '#a8916a', light: '#fff4dc', accent: '#c8323a', liquid: '#4a6b3a', steam: '#7fd4ff', dark: '#5a4636', metal: '#d8a740' },
 }
 
 /** A grid of palette names; null is transparent. Pixels marked soft get no outline (steam). */

@@ -1,0 +1,6 @@
+/**
+ * Copyright The Shippori Mincho Project Authors. SIL Open Font License, Version 1.1. Full license: OFL.txt.
+ * Subset of ShipporiMinchoB1-ExtraBold.ttf from github.com/google/fonts (ofl/shipporiminchob1) to Basic Latin, the
+ * middle dot and corner brackets (Latin letters and digits beside Hangul), converted to woff2 with fontTools pyftsubset.
+ */
+@font-face{font-family:'Shippori Mincho B1';font-weight:800;font-display:block;unicode-range:U+0020-007E,U+00B7,U+300C-300D;src:url('./ShipporiMinchoB1-ExtraBold.woff2') format('woff2')}

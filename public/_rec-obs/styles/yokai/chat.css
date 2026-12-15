@@ -1,0 +1,13 @@
+/* REC-OBS yokai — OBS YouTube pop-out chat custom CSS; may need adjustment after YouTube updates.
+   Sits on the near-black lacquer screen: bold white lines, gold names. High contrast from the start: YouTube's own
+   text colour variables are overridden too, and every line has a dark outline. The YouTube page cannot load the
+   overlay's web fonts, so it keeps Malgun Gothic. */
+html {--yt-live-chat-primary-text-color:#ffffff !important; --yt-live-chat-secondary-text-color:#ffffff !important; --yt-live-chat-tertiary-text-color:#ffffff !important; --yt-live-chat-background-color:transparent !important;}
+html, body, yt-live-chat-app, yt-live-chat-renderer, yt-live-chat-item-list-renderer, #items, #item-scroller {background:transparent !important; color:#ffffff !important; overflow:hidden !important;}
+yt-live-chat-header-renderer, yt-live-chat-message-input-renderer, yt-live-chat-banner-manager, yt-live-chat-ticker-renderer, yt-live-chat-viewer-engagement-message-renderer, #panel-pages, #separator, #show-more {display:none !important;}
+yt-live-chat-text-message-renderer {background:transparent !important; padding:9px 10px !important; border-bottom:1px solid #4a3d22 !important;}
+yt-live-chat-text-message-renderer #author-name, yt-live-chat-text-message-renderer #author-name * {color:#f0d48a !important; font:800 19px 'Malgun Gothic',sans-serif !important;}
+yt-live-chat-text-message-renderer #author-name {display:block !important;}
+yt-live-chat-text-message-renderer #message, yt-live-chat-text-message-renderer #message * {color:#ffffff !important; font:700 22px/1.4 'Malgun Gothic',sans-serif !important; overflow-wrap:anywhere !important;}
+yt-live-chat-text-message-renderer #message, yt-live-chat-text-message-renderer #author-name {text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 2px 2px rgba(0,0,0,.8) !important;}
+#timestamp, #author-photo {display:none !important;}
