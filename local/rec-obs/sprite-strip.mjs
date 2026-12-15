@@ -3,6 +3,7 @@
 // Usage: node local/rec-obs/sprite-strip.mjs <animation.gif> --id <id> [--name <shown name>] [--height 288]
 //        node local/rec-obs/sprite-strip.mjs <sheet.png> --grid 5x2 --frame-ms 120 --id <id> [--frames 10] [--no-align]
 //        add --out strip.png instead of --id to just write a strip, without touching the catalog
+//        add --pingpong for a one-way motion (walk in, shoot, stop): frames play forward, then back in reverse order
 // A sheet is read row by row; --frames drops empty cells at the end. Generated sheets rarely place the character at the
 // same spot in every cell, so each frame is shifted sideways to where its silhouette best overlaps the first frame
 // (rows already share a baseline; --no-align keeps the cells as they are). Near-invisible pixels (alpha 8 or less, the
@@ -20,6 +21,7 @@ const SPRITES = 'public/_rec-obs/sprites'
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   id: { type: 'string' }, name: { type: 'string' }, height: { type: 'string', default: '288' }, out: { type: 'string' },
   grid: { type: 'string' }, 'frame-ms': { type: 'string' }, frames: { type: 'string' }, 'no-align': { type: 'boolean', default: false },
+  pingpong: { type: 'boolean', default: false },
 } })
 const [input] = positionals
 const height = Number(values.height)
@@ -45,7 +47,7 @@ try {
   await page.route('https://sprite.invalid/', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }))
   await page.goto('https://sprite.invalid/')
   const bytes = await readFile(resolve(input))
-  const strip = await page.evaluate(async ({ b64, height, sheet, cols, rows, frameMs, wanted, align }) => {
+  const strip = await page.evaluate(async ({ b64, height, sheet, cols, rows, frameMs, wanted, align, pingpong }) => {
     const data = Uint8Array.from(atob(b64), c => c.charCodeAt(0))
     let frames = []
     const durations = []
@@ -116,6 +118,8 @@ try {
       }
     }
     if (x1 < 0) throw new Error('every frame is transparent')
+    // Ping-pong: 1..n then n-1..2, so the loop runs back to the start without showing either end twice.
+    if (pingpong) for (let i = frames.length - 2; i > 0; i--) { frames.push(frames[i]); durations.push(durations[i]) }
     const cw = x1 - x0 + 1, ch = y1 - y0 + 1
     const frameHeight = Math.min(height, ch)
     const frameWidth = Math.round(cw * frameHeight / ch)
@@ -127,7 +131,7 @@ try {
     let binary = ''
     for (let i = 0; i < png.length; i += 0x8000) binary += String.fromCharCode(...png.subarray(i, i + 0x8000))
     return { png: btoa(binary), frames: frames.length, durations, shifts, frameWidth, frameHeight }
-  }, { b64: bytes.toString('base64'), height, sheet, cols, rows, frameMs, wanted, align: !values['no-align'] })
+  }, { b64: bytes.toString('base64'), height, sheet, cols, rows, frameMs, wanted, align: !values['no-align'], pingpong: values.pingpong })
 
   const ms = Math.max(20, Math.round(strip.durations.reduce((a, b) => a + b, 0) / strip.frames))
   if (new Set(strip.durations).size > 1) console.warn(`Frame durations differ (${strip.durations.join(', ')} ms); using the average, ${ms} ms.`)

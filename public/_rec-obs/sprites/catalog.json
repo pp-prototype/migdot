@@ -50,6 +50,17 @@
       "frameMs": 100,
       "frameWidth": 235,
       "frameHeight": 287
+    },
+    {
+      "id": "suit-girl-gunner",
+      "name": "슈트 소녀 건너",
+      "file": "suit-girl-gunner.png",
+      "source": "art/rec-obs/journal/concepts/suit_girl_gunner_cut.png",
+      "frames": 18,
+      "frameMs": 110,
+      "frameWidth": 171,
+      "frameHeight": 288,
+      "note": "Walks in, aims and shoots, then plays back in reverse (built with --pingpong). Zero Suit Samus (Nintendo) look-alike from the user's own sheet; keep it out of themes that are sold or shared."
     }
   ]
 }
