@@ -25,6 +25,7 @@ const apps = {
   'goal-keeper': ['goal', '#1d64ad'],
   galpi: ['bookmark', '#c4601f'],
   'rec-obs': ['rec', '#c0392b'],
+  hangjeok: ['wake', '#16263d'],
 }
 
 const glyph = (name, width) => {

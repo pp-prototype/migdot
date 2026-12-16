@@ -1,0 +1,330 @@
+import { expect, test } from '@playwright/test'
+import { addDays, emptyWorkspace, isWorkspace, seoulToday, weekdayOf, type Measurement, type Workspace } from '../src/modules/hangjeok/model'
+import { dailyValues, directionOf, trendNote, trendOf, windowAverage } from '../src/modules/hangjeok/trend'
+import { addRule, archiveRule, practice, setLog, setMode } from '../src/modules/hangjeok/log'
+import { addPort, editPort, evaluatePort, noCriteria, reachPort } from '../src/modules/hangjeok/voyage'
+import { confirmReturn, dismissReturn, openReturn, planReturn, returnStats, triggerGuides } from '../src/modules/hangjeok/returns'
+import { nextReviewDay, reviewDue, saveReview, snapshotNotes, upcomingReview, weekSnapshot } from '../src/modules/hangjeok/review'
+import { addMeasurement, completeSetup, toggleRepresentative } from '../src/modules/hangjeok/records'
+import { hangjeokView } from '../src/modules/hangjeok/today'
+
+/* 2026-12-14 is a Monday. */
+const MON = '2026-12-14'
+const SUN = '2026-12-20'
+
+function m(day: string, weightKg: number, patch: Partial<Measurement> = {}): Measurement {
+  return { id: `${day}-${weightKg}`, day, time: '07:30', weightKg, source: 'scale', conditions: '', representative: false, ...patch }
+}
+function ws(patch: Partial<Workspace> = {}): Workspace {
+  const base = emptyWorkspace()
+  return { ...base, settings: { ...base.settings, onboarded: true }, ...patch }
+}
+/** One weight a day for `count` days ending on `end`. */
+function series(end: string, values: number[]): Measurement[] {
+  return values.map((v, i) => m(addDays(end, i - values.length + 1), v))
+}
+
+test.describe('항적 날짜와 형식', () => {
+  test('서울 자정과 요일을 계산한다', () => {
+    expect(seoulToday(Date.parse('2026-12-13T14:59:00Z'))).toBe('2026-12-13')
+    expect(seoulToday(Date.parse('2026-12-13T15:00:00Z'))).toBe(MON)
+    expect(weekdayOf(MON)).toBe(1)
+    expect(weekdayOf(SUN)).toBe(7)
+  })
+  test('워크스페이스 모양을 검사한다', () => {
+    expect(isWorkspace(emptyWorkspace())).toBe(true)
+    expect(isWorkspace({ version: 1, rules: [] })).toBe(false)
+  })
+})
+
+test.describe('항적도 추세', () => {
+  test('QA-06 측정 2일이면 7일 평균을 내지 않는다', () => {
+    const trend = trendOf(ws({ measurements: [m(MON, 101), m(addDays(MON, -2), 100)] }), MON)
+    expect(trend.current).toEqual({ avg: null, days: 2 })
+    expect(trend.delta).toBeNull()
+    expect(trendNote(trend)).toContain('판단을 미룹니다')
+  })
+
+  test('측정일 3일부터 평균을 내고 빈 날은 채우지 않는다', () => {
+    const values = dailyValues([m(MON, 100), m(addDays(MON, -3), 101), m(addDays(MON, -6), 102)])
+    expect(windowAverage(values, MON)).toEqual({ avg: 101, days: 3 })
+    expect(windowAverage(values, addDays(MON, 1)).days).toBe(2)
+  })
+
+  test('QA-07 같은 날 중복 측정은 대표값만 반영하고 원본은 남긴다', () => {
+    const morning = m(MON, 100, { id: 'a', time: '07:00' })
+    const night = m(MON, 102, { id: 'b', time: '22:00' })
+    expect(dailyValues([morning, night]).get(MON)).toBe(102)
+    const chosen = toggleRepresentative(ws({ measurements: [morning, night] }), 'a')
+    expect(dailyValues(chosen.measurements).get(MON)).toBe(100)
+    expect(chosen.measurements).toHaveLength(2)
+    expect(dailyValues(toggleRepresentative(chosen, 'a').measurements).get(MON)).toBe(102)
+  })
+
+  test('이전 7일도 3일 이상이어야 비교한다', () => {
+    const thisWeek = series(MON, [100, 100, 100])
+    expect(trendOf(ws({ measurements: thisWeek }), MON).delta).toBeNull()
+    const both = [...series(addDays(MON, -7), [101, 101, 101]), ...thisWeek]
+    expect(trendOf(ws({ measurements: both }), MON).delta).toBeCloseTo(-1)
+  })
+
+  test('QA-08 하루 늘어난 체중은 경고나 제한 없이 한 주 흐름으로만 본다', () => {
+    const measurements = [...series(addDays(MON, -7), [100, 100, 100]), ...series(MON, [100, 100, 100.1])]
+    const trend = trendOf(ws({ measurements }), MON)
+    expect(directionOf(trend.delta)).toBe('flat')
+    const up = trendOf(ws({ measurements: [...series(addDays(MON, -7), [100, 100, 100]), ...series(MON, [101, 101, 101])] }), MON)
+    expect(trendNote(up)).toContain('결론 내리지 않습니다')
+    expect(trendNote(up)).not.toMatch(/굶|줄이|더 운동|칼로리/)
+  })
+
+  test('기준점이 없으면 첫 측정일 값을 기준으로 한다', () => {
+    const trend = trendOf(ws({ measurements: [m(addDays(MON, -20), 104), ...series(MON, [101, 101, 101])] }), MON)
+    expect(trend.baseline).toBe(104)
+    expect(trend.sinceBaseline).toBeCloseTo(-3)
+    expect(trend.lastDay).toBe(MON)
+  })
+})
+
+test.describe('오늘 일지와 실천율', () => {
+  function withRules() {
+    let w = ws()
+    w = addRule(w, '적정량 먹기', ['cruise', 'anchor', 'port'], addDays(MON, -10))
+    w = addRule(w, '예정된 운동', ['cruise'], addDays(MON, -10))
+    return { w, meal: w.rules[0].id, workout: w.rules[1].id }
+  }
+
+  test('QA-02 기록하지 않은 날은 실패가 아니라 미기록으로 센다', () => {
+    const { w } = withRules()
+    const p = practice(w, MON, MON)
+    expect(p).toMatchObject({ applicable: 2, recorded: 0, unlogged: 2, rate: null, recordRate: 0 })
+  })
+
+  test('QA-03 정박일에는 운동이 분모에서 빠진다', () => {
+    const { w, meal } = withRules()
+    const anchored = setLog(setMode(w, MON, 'anchor'), meal, MON, 'completed')
+    expect(practice(anchored, MON, MON)).toMatchObject({ applicable: 1, recorded: 1, completed: 1, rate: 1 })
+  })
+
+  test('일부는 완료에 넣지 않고 해당 없음은 분모에서 뺀다', () => {
+    const { w, meal, workout } = withRules()
+    const logged = setLog(setLog(w, meal, MON, 'partial'), workout, MON, 'not_applicable')
+    expect(practice(logged, MON, MON)).toMatchObject({ applicable: 1, recorded: 1, partial: 1, completed: 0, rate: 0 })
+  })
+
+  test('하루 한 약속에 기록은 하나이고 지우면 미기록으로 돌아간다', () => {
+    const { w, meal } = withRules()
+    const twice = setLog(setLog(w, meal, MON, 'completed'), meal, MON, 'not_completed')
+    expect(twice.logs).toHaveLength(1)
+    expect(twice.logs[0].status).toBe('not_completed')
+    expect(setLog(twice, meal, MON, null).logs).toHaveLength(0)
+  })
+
+  test('보관한 약속은 보관 전 기록만 남기고 다시 분류하지 않는다', () => {
+    const { w, workout } = withRules()
+    const before = setLog(w, workout, addDays(MON, -1), 'completed')
+    const archived = archiveRule(before, workout, MON)
+    expect(practice(archived, addDays(MON, -1), addDays(MON, -1)).completed).toBe(1)
+    expect(practice(archived, MON, MON).applicable).toBe(1)
+  })
+})
+
+test.describe('항로와 기항지', () => {
+  const criteria = { ...noCriteria(), avgMax: 99.9, holdWeeks: 1 }
+
+  test('데이터가 부족하면 도착을 확인할 수 없다', () => {
+    const w = addPort(ws({ measurements: series(MON, [99, 99]) }), { title: '첫 번째 변화', note: '', criteria }, addDays(MON, -30))
+    expect(evaluatePort(w, w.ports[0], MON).state).toBe('insufficient')
+    expect(() => reachPort(w, w.ports[0].id, MON)).toThrow()
+  })
+
+  test('조건을 채워도 사용자가 확인해야 도착하고 두 번 확인해도 하나만 남는다', () => {
+    const w = addPort(ws({ measurements: series(MON, [99.5, 99.4, 99.2]) }), { title: '첫 번째 변화', note: '', criteria }, addDays(MON, -30))
+    expect(w.ports[0].status).toBe('sailing')
+    expect(evaluatePort(w, w.ports[0], MON).state).toBe('ready')
+    const reached = reachPort(w, w.ports[0].id, MON)
+    expect(reached.ports[0].status).toBe('reached')
+    expect(reachPort(reached, w.ports[0].id, MON).arrivals).toHaveLength(1)
+  })
+
+  test('QA-09 도착한 뒤 체중이 다시 늘어도 도착 기록은 남고 현재 상태는 따로 본다', () => {
+    const w = addPort(ws({ measurements: series(MON, [99.5, 99.4, 99.2]) }), { title: '첫 번째 변화', note: '', criteria }, addDays(MON, -30))
+    const reached = reachPort(w, w.ports[0].id, MON)
+    const later = { ...reached, measurements: [...reached.measurements, ...series(addDays(MON, 7), [101, 101, 101])] }
+    expect(later.arrivals).toHaveLength(1)
+    expect(later.ports[0].status).toBe('reached')
+    expect(evaluatePort(later, later.ports[0], addDays(MON, 7)).state).toBe('not_met')
+  })
+
+  test('QA-10 기항지를 고치면 이전 조건과 이력이 남는다', () => {
+    const w = addPort(ws(), { title: '이전 기록을 넘어서', note: '', criteria: { ...noCriteria(), avgMax: 97 } }, MON)
+    const edited = editPort(w, w.ports[0].id, { title: '이전 기록을 넘어서', note: '', criteria: { ...noCriteria(), avgMax: 98 } }, addDays(MON, 3))
+    expect(edited.ports[0].version).toBe(2)
+    expect(edited.ports[0].history).toEqual([{ at: addDays(MON, 3), title: '이전 기록을 넘어서', criteria: { ...noCriteria(), avgMax: 97 }, version: 1 }])
+    expect(edited.ports[0].criteria.avgMax).toBe(98)
+  })
+
+  test('기간 조건은 출항일부터 센다', () => {
+    const w = addPort(ws(), { title: '생활의 정착', note: '', criteria: { ...noCriteria(), minDays: 14 } }, MON)
+    expect(evaluatePort(w, w.ports[0], addDays(MON, 13)).state).toBe('not_met')
+    expect(evaluatePort(w, w.ports[0], addDays(MON, 14)).state).toBe('ready')
+  })
+})
+
+test.describe('항로 복귀', () => {
+  test('QA-04 과식 안내는 보상 행동을 요구하지 않는다', () => {
+    for (const guide of Object.values(triggerGuides)) expect(guide).not.toMatch(/굶으세요|더 운동하세요|칼로리를 줄|단식하/)
+    expect(triggerGuides.overate).toContain('다음 식사는 평소처럼')
+  })
+
+  test('QA-05 계획만 세운 복귀는 복귀율에 들어가지 않는다', () => {
+    const opened = openReturn(ws(), 'overate', MON)
+    const planned = planReturn(opened.ws, opened.id, '다음 식사를 평소처럼 먹기', MON)
+    expect(returnStats(planned, MON, MON)).toEqual({ events: 1, resumed: 0, unconfirmed: 1, rate: 0 })
+    const back = confirmReturn(planned, opened.id, addDays(MON, 1))
+    expect(back.returns[0]).toMatchObject({ status: 'resumed', resumedAt: addDays(MON, 1) })
+    expect(returnStats(back, MON, MON).rate).toBe(1)
+  })
+
+  test('계획 없이 바로 복귀 확인을 할 수 없고, 접은 복귀는 집계에서 빠진다', () => {
+    const opened = openReturn(ws(), 'missed', MON)
+    expect(() => confirmReturn(opened.ws, opened.id, MON)).toThrow()
+    const dismissed = dismissReturn(opened.ws, opened.id)
+    expect(returnStats(dismissed, MON, MON).events).toBe(0)
+    expect(() => planReturn(dismissed, opened.id, '쉬기', MON)).toThrow()
+  })
+})
+
+test.describe('주간 항해 회의', () => {
+  test('항해 회의 요일을 찾는다', () => {
+    const w = ws()
+    expect(nextReviewDay(w, MON)).toBe(SUN)
+    expect(nextReviewDay(w, SUN)).toBe(SUN)
+    expect(reviewDue(w, SUN)).toBe(true)
+    expect(reviewDue(w, MON)).toBe(false)
+  })
+
+  test('기록이 부족한 주를 부정적으로 평가하지 않는다', () => {
+    const notes = snapshotNotes(weekSnapshot(ws(), SUN))
+    expect(notes.join(' ')).toContain('기록이 없는 주도 항해의 일부')
+    expect(notes.join(' ')).not.toMatch(/실패|부족합니다|나쁜/)
+  })
+
+  test('결정을 저장하고 유지 항해 전환은 단계를 바꾼다', () => {
+    const saved = saveReview(ws(), SUN, 'switch_keep', '', SUN)
+    expect(saved.settings.phase).toBe('keep')
+    expect(saved.reviews[0]).toMatchObject({ start: MON, end: SUN, decision: 'switch_keep' })
+    expect(reviewDue(saved, SUN)).toBe(false)
+    expect(upcomingReview(saved, SUN)).toBe(addDays(SUN, 7))
+    expect(() => saveReview(saved, SUN, 'keep', '', SUN)).toThrow()
+  })
+})
+
+test.describe('출항 준비와 측정 기록', () => {
+  test('QA-01 행동 목표와 항해 회의 요일만으로 시작한다', () => {
+    const w = completeSetup(emptyWorkspace(), { purpose: '', rules: [{ title: '적정량 먹기', modes: ['cruise'] }, { title: ' ', modes: ['cruise'] }], reviewDay: 7, firstPort: '', constraints: '', weightVisible: true }, MON)
+    expect(w.settings.onboarded).toBe(true)
+    expect(w.rules).toHaveLength(1)
+    expect(w.ports).toHaveLength(0)
+    expect(() => completeSetup(emptyWorkspace(), { purpose: '', rules: [], reviewDay: 7, firstPort: '', constraints: '', weightVisible: true }, MON)).toThrow()
+  })
+
+  test('체중 범위를 벗어난 값은 저장하지 않는다', () => {
+    expect(() => addMeasurement(ws(), { day: MON, time: '07:00', weightKg: 9, source: 'manual', conditions: '' })).toThrow()
+    expect(addMeasurement(ws(), { day: MON, time: '07:00', weightKg: 99.94, source: 'manual', conditions: '' }).measurements[0].weightKg).toBe(99.9)
+  })
+})
+
+test.describe('오늘 보드 카드', () => {
+  test('QA-13 카드에 체중 수치를 올리지 않는다', () => {
+    let w = addRule(ws({ measurements: series(MON, [100, 100, 100]) }), '적정량 먹기', ['cruise'], MON)
+    w = setLog(w, w.rules[0].id, MON, 'completed')
+    const view = hangjeokView(w, MON)
+    expect(view.headline).toBe('오늘 일지 1 / 1 기록')
+    expect(JSON.stringify(view)).not.toMatch(/kg/)
+    expect(hangjeokView(w, SUN).headline).toContain('항해 회의')
+    expect(hangjeokView(emptyWorkspace(), MON).action?.label).toBe('출항 준비')
+  })
+})
+
+test.describe('항적 화면 · 로컬 체험', () => {
+  test('선교에서 오늘 일지를 쓰고 정박일에는 운동이 빠진다', async ({ page }, testInfo) => {
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.goto('/')
+    await page.getByRole('navigation', { name: '내 앱' }).getByRole('link', { name: '항적' }).click()
+    await expect(page).toHaveURL('/hangjeok')
+    await expect(page.getByRole('region', { name: '지금 항로' })).toContainText('첫 번째 변화')
+    await page.screenshot({ path: testInfo.outputPath('bridge-desktop.png'), fullPage: true })
+
+    const entries = page.getByRole('list', { name: '오늘의 약속' })
+    await entries.getByRole('group', { name: '좋아하는 메인 메뉴 즐기기 기록' }).getByRole('button', { name: /일부/ }).click()
+    await expect(entries.getByRole('group', { name: '좋아하는 메인 메뉴 즐기기 기록' }).getByRole('button', { name: /일부/ })).toHaveAttribute('aria-pressed', 'true')
+    await expect(entries.getByRole('group', { name: '예정된 운동 하기 기록' })).toBeVisible()
+    await page.getByRole('radio', { name: '정박' }).check({ force: true })
+    await expect(entries.getByRole('group', { name: '예정된 운동 하기 기록' })).toHaveCount(0)
+    await expect(entries).toContainText('정박일에는 해당 없음')
+
+    await page.setViewportSize({ width: 400, height: 860 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await page.screenshot({ path: testInfo.outputPath('bridge-mobile.png'), fullPage: true })
+    expect(errors).toEqual([])
+  })
+
+  test('QA-04 항로 복귀는 보상 행동 없이 다음 행동을 고르고, 돌아온 것은 따로 확인한다', async ({ page }, testInfo) => {
+    await page.goto('/hangjeok')
+    await page.getByRole('button', { name: '항로 복귀' }).first().click()
+    const dialog = page.getByRole('dialog', { name: '항로 복귀' })
+    await dialog.getByText('계획보다 많이 먹었어요').click()
+    await expect(dialog).toContainText('다음 식사는 평소처럼')
+    await expect(dialog).not.toContainText(/굶으세요|칼로리를 줄|단식/)
+    await expect(dialog).toContainText('가벼운 몸으로')
+    await page.screenshot({ path: testInfo.outputPath('return-sheet.png') })
+    await dialog.getByRole('button', { name: '이 행동으로 돌아가기' }).click()
+    await expect(dialog).toHaveCount(0)
+    const back = page.getByRole('region', { name: '돌아가는 중' })
+    await expect(back.getByRole('listitem')).toHaveCount(2)
+    await back.getByRole('listitem').first().getByRole('button', { name: '돌아왔어요' }).click()
+    await expect(back.getByRole('listitem')).toHaveCount(1)
+  })
+
+  test('항로·항적도·측정 기록·항해 회의를 오간다', async ({ page }, testInfo) => {
+    await page.goto('/hangjeok/voyage')
+    await expect(page.getByRole('region', { name: '도착 기록' })).toContainText('생활의 정착')
+    await expect(page.getByRole('button', { name: '도착 확인' }).first()).toBeDisabled()
+    await page.screenshot({ path: testInfo.outputPath('voyage.png'), fullPage: true })
+
+    await page.getByRole('link', { name: '항적도' }).click()
+    await expect(page.getByRole('img', { name: /항적도/ })).toBeVisible()
+    await page.getByRole('button', { name: '표 펼치기' }).click()
+    await expect(page.getByRole('table')).toContainText('100.7kg')
+    await page.screenshot({ path: testInfo.outputPath('chart.png'), fullPage: true })
+
+    await page.getByRole('link', { name: '측정 기록' }).click()
+    await page.getByRole('textbox', { name: '체중 kg' }).fill('100.4')
+    await page.getByRole('button', { name: '측정 저장' }).click()
+    await expect(page.getByRole('list', { name: '측정 기록' })).toContainText('100.4kg')
+    await expect(page.getByRole('list', { name: '측정 기록' })).toContainText('이날 대표값')
+
+    await page.getByRole('link', { name: '항해 회의' }).click()
+    const decide = page.getByRole('button', { name: '오늘 미리 회의하기' })
+    if (await decide.count()) await decide.click()
+    await page.getByText('유지 항해로 전환').click()
+    await page.getByRole('button', { name: '회의 기록 저장' }).click()
+    await expect(page.getByRole('region', { name: '지난 항해 회의' })).toContainText('유지 항해로 전환')
+    await page.screenshot({ path: testInfo.outputPath('review.png'), fullPage: true })
+    await page.getByRole('link', { name: '항로', exact: true }).click()
+    await expect(page.getByRole('radio', { name: '유지 항해' })).toBeChecked()
+  })
+
+  test('QA-13 체중 수치를 숨기면 선교와 항적도에서 kg이 사라진다', async ({ page }) => {
+    await page.goto('/hangjeok/settings')
+    await page.getByLabel(/체중 수치 숨기기/).check()
+    await page.getByRole('link', { name: '선교' }).click()
+    await expect(page.getByRole('region', { name: '최근 항적' })).not.toContainText('kg')
+    await expect(page.getByRole('region', { name: '지금 항로' })).not.toContainText('99.9')
+    await expect(page.getByRole('region', { name: '지금 항로' })).toContainText('기항지 범위 안')
+    await page.getByRole('link', { name: '항적도', exact: true }).click()
+    await page.getByRole('button', { name: '표 펼치기' }).click()
+    await expect(page.getByRole('table')).toHaveCount(0)
+  })
+})
