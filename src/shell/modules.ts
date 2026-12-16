@@ -23,14 +23,15 @@ export const modules: Module[] = [
   { access: 'restricted', kind: 'app', id: 'goal-keeper', title: '골. 키퍼', description: 'Objective 세 개를 지키고, 점심마다 하나씩 점검하세요.', path: '/goal-keeper', icon: 'goal', favicon: '/icons/goal-keeper.svg', component: lazy(() => import('../modules/goal-keeper/GoalKeeperPage')), today: lazy(() => import('../modules/goal-keeper/TodayCard')) },
   { access: 'restricted', kind: 'app', id: 'galpi', title: '갈피', description: '갈까? 싶은 곳을 지도에 꽂아 두고, 맛·볼·놀 갈피로 함께 모아 보세요.', path: '/galpi', icon: 'bookmark', favicon: '/icons/galpi.svg', component: lazy(() => import('../modules/galpi/GalpiPage')) },
   { access: 'restricted', kind: 'app', id: 'rec-obs', title: 'REC-OBS', description: '방송 오버레이 기록을 고치고, 방송 컴퓨터에서 로컬 서버를 실행하세요.', path: '/rec-obs', icon: 'rec', favicon: '/icons/rec-obs.svg', component: lazy(() => import('../modules/rec-obs/RecObsPage')) },
+  { access: 'restricted', kind: 'app', id: 'hangjeok', title: '항적', description: '오늘의 작은 약속과 체중 흐름을 일지에 적고, 흔들려도 항로로 돌아오세요.', path: '/hangjeok', icon: 'wake', favicon: '/icons/hangjeok-64.png', component: lazy(() => import('../modules/hangjeok/HangjeokPage')), today: lazy(() => import('../modules/hangjeok/TodayCard')) },
 ]
 
 export function availableApps(canAccess: (id: string) => boolean): AppShortcut[] {
   return modules.filter(module => module.kind === 'app' && canAccess(module.accessId ?? module.id))
 }
 
-/** Today cards the user can open, in the board's order: what to do now first, money and habits after. */
-const todayOrder = ['execution-tracker', 'goal-keeper', 'meta-wallet', 'habit-ninja']
+/** Today cards the user can open, in the board's order: what to do now first, money, habits and health after. */
+const todayOrder = ['execution-tracker', 'goal-keeper', 'meta-wallet', 'habit-ninja', 'hangjeok']
 export function todayCards(canAccess: (id: string) => boolean) {
   return modules
     .filter((module): module is Module & { today: NonNullable<Module['today']> } => !!module.today && canAccess(module.accessId ?? module.id))
