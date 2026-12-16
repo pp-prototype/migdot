@@ -8,7 +8,7 @@ import { nextReviewDay, reviewDue, saveReview, snapshotNotes, upcomingReview, we
 import { addMeasurement, completeSetup, toggleRepresentative } from '../src/modules/hangjeok/records'
 import { hangjeokView } from '../src/modules/hangjeok/today'
 import { destinationProgress, seaStatus, setDestination } from '../src/modules/hangjeok/status'
-import { applyPlan, chapters, latestCheck, openChapters, plannedFrom, readCheck, spreadTargets } from '../src/modules/hangjeok/plan'
+import { applyPlan, arrivalSentence, chapters, healthySteps, healthyWeeks, latestCheck, openChapters, plannedFrom, readCheck, spreadTargets } from '../src/modules/hangjeok/plan'
 
 /* 2026-12-14 is a Monday. */
 const MON = '2026-12-14'
@@ -345,8 +345,16 @@ test.describe('항적 화면 · 로컬 체험', () => {
     await plan.getByRole('checkbox', { name: /가벼워진 일상/ }).check()
     await plan.getByRole('button', { name: '다음' }).click()
     await expect(plan.getByRole('alert')).toContainText('평균 체중 조건')
-    await plan.getByRole('button', { name: '지금 평균에서 목적지까지 나눠 채우기' }).click()
-    await expect(plan.getByLabel('가벼워진 일상 평균 위값')).toHaveValue('92')
+    await expect(plan.getByText('숫자를 무엇으로 적을지 모르겠다면')).toBeVisible()
+    await expect(plan).toContainText('일주일에 0.5~1kg')
+    await expect(plan).toContainText('도착 기준 체중을 적어 주세요')
+    await plan.getByRole('button', { name: '건강한 속도로 채우기' }).click()
+    await expect(plan.getByLabel('가벼워진 일상 도착 기준 체중')).toHaveValue('98')
+    await expect(plan).toContainText('최근 7일 평균 체중이 98.0kg 이하가 되면 도착을 확인할 수 있어요')
+    await expect(plan).toContainText(/지금보다 2\.9kg 가벼운 곳 · 건강한 속도\(주 0\.5~1kg\)로 약 3~6주 거리/)
+    await page.screenshot({ path: testInfo.outputPath('pace.png'), fullPage: true })
+    await plan.getByRole('button', { name: '지금 평균에서 목적지까지 똑같이 나눠 채우기' }).click()
+    await expect(plan.getByLabel('가벼워진 일상 도착 기준 체중')).toHaveValue('92')
     await plan.getByRole('button', { name: '다음' }).click()
 
     await plan.getByRole('radiogroup', { name: /배고픔을 참으며/ }).getByText('네').click()
@@ -416,7 +424,8 @@ test.describe('항적 화면 · 로컬 체험', () => {
     await page.getByRole('button', { name: '항로 설계 고치기' }).click()
     await page.getByRole('button', { name: '다음' }).click()
     await page.getByRole('checkbox', { name: /가벼워진 일상/ }).check()
-    await expect(page.getByRole('button', { name: '지금 평균에서 목적지까지 나눠 채우기' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '지금 평균에서 목적지까지 똑같이 나눠 채우기' })).toBeVisible()
+    await expect(page.getByRole('form', { name: '항로 설계' })).toContainText('도착 기준 체중을 적어 주세요')
     await expect(page.getByRole('form', { name: '항로 설계' })).not.toContainText('지금 7일 평균')
     await page.getByRole('link', { name: '항적도', exact: true }).click()
     await page.getByRole('button', { name: '표 펼치기' }).click()
@@ -518,5 +527,33 @@ test.describe('항로 설계와 지속 가능성 문진', () => {
     expect(twice.sustain?.map(c => c.answers.meals)).toEqual(['no', 'unsure'])
     expect(latestCheck(twice)?.day).toBe(MON)
     expect(isWorkspace(twice)).toBe(true)
+  })
+})
+
+test.describe('건강한 속도 안내', () => {
+  const pick = (...keys: string[]) => keys.map(k => plannedFrom(chapters.find(c => c.key === k)!))
+
+  test('주 0.5~1kg 속도로 걸리는 주 수를 알려 주고 늘어나는 쪽은 계산하지 않는다', () => {
+    expect(healthyWeeks(100, 97)).toEqual({ min: 3, max: 6 })
+    expect(healthyWeeks(100, 100)).toBeNull()
+    expect(healthyWeeks(95, 97)).toBeNull()
+  })
+
+  test('모를 때는 한 단계에 체중의 약 3%씩, 목적지보다 가볍게는 채우지 않는다', () => {
+    const steps = healthySteps(100, 92, pick('settle', 'first', 'beyond', 'light', 'life'))
+    expect(steps[0]).toMatchObject({ avgMin: null, avgMax: null })
+    expect(steps[1].avgMax).toBe(97)
+    expect(steps[2]).toMatchObject({ avgMin: 93, avgMax: 95 })
+    expect(steps[3].avgMax).toBe(92)
+    expect(steps[4]).toMatchObject({ avgMin: 91, avgMax: 93 })
+    expect(healthySteps(100, null, pick('first', 'new')).map(p => p.avgMax)).toEqual([97, 94])
+  })
+
+  test('도착 조건을 한 문장으로 풀고 체중을 숨기면 수치를 쓰지 않는다', () => {
+    const [first, beyond] = healthySteps(100, null, pick('first', 'beyond'))
+    expect(arrivalSentence(first, true)).toBe('최근 7일 평균 체중이 97.0kg 이하가 되면 도착을 확인할 수 있어요')
+    expect(arrivalSentence(beyond, true)).toBe('최근 7일 평균 체중이 93.0kg에서 95.0kg 사이에 4주 동안 머물면 도착을 확인할 수 있어요')
+    expect(arrivalSentence(beyond, false)).not.toContain('kg')
+    expect(arrivalSentence(plannedFrom(chapters[0]), true)).toContain('14일')
   })
 })

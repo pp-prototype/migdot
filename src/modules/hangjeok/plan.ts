@@ -114,3 +114,50 @@ export function applyPlan(ws: Workspace, input: PlanInput, today: Day): Workspac
   }
   return next
 }
+
+/* ---- a healthy pace: general guidance shown to help the user write numbers, never applied on its own ---- */
+
+/** Widely used public-health guidance for gradual loss: about 0.5–1kg a week. Not a prescription. */
+export const HEALTHY_PACE = { min: 0.5, max: 1 } as const
+/** A first step of about 3% of body weight, a month or two at a healthy pace. */
+export const STEP_SHARE = 0.03
+
+const half = (v: number) => Math.round(v * 2) / 2
+
+/** Weeks from one 7-day average to a lighter one at a healthy pace; null when it is not a loss. */
+export function healthyWeeks(fromKg: number, toKg: number): { min: number; max: number } | null {
+  const gap = fromKg - toKg
+  if (!Number.isFinite(gap) || gap <= 0) return null
+  return { min: Math.ceil(gap / HEALTHY_PACE.max), max: Math.ceil(gap / HEALTHY_PACE.min) }
+}
+
+/**
+ * Asked by the user when they do not know what to write: each weighted port about 3% lighter than the one before,
+ * never past the destination weight. Hold and keep ports get a ±1kg band around their step.
+ */
+export function healthySteps(current: number, target: number | null, ports: PlannedPort[]): PlannedPort[] {
+  if (!Number.isFinite(current)) return ports
+  const step = Math.max(1, half(current * STEP_SHARE))
+  let value = current
+  return ports.map(p => {
+    if (p.kind === 'settle') return p
+    if (p.kind === 'keep') {
+      const center = target ?? value
+      return { ...p, avgMin: half(center - 1), avgMax: half(center + 1) }
+    }
+    value = half(target === null ? value - step : Math.max(target, value - step))
+    if (p.kind === 'below') return { ...p, avgMin: null, avgMax: value }
+    return { ...p, avgMin: half(value - 1), avgMax: half(value + 1) }
+  })
+}
+
+/** The arrival rule in one plain sentence, as the user would say it. */
+export function arrivalSentence(p: PlannedPort, showKg: boolean): string {
+  const k = (v: number) => (showKg ? `${v.toFixed(1)}kg` : '정한 값')
+  if (p.kind === 'settle') return p.minDays ? `이 기항지를 정한 날부터 ${p.minDays}일이 지나면 도착을 확인할 수 있어요` : '항해 일수를 적어 주세요'
+  if (p.kind === 'below') return p.avgMax === null ? '도착 기준 체중을 적어 주세요' : `최근 7일 평균 체중이 ${k(p.avgMax)} 이하가 되면 도착을 확인할 수 있어요`
+  if (p.avgMin === null && p.avgMax === null) return '머물 범위를 적어 주세요'
+  const range = p.avgMin !== null && p.avgMax !== null ? `${k(p.avgMin)}에서 ${k(p.avgMax)} 사이` : p.avgMax !== null ? `${k(p.avgMax)} 이하` : `${k(p.avgMin!)} 이상`
+  const weeks = p.holdWeeks ? `에 ${p.holdWeeks}주 동안 머물면` : '에 들어오면'
+  return `최근 7일 평균 체중이 ${range}${weeks} 도착을 확인할 수 있어요`
+}

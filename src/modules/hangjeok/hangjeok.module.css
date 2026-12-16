@@ -180,7 +180,21 @@ a.deckPrimary { display: inline-flex; align-items: center; min-height: 40px; pad
 .chapterHead span { display: grid; }
 .chapterHead b { font-weight: 500; }
 .chapterHead small { color: var(--muted); font-size: 13px; }
-.chapterFields { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 180px)); gap: 12px; padding-left: 28px; }
+.chapterBody { display: grid; gap: 8px; padding-left: 28px; }
+.chapterFields { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 240px)); gap: 12px; }
+.arrival { color: var(--ink); font-size: 14px; }
+.arrival::before { content: "→ "; color: var(--brass-ink); }
+.unitInput { position: relative; display: block; }
+.unitInput input { padding-right: 40px !important; }
+.unitInput i { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 13px; font-style: normal; pointer-events: none; }
+.field .unitInput input { width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid rgba(15, 27, 45, .14); border-radius: 8px; background: var(--hull); box-sizing: border-box; }
+.guideBox { display: grid; gap: 12px; padding: 16px 20px; border: 1px solid var(--line); border-left: 2px solid var(--brass); border-radius: 8px; background: var(--page); }
+.guideBox summary { font-weight: 500; cursor: pointer; }
+.guideBox[open] summary { margin-bottom: 4px; }
+.guideBox ul { display: grid; gap: 8px; margin: 0; padding-left: 20px; color: var(--text-2); font-size: 13px; line-height: 1.7; }
+.guideBox li b { margin-right: 6px; color: var(--ink); font-weight: 500; }
+.guideBox .row { align-items: flex-end; margin-top: 4px; }
+.guideBox .field { width: 200px; }
 .questions { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: q; }
 .questions li { display: grid; gap: 8px; counter-increment: q; }
 .questions p::before { content: counter(q) ". "; color: var(--muted); }
@@ -386,7 +400,9 @@ a.deckPrimary { display: inline-flex; align-items: center; min-height: 40px; pad
   .trackName { display: none; }
   .planner { padding: 16px; }
   .summary div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .chapterFields { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-left: 0; }
+  .chapterBody { padding-left: 0; }
+  .chapterFields { grid-template-columns: minmax(0, 1fr); }
+  .guideBox { padding: 12px 16px; }
   .tileTitle { font-size: 18px; }
   .tileValue { font-size: 22px; }
   .page { gap: 24px; padding-top: 24px; padding-bottom: 40px; }
