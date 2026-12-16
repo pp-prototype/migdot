@@ -1,0 +1,294 @@
+/* 월하 요괴담: a moonlit yokai-hunt action game UI. Black lacquer boxes with thin gold rules and corner fittings,
+ * brush titles, vermilion seals, blue soul flames, on an indigo night with gold-leaf mist bands.
+ * Reference: the UI grammar of hand-painted feudal-Japan action games (simple dark boxes, brush type, seals), not a copy.
+ * Decisions: docs/meetings/2026-12-13-rec-obs-yokai-style.md.
+ * The panels, the portrait window's night and the break screen are CSS. Characters come from assets/manifest.json:
+ * each one is drawn only under #stage.asset-<id> (runtime.js adds it once the file loads), so without pictures the
+ * overlay stays complete. The game slot and the chat source are never covered while playing.
+ * Fonts: Nanum Myeongjo ExtraBold (Hangul titles, labels) with Shippori Mincho B1 ExtraBold for their Latin letters and
+ * digits, Gowun Batang (body text). The --title weight is 800; both title fonts carry only that weight.
+ */
+#stage{
+  --night:#121834;--night-2:#0a0d1d;
+  --lacquer:#0c0b10;--lacquer-2:#1a1620;--gold:#c9a04a;--gold-hi:#f0d48a;--gold-dim:#6f5a2c;
+  --vermilion:#c8323a;--washi:#efe5cc;--ink:#18131a;--text:#f5eedb;--muted:#bdb196;
+  --soul:#86d8ff;--soul-deep:#2867d4;
+  --title:'Shippori Mincho B1','Nanum Myeongjo','Gowun Batang','Malgun Gothic',serif;
+  --body:'Gowun Batang','Malgun Gothic',serif;
+  --shadow:0 6px 14px rgba(0,0,0,.45);
+  --flame:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 40'%3E%3Cpath d='M15 0c3 9 13 14 13 25a13 13 0 0 1-26 0c0-7 4-11 7-16 1 5 3 7 5 8 0-6-1-11 1-17Z'/%3E%3C/svg%3E");
+  font:700 22px/1.4 var(--body);color:var(--text);
+}
+
+/* Indigo night outside the game capture; the game area is cut out. */
+#ground{
+  position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 80% 0%,rgba(120,140,220,.16),transparent 55%),linear-gradient(170deg,var(--night),var(--night-2) 70%);
+  clip-path:path(evenodd,'M0 0H1920V1080H0Z M24 128H1512V965H24Z');
+}
+#stage.retro #ground{clip-path:path(evenodd,'M0 0H1920V1080H0Z M24 72H1272V1008H24Z')}
+
+/* Thin gold rule around the game capture. */
+#frame{pointer-events:none;box-shadow:0 0 0 2px var(--gold),0 0 0 5px #07070b,var(--shadow)}
+
+/* Panel: black lacquer with a thin gold border, an inner hairline, and small gold L-shaped fittings at the corners. */
+.panel{
+  position:absolute;border:2px solid var(--gold);border-radius:3px;
+  background:linear-gradient(var(--lacquer-2),var(--lacquer));
+  box-shadow:inset 0 0 0 4px var(--lacquer),inset 0 0 0 5px var(--gold-dim),var(--shadow);
+}
+.panel::before{
+  content:"";position:absolute;inset:-5px;pointer-events:none;
+  --l:20px;--w:4px;
+  background:
+    linear-gradient(var(--gold-hi),var(--gold-hi)) left top/var(--l) var(--w),linear-gradient(var(--gold-hi),var(--gold-hi)) left top/var(--w) var(--l),
+    linear-gradient(var(--gold-hi),var(--gold-hi)) right top/var(--l) var(--w),linear-gradient(var(--gold-hi),var(--gold-hi)) right top/var(--w) var(--l),
+    linear-gradient(var(--gold-hi),var(--gold-hi)) left bottom/var(--l) var(--w),linear-gradient(var(--gold-hi),var(--gold-hi)) left bottom/var(--w) var(--l),
+    linear-gradient(var(--gold-hi),var(--gold-hi)) right bottom/var(--l) var(--w),linear-gradient(var(--gold-hi),var(--gold-hi)) right bottom/var(--w) var(--l);
+  background-repeat:no-repeat;
+}
+
+/* Top bar. */
+#header{display:flex;align-items:center;gap:22px;padding:0 22px;white-space:nowrap}
+#headerLogo{height:46px;width:auto;max-width:170px;object-fit:contain;flex:none}
+#headGame{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font:800 44px/1.25 var(--title);color:var(--text);text-shadow:0 2px 0 #000}
+
+/* State badge: a vermilion seal on air, gold on a break, grey when away. */
+#stage{--badge-play:var(--vermilion);--badge-break:var(--gold);--badge-afk:#5d6377;--badge-play-fg:var(--washi);--badge-break-fg:var(--ink);--badge-afk-fg:var(--washi);
+  --badge-font:var(--title);--badge-weight:800;--badge-size:30px;--badge-h:50px;--badge-radius:4px;--badge-track:1px;
+  --badge-shadow:inset 0 0 0 3px var(--b-bg),inset 0 0 0 5px currentColor;--badge-h-retro:28px;--badge-size-retro:18px}
+.state-badge{padding:0 22px;transform:rotate(-2deg)}
+.state-badge b{font:inherit}
+.state-badge i{width:12px;height:12px}
+
+/* Side column: the record box takes what it needs, the portrait window gets the rest. */
+#side{display:flex;flex-direction:column;gap:16px}
+#log{position:relative;flex:none;max-height:100%;display:flex;flex-direction:column;gap:12px;padding:18px 20px 20px}
+/* The episode tag hangs on the box's top edge so the title keeps the full width. */
+.title{padding-bottom:8px;border-bottom:1px solid var(--gold-dim)}
+.title h1{margin:0;font-weight:800;font-family:var(--title);line-height:1.2;color:var(--text);word-break:keep-all;overflow-wrap:anywhere;overflow:hidden}
+.ep{position:absolute;right:18px;top:-17px;z-index:1;display:flex;align-items:center;max-width:180px;height:32px;padding:0 12px;border:1px solid var(--gold);border-radius:2px;
+  background:var(--lacquer);color:var(--gold-hi);font:800 20px/1 var(--title);white-space:nowrap;overflow:hidden}
+#run{display:block;max-width:140px;overflow:hidden;font:inherit;line-height:1.2}
+#goal{margin:0;font:700 18px/1.4 var(--body);color:var(--muted);max-height:50px;overflow:hidden;overflow-wrap:anywhere}
+/* As in the approved design (concepts/play-5.png): the goal between small gold diamonds. */
+#goal::before{content:'◇ ';color:var(--gold)}
+#goal::after{content:' ◇';color:var(--gold)}
+
+/* Soul flames: one per step. Lit ones burn blue with a glow; the hook sets --n, past ten they wrap into two rows. */
+.souls{display:flex;align-items:center;gap:14px}
+.flames{flex:1;min-width:0;display:grid;grid-template-columns:repeat(min(var(--n,10),10),1fr);gap:4px 6px}
+.flames:has(i:nth-child(11)){gap:2px 4px}
+.flames i{display:block;aspect-ratio:3/4;max-height:44px}
+.flames i::before,.wisp::before{content:"";display:block;width:100%;height:100%;-webkit-mask:var(--flame) center/contain no-repeat;mask:var(--flame) center/contain no-repeat;
+  background:linear-gradient(#323853,#1c2033)}
+.flames i.on{filter:drop-shadow(0 0 5px rgba(110,200,255,.8))}
+.flames i.on::before,.wisp::before{background:radial-gradient(ellipse at 50% 72%,#fff 0 16%,var(--soul) 42%,var(--soul-deep) 88%)}
+.flames i.new{animation:flare .6s ease-out 5}
+@keyframes flare{40%{transform:scale(1.35) translateY(-3px);filter:drop-shadow(0 0 12px #bfeaff) brightness(1.4)}}
+.count{flex:none;font:800 30px/1 var(--title);color:var(--text);white-space:nowrap}
+
+/* Best record: a vermilion seal and the record beside it. */
+.best{display:flex;align-items:center;gap:14px;min-width:0}
+.seal{flex:none;display:grid;place-items:center;width:46px;height:52px;padding:2px 0;border-radius:4px;background:var(--vermilion);color:var(--washi);
+  font:800 19px/1 var(--title);writing-mode:vertical-rl;letter-spacing:2px;box-shadow:inset 0 0 0 2px var(--vermilion),inset 0 0 0 3.5px var(--washi);transform:rotate(-4deg);
+  -webkit-mask:radial-gradient(circle at 30% 40%,#000 60%,rgba(0,0,0,.88) 62%) 0 0/6px 6px;mask:radial-gradient(circle at 30% 40%,#000 60%,rgba(0,0,0,.88) 62%) 0 0/6px 6px}
+#best{flex:1;min-width:0;font-weight:700;line-height:1.3;color:var(--text);word-break:keep-all;overflow-wrap:anywhere;overflow:hidden}
+
+/* Portrait window: a moonlit night drawn in CSS until the heroine's portrait loads. Notes hang as a paper slip. */
+#scene{position:relative;flex:1;min-height:0;overflow:hidden;border:2px solid var(--gold);border-radius:3px;box-shadow:inset 0 0 0 3px #07070b,var(--shadow);
+  background:radial-gradient(ellipse at 70% 30%,rgba(140,160,230,.25),transparent 60%),linear-gradient(#1d2650,#0d1128)}
+#stage.asset-scene-portrait #scene{background:url(assets/scene-portrait.png) 62% 22%/cover no-repeat,#0d1128}
+#stage.asset-scene-portrait #scene>.moon,#stage.asset-scene-portrait #scene>.hills{display:none}
+.moon{position:absolute;right:16%;top:14%;width:96px;aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle at 40% 38%,#fffbea,#f2e2b0 62%,#d6bf84);box-shadow:0 0 40px 8px rgba(255,236,180,.28)}
+/* Three ridges, a vermilion shrine gate and a gold mist band, as one picture that scales with the box. */
+.hills{position:absolute;left:0;right:0;bottom:0;height:62%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 200' preserveAspectRatio='none'%3E%3Cpath fill='%23283466' d='M0 70 60 30 120 64 190 18 260 60 330 26 400 56V200H0Z'/%3E%3Cpath fill='%231a2148' d='M0 118 80 80 150 114 230 76 310 112 400 84V200H0Z'/%3E%3Cg fill='%23c8323a'%3E%3Crect x='262' y='96' width='4' height='42'/%3E%3Crect x='290' y='96' width='4' height='42'/%3E%3Cpath d='M252 90h52l-3 6h-46Z'/%3E%3Crect x='258' y='102' width='40' height='3'/%3E%3C/g%3E%3Cpath fill='%23d9b45e' opacity='.85' d='M150 52h230a9 9 0 0 1 0 18h-60a7 7 0 0 1 0 14H180a8 8 0 0 1 0-16h-30a8 8 0 0 1 0-16Z'/%3E%3Cpath fill='%230d1128' d='M0 150 90 124 180 150 270 128 400 152V200H0Z'/%3E%3C/svg%3E") center bottom/100% 100% no-repeat}
+/* Notes: a washi scroll with rolled ends and a red cord (play-5), along the bottom of the window so the portrait's face
+   stays clear. */
+.slip{display:none;position:absolute;z-index:1;left:8px;right:8px;bottom:8px;margin:0;padding:7px 14px 8px 20px;
+  background:linear-gradient(90deg,#c9b48a,#efe2c4 3%,#f3e8cc 97%,#c9b48a),var(--washi);border-radius:3px;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.4),inset 0 -2px 0 rgba(120,90,50,.25),0 4px 8px rgba(0,0,0,.45);
+  font:700 17px/1.45 var(--body);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.slip::before{content:"";position:absolute;left:5px;top:-3px;bottom:-3px;width:7px;border-radius:3px;background:linear-gradient(90deg,#8e2a26,#c8323a,#8e2a26)}
+#stage.has-notes .slip{display:block}
+#notes{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+
+/* Damage number: a brush number over an ink stroke, popped in the portrait window on a clear. "필살" at the goal is gold. */
+/* Top left, over the portrait's flowing hair: the face is right of centre and the notes take the bottom. */
+.hit{display:none;position:absolute;z-index:2;left:26px;top:24px;flex-direction:column;align-items:flex-start}
+#stage.leveling .hit{display:flex;animation:hit 4s ease-out both}
+@keyframes hit{0%{transform:scale(2);opacity:0}8%{transform:scale(.94);opacity:1}14%{transform:none}80%{opacity:1;transform:translateY(-12px)}100%{opacity:0;transform:translateY(-20px)}}
+.hit .ink{position:absolute;left:-20px;top:14px;width:230px;height:86px;z-index:-1}
+.hit .ink path{fill:#07070b;stroke:var(--vermilion);stroke-width:3;vector-effect:non-scaling-stroke}
+#hitLabel{margin:0 0 -8px 4px;font:800 28px/1 var(--title);color:#ff9a8a;-webkit-text-stroke:5px #07070b;paint-order:stroke fill}
+#hitNum{font:800 84px/1 var(--title);color:var(--washi);-webkit-text-stroke:8px #07070b;paint-order:stroke fill;text-shadow:3px 5px 0 rgba(0,0,0,.45)}
+/* The gold fill is see-through text, so its shadow moves to a filter or it would show through the glyphs. */
+.hit.crit #hitNum{background:linear-gradient(#fff6cf,var(--gold-hi) 45%,#d0862a);-webkit-background-clip:text;background-clip:text;color:transparent;
+  -webkit-text-stroke:0;text-shadow:none;filter:drop-shadow(0 0 0 #07070b) drop-shadow(2px 0 0 #07070b) drop-shadow(-2px 0 0 #07070b) drop-shadow(0 2px 0 #07070b) drop-shadow(0 -2px 0 #07070b) drop-shadow(3px 5px 0 rgba(0,0,0,.45))}
+.hit.crit #hitLabel{color:var(--gold-hi)}
+
+/* Chat: a lacquer box. The chat source sits on the dark screen, 70px into the panel and 22px in from the sides. */
+#chat{z-index:3}
+#chatTag{position:absolute;z-index:5;left:calc(var(--sx) + 16px);top:calc(var(--cy) + 15px)}
+.tag{display:flex;align-items:center;height:36px;padding:0 26px 0 14px;background:var(--washi);border-left:6px solid var(--vermilion);color:var(--ink);
+  font:800 24px/1 var(--title);letter-spacing:1px;clip-path:polygon(0 0,100% 0,calc(100% - 12px) 50%,100% 100%,0 100%)}
+.screen{position:absolute;left:16px;right:16px;top:64px;bottom:14px;background:#07070b;border:1px solid var(--gold-dim)}
+#chat .chat-placeholder{margin:0;padding:16px 14px;font:700 18px/1.5 var(--body);color:var(--muted)}
+
+/* Bottom bar. */
+#footer{display:flex;align-items:center}
+.board{position:relative;width:100%;height:100%;display:flex;align-items:center;gap:24px;padding:0 24px;white-space:nowrap}
+.mode{flex:none;display:flex;align-items:center;gap:12px;font:800 34px/1 var(--title);color:var(--text)}
+.mode b{font:inherit}
+.wisp{flex:none;width:26px;height:34px;filter:drop-shadow(0 0 6px rgba(110,200,255,.8))}
+#stage[data-state=break] .wisp{filter:drop-shadow(0 0 6px rgba(240,212,138,.7))}
+#stage[data-state=break] .wisp::before{background:radial-gradient(ellipse at 50% 72%,#fff 0 16%,var(--gold-hi) 42%,#b0702a 88%)}
+#stage[data-state=afk] .wisp{filter:none}
+#stage[data-state=afk] .wisp::before{background:linear-gradient(#4a5070,#2a2f45)}
+.tc{flex:none;padding:0 0 0 22px;border-left:1px solid var(--gold-dim);font:800 32px/1 var(--title);letter-spacing:1px;color:var(--gold-hi)}
+#footGame{min-width:0;overflow:hidden;text-overflow:ellipsis;font:700 21px/1.3 var(--body);color:var(--muted)}
+
+/* BREAK / AFK: a moonlit night over the game area with gold mist, a dialogue box bottom left and the mascot cut-in
+   bottom right once its picture loads. A picture (break-scene.png) replaces the CSS night. */
+.state-screen{align-items:flex-end;justify-content:flex-start;pointer-events:none;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 20%,rgba(140,160,230,.28),transparent 60%),linear-gradient(#1d2650,#0a0d1d)}
+.state-screen .moon{right:auto;left:calc(50% - 170px);top:9%;width:340px;box-shadow:0 0 90px 20px rgba(255,236,180,.25)}
+.state-screen .hills{height:50%;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 420' preserveAspectRatio='none'%3E%3Cpath fill='%23283466' d='M0 150 200 60 420 140 640 30 880 130 1120 50 1360 140 1600 70V420H0Z'/%3E%3Cpath fill='%23d9b45e' opacity='.8' d='M180 120h520a16 16 0 0 1 0 32h-90a13 13 0 0 1 0 26H260a13 13 0 0 1 0-26h-80a16 16 0 0 1 0-32Z'/%3E%3Cpath fill='%23d9b45e' opacity='.7' d='M1000 96h400a14 14 0 0 1 0 28h-320a14 14 0 0 1 0-28Z'/%3E%3Cpath fill='%231a2148' d='M0 250 260 170 520 240 800 150 1080 230 1340 160 1600 220V420H0Z'/%3E%3Cpath fill='%230d1128' d='M0 330 300 280 640 330 980 290 1300 330 1600 300V420H0Z'/%3E%3C/svg%3E")}
+#stage.asset-break-scene .state-screen{background:url(assets/break-scene.png) center bottom/cover no-repeat,#0a0d1d}
+#stage.asset-break-scene .state-screen>.moon,#stage.asset-break-scene .state-screen>.hills{display:none}
+#stage[data-state=afk] .state-screen::before{content:"";position:absolute;inset:0;background:rgba(5,6,12,.6);z-index:1}
+.break-cutin{display:none;position:absolute;right:8px;bottom:0;width:480px;height:88%;z-index:2;
+  background:url(assets/break-cutin.png) right bottom/contain no-repeat;filter:drop-shadow(3px 6px 4px rgba(0,0,0,.5))}
+#stage.asset-break-cutin .break-cutin{display:block}
+#stage .pause-card{position:relative;z-index:3;margin:0 0 36px 36px;width:900px;min-height:176px;padding:18px 30px 20px;gap:6px;
+  background:rgba(8,8,12,.92);border:2px solid var(--gold);border-radius:3px;box-shadow:inset 0 0 0 4px #08080c,inset 0 0 0 5px var(--gold-dim),var(--shadow)}
+.dialog{display:flex;flex-direction:column}
+#stage{--art-size:128px;--art-size-retro:112px}
+.pause-card .state-art{position:absolute;right:24px;top:18px}
+#stage.asset-break-scene .pause-card .state-art{display:none}
+.speaker{font:800 30px/1.1 var(--title);color:#ff9a8a}
+.pause-card strong{font:800 54px/1.2 var(--title);color:var(--text)}
+.pause-card p{margin:0;font:700 22px/1.4 var(--body);color:var(--muted)}
+.tc-small{font:800 22px/1 var(--title);color:var(--gold-hi)}
+.pause-card .pause-hint{position:absolute;right:30px;bottom:20px;color:var(--text)}
+
+/* CLEAR +1: a black strip along the top of the game area for a few seconds, cut by a brush sword trail with gold sparks. */
+#eventZone{pointer-events:none;overflow:hidden}
+.clear{display:none;position:relative;height:72px;align-items:center;justify-content:center;
+  background:radial-gradient(rgba(240,212,138,.55) 1.2px,transparent 1.8px) 0 0/13px 11px,#07070b;box-shadow:inset 0 -2px 0 var(--gold)}
+.clear span{position:relative;padding:0 44px;background:#07070b;font:800 58px/72px var(--title);letter-spacing:3px;color:var(--washi);text-shadow:3px 4px 0 #000}
+#stage.leveling .clear{display:flex;animation:clear 4s ease-out both}
+@keyframes clear{0%{opacity:0;transform:translateX(-6%)}7%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
+
+/* Sword trails: a white core with a vermilion rim, wiped in along the cut, then fading. */
+.cut path,path.cut{fill:#fff;stroke:var(--vermilion);stroke-width:3;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+@keyframes cut{0%{clip-path:inset(0 100% 0 0);opacity:1}18%{clip-path:inset(0 0 0 0);opacity:1}55%{opacity:.9}100%{clip-path:inset(0 0 0 0);opacity:0}}
+.cut-strip{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 6px rgba(255,120,100,.8))}
+#stage.leveling .cut-strip{animation:cut .9s ease-out .15s both}
+.fx{position:absolute;z-index:7;display:none;pointer-events:none;overflow:visible}
+#fxHead{left:300px;top:24px;width:760px;height:88px;filter:drop-shadow(0 0 8px rgba(255,120,100,.75))}
+#stage.leveling .fx{display:block}
+#stage.leveling #fxHead{animation:cut .8s ease-out .05s both}
+
+/* Sprite: a small looping character perched on the bottom bar's top-left edge, over the game's corner. Hidden on
+   BREAK/AFK so the dialogue stays clear. */
+.sprite{position:absolute;z-index:6;left:12px;bottom:calc(100% - 14px);height:144px;width:calc(144px * var(--sprite-ratio,1));
+  display:none;overflow:hidden;pointer-events:none;filter:drop-shadow(2px 4px 2px rgba(0,0,0,.35))}
+.sprite i{display:block;height:100%;width:calc(var(--sprite-frames,1) * 100%);background:var(--sprite-url) 0 0/100% 100% no-repeat;
+  animation:sprite calc(var(--sprite-frames,1) * var(--sprite-ms,120) * 1ms) steps(var(--sprite-frames,1)) infinite}
+@keyframes sprite{to{transform:translateX(-100%)}}
+#stage.sprite-on[data-state=playing] .sprite{display:block}
+
+/* Characters (assets/manifest.json, prepared by local/rec-obs/yokai-art.mjs): drawn only when their picture loads,
+   with room made for them on the bars. None reaches the game (y 128 / 72 in 4:3) or the chat source.
+   The monk sits on the top bar's left end, cut flat through his fists. The mascot stands on the bottom bar's right end:
+   the bar leaves only 114px under the game, so it is small and whole. The shrine maiden rests her arms on the chat
+   screen's top edge (690px, the source starts at 694px); the portrait window stops above her hair and the LIVE CHAT
+   tag moves onto the panel's top edge, left of her. */
+.chara{position:absolute;display:none;pointer-events:none;background:center bottom/contain no-repeat;filter:drop-shadow(3px 6px 4px rgba(0,0,0,.5))}
+#charaHead{z-index:5;left:0;top:0;width:330px;height:126px;background-image:url(assets/chara-head.png);background-position:left bottom}
+#charaFoot{z-index:5;left:1300px;top:966px;width:204px;height:114px;background-image:url(assets/chara-foot.png)}
+#charaPeek{z-index:4;left:1566px;top:515px;width:320px;height:175px;background-image:url(assets/chara-peek.png)}
+#stage.asset-chara-head #charaHead,#stage.asset-chara-foot #charaFoot,#stage.asset-chara-peek #charaPeek{display:block}
+#stage.asset-chara-head #header{padding-left:330px}
+#stage.asset-chara-foot .board{padding-right:230px}
+#stage.asset-chara-peek #scene{margin-bottom:80px}
+#stage.asset-chara-peek #chatTag{left:calc(var(--sx) + 8px);top:calc(var(--cy) - 18px);height:30px;padding:0 20px 0 10px;font-size:19px;border-left-width:4px}
+#stage.leveling #charaHead{animation:lunge .5s ease-out 2}
+@keyframes lunge{50%{transform:translateX(8px) rotate(1deg)}}
+
+/* Background plate (16:9 only): the user's painted design (concepts/play-5.png) without text or characters, cut into
+   four pieces by local/rec-obs/yokai-art.mjs and placed so none reaches the game. When a piece loads, the CSS panel on
+   it turns transparent and the text moves onto the painted plaques. Without the plate, or in 4:3, the CSS panels stay. */
+.plate{position:absolute;display:none;pointer-events:none;background:center/100% 100% no-repeat}
+#plateHead{left:0;top:0;width:1512px;height:128px;background-image:url(assets/plate-head.png)}
+#plateSide{left:1527px;top:0;width:396px;height:508px;background-image:url(assets/plate-side.png)}
+#plateChat{left:1522px;top:573px;width:392px;height:523px;background-image:url(assets/plate-chat.png)}
+#plateFoot{left:0;top:968px;width:1512px;height:112px;background-image:url(assets/plate-foot.png)}
+#stage.wide.asset-plate-head #plateHead,#stage.wide.asset-plate-side #plateSide,
+#stage.wide.asset-plate-chat #plateChat,#stage.wide.asset-plate-foot #plateFoot{display:block}
+#stage.wide.asset-plate-head #ground{background:#15132a}
+#stage.wide.asset-plate-head #frame{box-shadow:0 0 0 3px #e0a552,0 0 0 6px #15132a,var(--shadow)}
+#stage.wide.asset-plate-head #header,#stage.wide.asset-plate-side #log,#stage.wide.asset-plate-chat #chat,#stage.wide.asset-plate-foot .board{
+  background:none;border:0;box-shadow:none}
+#stage.wide.asset-plate-head #header::before,#stage.wide.asset-plate-side #log::before,
+#stage.wide.asset-plate-chat #chat::before,#stage.wide.asset-plate-foot .board::before{display:none}
+/* Top bar: the text sits in the painted bar (y 29-120); the badge on the red plaque at its right end. */
+#stage.wide.asset-plate-head #header{top:30px;height:86px;padding-right:16px}
+#stage.wide.asset-plate-head .state-badge{width:226px;justify-content:center;background:none;box-shadow:none;transform:none;color:#fff3d6;text-shadow:0 2px 0 #5a0f12}
+#stage.wide.asset-plate-head[data-state=break] .state-badge{color:var(--gold-hi)}
+#stage.wide.asset-plate-head[data-state=afk] .state-badge{color:#c9c3b4}
+/* Side column, in #side's coordinates (1536, 24): the painted record panel, the paper scroll and the portrait window. */
+#stage.wide.asset-plate-side #side{display:block}
+#stage.wide.asset-plate-side #log{position:absolute;left:6px;top:2px;width:362px;height:242px;padding:18px 24px 10px}
+/* The painted record panel is short: one row of ten flames (by percent past ten steps), nothing squeezed. */
+#stage.wide.asset-plate-side .flames{--max:10}
+#stage.wide.asset-plate-side #log>*{flex-shrink:0}
+#stage.wide.asset-plate-side .count{font-size:26px}
+#stage.wide.asset-plate-side .title h1{line-height:1.15;padding-bottom:3px}
+/* Long text stays inside the painted panel: title up to two lines (data-fit), goal one line, best record two lines. */
+#stage.wide.asset-plate-side #log{gap:6px}
+#stage.wide.asset-plate-side #goal{max-height:none;white-space:nowrap;text-overflow:ellipsis}
+#stage.wide.asset-plate-side #best{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+#stage.wide.asset-plate-side #scene{position:absolute;left:11px;top:347px;width:352px;height:126px;margin:0;overflow:visible;border:0;border-radius:2px;box-shadow:none}
+#stage.wide.asset-plate-side .slip{left:28px;right:auto;top:-77px;bottom:auto;width:296px;height:62px;padding:4px 0 0;background:none;box-shadow:none;border-radius:0}
+#stage.wide.asset-plate-side .slip::before{display:none}
+#stage.wide.asset-plate-side .hit{top:-6px}
+/* Chat: the painted window's dark cell holds the chat source; the screen dims the corner cloud under the last line. */
+#stage.wide.asset-plate-chat .screen{left:16px;right:16px;top:64px;bottom:12px;border:0;background:rgba(8,8,14,.82)}
+#stage.wide.asset-plate-chat #chatTag{left:1594px;top:589px;height:34px;padding:0;background:none;border:0;clip-path:none;font-size:19px;letter-spacing:0;color:#3a2414;transform:rotate(-2deg)}
+#stage.wide.asset-plate-chat #charaPeek{left:1700px;top:575px;width:210px;height:115px}
+/* Bottom bar: clear of the painted maple at its left end. */
+#stage.wide.asset-plate-foot .board{padding-left:150px}
+
+/* 4:3: the top and bottom bars are 36px tall and the side column is 600px wide. */
+#stage.retro .panel{box-shadow:inset 0 0 0 2px var(--lacquer),inset 0 0 0 3px var(--gold-dim),var(--shadow)}
+#stage.retro .panel::before{--l:12px;--w:3px;inset:-4px}
+#stage.retro #log{box-shadow:inset 0 0 0 4px var(--lacquer),inset 0 0 0 5px var(--gold-dim),var(--shadow)}
+#stage.retro #header{gap:12px;padding:0 10px}
+#stage.retro #headerLogo{display:none}
+#stage.retro #headGame{font-size:26px;line-height:1.15}
+#stage.retro .state-badge{padding:0 14px}
+#stage.retro .board{gap:14px;padding:0 12px}
+#stage.retro .mode{font-size:22px;gap:8px}
+#stage.retro .wisp{width:16px;height:21px}
+#stage.retro .tc{padding-left:12px;font-size:22px}
+#stage.retro #footGame{font-size:18px}
+#stage.retro .flames i{max-height:38px}
+#stage.retro #notes{-webkit-line-clamp:3}
+/* 4:3's portrait window is wide and short: the notes take its left part and the damage number its right, beside the face. */
+#stage.retro .slip{right:auto;width:42%}
+#stage.retro .hit{left:auto;right:30px;top:14px;align-items:flex-end}
+#stage.retro #fxHead{left:160px;width:600px;height:36px}
+#stage.retro #hitNum{font-size:68px}
+#stage.retro .sprite{height:112px;width:calc(112px * var(--sprite-ratio,1));bottom:calc(100% - 10px)}
+#stage.retro .pause-card{width:580px;margin:0 0 24px 24px}
+#stage.retro .pause-card .pause-hint{position:static}
+#stage.retro .break-cutin{width:600px;height:72%}
+#stage.retro #charaHead{width:184px;height:70px}
+#stage.retro #charaFoot{left:1140px;top:1009px;width:127px;height:71px}
+#stage.retro #charaPeek{left:1540px;top:472px;width:310px;height:170px}
+#stage.retro.asset-chara-head #header{padding-left:190px}
+#stage.retro.asset-chara-foot .board{padding-right:140px}
+#stage.retro.asset-chara-peek #scene{margin-bottom:84px}

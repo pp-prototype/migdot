@@ -1,0 +1,8 @@
+/**
+ * Copyright (c) 2024 PT&, Paperlogy by Lee Juim (www.freesentation.blog/paperlogyfont).
+ * This font software is licensed under the SIL Open Font License, Version 1.1. Full license: OFL.txt.
+ * Paperlogy v1.000, unmodified ttf files from the official zip (no woff2 in the distribution).
+ */
+@font-face{font-family:Paperlogy;font-weight:600;font-display:block;src:url('./Paperlogy-6SemiBold.ttf') format('truetype')}
+@font-face{font-family:Paperlogy;font-weight:800;font-display:block;src:url('./Paperlogy-8ExtraBold.ttf') format('truetype')}
+@font-face{font-family:Paperlogy;font-weight:900;font-display:block;src:url('./Paperlogy-9Black.ttf') format('truetype')}

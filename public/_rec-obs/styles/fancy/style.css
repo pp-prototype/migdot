@@ -1,150 +1,283 @@
-/* 팬시 유니버스 — a stylish anime action UI: ink panels with white outlines and cut corners,
-   one acid-lime accent plus hot pink, halftone dots, slanted bars, caution tape, and thin rules
-   with diamond marks. Flat colour and hard offsets, no glows.
-   Genre language of recent urban/sci-fi action games; no characters, logos or art from any one game. */
+/* 팬시 유니버스: an urban action game UI in a neighbourhood video rental shop, with character stickers on the edges.
+ * Concepts: art/rec-obs/fancy/concepts/{play-3,break-1,event-1}.png. Decisions: docs/meetings/2026-12-13-rec-obs-fancy-remaster.md.
+ * Panels, the VHS case, TV cells, rental card, VCR display and caution tape are CSS. Pictures come from
+ * assets/manifest.json: each one is drawn only under #stage.asset-<id> (runtime.js adds it once the file loads);
+ * without it the CSS drawing stays or the part hides. The game slot and the chat source are never covered while playing.
+ * Fonts: Paperlogy (Korean), Barlow Condensed (Latin labels and numbers), DSEG7 Classic (the VCR timecode).
+ */
 #stage{
-  --ink:#0d0d12;--ink-2:#17171f;--paper:#f6f6f0;--mute:#9a9aa8;--acid:#d4ff2a;--pink:#ff3e8a;--cyan:#3ad6ff;
-  --cond:Bahnschrift,'Arial Narrow','Malgun Gothic',sans-serif;
-  font-family:'Malgun Gothic',sans-serif;color:var(--paper);
+  --bg:#67686c;--bg-2:#55565a;
+  --panel:#1d1e22;--panel-2:#2a2b31;--line:#f1f1ec;--line-dark:#0c0c0e;
+  --lime:#cdf522;--lime-ink:#101208;--caution:#ffd23f;--red:#e0353a;--paper:#f3ecdc;--paper-line:#d9cfb8;
+  --ink:#16171a;--text:#f4f4f0;--muted:#a7a9b1;
+  --kr:Paperlogy,'Malgun Gothic',sans-serif;
+  --en:'Barlow Condensed',Paperlogy,'Malgun Gothic',sans-serif;
+  --seg:'DSEG7 Classic','Barlow Condensed',monospace;
+  --cut:14px;
+  --shadow:4px 6px 0 rgba(0,0,0,.35);
+  font:600 22px/1.4 var(--kr);color:var(--text);
 }
-.brand b,.no,.tag,.code,.tk-tag,#file small,#chat small,.run strong,.prog-row,.onair,.live,.chat-placeholder,#brb strong,.band{font-family:var(--cond);font-stretch:condensed}
 
-/* Halftone around the game window (the window itself is a hole) */
-.backdrop{
-  position:absolute;inset:0;
-  background:
-    radial-gradient(circle,#2b2b38 2.2px,transparent 2.8px) 0 0/14px 14px,
-    linear-gradient(115deg,transparent 0 78%,rgba(212,255,42,.07) 78% 86%,transparent 86%),
-    var(--ink);
-  clip-path:polygon(evenodd,
-    0 0,100% 0,100% 100%,0 100%,0 0,
-    var(--gx) var(--gy),calc(var(--gx) + var(--gw)) var(--gy),calc(var(--gx) + var(--gw)) calc(var(--gy) + var(--gh)),var(--gx) calc(var(--gy) + var(--gh)),var(--gx) var(--gy));
+/* Grey concrete outside the game capture, with faint halftone dots; the game area is cut out. */
+#ground{
+  position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(rgba(0,0,0,.16) 1.3px,transparent 1.8px) 0 0/9px 9px,
+    radial-gradient(ellipse at 20% 0%,rgba(255,255,255,.08),transparent 60%),linear-gradient(160deg,var(--bg),var(--bg-2));
+  clip-path:path(evenodd,'M0 0H1920V1080H0Z M24 128H1512V965H24Z');
 }
-#frame{pointer-events:none;box-shadow:0 0 0 2px var(--paper)}
-.bk{position:absolute;width:40px;height:40px;border:0 solid var(--acid)}
-.b1{top:-10px;left:-10px;border-top-width:5px;border-left-width:5px}
-.b2{top:-10px;right:-10px;border-top-width:5px;border-right-width:5px}
-.b3{bottom:-10px;left:-10px;border-bottom-width:5px;border-left-width:5px}
-.b4{bottom:-10px;right:-10px;border-bottom-width:5px;border-right-width:5px}
-.gem-top{position:absolute;left:50%;top:-8px;width:14px;height:14px;margin-left:-7px;background:var(--ink);border:2px solid var(--paper);transform:rotate(45deg)}
+#stage.retro #ground{clip-path:path(evenodd,'M0 0H1920V1080H0Z M24 72H1272V1008H24Z')}
 
-/* Cards: white outline with cut corners (outer white shape, inner ink shape) */
-.card{
-  --cut:30px;
-  background:var(--paper);
-  clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)));
+/* Light outline around the game capture. */
+#frame{pointer-events:none;box-shadow:0 0 0 3px var(--line),0 0 0 6px var(--line-dark),var(--shadow)}
+
+/* Panel: charcoal with a chunky light outline and two corners cut at a slant. The box itself is not clipped, so its
+   drop shadow survives; the outline and the body are two clipped layers behind the content. */
+.panel{
+  position:absolute;isolation:isolate;filter:drop-shadow(var(--shadow));
+  --clip:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut));
 }
-.card-in{
-  position:absolute;inset:3px;display:flex;flex-direction:column;overflow:hidden;
-  background:radial-gradient(circle at 100% 100%,rgba(255,255,255,.05) 1.6px,transparent 2px) 0 0/10px 10px,var(--ink-2);
-  clip-path:polygon(0 0,calc(100% - var(--cut) + 1px) 0,100% calc(var(--cut) - 1px),100% 100%,calc(var(--cut) - 1px) 100%,0 calc(100% - var(--cut) + 1px));
-}
-.file-head{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.tag{display:inline-block;padding:4px 22px 4px 16px;font-size:20px;font-weight:700;letter-spacing:1px;color:var(--ink);background:var(--acid);clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)}
-.code{font-size:18px;font-weight:700;letter-spacing:2px;color:var(--mute);padding-right:34px}
+.panel::before,.panel::after{content:"";position:absolute;z-index:-1;clip-path:var(--clip)}
+.panel::before{inset:0;background:var(--line)}
+.panel::after{inset:4px;background:linear-gradient(var(--panel-2),var(--panel))}
 
-/* Header: brand with caution tape, LIVE timer, big run number */
-#top{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 4px}
-.brand{display:flex;align-items:center;gap:16px;min-width:0}
-.brand-logo{height:60px;width:auto}
-.brand b{font-size:52px;font-weight:700;line-height:1;letter-spacing:1px;transform:skewX(-10deg);text-shadow:5px 5px 0 var(--pink)}
-.tape{width:180px;height:22px;background:repeating-linear-gradient(-45deg,var(--acid) 0 12px,var(--ink) 12px 24px);transform:skewX(-10deg)}
-.top-right{display:flex;align-items:center;gap:18px}
-.live{gap:12px;padding:0 20px 0 16px;letter-spacing:1px}
-.live i{border-radius:0;transform:rotate(45deg)}
-.live .t{font-variant-numeric:tabular-nums;opacity:.72}
-.no{display:flex;align-items:baseline;gap:4px;transform:skewX(-10deg)}
-.no small{font-size:24px;font-weight:700;color:var(--acid)}
-.no b{font-size:64px;line-height:.9;color:var(--acid);text-shadow:4px 4px 0 var(--ink)}
+/* Top bar: the shop signboard. */
+#header{display:flex;align-items:center;gap:20px;padding:0 22px 0 290px;white-space:nowrap}
+.now{position:absolute;left:300px;top:-14px;padding:3px 16px 2px;background:var(--lime);color:var(--lime-ink);
+  font:800 italic 20px/1 var(--en);letter-spacing:.5px;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+#headerLogo{height:48px;width:auto;max-width:180px;object-fit:contain;flex:none}
+#headGame{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font:900 40px/1.25 var(--kr);color:var(--text);letter-spacing:-.5px}
 
-/* Footer: slanted ticker */
-#ticker{display:flex;align-items:stretch;gap:0;clip-path:polygon(16px 0,100% 0,calc(100% - 16px) 100%,0 100%);background:var(--acid);color:var(--ink)}
-.tk-tag{flex:none;display:flex;align-items:center;padding:0 30px 0 34px;font-size:24px;font-weight:700;letter-spacing:2px;color:var(--acid);background:var(--ink);clip-path:polygon(0 0,100% 0,calc(100% - 18px) 100%,0 100%);margin:6px 0 6px 6px}
-.tk-text{flex:1;min-width:0;display:flex;align-items:center;gap:18px;padding:0 34px 0 18px;font-size:27px;font-weight:700;white-space:nowrap;overflow:hidden}
-.tk-text>span{overflow:hidden;text-overflow:ellipsis}
-.tk-text>span:last-child{font-weight:400}
-.dia{flex:none;display:inline-block;width:11px;height:11px;background:currentColor;transform:rotate(45deg)}
+/* State badge: a tape label. Lime on air, caution yellow on a break, grey when away. */
+#stage{--badge-play:var(--lime);--badge-break:var(--caution);--badge-afk:#b9bcc4;--badge-play-fg:var(--lime-ink);--badge-break-fg:var(--ink);--badge-afk-fg:var(--ink);
+  --badge-font:var(--en);--badge-weight:800;--badge-size:32px;--badge-h:52px;--badge-radius:0;--badge-track:.5px;
+  --badge-clip:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);--badge-h-retro:30px;--badge-size-retro:20px}
+.state-badge{font-style:italic;padding:0 26px}
+.state-badge b{font:inherit}
+.state-badge i{width:14px;height:14px}
 
-/* Mission file */
-#file .card-in{gap:12px;padding:20px 22px 22px}
-#file small,#chat small{display:block;font-size:15px;font-weight:700;letter-spacing:2px;color:var(--mute);margin-bottom:2px}
-#file h1{margin:4px 0 0;font-size:30px;line-height:1.2;max-height:72px;overflow:hidden;overflow-wrap:anywhere;flex-shrink:0}
-.goal{margin:0;font-size:20px;line-height:1.35;color:#d6d6de;max-height:54px;overflow:hidden;overflow-wrap:anywhere;flex-shrink:0}
-.rule{position:relative;flex-shrink:0;height:2px;background:linear-gradient(90deg,var(--paper) 0 44%,transparent 44% 56%,var(--paper) 56%);opacity:.7}
-.rule::after{content:"";position:absolute;left:50%;top:-5px;width:10px;height:10px;margin-left:-5px;background:var(--acid);transform:rotate(45deg)}
-.stats{flex-shrink:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
-.run strong{display:block;font-size:58px;line-height:.95;color:var(--acid);transform:skewX(-10deg);text-shadow:3px 3px 0 #000}
-.best-box{min-width:0;padding:8px 14px 10px;background:var(--pink);color:#fff;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%)}
-.best-box small{color:rgba(255,255,255,.8)!important}
-.best{display:block;font-size:28px;line-height:1.15;overflow:hidden;overflow-wrap:anywhere}
-.prog{flex-shrink:0}
-.prog-row{display:flex;align-items:baseline;gap:10px;font-size:18px;font-weight:700;color:var(--mute)}
-.prog-row small{margin:0 auto 0 0!important}
-.prog-row b{font-size:30px;color:var(--paper)}
-.slashbar{height:20px;margin-top:4px;background:repeating-linear-gradient(105deg,#2c2c38 0 12px,transparent 12px 17px)}
-.slashbar i{display:block;height:100%;background:repeating-linear-gradient(105deg,var(--acid) 0 12px,transparent 12px 17px)}
-.memo{flex:1;min-height:0;overflow:hidden}
-.memo p{margin:0;font-size:19px;line-height:1.45;color:#d6d6de;white-space:pre-wrap;overflow-wrap:anywhere}
+/* Side column: the VHS case takes what it needs, the diorama gets the rest. */
+#side{display:flex;flex-direction:column;gap:14px}
+#log{position:relative;flex:none;max-height:100%;display:flex;flex-direction:column;gap:12px;padding:18px 18px 20px}
 
-/* Chat card; the YouTube chat source sits 70px from the top */
-#chat .card-in{padding:18px 20px}
-.onair{font-size:17px;font-weight:700;letter-spacing:2px;color:var(--pink);padding-right:32px}
-#stage:not([data-state=playing]) .onair{color:var(--mute)}
-.chat-placeholder{margin:120px 0 0;text-align:center;font-size:22px;font-weight:700;letter-spacing:4px;color:#4a4a5a}
+/* VHS case: black cassette and a cream spine label with the title and goal. The episode tag is stuck on the case's
+   top edge so the title keeps the full width. */
+.tape{position:relative;display:flex;align-items:stretch;padding:16px 10px 10px;background:#0f1012;border:2px solid #3a3b42;border-radius:6px;
+  box-shadow:inset 0 0 0 3px #17181b}
+.tape .label{flex:1;min-width:0;padding:8px 12px 8px;background:#f6f3ea;border-left:8px solid var(--red);color:var(--ink)}
+.tape h1{margin:0;font-weight:900;line-height:1.2;letter-spacing:-.5px;overflow-wrap:anywhere;word-break:keep-all;overflow:hidden}
+#goal{margin:4px 0 0;font:600 17px/1.35 var(--kr);color:#4c4f57;max-height:46px;overflow:hidden;overflow-wrap:anywhere}
+.ep{position:absolute;right:10px;top:-12px;z-index:1;display:flex;align-items:center;max-width:170px;height:32px;padding:0 10px 0 12px;background:var(--lime);color:var(--lime-ink);
+  font:800 italic 22px/1 var(--en);clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);white-space:nowrap;overflow:hidden}
+#run{display:block;max-width:130px;overflow:hidden;font:inherit;line-height:1.2}
 
-/* Break / away: halftone, crossing tapes, a huge slanted title */
-#brb{align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle,#2b2b38 2.6px,transparent 3.2px) 0 0/16px 16px,var(--ink)}
-.band{position:absolute;left:-10%;width:120%;padding:10px 0;font-size:34px;font-weight:700;letter-spacing:4px;white-space:nowrap;overflow:hidden}
-.band-a{top:9%;transform:rotate(-6deg);background:var(--acid);color:var(--ink)}
-.band-b{bottom:10%;transform:rotate(4deg);background:var(--pink);color:#fff}
-.brb-main{position:relative;display:grid;justify-items:center;gap:22px;text-align:center}
-#brb strong{font-size:150px;line-height:.9;font-weight:700;letter-spacing:2px;transform:skewX(-10deg);color:var(--paper);text-shadow:8px 8px 0 var(--acid)}
-#stage[data-state=afk] #brb strong{text-shadow:8px 8px 0 var(--pink)}
-.sticker{padding:10px 26px;font-size:34px;font-weight:700;color:var(--ink);background:var(--paper);transform:rotate(-2deg);box-shadow:6px 6px 0 var(--pink)}
-#brb p{display:flex;align-items:center;gap:16px;margin:0;font-size:26px;color:var(--mute);font-variant-numeric:tabular-nums}
+/* CRT TV cells: one per step, lit ones glow lime. The hook sets --n; past ten cells they wrap into two rows. */
+.tvs{display:flex;align-items:center;gap:12px}
+.cells{flex:1;min-width:0;display:grid;grid-template-columns:repeat(min(var(--n,10),5),1fr);gap:7px}
+.cells:has(i:nth-child(6)){grid-template-columns:repeat(5,1fr)}
+.cells:has(i:nth-child(11)){grid-template-columns:repeat(10,1fr);gap:5px}
+.cells i{display:block;aspect-ratio:4/3;border-radius:6px;background:#2c2e33;border:3px solid #0d0e10;box-shadow:inset 0 0 0 2px #45474e}
+.cells i.on{background:radial-gradient(ellipse at 40% 35%,#f0ffb0,var(--lime) 60%,#9cc20f);box-shadow:inset 0 0 0 2px rgba(255,255,255,.35),0 0 8px rgba(205,245,34,.45)}
+.cells i.new{animation:tv-on .45s steps(2) 6}
+@keyframes tv-on{50%{background:#fff}}
+.count{flex:none;font:800 italic 32px/1 var(--en);color:var(--text);white-space:nowrap}
 
-/* 4:3: header and footer are 36px tall */
-#stage.retro .brand{gap:10px}
-#stage.retro .brand-logo{height:28px}
-#stage.retro .brand b{font-size:26px;text-shadow:3px 3px 0 var(--pink)}
-#stage.retro .tape{width:110px;height:12px}
-#stage.retro .top-right{gap:12px}
-#stage.retro .live{gap:8px;padding:0 14px 0 12px}
-#stage.retro .no small{font-size:15px}
-#stage.retro .no b{font-size:30px;text-shadow:2px 2px 0 var(--ink)}
-#stage.retro .tk-tag{font-size:15px;padding:0 20px 0 22px;margin:3px 0 3px 3px}
-#stage.retro .tk-text{font-size:18px;gap:12px}
-#stage.retro .dia{width:8px;height:8px}
-#stage.retro #file .card-in{padding:22px 28px 24px;gap:14px}
-#stage.retro #file h1{font-size:36px;max-height:86px}
-#stage.retro .goal{font-size:23px;max-height:62px}
-#stage.retro .run strong{font-size:66px}
-#stage.retro .memo p{font-size:21px}
-#stage.retro .gem-top{top:-7px}
-#stage.retro .bk{width:32px;height:32px}
-#stage.retro .b1,#stage.retro .b2{top:-8px}
-#stage.retro .b3,#stage.retro .b4{bottom:-8px}
-#stage.retro .b1,#stage.retro .b3{left:-8px}
-#stage.retro .b2,#stage.retro .b4{right:-8px}
-#stage.retro .bk{border-width:0}
-#stage.retro .b1{border-top-width:4px;border-left-width:4px}
-#stage.retro .b2{border-top-width:4px;border-right-width:4px}
-#stage.retro .b3{border-bottom-width:4px;border-left-width:4px}
-#stage.retro .b4{border-bottom-width:4px;border-right-width:4px}
+/* Rental card: ruled paper, a red BEST stamp, the best record written on the lines. */
+.card{position:relative;padding:10px 14px 12px;min-width:0;background:repeating-linear-gradient(transparent 0 27px,var(--paper-line) 27px 29px) 0 34px/100% 100% no-repeat,var(--paper);
+  color:var(--ink);border-radius:3px;box-shadow:inset 0 0 0 2px #e4dac2;transform:rotate(-.6deg)}
+.card-head{display:block;font:700 18px/1 var(--en);letter-spacing:1px;color:#5b5444}
+.stamp{position:absolute;right:12px;top:4px;padding:1px 10px 0;border:3px solid var(--red);border-radius:4px;color:var(--red);
+  font:800 italic 26px/1.1 var(--en);letter-spacing:1px;transform:rotate(-8deg);opacity:.9;
+  -webkit-mask:radial-gradient(circle at 30% 40%,#000 55%,rgba(0,0,0,.55) 56%) 0 0/9px 9px;mask:radial-gradient(circle at 30% 40%,#000 55%,rgba(0,0,0,.55) 56%) 0 0/9px 9px}
+#best{display:block;margin-top:12px;font-weight:800;line-height:1.3;word-break:keep-all;overflow-wrap:anywhere;overflow:hidden}
 
-/* Chat logo sticker: pink offset like the other fancy shadows */
-#stage{--sticker-shadow:var(--pink)}
-/* 16:9 chat is 360px wide: the sticker covers the right side, so the side mark is hidden there */
-#stage.wide #chat .onair{display:none}
-#stage.retro #chat .onair{padding-right:290px}
-#file .card-in{padding-bottom:44px}
-#stage.retro #file .card-in{padding-bottom:68px}
-/* Long notes fade out instead of cutting a line in half */
-.memo{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
+/* Diorama: the shop counter; the notes are chalk on a board along its top (the operator sticker covers the bottom right). */
+#scene{position:relative;flex:1;min-height:0;overflow:hidden;border:4px solid var(--line);border-radius:10px;box-shadow:var(--shadow);
+  background:linear-gradient(#3b2f4a,#24202c)}
+#stage.asset-scene-shop #scene{background:url(assets/scene-shop.png) center 40%/cover no-repeat}
+.board{display:none;position:absolute;left:8px;right:8px;top:8px;margin:0;padding:6px 12px 7px;max-height:calc(100% - 16px);
+  background:#1f2b25;border:4px solid #8a6a43;border-radius:4px;box-shadow:0 3px 0 rgba(0,0,0,.4);
+  font:600 18px/1.45 var(--kr);color:#eef3ea;white-space:pre-wrap;overflow-wrap:anywhere}
+#stage.has-notes .board{display:block}
+#notes{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 
-/* REC-OBS: the LIVE tag is the state badge; BREAK/AFK art sits above BE RIGHT BACK. */
-#stage{--badge-font:var(--cond);--badge-weight:700;--badge-size:28px;--badge-h:50px;--badge-radius:0;--badge-dot-radius:0;
-  --badge-clip:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);
-  --badge-play:var(--pink);--badge-break:var(--acid);--badge-break-fg:var(--ink);--badge-afk:var(--mute);--badge-afk-fg:var(--ink);
-  --badge-h-retro:28px;--badge-size-retro:17px}
-#brb .state-art{--art-size:176px;--art-size-retro:208px;filter:drop-shadow(8px 8px 0 var(--pink))}
+/* Chat: a phone screen. The chat source sits on the screen, 70px into the panel and 22px in from the sides. */
+#chat{z-index:3}
+.phone-head{display:flex;align-items:center;justify-content:space-between;height:58px;padding:12px 18px 0 14px}
+.tab{display:flex;align-items:center;gap:10px;height:40px;padding:0 22px 0 14px;background:var(--lime);color:var(--lime-ink);
+  font:800 italic 26px/1 var(--en);clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+.bubble{width:24px;height:18px;border-radius:6px;background:var(--lime-ink);position:relative}
+.bubble::after{content:"";position:absolute;left:4px;bottom:-5px;border:5px solid transparent;border-top-color:var(--lime-ink);border-left-width:0}
+.status-icons{display:flex;align-items:flex-end;gap:10px}
+.signal{width:22px;height:18px;background:linear-gradient(90deg,var(--text) 0 4px,transparent 4px 6px,var(--text) 6px 10px,transparent 10px 12px,var(--text) 12px 16px,transparent 16px 18px,var(--text) 18px);
+  clip-path:polygon(0 75%,100% 0,100% 100%,0 100%)}
+.battery{width:30px;height:16px;border:3px solid var(--text);border-radius:4px;background:linear-gradient(90deg,var(--text) 70%,transparent 70%) 2px 2px/calc(100% - 4px) calc(100% - 4px) no-repeat;position:relative}
+.screen{position:absolute;left:16px;right:16px;top:64px;bottom:14px;background:#0e0f12;border:3px solid #0c0d0f;border-radius:8px}
+#chat .chat-placeholder{margin:0;padding:16px 14px;font:600 18px/1.5 var(--kr);color:var(--muted)}
+
+/* Bottom bar: the VCR display. */
+#footer{display:flex;align-items:center}
+.vcr{position:relative;width:100%;height:100%;display:flex;align-items:center;gap:22px;padding:0 266px 0 22px;white-space:nowrap}
+.vcr .slot{flex:none;width:120px;height:30px;border-radius:4px;background:linear-gradient(#08090a,#202125);box-shadow:inset 0 3px 0 #000,0 0 0 2px #3a3b42}
+.mode{flex:none;display:flex;align-items:center;gap:12px;font:800 italic 36px/1 var(--en);color:var(--text)}
+.mode b{font:inherit}
+.mode-icon{width:0;height:0;border-style:solid;border-width:13px 0 13px 22px;border-color:transparent transparent transparent var(--lime)}
+#stage[data-state=break] .mode-icon{width:20px;height:26px;border:0;background:linear-gradient(90deg,var(--caution) 0 7px,transparent 7px 13px,var(--caution) 13px)}
+#stage[data-state=afk] .mode-icon{width:22px;height:22px;border:0;background:#b9bcc4}
+.tc{flex:none;padding:6px 14px 4px;background:#0b0c0d;border-radius:4px;box-shadow:inset 0 0 0 2px #2c2d32;font:700 italic 30px/1 var(--seg);color:var(--lime);
+  text-shadow:0 0 8px rgba(205,245,34,.5)}
+#footGame{min-width:0;overflow:hidden;text-overflow:ellipsis;font:600 22px/1.3 var(--kr);color:var(--muted)}
+
+/* BREAK / AFK: the TV wall over the game area, caution tape across the lower corners, a subtitle box bottom left
+   and the mascot cut-in bottom right. Without art: a dark shop with colour bars drawn in CSS. */
+.state-screen{align-items:flex-end;justify-content:flex-start;pointer-events:none;overflow:hidden;
+  background:linear-gradient(90deg,#c0c0c0 0 14.28%,#c0c000 0 28.57%,#00c0c0 0 42.85%,#00c000 0 57.14%,#c000c0 0 71.42%,#c00000 0 85.71%,#0000c0 0) center 30%/58% 46% no-repeat,
+    linear-gradient(#2a2438,#16141c)}
+#stage.asset-break-scene .state-screen{background:url(assets/break-scene.png) center bottom/cover no-repeat,#1c1a24}
+#stage[data-state=afk] .state-screen::before{content:"";position:absolute;inset:0;background:rgba(8,8,12,.62);z-index:0}
+.no-signal{display:none;position:absolute;left:0;right:0;top:22%;text-align:center;font:800 italic 120px/1 var(--en);letter-spacing:4px;color:#fff;
+  text-shadow:-5px 0 0 rgba(255,40,90,.75),5px 0 0 rgba(40,220,255,.75);z-index:1}
+#stage[data-state=afk] .no-signal{display:block}
+.caution{position:absolute;height:58px;display:flex;align-items:center;overflow:hidden;white-space:nowrap;z-index:1;
+  background:linear-gradient(var(--line-dark) 0 6px,transparent 6px calc(100% - 6px),var(--line-dark) calc(100% - 6px)),var(--caution);
+  box-shadow:0 4px 0 rgba(0,0,0,.35);font:800 italic 34px/1 var(--en);letter-spacing:1px;color:var(--ink)}
+.caution span{padding:0 20px}
+.caution-a{left:-60px;bottom:150px;width:620px;transform:rotate(14deg)}
+.caution-b{right:-80px;bottom:40px;width:760px;transform:rotate(-7deg)}
+.break-cutin{display:none;position:absolute;right:8px;bottom:0;width:480px;height:88%;z-index:2;
+  background:url(assets/break-cutin.png) right bottom/contain no-repeat;filter:drop-shadow(3px 6px 3px rgba(0,0,0,.4))}
+#stage.asset-break-cutin .break-cutin{display:block}
+#stage .pause-card{position:relative;z-index:3;margin:0 0 36px 36px;width:900px;min-height:176px;padding:18px 30px 20px;gap:6px;
+  background:rgba(14,15,18,.94);box-shadow:0 0 0 4px var(--line),var(--shadow);
+  clip-path:polygon(18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%,0 18px)}
+.dialog{display:flex;flex-direction:column}
+#stage{--art-size:128px;--art-size-retro:112px}
+.pause-card .state-art{position:absolute;right:24px;top:18px}
+#stage.asset-break-scene .pause-card .state-art{display:none}
+.speaker{font:800 italic 28px/1.1 var(--en);color:var(--lime)}
+.pause-card strong{font:900 52px/1.15 var(--kr);color:var(--text)}
+.pause-card p{margin:0;font:600 22px/1.4 var(--kr);color:var(--muted)}
+.tc-small{font:700 italic 20px/1 var(--seg);color:var(--lime)}
+.pause-card .pause-hint{position:absolute;right:30px;bottom:20px;color:var(--text)}
+
+/* CLEAR +1: a black strip along the top of the game area for a few seconds, with slanted comic panels. */
+#eventZone{pointer-events:none;overflow:hidden}
+.clear{display:none;position:relative;height:72px;align-items:center;justify-content:center;
+  background:repeating-linear-gradient(-62deg,transparent 0 34px,var(--lime) 34px 46px,transparent 46px 80px) left center/26% 100% no-repeat,
+    repeating-linear-gradient(-62deg,transparent 0 34px,var(--lime) 34px 46px,transparent 46px 80px) right center/26% 100% no-repeat,
+    radial-gradient(rgba(205,245,34,.35) 1.4px,transparent 2px) 0 0/8px 8px,#0b0c0d;
+  box-shadow:inset 0 -4px 0 var(--lime)}
+.clear span{padding:0 40px;background:#0b0c0d;font:800 italic 60px/72px var(--en);letter-spacing:2px;color:var(--lime);
+  text-shadow:4px 4px 0 #000;clip-path:polygon(24px 0,100% 0,calc(100% - 24px) 100%,0 100%)}
+#stage.leveling .clear{display:flex;animation:clear 4s ease-out both}
+@keyframes clear{0%{opacity:0;transform:translateX(-6%)}7%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
+
+/* Combat effects. Slashes: a white blade core with a lime rim, wiped in along the cut, then fading. */
+.slash path,path.slash{fill:#fff;stroke:var(--lime);stroke-width:3;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.slash-thin{fill:var(--lime);stroke:none}
+@keyframes cut{0%{clip-path:inset(0 100% 0 0);opacity:1}18%{clip-path:inset(0 0 0 0);opacity:1}55%{opacity:.9}100%{clip-path:inset(0 0 0 0);opacity:0}}
+.slash-strip{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 6px rgba(205,245,34,.8))}
+#stage.leveling .slash-strip{animation:cut .9s ease-out .15s both}
+.slash-wipe{position:absolute;inset:0;z-index:3;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 0 14px rgba(205,245,34,.7));
+  animation:cut 1.1s ease-out both}
+
+.fx{position:absolute;z-index:7;display:none;pointer-events:none;overflow:visible}
+#fxHead{left:290px;top:24px;width:760px;height:88px;filter:drop-shadow(0 0 8px rgba(205,245,34,.75))}
+#fxFoot{left:566px;top:988px;width:700px;height:68px}
+#stage.leveling .fx{display:block}
+#stage.leveling #fxHead{animation:cut .8s ease-out .05s both}
+.tracers rect{fill:#fff6c8;filter:drop-shadow(0 0 4px #ffb020)}
+.tracers rect:nth-child(odd){fill:#ffe26a}
+#stage.leveling .tracers rect{animation:tracer .5s linear 3 both}
+#stage.leveling .tracers rect:nth-child(2){animation-delay:.08s}
+#stage.leveling .tracers rect:nth-child(3){animation-delay:.16s}
+#stage.leveling .tracers rect:nth-child(4){animation-delay:.24s}
+@keyframes tracer{0%{transform:translateX(420px);opacity:0}15%{opacity:1}100%{transform:translateX(-640px);opacity:0}}
+.muzzle{fill:#ffe26a;stroke:#fff;stroke-width:2;transform-box:fill-box;transform-origin:right center;filter:drop-shadow(0 0 8px #ff9d1a)}
+#stage.leveling .muzzle{animation:flash .25s steps(2) 6 both}
+@keyframes flash{0%{transform:scale(1.15)}50%{transform:scale(.55);opacity:.6}}
+
+/* Damage number: a die-cut sticker number popped in the diorama on a clear. CRITICAL (goal reached) is yellow-orange. */
+.hit{display:none;position:absolute;z-index:2;left:44px;bottom:22px;flex-direction:column;align-items:flex-start;transform:rotate(-6deg)}
+#stage.leveling .hit{display:flex;animation:hit 4s ease-out both}
+@keyframes hit{0%{transform:rotate(-6deg) scale(2.2);opacity:0}8%{transform:rotate(-6deg) scale(.92);opacity:1}14%{transform:rotate(-6deg) scale(1)}
+  80%{opacity:1;transform:rotate(-6deg) translateY(-14px)}100%{opacity:0;transform:rotate(-6deg) translateY(-22px)}}
+.hit .burst{position:absolute;left:-34px;top:-30px;width:140px;height:140px;z-index:-1;fill:var(--lime);stroke:#0b0c0d;stroke-width:3}
+#hitNum{font:800 italic 76px/1 var(--en);color:#fff;-webkit-text-stroke:7px #0b0c0d;paint-order:stroke fill;
+  text-shadow:0 0 0 #fff,4px 5px 0 rgba(0,0,0,.45)}
+#hitLabel{order:-1;margin:0 0 -6px 6px;font:800 italic 26px/1 var(--en);letter-spacing:1px;color:var(--lime);-webkit-text-stroke:5px #0b0c0d;paint-order:stroke fill}
+.hit.crit #hitNum{color:#ffd23f;background:linear-gradient(#fff7b0,#ffd23f 45%,#ff8a1a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hit.crit #hitLabel{color:#ffd23f}
+.hit.crit #hitLabel::before{content:'★ '}
+.hit.crit .burst{fill:#ffd23f}
+
+/* Bullet holes: small dents with cracks on the panels, for the combat squad's shop. */
+.hole{position:absolute;z-index:3;width:28px;height:28px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,#000 0 4.5px,#8d9098 5.5px 7px,#2a2c31 8px 9px,transparent 10px),
+    conic-gradient(from 20deg,transparent 0 7%,rgba(241,241,236,.8) 7% 10%,transparent 10% 33%,rgba(241,241,236,.7) 33% 36%,transparent 36% 62%,rgba(241,241,236,.75) 62% 65%,transparent 65% 86%,rgba(241,241,236,.65) 86% 89%,transparent 89%);
+  -webkit-mask:radial-gradient(circle,#000 55%,transparent 72%);mask:radial-gradient(circle,#000 55%,transparent 72%)}
+/* On the record panel's bottom edge and beside the chat tab, clear of every text. */
+.hole-a{left:46%;bottom:-6px}
+.hole-b{left:calc(46% + 30px);bottom:-2px;transform:scale(.65)}
+.hole-c{position:relative;margin-left:auto;margin-right:12px;flex:none}
+
+/* Sprite: a small looping character perched on the bottom bar's top-left edge, over the game's corner. Hidden on
+   BREAK/AFK so the dialogue stays clear. The strip holds the frames side by side; the inner layer slides one frame per step. */
+.sprite{position:absolute;z-index:6;left:12px;bottom:calc(100% - 14px);height:144px;width:calc(144px * var(--sprite-ratio,1));
+  display:none;overflow:hidden;pointer-events:none;filter:drop-shadow(2px 4px 2px rgba(0,0,0,.35))}
+.sprite i{display:block;height:100%;width:calc(var(--sprite-frames,1) * 100%);background:var(--sprite-url) 0 0/100% 100% no-repeat;
+  animation:sprite calc(var(--sprite-frames,1) * var(--sprite-ms,120) * 1ms) steps(var(--sprite-frames,1)) infinite}
+@keyframes sprite{to{transform:translateX(-100%)}}
+#stage.sprite-on[data-state=playing] .sprite{display:block}
+
+/* Stickers: drawn only when their picture loads. */
+.sticker{position:absolute;display:none;pointer-events:none;background:center bottom/contain no-repeat;filter:drop-shadow(3px 5px 2px rgba(0,0,0,.4))}
+/* The combat squad. Blade fighter on the top bar's left end, cut flat under the sword arm. Heavy courier on the bottom
+   bar's right end, below the game area; his flat bottom runs off the screen and his muzzle points along the bar. */
+#stickerHead{z-index:5;left:2px;top:2px;width:302px;height:124px;background-image:url(assets/sticker-blade.png)}
+#stickerFoot{z-index:5;left:1268px;top:968px;width:241px;height:140px;background-image:url(assets/sticker-gunner.png)}
+/* The laptop girl sits in the phone's head row: her crop is cut flat under her hands, which rest on the top edge of
+   the screen (688px), just above the chat source (694px). The tab becomes a tag on the panel's top edge, her body
+   covers the status icons, and the diorama stops short of her so its colours stay off her silhouette. */
+#stickerPeek{z-index:4;left:1614px;top:547px;width:280px;height:144px;background-image:url(assets/sticker-laptop.png)}
+#stage.asset-sticker-blade #stickerHead,#stage.asset-sticker-gunner #stickerFoot,#stage.asset-sticker-laptop #stickerPeek{display:block}
+#stage.asset-sticker-laptop #scene{margin-bottom:60px}
+/* 16:9's chat panel is 360px wide: the tag stays small, left of her laptop. */
+#stage.asset-sticker-laptop .tab{position:absolute;z-index:5;left:10px;top:-28px;height:30px;padding:0 16px 0 10px;font-size:19px}
+#stage.asset-sticker-laptop .bubble{display:none}
+#stage.asset-sticker-laptop .status-icons,#stage.asset-sticker-laptop .hole-c{visibility:hidden}
+#stage.leveling #stickerFoot{animation:pop .5s ease-out 3}
+@keyframes pop{50%{transform:scale(1.06) rotate(-2deg)}}
+
+/* 4:3: the top and bottom bars are 36px tall and the side column is 600px wide. */
+#stage.retro{--cut:8px}
+#stage.retro #header{gap:12px;padding:0 10px 0 150px}
+#stage.retro .now,#stage.retro #headerLogo{display:none}
+#stage.retro #headGame{font-size:24px}
+#stage.retro .state-badge{padding:0 16px}
+#stage.retro .vcr{gap:14px;padding:0 186px 0 12px}
+#stage.retro .vcr .slot{display:none}
+#stage.retro .mode{font-size:22px}
+#stage.retro .mode-icon{border-width:8px 0 8px 13px}
+#stage.retro[data-state=break] .mode-icon{width:12px;height:16px;background:linear-gradient(90deg,var(--caution) 0 4px,transparent 4px 8px,var(--caution) 8px)}
+#stage.retro[data-state=afk] .mode-icon{width:14px;height:14px}
+#stage.retro .tc{padding:3px 8px 2px;font-size:18px}
+#stage.retro #footGame{font-size:18px}
+#stage.retro .cells{grid-template-columns:repeat(min(var(--n,10),10),1fr)}
+#stage.retro .cells:has(i:nth-child(11)){grid-template-columns:repeat(10,1fr)}
+#stage.retro #notes{-webkit-line-clamp:3}
+#stage.retro #stickerHead{left:2px;top:2px;width:161px;height:66px}
+#stage.retro #stickerFoot{left:1100px;top:1010px;width:172px;height:100px}
+#stage.retro #stickerPeek{left:1596px;top:489px;width:300px;height:154px}
+#stage.retro.asset-sticker-laptop #scene{margin-bottom:70px}
+#stage.retro.asset-sticker-laptop .tab{top:-18px;height:34px;gap:8px;padding:0 18px 0 12px;font-size:22px}
+#stage.retro.asset-sticker-laptop .bubble{display:block;width:20px;height:15px}
+#stage.retro #fxHead{left:150px;width:600px;height:36px}
+#stage.retro #fxFoot{left:560px;top:1020px;width:540px;height:36px}
+#stage.retro #hitNum{font-size:60px}
+#stage.retro .sprite{height:112px;width:calc(112px * var(--sprite-ratio,1));bottom:calc(100% - 10px)}
+#stage.retro .pause-card{width:580px;margin:0 0 24px 24px}
+#stage.retro .pause-card .pause-hint{position:static}
+#stage.retro .break-cutin{width:600px;height:72%}
+#stage.retro .caution-a{width:480px;bottom:120px}
+#stage.retro .caution-b{width:560px}
+#stage.retro .no-signal{font-size:96px}

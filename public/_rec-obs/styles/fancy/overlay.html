@@ -1,58 +1,142 @@
-<!doctype html><html lang="ko" data-style="fancy"><meta charset="utf-8"><title>REC-OBS · 팬시 유니버스</title>
-<link rel="stylesheet" href="/_rec-obs/base.css"><link rel="stylesheet" href="/_rec-obs/styles/fancy/style.css">
+<!doctype html><html lang="ko" data-style="fancy" data-assets="/_rec-obs/styles/fancy/assets/"><meta charset="utf-8"><title>REC-OBS · 팬시 유니버스</title>
+<link rel="stylesheet" href="/_rec-obs/base.css"><link rel="stylesheet" href="/_rec-obs/fonts/paperlogy/paperlogy.css"><link rel="stylesheet" href="/_rec-obs/fonts/barlow-condensed/barlow-condensed.css"><link rel="stylesheet" href="/_rec-obs/fonts/dseg/dseg.css"><link rel="stylesheet" href="/_rec-obs/styles/fancy/style.css">
+<!-- An urban action game UI in a neighbourhood video rental shop: a VHS case, CRT TV cells, a rental card, a VCR display.
+     Concepts: art/rec-obs/fancy/concepts/{play-3,break-1,event-1}.png; combat squad: combat-{play-2,play-3,break-1}.png · decisions: docs/meetings/2026-12-13-rec-obs-fancy-remaster.md -->
 <div id="stage">
-  <div class="backdrop" id="dots"></div>
-  <div class="slot-game" id="frame"><i class="bk b1"></i><i class="bk b2"></i><i class="bk b3"></i><i class="bk b4"></i><i class="gem-top"></i></div>
+  <div id="ground"></div>
+  <div class="slot-game" id="frame"></div>
 
-  <div class="slot-head" id="top">
-    <div class="brand"><img class="brand-logo" data-logo src="/_rec-obs/watermark.png" alt="PlayREC"><b>PLAYREC</b><span class="tape" aria-hidden="true"></span></div>
-    <div class="top-right">
-      <span class="live state-badge"><i></i><span data-field="broadcast" data-labels='{"PLAYING":"LIVE","BREAK":"BREAK","AFK":"AWAY"}'></span><span class="t" data-field="elapsed"></span></span>
-      <span class="no"><small>NO.</small><b data-field="run" data-bump></b></span>
-    </div>
+  <!-- Top bar: the shop signboard. The left end is kept clear for the blade fighter sticker. -->
+  <div class="slot-head panel" id="header">
+    <span class="now">NOW SHOWING</span>
+    <img id="headerLogo" data-logo src="/_rec-obs/watermark.png" alt="PlayREC">
+    <strong id="headGame" data-field="game" data-empty="게임 준비 중"></strong>
+    <div class="state-badge"><i></i><b data-field="broadcast" data-labels='{"PLAYING":"ON AIR","BREAK":"BREAK","AFK":"AWAY"}'></b></div>
   </div>
 
-  <div class="slot-foot" id="ticker">
-    <span class="tk-tag">NOW PLAYING</span>
-    <span class="tk-text"><span data-field="game"></span><i class="dia"></i><span data-field="goal"></span></span>
-  </div>
-
-  <div class="slot-log card" id="file">
-    <div class="card-in">
-      <div class="file-head"><span class="tag">MISSION FILE</span><span class="code">FILE.<span data-field="run"></span></span></div>
-      <h1 data-field="game"></h1>
-      <p class="goal" data-field="goal"></p>
-      <div class="rule"></div>
-      <div class="stats">
-        <div class="run"><small>RUN</small><strong data-field="run" data-bump></strong></div>
-        <div class="best-box"><small>BEST RECORD</small><strong class="best" data-field="best" data-bump data-fit="80" data-fit-retro="70" data-fit-number="34" data-fit-text="24"></strong></div>
+  <!-- Side column: the VHS case with its rental card, then the shop counter diorama below it. -->
+  <div class="slot-log" id="side">
+    <div class="panel" id="log">
+      <i class="hole hole-a" aria-hidden="true"></i><i class="hole hole-b" aria-hidden="true"></i>
+      <div class="tape">
+        <div class="label">
+          <h1 data-field="game" data-empty="게임 준비 중" data-fit="76" data-fit-retro="76" data-fit-sizes="30 26 22 18"></h1>
+          <p id="goal" data-field="goal" data-empty="목표 미정"></p>
+        </div>
+        <span class="ep">EP.<b id="run" data-field="run" data-bump data-fit="30" data-fit-sizes="24 20 16"></b></span>
       </div>
-      <div class="prog" data-progress>
-        <div class="prog-row"><small>PROGRESS</small><span data-field="progress"></span><b data-field="percent" data-digits="1" data-bump></b></div>
-        <div class="slashbar"><i data-progress-fill></i></div>
+      <div class="tvs" id="progress" data-progress>
+        <div class="cells" id="cells"></div>
+        <b class="count" data-field="progress" data-bump></b>
       </div>
-      <div class="memo"><small>MEMO</small><p data-field="notes"></p></div>
+      <div class="card">
+        <span class="card-head">RENTAL</span>
+        <i class="stamp">BEST</i>
+        <b id="best" data-field="best" data-empty="기록 없음" data-bump data-fit="100" data-fit-retro="76" data-fit-sizes="22 20 18 16"></b>
+      </div>
+    </div>
+    <div id="scene">
+      <p class="board" id="noteBlock"><span id="notes" data-field="notes"></span></p>
+      <!-- Damage number: the new progress count, popped by the hook only when it really goes up. Yellow CRITICAL at the goal. -->
+      <div class="hit" id="hit" aria-hidden="true">
+        <svg class="burst" viewBox="-50 -50 100 100"><path d="M0-48 9-16 38-34 18-6 48 4 16 12 30 42 2 20-12 46-14 16-44 26-20 2-46-16-14-12-26-40 0-18Z"/></svg>
+        <b id="hitNum"></b><i id="hitLabel"></i>
+      </div>
     </div>
   </div>
 
-  <div class="slot-chat card" id="chat">
-    <div class="card-in">
-      <div class="file-head"><span class="tag">LIVE CHAT</span><span class="onair">● ON AIR</span></div>
-      <p class="chat-placeholder">WAITING FOR SIGNAL</p>
+  <!-- Chat: a phone screen; the YouTube chat source sits on the screen (70px into the panel). -->
+  <div class="sticker" id="stickerPeek"></div>
+  <div class="slot-chat panel" id="chat">
+    <div class="phone-head"><span class="tab"><i class="bubble"></i>LIVE CHAT</span><i class="hole hole-c" aria-hidden="true"></i><span class="status-icons" aria-hidden="true"><i class="signal"></i><i class="battery"></i></span></div>
+    <div class="screen"><p class="chat-placeholder">채팅이 여기에 표시됩니다</p></div>
+  </div>
+
+  <!-- Bottom bar: the VCR's front display. The right end is kept clear for the heavy courier sticker. -->
+  <div class="slot-foot" id="footer">
+    <div class="sprite" id="sprite"><i></i></div>
+    <div class="panel vcr">
+      <i class="slot" aria-hidden="true"></i>
+      <span class="mode"><i class="mode-icon"></i><b data-field="broadcast" data-labels='{"PLAYING":"PLAY","BREAK":"PAUSE","AFK":"STANDBY"}'></b></span>
+      <span class="tc" data-field="elapsed"></span>
+      <span id="footGame"><span data-field="game" data-empty="게임 준비 중"></span> · EP.<span data-field="run"></span></span>
     </div>
   </div>
 
-  <img class="chat-sticker" src="/_rec-obs/watermark.png" alt="">
-
-  <div class="slot-game state-screen" id="brb" data-for="break afk">
-    <div class="band band-a" aria-hidden="true">STAND BY ◆ STAND BY ◆ STAND BY ◆ STAND BY ◆ STAND BY ◆ STAND BY ◆ STAND BY ◆ STAND BY ◆ STAND BY ◆ STAND BY ◆</div>
-    <div class="band band-b" aria-hidden="true">PLAYREC ◆ PLAYREC ◆ PLAYREC ◆ PLAYREC ◆ PLAYREC ◆ PLAYREC ◆ PLAYREC ◆ PLAYREC ◆ PLAYREC ◆ PLAYREC ◆ PLAYREC ◆</div>
-    <div class="brb-main">
+  <!-- BREAK / AFK: the shop's TV wall over the game area, caution tape, a subtitle box and the mascot cut-in. -->
+  <div class="slot-game state-screen" data-for="break afk">
+    <span class="no-signal" aria-hidden="true">NO SIGNAL</span>
+    <svg class="slash slash-wipe" viewBox="0 0 1488 837" preserveAspectRatio="none" aria-hidden="true"><path d="M-40 800C420 610 1000 260 1530 30 1010 300 450 650-40 820Z"/></svg>
+    <div class="caution caution-a" aria-hidden="true"><span data-field="broadcast" data-labels='{"BREAK":"BE RIGHT BACK ◆ BE RIGHT BACK ◆ BE RIGHT BACK ◆ BE RIGHT BACK","AFK":"STAND BY ◆ STAND BY ◆ STAND BY ◆ STAND BY ◆ STAND BY"}'></span></div>
+    <div class="caution caution-b" aria-hidden="true"><span data-field="broadcast" data-labels='{"BREAK":"BE RIGHT BACK ◆ BE RIGHT BACK ◆ BE RIGHT BACK ◆ BE RIGHT BACK","AFK":"STAND BY ◆ STAND BY ◆ STAND BY ◆ STAND BY ◆ STAND BY"}'></span></div>
+    <i class="break-cutin"></i>
+    <div class="dialog pause-card">
+      <!-- Pixel art from state-art.mjs, shown only while break-scene.png is missing. -->
       <img class="state-art" data-art="break" src="/_rec-obs/state/fancy-break.png" alt=""><img class="state-art" data-art="afk" src="/_rec-obs/state/fancy-afk.png" alt="">
-      <strong data-field="broadcast" data-labels='{"BREAK":"BE RIGHT BACK","AFK":"AWAY"}'></strong>
-      <span class="sticker" data-field="broadcast" data-labels='{"BREAK":"잠시 쉬는 중 · 곧 돌아옵니다","AFK":"자리 비움 · 조금만 기다려 주세요"}'></span>
-      <p><span data-field="game"></span><i class="dia"></i><span data-field="elapsed"></span></p>
+      <b class="speaker">[PlayREC]</b>
+      <strong data-field="broadcast" data-labels='{"BREAK":"잠시 쉬는 중","AFK":"자리 비움"}'></strong>
+      <p><span data-field="game"></span> · <span class="tc-small" data-field="elapsed"></span></p>
+      <p class="pause-hint" data-field="broadcast" data-labels='{"BREAK":"곧 돌아옵니다.","AFK":"조금만 기다려 주세요."}'></p>
     </div>
   </div>
+
+  <!-- CLEAR +1: a few seconds after the progress count goes up. -->
+  <div class="slot-game" id="eventZone"><div class="clear"><svg class="slash slash-strip" viewBox="0 0 1488 72" preserveAspectRatio="none" aria-hidden="true"><path d="M30 70C500 30 1000 8 1470 2 1000 16 520 44 30 70Z"/></svg><span>CLEAR +1</span></div></div>
+
+  <!-- Character stickers on the bar and panel edges; they never cover the game or the chat source. -->
+  <div class="sticker" id="stickerHead"></div>
+  <div class="sticker" id="stickerFoot"></div>
+
+  <!-- Combat effects on a clear: a sword slash along the top bar from the left sticker, tracers along the bottom bar
+       from the right sticker. They stay on the bars, never over the game or the chat source. -->
+  <svg class="fx" id="fxHead" viewBox="0 0 760 88" preserveAspectRatio="none" aria-hidden="true">
+    <path class="slash" d="M0 82C230 34 480 10 760 2 500 36 250 64 0 88Z"/>
+    <path class="slash slash-thin" d="M40 86C260 66 500 50 740 44 500 56 270 72 40 88Z"/>
+  </svg>
+  <svg class="fx" id="fxFoot" viewBox="0 0 700 68" aria-hidden="true">
+    <g class="tracers"><rect x="40" y="14" width="260" height="5" rx="2.5"/><rect x="180" y="32" width="300" height="6" rx="3"/><rect x="0" y="50" width="220" height="4" rx="2"/><rect x="330" y="22" width="180" height="4" rx="2"/></g>
+    <path class="muzzle" d="M690 34 676 22 672 6 662 24 640 18 652 32 618 36 652 40 642 54 662 46 670 64 676 46 690 50 682 38Z"/>
+  </svg>
 </div>
+<script>
+// Fancy hook: one CRT TV cell per progress step (20 cells by percent past 20 steps), CLEAR +1 with slashes, tracers
+// and a damage number (the new count; CRITICAL at the goal) when the count goes up, and the chalkboard only when there are notes.
+(() => {
+  const SHOW_MS = 4000
+  const MAX_CELLS = 20
+  const cells = document.getElementById('cells')
+  const hit = document.getElementById('hit'), hitNum = document.getElementById('hitNum'), hitLabel = document.getElementById('hitLabel')
+  let last = null, timer = 0
+  window.recObsRender = (d, stage, real) => {
+    stage.classList.toggle('has-notes', String(d.notes ?? '').trim() !== '')
+    const total = Math.max(0, Math.floor(Number(d.total) || 0))
+    const done = Math.max(0, Number(d.current) || 0)
+    const count = Math.min(total, MAX_CELLS)
+    const lit = total > MAX_CELLS ? Math.round(MAX_CELLS * Math.min(done, total) / total) : Math.min(Math.floor(done), count)
+    if (cells.children.length !== count) cells.replaceChildren(...Array.from({ length: count }, () => document.createElement('i')))
+    cells.style.setProperty('--n', count)
+    // The local server re-renders every second; the newest cell keeps blinking until CLEAR +1 is over.
+    const leveling = stage.classList.contains('leveling')
+    Array.from(cells.children).forEach((cell, i) => { cell.classList.toggle('on', i < lit); if (!leveling) cell.classList.remove('new') })
+    if (!real) return
+    const now = Number(d.current) || 0
+    if (last !== null && now > last && total > 0) {
+      stage.classList.remove('leveling')
+      void stage.offsetWidth
+      stage.classList.add('leveling')
+      cells.children[lit - 1]?.classList.add('new')
+      const crit = now >= total
+      hitNum.textContent = String(Math.floor(now))
+      hitLabel.textContent = crit ? 'CRITICAL' : 'HIT'
+      hit.classList.toggle('crit', crit)
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        stage.classList.remove('leveling')
+        for (const cell of cells.children) cell.classList.remove('new')
+      }, SHOW_MS)
+    }
+    last = now
+  }
+})()
+</script>
 <script src="/_rec-obs/runtime.js"></script></html>
