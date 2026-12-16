@@ -50,5 +50,6 @@ export function sampleWorkspace(today: Day): Workspace {
     arrivals: [{ id: 'sample-a1', portId: 'sample-p1', version: 1, title: '생활의 정착', at: addDays(start, 14), evidence: '14일 항해: 14 / 14일' }],
     returns: [{ id: 'sample-r1', trigger: 'overate', status: 'planned', openedAt: addDays(today, -1), nextAction: '다음 식사를 평소처럼 먹기', plannedAt: addDays(today, -1), resumedAt: null }],
     reviews: [],
+    sustain: [{ day: addDays(today, -20), answers: { meals: 'yes', hunger: 'unsure', rest: 'yes', enjoy: 'yes', rush: 'no', medical: 'yes' } }],
   }
 }

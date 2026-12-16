@@ -8,6 +8,7 @@ import { nextReviewDay, reviewDue, saveReview, snapshotNotes, upcomingReview, we
 import { addMeasurement, completeSetup, toggleRepresentative } from '../src/modules/hangjeok/records'
 import { hangjeokView } from '../src/modules/hangjeok/today'
 import { destinationProgress, seaStatus, setDestination } from '../src/modules/hangjeok/status'
+import { applyPlan, chapters, latestCheck, openChapters, plannedFrom, readCheck, spreadTargets } from '../src/modules/hangjeok/plan'
 
 /* 2026-12-14 is a Monday. */
 const MON = '2026-12-14'
@@ -256,7 +257,7 @@ test.describe('항적 화면 · 로컬 체험', () => {
     await expect(page).toHaveURL('/hangjeok')
     await expect(page.getByRole('region', { name: '지금 기항지' })).toContainText('첫 번째 변화')
     const dashboard = page.getByRole('region', { name: '항해 대시보드' })
-    await expect(dashboard.getByRole('group', { name: '목적지' })).toContainText('가벼워진 일상')
+    await expect(dashboard.getByRole('group', { name: '목표' })).toContainText('가벼워진 일상')
     await expect(dashboard.getByRole('group', { name: '항해 상태' })).toContainText('항로 복귀 중')
     await expect(dashboard.getByRole('list', { name: '기항지 3곳 중 1곳 도착' })).toBeVisible()
     await expect(page.getByText('항적(航跡)은 배가 지나간 뒤')).toBeVisible()
@@ -315,8 +316,10 @@ test.describe('항적 화면 · 로컬 체험', () => {
 
     await page.getByRole('link', { name: '항해 회의' }).click()
     const decide = page.getByRole('button', { name: '오늘 미리 회의하기' })
-    if (await decide.count()) await decide.click()
-    await page.getByText('유지 항해로 전환').click()
+    const keep = page.getByText('유지 항해로 전환')
+    await decide.or(keep).first().waitFor()
+    if (await decide.isVisible()) await decide.click()
+    await keep.click()
     await page.getByRole('button', { name: '회의 기록 저장' }).click()
     await expect(page.getByRole('region', { name: '지난 항해 회의' })).toContainText('유지 항해로 전환')
     await page.screenshot({ path: testInfo.outputPath('review.png'), fullPage: true })
@@ -324,16 +327,82 @@ test.describe('항적 화면 · 로컬 체험', () => {
     await expect(page.getByRole('radio', { name: '유지 항해' })).toBeChecked()
   })
 
-  test('대시보드에서 목적지를 고친다', async ({ page }) => {
+  test('대시보드 맨 위 목표에서 항로를 단계별로 설계하고 지속 가능성을 점검한다', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 1000 })
     await page.goto('/hangjeok')
-    await page.getByRole('button', { name: '목표 고치기' }).click()
-    const form = page.getByRole('form', { name: '목적지 설정' })
-    await form.getByLabel('목적지').fill('계단을 가볍게 오르는 일상')
-    await form.getByLabel(/목표 체중/).fill('92')
-    await form.getByRole('button', { name: '목적지 저장' }).click()
-    await expect(form).toHaveCount(0)
-    await expect(page.getByRole('group', { name: '목적지' })).toContainText('계단을 가볍게 오르는 일상')
-    await expect(page.getByRole('group', { name: '목적지' })).toContainText('목표 92.0kg')
+    const goal = page.getByRole('group', { name: '목표' })
+    await expect(goal).toContainText('가벼워진 일상')
+    await expect(goal.getByRole('list', { name: '기항지 3곳 중 1곳 도착' })).toBeVisible()
+    await expect(goal).toContainText('살펴볼 곳 1곳')
+
+    await goal.getByRole('button', { name: '항로 설계 고치기' }).click()
+    const plan = page.getByRole('form', { name: '항로 설계' })
+    await plan.getByLabel('목적지', { exact: true }).fill('계단을 가볍게 오르는 일상')
+    await plan.getByLabel(/목표 체중/).fill('92')
+    await plan.getByRole('button', { name: '다음' }).click()
+
+    await expect(plan).toContainText('이미 항로에 있는 기항지 · 생활의 정착 → 첫 번째 변화 → 이전 기록을 넘어서')
+    await plan.getByRole('checkbox', { name: /가벼워진 일상/ }).check()
+    await plan.getByRole('button', { name: '다음' }).click()
+    await expect(plan.getByRole('alert')).toContainText('평균 체중 조건')
+    await plan.getByRole('button', { name: '지금 평균에서 목적지까지 나눠 채우기' }).click()
+    await expect(plan.getByLabel('가벼워진 일상 평균 위값')).toHaveValue('92')
+    await plan.getByRole('button', { name: '다음' }).click()
+
+    await plan.getByRole('radiogroup', { name: /배고픔을 참으며/ }).getByText('네').click()
+    await expect(plan.getByText('살펴볼 곳 2곳')).toBeVisible()
+    await expect(plan).not.toContainText(/굶|보상 운동/)
+    await page.screenshot({ path: testInfo.outputPath('planner.png'), fullPage: true })
+    await plan.getByRole('button', { name: '다음' }).click()
+    await expect(plan).toContainText('가벼워진 일상 — 7일 평균 92.0kg 이하')
+    await plan.getByRole('button', { name: '항로 저장' }).click()
+
+    await expect(plan).toHaveCount(0)
+    await expect(goal).toContainText('계단을 가볍게 오르는 일상')
+    await expect(goal.getByRole('list', { name: '기항지 4곳 중 1곳 도착' })).toBeVisible()
+    await expect(goal).toContainText('살펴볼 곳 2곳')
+    await page.screenshot({ path: testInfo.outputPath('goal.png') })
+  })
+
+  test('출항 전에는 할 일과 출항 후 열릴 대시보드를 먼저 보여 준다', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await page.goto('/hangjeok')
+    await page.getByRole('button', { name: '출항 전부터 체험하기' }).click()
+    const guide = page.getByRole('region', { name: '출항 준비 안내' })
+    await expect(guide).toContainText('약속을 고르고 출항하면 항해 대시보드가 열려요')
+    await expect(guide.getByRole('group', { name: '출항 후 열리는 칸' })).toContainText('이번 주 약속')
+    await page.screenshot({ path: testInfo.outputPath('departure-desktop.png') })
+
+    const bar = page.getByRole('group', { name: '출항 준비 상태' })
+    await expect(bar).toContainText('약속 4개')
+    await expect(bar).toContainText('항해 회의 일요일')
+    for (const box of await page.getByRole('region', { name: '작은 약속 고르기' }).getByRole('checkbox').all()) await box.uncheck()
+    await expect(bar).toContainText('약속을 하나 이상 골라 주세요')
+    await expect(bar.getByRole('button', { name: '출항하고 대시보드 열기' })).toBeDisabled()
+    await page.getByRole('checkbox', { name: '밥은 부담 없는 적정량으로 먹기' }).check()
+    await bar.getByRole('button', { name: '출항하고 대시보드 열기' }).click()
+
+    await expect(guide).toHaveCount(0)
+    await expect(page.getByRole('group', { name: '목표' })).toContainText('아직 목표가 없어요')
+    await expect(page.getByRole('button', { name: '목표 만들기' })).toBeVisible()
+
+    await page.setViewportSize({ width: 400, height: 860 })
+    await page.reload()
+    await page.getByRole('button', { name: '출항 전부터 체험하기' }).click()
+    await expect(page.getByRole('region', { name: '출항 준비 안내' })).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('departure-mobile.png') })
+  })
+
+  test('지속 가능성은 대시보드에서 바로 다시 점검할 수 있다', async ({ page }) => {
+    await page.goto('/hangjeok')
+    await page.getByRole('button', { name: '다시 점검' }).click()
+    const plan = page.getByRole('form', { name: '항로 설계' })
+    await expect(plan.getByRole('group', { name: '이 항로, 오래 갈 수 있을까요' })).toBeVisible()
+    await plan.getByRole('radiogroup', { name: /진료 중인 질환/ }).getByText('아니요').click()
+    await expect(plan.getByText('이어 갈 수 있는 항로')).toBeVisible()
+    await plan.getByRole('button', { name: '다음' }).click()
+    await plan.getByRole('button', { name: '항로 저장' }).click()
+    await expect(page.getByRole('group', { name: '목표' })).toContainText('이어 갈 수 있는 항로')
   })
 
   test('QA-13 체중 수치를 숨기면 선교와 항적도에서 kg이 사라진다', async ({ page }) => {
@@ -344,6 +413,11 @@ test.describe('항적 화면 · 로컬 체험', () => {
     await expect(page.getByRole('region', { name: '지금 기항지' })).not.toContainText('99.9')
     await expect(page.getByRole('region', { name: '지금 기항지' })).toContainText('기항지 범위 안')
     await expect(page.getByRole('region', { name: '항해 대시보드' })).not.toContainText('kg')
+    await page.getByRole('button', { name: '항로 설계 고치기' }).click()
+    await page.getByRole('button', { name: '다음' }).click()
+    await page.getByRole('checkbox', { name: /가벼워진 일상/ }).check()
+    await expect(page.getByRole('button', { name: '지금 평균에서 목적지까지 나눠 채우기' })).toBeVisible()
+    await expect(page.getByRole('form', { name: '항로 설계' })).not.toContainText('지금 7일 평균')
     await page.getByRole('link', { name: '항적도', exact: true }).click()
     await page.getByRole('button', { name: '표 펼치기' }).click()
     await expect(page.getByRole('table')).toHaveCount(0)
@@ -386,5 +460,63 @@ test.describe('항해 상태와 목적지', () => {
     expect(w.settings.destination?.title).toBe('가벼워진 일상')
     expect(destinationProgress(w, MON)).toBeCloseTo(4 / 14)
     expect(destinationProgress(setDestination(w, { title: '가벼워진 일상', targetKg: null, note: '' }), MON)).toBeNull()
+  })
+})
+
+test.describe('항로 설계와 지속 가능성 문진', () => {
+  const base = { destination: { title: '가벼워진 일상', targetKg: 90, note: '' }, purpose: '', phase: 'cut' as const, answers: {} }
+
+  test('이미 있는 기항지는 다시 고르지 않는다', () => {
+    const w = addPort(ws(), { title: '생활의 정착', note: '', criteria: { ...noCriteria(), minDays: 14 } }, MON)
+    expect(openChapters(w).map(c => c.key)).not.toContain('settle')
+    expect(openChapters(w)).toHaveLength(chapters.length - 1)
+  })
+
+  test('체중 단계는 사용자가 요청할 때만 현재 평균에서 목적지까지 고르게 나눈다', () => {
+    const picked = ['settle', 'first', 'beyond', 'light'].map(k => plannedFrom(chapters.find(c => c.key === k)!))
+    expect(picked.every(p => p.avgMin === null && p.avgMax === null)).toBe(true)
+    const spread = spreadTargets(101, 92, picked)
+    expect(spread[0]).toMatchObject({ avgMin: null, avgMax: null, minDays: 14 })
+    expect(spread[1].avgMax).toBe(98)
+    expect(spread[2]).toMatchObject({ avgMin: 94, avgMax: 96, holdWeeks: 4 })
+    expect(spread[3].avgMax).toBe(92)
+  })
+
+  test('계획을 한 번에 저장하고 기존 기항지와 도착 기록은 건드리지 않는다', () => {
+    let w = addPort(ws({ measurements: series(MON, [100, 100, 100]) }), { title: '생활의 정착', note: '', criteria: { ...noCriteria(), minDays: 1 } }, addDays(MON, -3))
+    w = reachPort(w, w.ports[0].id, MON)
+    const ports = spreadTargets(100, 90, ['settle', 'first', 'life'].map(k => plannedFrom(chapters.find(c => c.key === k)!)))
+    const next = applyPlan(w, { ...base, purpose: '아이와 오래 뛰어놀기', ports, answers: { rest: 'no' } }, MON)
+    expect(next.ports.map(p => p.title)).toEqual(['생활의 정착', '첫 번째 변화', '새로운 생활'])
+    expect(next.ports[0].status).toBe('reached')
+    expect(next.arrivals).toHaveLength(1)
+    expect(next.ports[1].criteria).toMatchObject({ avgMin: null, avgMax: 95 })
+    expect(next.purpose.content).toBe('아이와 오래 뛰어놀기')
+    expect(next.settings.destination?.targetKg).toBe(90)
+    expect(next.sustain).toEqual([{ day: MON, answers: { rest: 'no' } }])
+  })
+
+  test('체중 조건이 빈 체중 단계는 저장하지 않고, 정착 단계만으로는 시작할 수 있다', () => {
+    const first = plannedFrom(chapters.find(c => c.key === 'first')!)
+    expect(() => applyPlan(ws(), { ...base, ports: [first] }, MON)).toThrow(/평균 체중 조건/)
+    const settle = plannedFrom(chapters[0])
+    expect(applyPlan(ws(), { ...base, destination: { ...base.destination, targetKg: null }, ports: [settle] }, MON).ports).toHaveLength(1)
+  })
+
+  test('문진은 점수 없이 고쳐 볼 곳만 제안하고 잘 모르겠음은 걱정으로 보지 않는다', () => {
+    expect(readCheck(null).state).toBe('unanswered')
+    expect(readCheck({ day: MON, answers: { meals: 'yes', rest: 'unsure', rush: 'no' } })).toMatchObject({ state: 'steady', tips: [] })
+    const adjust = readCheck({ day: MON, answers: { hunger: 'yes', enjoy: 'no' } })
+    expect(adjust).toMatchObject({ state: 'adjust', title: '살펴볼 곳 2곳' })
+    expect(adjust.tips.join(' ')).not.toMatch(/굶|보상|칼로리|더 운동/)
+  })
+
+  test('같은 날 다시 점검하면 그날 답만 바뀌고 이전 날 점검은 남는다', () => {
+    const first = applyPlan(ws(), { ...base, destination: { ...base.destination, targetKg: null }, ports: [], answers: { meals: 'no' } }, addDays(MON, -7))
+    const again = applyPlan(first, { ...base, destination: { ...base.destination, targetKg: null }, ports: [], answers: { meals: 'yes' } }, MON)
+    const twice = applyPlan(again, { ...base, destination: { ...base.destination, targetKg: null }, ports: [], answers: { meals: 'unsure' } }, MON)
+    expect(twice.sustain?.map(c => c.answers.meals)).toEqual(['no', 'unsure'])
+    expect(latestCheck(twice)?.day).toBe(MON)
+    expect(isWorkspace(twice)).toBe(true)
   })
 })

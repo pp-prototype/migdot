@@ -94,6 +94,11 @@ export type Settings = {
 /** 목적지: the long-term goal. A target weight is optional; a voyage can aim at a way of living. */
 export type Destination = { title: string; targetKg: number | null; note: string }
 
+/** 지속 가능성 문진 answers, one per day. Added after v1; older logbooks lack it. */
+export type Answer = 'yes' | 'unsure' | 'no'
+export type QuestionKey = 'meals' | 'hunger' | 'rest' | 'enjoy' | 'rush' | 'medical'
+export type SustainCheck = { day: Day; answers: Partial<Record<QuestionKey, Answer>> }
+
 export type Workspace = {
   version: 1
   settings: Settings
@@ -106,6 +111,7 @@ export type Workspace = {
   arrivals: Arrival[]
   returns: ReturnLog[]
   reviews: Review[]
+  sustain?: SustainCheck[]
 }
 
 export function emptyWorkspace(): Workspace {

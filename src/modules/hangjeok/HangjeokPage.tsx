@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Route, Routes } from 'react-router-dom'
 import { useAuth } from '../../shared/auth/context'
-import { currentSeoulDay, type Workspace } from './model'
+import { currentSeoulDay, emptyWorkspace, type Workspace } from './model'
 import { sampleWorkspace } from './samples'
 import { loadWorkspace, saveWorkspace, WorkspaceConflict, type Snapshot } from './storage'
 import { HangjeokContext, type HangjeokStore } from './store'
-import Dashboard from './Dashboard'
+import Dashboard, { Departure } from './Dashboard'
 import ReturnSheet from './ReturnSheet'
 import Onboarding from './Onboarding'
 import BridgeView from './BridgeView'
@@ -86,7 +86,7 @@ function Hangjeok({ owner, preview }: { owner?: string; preview?: boolean }) {
               <Link to="/hangjeok/settings">설정</Link>
             </div>}
           </div>
-          {store && onboarded && <Dashboard />}
+          {store && (onboarded ? <Dashboard /> : <Departure />)}
           {onboarded ? <nav className={styles.tabs} aria-label="항적 메뉴">
             <NavLink to="/hangjeok" end>선교</NavLink>
             <NavLink to="/hangjeok/log">오늘 일지</NavLink>
@@ -99,7 +99,7 @@ function Hangjeok({ owner, preview }: { owner?: string; preview?: boolean }) {
       </header>
       <div className={styles.paper}>
         <div className={`${styles.inner} ${styles.page}`}>
-          {preview && <p className={styles.notice}>로컬 체험 중 · 새로고침하면 기록이 처음 예시로 돌아갑니다</p>}
+          {preview && <p className={styles.notice}>로컬 체험 중 · 새로고침하면 기록이 처음 예시로 돌아갑니다{onboarded && <> · <button type="button" className={styles.inlineLink} onClick={() => { setSnapshot({ workspace: emptyWorkspace(), revision: null }); window.scrollTo(0, 0) }}>출항 전부터 체험하기</button></>}</p>}
           {busy && <p className={styles.notice} role="status">저장 중…</p>}
           {notice && <p className={styles.alert} role="alert">{notice}</p>}
           {!store && (loadError
