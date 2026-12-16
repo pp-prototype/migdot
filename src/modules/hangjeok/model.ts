@@ -87,7 +87,12 @@ export type Settings = {
   /** Optional plan path drawn as a dashed line; it is the user's plan, not a prediction. */
   baselineKg: number | null
   constraints: string
+  /** The far goal the ports lead to. Added after v1; older logbooks lack it. */
+  destination?: Destination
 }
+
+/** 목적지: the long-term goal. A target weight is optional; a voyage can aim at a way of living. */
+export type Destination = { title: string; targetKg: number | null; note: string }
 
 export type Workspace = {
   version: 1

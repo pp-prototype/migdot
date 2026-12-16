@@ -4,16 +4,8 @@ import { appliesOn, logOf, modeOf, rulesOn, setLog, setMode } from './log'
 import { useHangjeok } from './store'
 import styles from './hangjeok.module.css'
 
-/** The wake: a hull mark trailing two widening lines. */
-export function WakeGlyph() {
-  return <svg viewBox="0 0 44 28" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-    <path d="M34 14l7-3v6z" fill="currentColor" stroke="none" />
-    <path d="M33 12C24 10 14 6 3 4M33 16C24 18 14 22 3 24M33 14H12" />
-  </svg>
-}
-
 export function AnchorGlyph() {
-  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M12 7v14M8 10h8M5 14a7 7 0 0 0 14 0" /><circle cx="12" cy="5" r="2" />
   </svg>
 }

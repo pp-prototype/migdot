@@ -21,34 +21,38 @@ export default function RecordsView() {
     try { if (await save(next())) setEditing(null) } catch (e) { setError(e instanceof Error ? e.message : '저장하지 못했습니다.') }
   }
 
-  return <div className={styles.stack}>
-    <section className={styles.section} aria-labelledby="records-new">
-      <div className={styles.sectionHead}><h2 id="records-new">측정 적기</h2></div>
-      <MeasurementForm key={ws.measurements.length} busy={busy} onSubmit={input => void run(() => addMeasurement(ws, input))} />
-      <p className={styles.meta}>측정은 선택입니다. 하루에 여러 번 재면 대표값 하나만 추세에 들어가고, 원본은 모두 남습니다.</p>
-    </section>
-    {error && <p className={styles.alert} role="alert">{error}</p>}
-    <section className={styles.section} aria-labelledby="records-list">
-      <div className={styles.sectionHead}><h2 id="records-list">기록</h2><span className={styles.meta}>{ws.measurements.length}개</span></div>
-      {!byDay.size && <p className={styles.muted}>아직 측정 기록이 없습니다.</p>}
-      <ul className={styles.entries} aria-label="측정 기록">
-        {[...byDay].map(([day, list]) => list.map(m => <li key={m.id} className={styles.entry} style={{ gridTemplateColumns: 'minmax(0, 1fr) auto' }}>
-          {editing === m.id
-            ? <div style={{ gridColumn: '1 / -1' }}><MeasurementForm initial={m} busy={busy} onCancel={() => setEditing(null)} onSubmit={input => void run(() => editMeasurement(ws, m.id, input))} /></div>
-            : <>
-              <div>
-                <p><span className={styles.value}>{kg(m.weightKg)}</span> <span className={styles.meta}>{formatDayWithWeekday(day)} {m.time} · {sourceLabels[m.source]}{m.conditions ? ` · ${m.conditions}` : ''}</span></p>
-                {list.length > 1 && <p className={styles.meta}>{chosen.get(day)?.id === m.id ? (m.representative ? '이날 대표값 (직접 고름)' : '이날 대표값 (가장 늦은 측정)') : '원본 보관'}</p>}
-              </div>
-              <div className={styles.row}>
-                {list.length > 1 && <button type="button" className={styles.quiet} disabled={busy} aria-pressed={m.representative} onClick={() => void save(toggleRepresentative(ws, m.id))}>{m.representative ? '대표값 해제' : '대표값으로'}</button>}
-                <button type="button" className={styles.quiet} onClick={() => setEditing(m.id)}>고치기</button>
-                <button type="button" className={styles.quiet} disabled={busy} onClick={() => { if (window.confirm(`${formatDayWithWeekday(day)} ${m.time} 측정을 지울까요?`)) void save(removeMeasurement(ws, m.id)) }}>지우기</button>
-              </div>
-            </>}
-        </li>))}
-      </ul>
-    </section>
+  return <div className={styles.columnsSide}>
+    <div className={styles.stack}>
+      <section className={styles.section} aria-labelledby="records-new">
+        <div className={styles.sectionHead}><h2 id="records-new">측정 적기</h2></div>
+        <MeasurementForm key={ws.measurements.length} busy={busy} onSubmit={input => void run(() => addMeasurement(ws, input))} />
+        <p className={styles.meta}>측정은 선택입니다. 하루에 여러 번 재면 대표값 하나만 추세에 들어가고, 원본은 모두 남습니다.</p>
+      </section>
+      {error && <p className={styles.alert} role="alert">{error}</p>}
+    </div>
+    <div className={styles.stack}>
+      <section className={styles.section} aria-labelledby="records-list">
+        <div className={styles.sectionHead}><h2 id="records-list">기록</h2><span className={styles.meta}>{ws.measurements.length}개</span></div>
+        {!byDay.size && <p className={styles.muted}>아직 측정 기록이 없습니다.</p>}
+        <ul className={styles.entries} aria-label="측정 기록">
+          {[...byDay].map(([day, list]) => list.map(m => <li key={m.id} className={styles.entry} style={{ gridTemplateColumns: 'minmax(0, 1fr) auto' }}>
+            {editing === m.id
+              ? <div style={{ gridColumn: '1 / -1' }}><MeasurementForm initial={m} busy={busy} onCancel={() => setEditing(null)} onSubmit={input => void run(() => editMeasurement(ws, m.id, input))} /></div>
+              : <>
+                <div>
+                  <p><span className={styles.value}>{kg(m.weightKg)}</span> <span className={styles.meta}>{formatDayWithWeekday(day)} {m.time} · {sourceLabels[m.source]}{m.conditions ? ` · ${m.conditions}` : ''}</span></p>
+                  {list.length > 1 && <p className={styles.meta}>{chosen.get(day)?.id === m.id ? (m.representative ? '이날 대표값 (직접 고름)' : '이날 대표값 (가장 늦은 측정)') : '원본 보관'}</p>}
+                </div>
+                <div className={styles.row}>
+                  {list.length > 1 && <button type="button" className={styles.quiet} disabled={busy} aria-pressed={m.representative} onClick={() => void save(toggleRepresentative(ws, m.id))}>{m.representative ? '대표값 해제' : '대표값으로'}</button>}
+                  <button type="button" className={styles.quiet} onClick={() => setEditing(m.id)}>고치기</button>
+                  <button type="button" className={styles.quiet} disabled={busy} onClick={() => { if (window.confirm(`${formatDayWithWeekday(day)} ${m.time} 측정을 지울까요?`)) void save(removeMeasurement(ws, m.id)) }}>지우기</button>
+                </div>
+              </>}
+          </li>))}
+        </ul>
+      </section>
+    </div>
   </div>
 }
 

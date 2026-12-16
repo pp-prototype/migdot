@@ -20,66 +20,68 @@ export default function VoyageView() {
     try { if (await save(next())) setEditing(null) } catch (e) { setError(e instanceof Error ? e.message : '저장하지 못했습니다.') }
   }
 
-  return <div className={styles.stack}>
-    <section className={styles.section} aria-labelledby="voyage-phase">
-      <div className={styles.sectionHead}><h2 id="voyage-phase">항해 방식</h2></div>
-      <div className={styles.segments} role="radiogroup" aria-label="항해 방식">
-        {(['cut', 'keep'] as Phase[]).map(p => <label key={p}>
-          <input type="radio" name="phase" checked={ws.settings.phase === p} disabled={busy} onChange={() => void save(setPhase(ws, p))} />
-          {phaseLabels[p]}
-        </label>)}
-      </div>
-      <p className={styles.meta}>{phaseHints[ws.settings.phase]}</p>
-    </section>
-
-    <section className={styles.section} aria-labelledby="voyage-ports">
-      <div className={styles.sectionHead}>
-        <h2 id="voyage-ports">기항지</h2>
-        <button type="button" className={styles.button} onClick={() => setEditing('new')}>기항지 더하기</button>
-      </div>
-      {editing === 'new' && <PortForm onCancel={() => setEditing(null)} onSubmit={input => void run(() => addPort(ws, input, today))} />}
-      {!ws.ports.length && editing !== 'new' && <p className={styles.muted}>기항지가 없어도 항해는 이어집니다. 필요할 때 하나씩 정해요.</p>}
-      <ol className={styles.route}>
-        {ws.ports.map((port, i) => {
-          const evaluation = evaluatePort(ws, port, today)
-          return <li key={port.id} className={styles.port} data-status={port.status} data-current={port === current}>
-            <span className={styles.pin}>{port.status === 'reached' && <AnchorGlyph />}</span>
-            <p className={styles.eyebrow}>기항지 {String(i + 1).padStart(2, '0')} · {portStatusLabels[port.status]}{port === current ? ' · 지금 향하는 곳' : ''}</p>
-            <h3>{port.title}</h3>
-            {port.note && <p className={styles.muted}>{port.note}</p>}
-            {editing === port.id
-              ? <PortForm port={port} onCancel={() => setEditing(null)} onSubmit={input => void run(() => editPort(ws, port.id, input, today))} />
-              : <>
-                {evaluation.checks.length > 0
-                  ? <ul className={styles.checks} aria-label={`${port.title} ${port.status === 'reached' ? '지금 상태' : '도착 조건'}`}>
-                    {evaluation.checks.map(c => <li key={c.label}><b>{checkStateLabels[c.state]}</b><span>{visible ? c.label : c.blindLabel}</span><span className={styles.meta}>{visible || !c.detail.includes('kg') ? c.detail : ''}</span></li>)}
-                  </ul>
-                  : <p className={styles.meta}>조건 없음 · 준비되면 도착을 확인해요</p>}
-                {port.status === 'reached' && <p className={styles.meta}>도착 기록은 지금 상태와 상관없이 남습니다.</p>}
-                <div className={styles.row}>
-                  {port.status === 'sailing' && <button type="button" className={styles.primary} disabled={busy || evaluation.state !== 'ready'} onClick={() => void run(() => reachPort(ws, port.id, today))}>도착 확인</button>}
-                  {port.status === 'sailing' && evaluation.state === 'insufficient' && <span className={styles.meta}>측정이 부족해 판단을 미룹니다</span>}
-                  <button type="button" className={styles.button} onClick={() => setEditing(port.id)}>고치기</button>
-                  {port.status === 'sailing' && <button type="button" className={styles.quiet} disabled={busy} onClick={() => void save(holdPort(ws, port.id))}>보류</button>}
-                  {port.status === 'held' && <button type="button" className={styles.button} disabled={busy} onClick={() => void save(resumePort(ws, port.id, today))}>다시 향하기</button>}
-                </div>
-                {port.history.length > 0 && <details className={styles.history}>
-                  <summary>고친 이력 {port.history.length}번</summary>
-                  <ul>{port.history.map(h => <li key={h.version}>{formatDay(h.at)} 이전 · {h.title}{rangeLabel(h.criteria) && visible ? ` · ${rangeLabel(h.criteria)}` : ''}{h.criteria.minDays ? ` · ${h.criteria.minDays}일` : ''}</li>)}</ul>
-                </details>}
-              </>}
-          </li>
-        })}
-      </ol>
-      {error && <p className={styles.alert} role="alert">{error}</p>}
-    </section>
-
-    <section className={styles.section} aria-labelledby="voyage-arrivals">
-      <div className={styles.sectionHead}><h2 id="voyage-arrivals">도착 기록</h2><span className={styles.meta}>체중이 다시 늘어도 지워지지 않습니다</span></div>
-      {ws.arrivals.length
-        ? <ul className={styles.arrivals}>{ws.arrivals.map(a => <li key={a.id}><span className={styles.value}>{formatDay(a.at)}</span><strong>{a.title}</strong><span className={styles.meta}>{visible ? a.evidence : ''}</span></li>)}</ul>
-        : <p className={styles.muted}>아직 도착한 기항지가 없습니다.</p>}
-    </section>
+  return <div className={styles.columns}>
+    <div className={styles.stack}>
+      <section className={styles.section} aria-labelledby="voyage-ports">
+        <div className={styles.sectionHead}>
+          <h2 id="voyage-ports">기항지</h2>
+          <button type="button" className={styles.button} onClick={() => setEditing('new')}>기항지 더하기</button>
+        </div>
+        {editing === 'new' && <PortForm onCancel={() => setEditing(null)} onSubmit={input => void run(() => addPort(ws, input, today))} />}
+        {!ws.ports.length && editing !== 'new' && <p className={styles.muted}>기항지가 없어도 항해는 이어집니다. 필요할 때 하나씩 정해요.</p>}
+        <ol className={styles.route}>
+          {ws.ports.map((port, i) => {
+            const evaluation = evaluatePort(ws, port, today)
+            return <li key={port.id} className={styles.port} data-status={port.status} data-current={port === current}>
+              <span className={styles.pin}>{port.status === 'reached' && <AnchorGlyph />}</span>
+              <p className={styles.eyebrow}>기항지 {String(i + 1).padStart(2, '0')} · {portStatusLabels[port.status]}{port === current ? ' · 지금 향하는 곳' : ''}</p>
+              <h3>{port.title}</h3>
+              {port.note && <p className={styles.muted}>{port.note}</p>}
+              {editing === port.id
+                ? <PortForm port={port} onCancel={() => setEditing(null)} onSubmit={input => void run(() => editPort(ws, port.id, input, today))} />
+                : <>
+                  {evaluation.checks.length > 0
+                    ? <ul className={styles.checks} aria-label={`${port.title} ${port.status === 'reached' ? '지금 상태' : '도착 조건'}`}>
+                      {evaluation.checks.map(c => <li key={c.label}><b>{checkStateLabels[c.state]}</b><span>{visible ? c.label : c.blindLabel}</span><span className={styles.meta}>{visible || !c.detail.includes('kg') ? c.detail : ''}</span></li>)}
+                    </ul>
+                    : <p className={styles.meta}>조건 없음 · 준비되면 도착을 확인해요</p>}
+                  {port.status === 'reached' && <p className={styles.meta}>도착 기록은 지금 상태와 상관없이 남습니다.</p>}
+                  <div className={styles.row}>
+                    {port.status === 'sailing' && <button type="button" className={styles.primary} disabled={busy || evaluation.state !== 'ready'} onClick={() => void run(() => reachPort(ws, port.id, today))}>도착 확인</button>}
+                    {port.status === 'sailing' && evaluation.state === 'insufficient' && <span className={styles.meta}>측정이 부족해 판단을 미룹니다</span>}
+                    <button type="button" className={styles.button} onClick={() => setEditing(port.id)}>고치기</button>
+                    {port.status === 'sailing' && <button type="button" className={styles.quiet} disabled={busy} onClick={() => void save(holdPort(ws, port.id))}>보류</button>}
+                    {port.status === 'held' && <button type="button" className={styles.button} disabled={busy} onClick={() => void save(resumePort(ws, port.id, today))}>다시 향하기</button>}
+                  </div>
+                  {port.history.length > 0 && <details className={styles.history}>
+                    <summary>고친 이력 {port.history.length}번</summary>
+                    <ul>{port.history.map(h => <li key={h.version}>{formatDay(h.at)} 이전 · {h.title}{rangeLabel(h.criteria) && visible ? ` · ${rangeLabel(h.criteria)}` : ''}{h.criteria.minDays ? ` · ${h.criteria.minDays}일` : ''}</li>)}</ul>
+                  </details>}
+                </>}
+            </li>
+          })}
+        </ol>
+        {error && <p className={styles.alert} role="alert">{error}</p>}
+      </section>
+    </div>
+    <div className={styles.stack}>
+      <section className={styles.section} aria-labelledby="voyage-phase">
+        <div className={styles.sectionHead}><h2 id="voyage-phase">항해 방식</h2></div>
+        <div className={styles.segments} role="radiogroup" aria-label="항해 방식">
+          {(['cut', 'keep'] as Phase[]).map(p => <label key={p}>
+            <input type="radio" name="phase" checked={ws.settings.phase === p} disabled={busy} onChange={() => void save(setPhase(ws, p))} />
+            {phaseLabels[p]}
+          </label>)}
+        </div>
+        <p className={styles.meta}>{phaseHints[ws.settings.phase]}</p>
+      </section>
+      <section className={styles.section} aria-labelledby="voyage-arrivals">
+        <div className={styles.sectionHead}><h2 id="voyage-arrivals">도착 기록</h2><span className={styles.meta}>체중이 다시 늘어도 지워지지 않습니다</span></div>
+        {ws.arrivals.length
+          ? <ul className={styles.arrivals}>{ws.arrivals.map(a => <li key={a.id}><span className={styles.value}>{formatDay(a.at)}</span><strong>{a.title}</strong><span className={styles.meta}>{visible ? a.evidence : ''}</span></li>)}</ul>
+          : <p className={styles.muted}>아직 도착한 기항지가 없습니다.</p>}
+      </section>
+    </div>
   </div>
 }
 

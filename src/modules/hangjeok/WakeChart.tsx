@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useId, useRef, useState, type PointerEvent } from 'react'
 import { daysBetween, formatDay, addDays, kg, type Day, type PortCriteria, type Workspace } from './model'
 import { averageLine, dailyValues } from './trend'
 import styles from './hangjeok.module.css'
 
 const PAD = { left: 48, right: 14, top: 14, bottom: 28 }
-const ink = '#1d2737'
-const fixColor = '#5b6b84'
-const brass = '#b08840'
+/* One accent per chart: brass marks the tracked line. The teal (the illustration's wake) is water, not a series. */
+const wake = '#a8741f'
+const sea = '#0b6773'
+const fixColor = '#8a97ab'
+const grid = '#0f1b2d'
+const axisInk = '#687389'
 
 type Props = {
   ws: Workspace
@@ -26,6 +29,7 @@ type Props = {
  */
 export default function WakeChart({ ws, from, to, height = 260, showValues, showPoints, band, label }: Props) {
   const [hover, setHover] = useState<Day | null>(null)
+  const depth = useId()
   // The drawing follows the box's real width so labels stay 11px on a phone and on a desktop.
   const box = useRef<HTMLDivElement>(null)
   const [W, setW] = useState(720)
@@ -63,13 +67,16 @@ export default function WakeChart({ ws, from, to, height = 260, showValues, show
   // About one date label per 130px so labels never run into each other on a phone.
   const dateTicks = (W < 480 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]).map(f => addDays(from, Math.round(f * span)))
 
-  let path = ''
-  let pen = false
+  // The wake breaks where there is not enough data; each unbroken run gets its own line and water beneath it.
+  const runs: { day: Day; avg: number }[][] = []
   for (const p of line) {
-    if (p.avg === null) { pen = false; continue }
-    path += `${pen ? 'L' : 'M'}${x(p.day).toFixed(1)} ${y(p.avg).toFixed(1)}`
-    pen = true
+    if (p.avg === null) { if (runs.at(-1)?.length) runs.push([]); continue }
+    if (!runs.length) runs.push([])
+    runs.at(-1)!.push({ day: p.day, avg: p.avg })
   }
+  const floor = height - PAD.bottom
+  const lines = runs.filter(r => r.length).map(r => r.map((p, i) => `${i ? 'L' : 'M'}${x(p.day).toFixed(1)} ${y(p.avg).toFixed(1)}`).join(''))
+  const waters = runs.filter(r => r.length > 1).map(r => `${r.map((p, i) => `${i ? 'L' : 'M'}${x(p.day).toFixed(1)} ${y(p.avg).toFixed(1)}`).join('')}L${x(r.at(-1)!.day).toFixed(1)} ${floor}L${x(r[0].day).toFixed(1)} ${floor}Z`)
 
   const onMove = (event: PointerEvent<SVGRectElement>) => {
     const box = event.currentTarget.ownerSVGElement!.getBoundingClientRect()
@@ -80,25 +87,27 @@ export default function WakeChart({ ws, from, to, height = 260, showValues, show
   const hoverFix = hover ? values.get(hover) : undefined
   const hoverAvg = hover ? line.find(p => p.day === hover)?.avg ?? null : null
 
-  return <div className={styles.section}>
+  return <div className={`${styles.section} ${styles.chartCard}`}>
     <ul className={styles.legend}>
-      {showPoints && <li><svg viewBox="0 0 22 10" aria-hidden="true"><circle cx="11" cy="5" r="4" fill={fixColor} /></svg>실측 (하루 대표값)</li>}
-      <li><svg viewBox="0 0 22 10" aria-hidden="true"><path d="M1 5h20" stroke={ink} strokeWidth="2" /></svg>추측항법 (7일 평균, 측정 3일 이상)</li>
-      {bandNear && <li><svg viewBox="0 0 22 10" aria-hidden="true"><rect x="1" y="1" width="20" height="8" fill={brass} opacity=".22" stroke={brass} strokeDasharray="3 2" /></svg>기항지 범위 (내가 정한 계획)</li>}
+      {showPoints && <li><svg viewBox="0 0 24 12" aria-hidden="true"><circle cx="12" cy="6" r="4" fill={fixColor} /></svg>실측 (하루 대표값)</li>}
+      <li><svg viewBox="0 0 24 12" aria-hidden="true"><path d="M1 6h22" stroke={wake} strokeWidth="2.5" strokeLinecap="round" /></svg>추측항법 (7일 평균, 측정 3일 이상)</li>
+      {bandNear && <li><svg viewBox="0 0 24 12" aria-hidden="true"><rect x="1" y="2" width="22" height="8" fill={sea} fillOpacity=".1" stroke={sea} strokeOpacity=".6" strokeDasharray="3 2" /></svg>기항지 범위 (내가 정한 계획)</li>}
     </ul>
     <div className={styles.chart} ref={box}>
       <svg viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label}>
+        <defs><linearGradient id={depth} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={sea} stopOpacity=".16" /><stop offset="1" stopColor={sea} stopOpacity="0" /></linearGradient></defs>
         {ticks.map(t => <g key={t}>
-          <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} stroke={ink} strokeOpacity=".08" />
-          {showValues && <text x={PAD.left - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#6c6658" fontFamily="ui-monospace, monospace">{t.toFixed(step < 1 ? 1 : 0)}</text>}
+          <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} stroke={grid} strokeOpacity=".06" />
+          {showValues && <text x={PAD.left - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill={axisInk} fontFamily="ui-monospace, monospace">{t.toFixed(step < 1 ? 1 : 0)}</text>}
         </g>)}
-        {dateTicks.map((d, i) => <text key={d} x={x(d)} y={height - 8} textAnchor={i === 0 ? 'start' : i === dateTicks.length - 1 ? 'end' : 'middle'} fontSize="11" fill="#6c6658">{formatDay(d)}</text>)}
-        {bandNear && <rect x={PAD.left} width={W - PAD.left - PAD.right} y={y(bandHi ?? hi)} height={y(bandLo ?? lo) - y(bandHi ?? hi)} fill={brass} opacity=".14" />}
-        {bandNear && bandHi !== null && <line x1={PAD.left} x2={W - PAD.right} y1={y(bandHi)} y2={y(bandHi)} stroke={brass} strokeDasharray="5 4" />}
-        {bandNear && bandLo !== null && <line x1={PAD.left} x2={W - PAD.right} y1={y(bandLo)} y2={y(bandLo)} stroke={brass} strokeDasharray="5 4" />}
-        {hover && <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={height - PAD.bottom} stroke={ink} strokeOpacity=".3" />}
-        {showPoints && fixes.map(([day, v]) => <circle key={day} cx={x(day)} cy={y(v)} r={day === hover ? 5.5 : 4} fill={fixColor} stroke="#f7f1e3" strokeWidth="2" />)}
-        <path d={path} fill="none" stroke={ink} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        {dateTicks.map((d, i) => <text key={d} x={x(d)} y={height - 8} textAnchor={i === 0 ? 'start' : i === dateTicks.length - 1 ? 'end' : 'middle'} fontSize="11" fill={axisInk}>{formatDay(d)}</text>)}
+        {bandNear && <rect x={PAD.left} width={W - PAD.left - PAD.right} y={y(bandHi ?? hi)} height={Math.max(2, y(bandLo ?? lo) - y(bandHi ?? hi))} fill={sea} fillOpacity=".08" />}
+        {bandNear && bandHi !== null && <line x1={PAD.left} x2={W - PAD.right} y1={y(bandHi)} y2={y(bandHi)} stroke={sea} strokeOpacity=".55" strokeDasharray="4 4" />}
+        {bandNear && bandLo !== null && <line x1={PAD.left} x2={W - PAD.right} y1={y(bandLo)} y2={y(bandLo)} stroke={sea} strokeOpacity=".55" strokeDasharray="4 4" />}
+        {hover && <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={height - PAD.bottom} stroke={grid} strokeOpacity=".25" />}
+        {waters.map(d => <path key={d} d={d} fill={`url(#${depth})`} />)}
+        {lines.map(d => <path key={d} d={d} fill="none" stroke={wake} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />)}
+        {showPoints && fixes.map(([day, v]) => <circle key={day} cx={x(day)} cy={y(v)} r={day === hover ? 5.5 : 4} fill={fixColor} stroke="#ffffff" strokeWidth="2" />)}
         <rect x={PAD.left} y={PAD.top} width={W - PAD.left - PAD.right} height={height - PAD.top - PAD.bottom} fill="transparent"
           onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)} />
       </svg>

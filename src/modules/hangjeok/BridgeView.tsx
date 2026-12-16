@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { addDays, daysBetween, formatDay, formatDayWithWeekday, kg, phaseLabels, signedKg } from './model'
-import { practice, percent } from './log'
+import { addDays, daysBetween, formatDay, formatDayWithWeekday, phaseLabels } from './model'
 import { confirmReturn, dismissReturn, pendingReturns, triggerLabels } from './returns'
 import { reviewDue, upcomingReview } from './review'
-import { directionLabels, directionOf, trendNote, trendOf } from './trend'
+import { trendNote, trendOf } from './trend'
 import { checkStateLabels, currentPort, evaluatePort } from './voyage'
 import { LogEntries, ModeSwitch } from './parts'
 import { useHangjeok } from './store'
@@ -19,7 +18,6 @@ export default function BridgeView() {
   const portNo = port ? ws.ports.indexOf(port) + 1 : 0
   const evaluation = port ? evaluatePort(ws, port, today) : null
   const trend = trendOf(ws, today)
-  const week = practice(ws, addDays(today, -6), today)
   const pending = pendingReturns(ws)
   const visible = ws.settings.weightVisible
 
@@ -28,7 +26,7 @@ export default function BridgeView() {
 
     <div className={styles.bridgeGrid}>
       <div className={styles.stack} style={{ gap: 20 }}>
-        <section className={styles.portCard} aria-label="지금 항로">
+        <section className={`${styles.sheet} ${styles.portSheet}`} aria-label="지금 기항지">
           {port ? <>
             <p className={styles.eyebrow}>기항지 {String(portNo).padStart(2, '0')} · {phaseLabels[ws.settings.phase]}</p>
             <h2>{port.title}</h2>
@@ -37,12 +35,12 @@ export default function BridgeView() {
             {evaluation && evaluation.checks.length > 0 && <ul className={styles.checks}>
               {evaluation.checks.map(c => <li key={c.label}><b>{checkStateLabels[c.state]}</b>{visible ? c.label : c.blindLabel}{visible || !c.detail.includes('kg') ? ` · ${c.detail}` : ''}</li>)}
             </ul>}
-            {evaluation?.state === 'ready' && <Link to="/hangjeok/voyage">도착 조건을 채웠어요 · 항로에서 확인하기</Link>}
+            {evaluation?.state === 'ready' && <Link className={styles.textLink} to="/hangjeok/voyage">도착 조건을 채웠어요 · 항로에서 확인하기</Link>}
           </> : <>
             <p className={styles.eyebrow}>{phaseLabels[ws.settings.phase]}</p>
             <h2>정해 둔 기항지가 없습니다</h2>
             <p className={styles.meta}>다음 항해 회의 {formatDayWithWeekday(upcomingReview(ws, today))}</p>
-            <Link to="/hangjeok/voyage">기항지 정하기</Link>
+            <Link className={styles.textLink} to="/hangjeok/voyage">기항지 정하기</Link>
           </>}
         </section>
 
@@ -83,11 +81,6 @@ export default function BridgeView() {
             <h2 id="bridge-wake">최근 항적</h2>
             <Link className={styles.textLink} to="/hangjeok/chart">항적도 크게 보기</Link>
           </div>
-          <dl className={styles.stats}>
-            <div><dt>7일 평균</dt><dd>{trend.current.avg === null ? '판단 유보' : visible ? kg(trend.current.avg) : directionLabels[directionOf(trend.delta)]}<small>측정 {trend.current.days}일</small></dd></div>
-            <div><dt>지난주 대비</dt><dd>{trend.delta === null ? '비교 유보' : visible ? signedKg(trend.delta) : directionLabels[directionOf(trend.delta)]}</dd></div>
-            <div><dt>이번 주 약속</dt><dd>{percent(week.rate)}<small>기록 {week.recorded} / {week.applicable}</small></dd></div>
-          </dl>
           <WakeChart ws={ws} from={addDays(today, -27)} to={today} height={200} showValues={visible} showPoints={ws.settings.showDailyPoints} band={port?.criteria} label="최근 4주 항적도" />
           <p className={styles.meta}>{trendNote(trend)}</p>
         </section>

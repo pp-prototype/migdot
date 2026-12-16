@@ -25,45 +25,48 @@ export default function ReviewView() {
     try { if (await save(saveReview(ws, today, decision, note, today))) { setNote(''); setEarly(false) } } catch (e) { setError(e instanceof Error ? e.message : '저장하지 못했습니다.') }
   }
 
-  return <div className={styles.stack}>
-    <section className={styles.section} aria-labelledby="review-week">
-      <div className={styles.sectionHead}>
-        <h2 id="review-week">이번 주 항해 · {formatDay(start)} ~ {formatDay(today)}</h2>
-        {!due && !done && <span className={styles.meta}>다음 항해 회의 {formatDayWithWeekday(upcomingReview(ws, today))}</span>}
-      </div>
-      <Summary s={snapshot} visible={ws.settings.weightVisible} />
-    </section>
+  return <div className={styles.columns}>
+    <div className={styles.stack}>
+      <section className={styles.section} aria-labelledby="review-week">
+        <div className={styles.sectionHead}>
+          <h2 id="review-week">이번 주 항해 · {formatDay(start)} ~ {formatDay(today)}</h2>
+          {!due && !done && <span className={styles.meta}>다음 항해 회의 {formatDayWithWeekday(upcomingReview(ws, today))}</span>}
+        </div>
+        <Summary s={snapshot} visible={ws.settings.weightVisible} />
+      </section>
 
-    {done && <p className={styles.notice}>오늘 항해 회의를 마쳤습니다 · {decisionLabels[done.decision]}</p>}
-    {!open && !done && <div className={styles.row}>
-      <button type="button" className={styles.button} onClick={() => setEarly(true)}>오늘 미리 회의하기</button>
-      <span className={styles.meta}>정해 둔 요일이 아니어도 지금 결정할 수 있습니다.</span>
-    </div>}
-    {open && <section className={styles.section} aria-labelledby="review-decision">
-      <div className={styles.sectionHead}><h2 id="review-decision">다음 주 항로</h2></div>
-      <fieldset className={styles.choices} style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className={styles.srOnly}>결정</legend>
-        {(Object.keys(decisionLabels) as ReviewDecision[]).map(d => <label key={d} className={styles.choice}>
-          <input type="radio" name="decision" checked={decision === d} onChange={() => setDecision(d)} />
-          <span><strong>{decisionLabels[d]}</strong><span className={styles.meta}>{decisionHints[d]}</span></span>
-        </label>)}
-      </fieldset>
-      {decision === 'revise' && <p className={styles.meta}>저장한 뒤 <Link className={styles.textLink} to="/hangjeok/voyage">항로</Link>나 <Link className={styles.textLink} to="/hangjeok/settings#rules">약속</Link>에서 고쳐 주세요. 자동으로 바꾸지 않습니다.</p>}
-      <label className={styles.field}><span>메모 (선택)</span><textarea value={note} onChange={e => setNote(e.target.value)} placeholder="예: 외식이 많았던 주. 식사 만족도는 괜찮았다." /></label>
-      {error && <p className={styles.alert} role="alert">{error}</p>}
-      <div><button type="button" className={styles.primary} disabled={busy} onClick={() => void submit()}>회의 기록 저장</button></div>
-    </section>}
-
-    <section className={styles.section} aria-labelledby="review-past">
-      <div className={styles.sectionHead}><h2 id="review-past">지난 항해 회의</h2></div>
-      {ws.reviews.length
-        ? <ul className={styles.arrivals}>{[...ws.reviews].reverse().map(r => <li key={r.id} style={{ display: 'grid', gap: 4 }}>
-          <p><span className={styles.value}>{formatDay(r.start)} ~ {formatDay(r.end)}</span> · <strong>{decisionLabels[r.decision]}</strong></p>
-          <p className={styles.meta}>약속 {percent(r.snapshot.recorded ? r.snapshot.completed / r.snapshot.recorded : null)} · 7일 평균 {r.snapshot.avg === null ? '판단 유보' : ws.settings.weightVisible ? kg(r.snapshot.avg) : directionLabels[directionOf(r.snapshot.delta)]}</p>
-          {r.note && <p className={styles.muted}>{r.note}</p>}
-        </li>)}</ul>
-        : <p className={styles.muted}>아직 기록한 항해 회의가 없습니다.</p>}
-    </section>
+      {done && <p className={styles.notice}>오늘 항해 회의를 마쳤습니다 · {decisionLabels[done.decision]}</p>}
+      {!open && !done && <div className={styles.row}>
+        <button type="button" className={styles.button} onClick={() => setEarly(true)}>오늘 미리 회의하기</button>
+        <span className={styles.meta}>정해 둔 요일이 아니어도 지금 결정할 수 있습니다.</span>
+      </div>}
+      {open && <section className={styles.section} aria-labelledby="review-decision">
+        <div className={styles.sectionHead}><h2 id="review-decision">다음 주 항로</h2></div>
+        <fieldset className={styles.choices} style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className={styles.srOnly}>결정</legend>
+          {(Object.keys(decisionLabels) as ReviewDecision[]).map(d => <label key={d} className={styles.choice}>
+            <input type="radio" name="decision" checked={decision === d} onChange={() => setDecision(d)} />
+            <span><strong>{decisionLabels[d]}</strong><span className={styles.meta}>{decisionHints[d]}</span></span>
+          </label>)}
+        </fieldset>
+        {decision === 'revise' && <p className={styles.meta}>저장한 뒤 <Link className={styles.textLink} to="/hangjeok/voyage">항로</Link>나 <Link className={styles.textLink} to="/hangjeok/settings#rules">약속</Link>에서 고쳐 주세요. 자동으로 바꾸지 않습니다.</p>}
+        <label className={styles.field}><span>메모 (선택)</span><textarea value={note} onChange={e => setNote(e.target.value)} placeholder="예: 외식이 많았던 주. 식사 만족도는 괜찮았다." /></label>
+        {error && <p className={styles.alert} role="alert">{error}</p>}
+        <div><button type="button" className={styles.primary} disabled={busy} onClick={() => void submit()}>회의 기록 저장</button></div>
+      </section>}
+    </div>
+    <div className={styles.stack}>
+      <section className={styles.section} aria-labelledby="review-past">
+        <div className={styles.sectionHead}><h2 id="review-past">지난 항해 회의</h2></div>
+        {ws.reviews.length
+          ? <ul className={styles.arrivals}>{[...ws.reviews].reverse().map(r => <li key={r.id} style={{ display: 'grid', gap: 4 }}>
+            <p><span className={styles.value}>{formatDay(r.start)} ~ {formatDay(r.end)}</span> · <strong>{decisionLabels[r.decision]}</strong></p>
+            <p className={styles.meta}>약속 {percent(r.snapshot.recorded ? r.snapshot.completed / r.snapshot.recorded : null)} · 7일 평균 {r.snapshot.avg === null ? '판단 유보' : ws.settings.weightVisible ? kg(r.snapshot.avg) : directionLabels[directionOf(r.snapshot.delta)]}</p>
+            {r.note && <p className={styles.muted}>{r.note}</p>}
+          </li>)}</ul>
+          : <p className={styles.muted}>아직 기록한 항해 회의가 없습니다.</p>}
+      </section>
+    </div>
   </div>
 }
 

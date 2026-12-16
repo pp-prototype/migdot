@@ -30,7 +30,8 @@ export function sampleWorkspace(today: Day): Workspace {
   const base = emptyWorkspace()
   return {
     ...base,
-    settings: { ...base.settings, onboarded: true, reviewDay: 7, constraints: '단백질 섭취량은 진료 때 받은 기준을 따름' },
+    settings: { ...base.settings, onboarded: true, reviewDay: 7, constraints: '단백질 섭취량은 진료 때 받은 기준을 따름',
+      destination: { title: '가벼워진 일상', targetKg: 90, note: '숨차지 않게 계단 오르기' } },
     purpose: { content: '가벼운 몸으로 아이와 오래 뛰어놀고 싶다. 먹는 즐거움은 지키면서.', visible: true },
     rules: [
       { id: 'sample-meal', title: '밥은 부담 없는 적정량으로 먹기', modes: ['cruise', 'anchor', 'port'], activeFrom: start, archivedAt: null },

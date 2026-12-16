@@ -7,6 +7,7 @@ import { confirmReturn, dismissReturn, openReturn, planReturn, returnStats, trig
 import { nextReviewDay, reviewDue, saveReview, snapshotNotes, upcomingReview, weekSnapshot } from '../src/modules/hangjeok/review'
 import { addMeasurement, completeSetup, toggleRepresentative } from '../src/modules/hangjeok/records'
 import { hangjeokView } from '../src/modules/hangjeok/today'
+import { destinationProgress, seaStatus, setDestination } from '../src/modules/hangjeok/status'
 
 /* 2026-12-14 is a Monday. */
 const MON = '2026-12-14'
@@ -253,7 +254,12 @@ test.describe('항적 화면 · 로컬 체험', () => {
     await page.goto('/')
     await page.getByRole('navigation', { name: '내 앱' }).getByRole('link', { name: '항적' }).click()
     await expect(page).toHaveURL('/hangjeok')
-    await expect(page.getByRole('region', { name: '지금 항로' })).toContainText('첫 번째 변화')
+    await expect(page.getByRole('region', { name: '지금 기항지' })).toContainText('첫 번째 변화')
+    const dashboard = page.getByRole('region', { name: '항해 대시보드' })
+    await expect(dashboard.getByRole('group', { name: '목적지' })).toContainText('가벼워진 일상')
+    await expect(dashboard.getByRole('group', { name: '항해 상태' })).toContainText('항로 복귀 중')
+    await expect(dashboard.getByRole('list', { name: '기항지 3곳 중 1곳 도착' })).toBeVisible()
+    await expect(page.getByText('항적(航跡)은 배가 지나간 뒤')).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('bridge-desktop.png'), fullPage: true })
 
     const entries = page.getByRole('list', { name: '오늘의 약속' })
@@ -285,6 +291,8 @@ test.describe('항적 화면 · 로컬 체험', () => {
     await expect(back.getByRole('listitem')).toHaveCount(2)
     await back.getByRole('listitem').first().getByRole('button', { name: '돌아왔어요' }).click()
     await expect(back.getByRole('listitem')).toHaveCount(1)
+    await back.getByRole('button', { name: '돌아왔어요' }).click()
+    await expect(page.getByRole('group', { name: '항해 상태' })).toContainText('순항 중')
   })
 
   test('항로·항적도·측정 기록·항해 회의를 오간다', async ({ page }, testInfo) => {
@@ -316,15 +324,67 @@ test.describe('항적 화면 · 로컬 체험', () => {
     await expect(page.getByRole('radio', { name: '유지 항해' })).toBeChecked()
   })
 
+  test('대시보드에서 목적지를 고친다', async ({ page }) => {
+    await page.goto('/hangjeok')
+    await page.getByRole('button', { name: '목표 고치기' }).click()
+    const form = page.getByRole('form', { name: '목적지 설정' })
+    await form.getByLabel('목적지').fill('계단을 가볍게 오르는 일상')
+    await form.getByLabel(/목표 체중/).fill('92')
+    await form.getByRole('button', { name: '목적지 저장' }).click()
+    await expect(form).toHaveCount(0)
+    await expect(page.getByRole('group', { name: '목적지' })).toContainText('계단을 가볍게 오르는 일상')
+    await expect(page.getByRole('group', { name: '목적지' })).toContainText('목표 92.0kg')
+  })
+
   test('QA-13 체중 수치를 숨기면 선교와 항적도에서 kg이 사라진다', async ({ page }) => {
     await page.goto('/hangjeok/settings')
     await page.getByLabel(/체중 수치 숨기기/).check()
     await page.getByRole('link', { name: '선교' }).click()
     await expect(page.getByRole('region', { name: '최근 항적' })).not.toContainText('kg')
-    await expect(page.getByRole('region', { name: '지금 항로' })).not.toContainText('99.9')
-    await expect(page.getByRole('region', { name: '지금 항로' })).toContainText('기항지 범위 안')
+    await expect(page.getByRole('region', { name: '지금 기항지' })).not.toContainText('99.9')
+    await expect(page.getByRole('region', { name: '지금 기항지' })).toContainText('기항지 범위 안')
+    await expect(page.getByRole('region', { name: '항해 대시보드' })).not.toContainText('kg')
     await page.getByRole('link', { name: '항적도', exact: true }).click()
     await page.getByRole('button', { name: '표 펼치기' }).click()
     await expect(page.getByRole('table')).toHaveCount(0)
+  })
+})
+
+test.describe('항해 상태와 목적지', () => {
+  function logged(statuses: ('completed' | 'not_completed')[]) {
+    let w = addRule(ws(), '적정량 먹기', ['cruise', 'anchor', 'port'], addDays(MON, -10))
+    statuses.forEach((s, i) => { w = setLog(w, w.rules[0].id, addDays(MON, -i), s) })
+    return w
+  }
+
+  test('기록이 3개 미만이면 판단을 미룬다', () => {
+    expect(seaStatus(logged(['completed', 'completed']), MON).state).toBe('waiting')
+  })
+
+  test('기록한 약속의 60% 이상을 지키면 순항, 아니면 비난 없이 물결로 본다', () => {
+    expect(seaStatus(logged(['completed', 'completed', 'not_completed']), MON)).toMatchObject({ state: 'cruising', title: '순항 중' })
+    const choppy = seaStatus(logged(['completed', 'not_completed', 'not_completed']), MON)
+    expect(choppy.state).toBe('choppy')
+    expect(choppy.detail).not.toMatch(/실패|부족/)
+  })
+
+  test('체중이 늘어도 항해 상태는 바뀌지 않는다', () => {
+    const base = logged(['completed', 'completed', 'completed'])
+    const heavier = { ...base, measurements: [...series(addDays(MON, -7), [100, 100, 100]), ...series(MON, [102, 102, 102])] }
+    expect(seaStatus(heavier, MON).state).toBe('cruising')
+  })
+
+  test('복귀 중인 일이 있으면 항로 복귀 중으로 보인다', () => {
+    const opened = openReturn(logged(['completed', 'completed', 'completed']), 'tired', MON)
+    const planned = planReturn(opened.ws, opened.id, '제때 한 끼 챙겨 먹기', MON)
+    expect(seaStatus(planned, MON)).toMatchObject({ state: 'returning', detail: '제때 한 끼 챙겨 먹기' })
+  })
+
+  test('목적지는 이름이 있어야 하고 기준점에서 목표까지의 진행을 계산한다', () => {
+    expect(() => setDestination(ws(), { title: ' ', targetKg: null, note: '' })).toThrow()
+    const w = setDestination(ws({ settings: { ...ws().settings, baselineKg: 104 }, measurements: series(MON, [100, 100, 100]) }), { title: '가벼워진 일상', targetKg: 90, note: '' })
+    expect(w.settings.destination?.title).toBe('가벼워진 일상')
+    expect(destinationProgress(w, MON)).toBeCloseTo(4 / 14)
+    expect(destinationProgress(setDestination(w, { title: '가벼워진 일상', targetKg: null, note: '' }), MON)).toBeNull()
   })
 })
