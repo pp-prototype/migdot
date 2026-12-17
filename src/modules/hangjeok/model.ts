@@ -99,6 +99,24 @@ export type Answer = 'yes' | 'unsure' | 'no'
 export type QuestionKey = 'meals' | 'hunger' | 'rest' | 'enjoy' | 'rush' | 'medical'
 export type SustainCheck = { day: Day; answers: Partial<Record<QuestionKey, Answer>> }
 
+/**
+ * 항해 사진: the file sits in the private hangjeok-photos bucket (`path`), the logbook keeps only this.
+ * The stamp is never stored: it is worked out from `takenAt` each time, so renaming a port renames old stamps too.
+ */
+export type VoyagePhoto = {
+  id: string
+  path: string
+  takenAt: Day
+  /** 'HH:MM' from the photo's EXIF, when it had one. */
+  takenTime: string | null
+  width: number
+  height: number
+  note: string
+  /** Shown in the 선교 slideshow. A photo kept only for oneself is switched off. */
+  onSlide: boolean
+  addedAt: Day
+}
+
 export type Workspace = {
   version: 1
   settings: Settings
@@ -112,6 +130,8 @@ export type Workspace = {
   returns: ReturnLog[]
   reviews: Review[]
   sustain?: SustainCheck[]
+  /** Added after v1; older logbooks lack it. */
+  photos?: VoyagePhoto[]
 }
 
 export function emptyWorkspace(): Workspace {

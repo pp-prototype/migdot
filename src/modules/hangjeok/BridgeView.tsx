@@ -8,9 +8,10 @@ import { checkStateLabels, currentPort, evaluatePort } from './voyage'
 import { LogEntries, ModeSwitch } from './parts'
 import { useHangjeok } from './store'
 import WakeChart from './WakeChart'
+import VoyageReel from './VoyageReel'
 import styles from './hangjeok.module.css'
 
-/** 선교: where the voyage stands, today's small promises, the way back, and the long trend last. */
+/** 선교: the voyage in photos first, then where it stands, today's small promises, the way back, and the long trend last. */
 export default function BridgeView() {
   const { ws, today, save, busy, openReturn } = useHangjeok()
   const [showCompass, setShowCompass] = useState(false)
@@ -22,6 +23,7 @@ export default function BridgeView() {
   const visible = ws.settings.weightVisible
 
   return <div className={styles.stack}>
+    <VoyageReel />
     {reviewDue(ws, today) && <p className={styles.notice}>오늘은 주간 항해 회의 날입니다. <Link className={styles.textLink} to="/hangjeok/review">회의 열기</Link></p>}
 
     <div className={styles.bridgeGrid}>

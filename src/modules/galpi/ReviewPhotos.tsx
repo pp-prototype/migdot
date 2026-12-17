@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Icon } from '../../shared/Icon'
 import { LIMITS, type ReviewPhoto } from './model'
-import { preparePhoto } from './prepare-photo'
+import { preparePhoto } from '../../shared/lib/prepare-photo'
 import { useGalpi } from './store'
 import { usePhotoUrls } from './usePhotoUrls'
 import styles from './galpi.module.css'

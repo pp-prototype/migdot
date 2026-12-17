@@ -39,3 +39,30 @@ export async function saveWorkspace(owner: string, workspace: Workspace, previou
   if (current.revision !== previous) throw new WorkspaceConflict(current)
   throw error ?? new Error('저장이 완료되지 않았습니다.')
 }
+
+/* ---- 항해 사진: files in the private bucket, one folder per person ---- */
+
+const bucket = 'hangjeok-photos'
+/** Signed URLs outlive a long session; the page signs again well before they expire. */
+export const signedFor = 60 * 60 * 12
+
+export async function uploadPhoto(owner: string, blob: Blob): Promise<string> {
+  if (!supabase) throw new Error('저장소에 연결할 수 없습니다.')
+  const path = `${owner}/${randomId()}.webp`
+  const { error } = await supabase.storage.from(bucket).upload(path, blob, { contentType: 'image/webp', upsert: false })
+  if (error) throw new Error('사진을 올리지 못했습니다.')
+  return path
+}
+
+export async function removePhotoFiles(paths: string[]) {
+  if (!supabase || !paths.length) return
+  const { error } = await supabase.storage.from(bucket).remove(paths)
+  if (error) throw error
+}
+
+export async function signPhotos(paths: string[]): Promise<Record<string, string>> {
+  if (!supabase || !paths.length) return {}
+  const { data, error } = await supabase.storage.from(bucket).createSignedUrls(paths, signedFor)
+  if (error) throw error
+  return Object.fromEntries(data.flatMap(entry => (entry.path && entry.signedUrl ? [[entry.path, entry.signedUrl]] : [])))
+}
