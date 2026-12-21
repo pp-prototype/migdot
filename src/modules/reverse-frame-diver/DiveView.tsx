@@ -35,6 +35,7 @@ export default function DiveView() {
 
   return <div className={styles.stack}>
     <TargetHeader target={target} />
+    <div className={styles.dive}>
     {found && !editing && (found.concepts.length > 0 || found.opened.length > 0) && <section className={styles.found} aria-label="방금 건져 올린 것">
       <p className={styles.kicker}>방금 답에서 · {found.ask}</p>
       {found.concepts.length > 0 && <ul className={styles.conceptList}>{found.concepts.map(c => <li key={c.id}>
@@ -47,6 +48,7 @@ export default function DiveView() {
       ? <QuestionCard key={`${target.id}:${q.id}:${editing ? 'edit' : 'new'}`} target={target} q={q} existing={observationOf(ws, target.id, q.id)}
         waiting={waiting.length} editing={!!editing} onDone={done} onCancel={() => navigate(`${base}/t/${target.id}/paper`)} />
       : <Finished target={target} />}
+    </div>
   </div>
 }
 

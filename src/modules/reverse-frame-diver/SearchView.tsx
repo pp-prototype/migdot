@@ -31,7 +31,6 @@ export default function SearchView() {
     {query.trim() && <>
       {result.concepts.length > 0 && <section aria-label="개념" className={styles.stack}>
         {result.concepts.map(({ concept, findings }) => <article key={concept.id} className={styles.panel}>
-          <p className={styles.kicker}>개념</p>
           <h3>{concept.name} <span className={styles.aka}>{concept.aka}</span></h3>
           <p>{concept.summary}</p>
           {findings.length

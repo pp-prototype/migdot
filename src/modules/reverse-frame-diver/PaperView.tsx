@@ -1,7 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { kindLabel, statusLabel } from './model'
-import { paperOf, progressOf, removeTarget } from './research'
+import { paperOf, progressOf, removeTarget, type PaperChapter } from './research'
 import { useDiver } from './store'
 import { MissingTarget, StatusMark, TargetHeader } from './parts'
 import { base, frameNo, useTarget } from './paths'
@@ -14,7 +14,10 @@ export default function PaperView() {
   const { hash } = useLocation()
   // Links from search and the question card land on one answer.
   useEffect(() => {
-    if (hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'center' })
+    if (!hash) return
+    const id = decodeURIComponent(hash.slice(1))
+    // One answer lands in the middle of the screen; a chapter from the contents starts at the top.
+    document.getElementById(id)?.scrollIntoView({ block: id.startsWith('q-') ? 'center' : 'start' })
   }, [hash])
   if (!target) return <MissingTarget />
 
@@ -32,6 +35,7 @@ export default function PaperView() {
 
   return <div className={styles.stack}>
     <TargetHeader target={target} />
+    <div className={styles.reading}>
     <article className={styles.paper} aria-label={`${target.name} 연구서`}>
       <header className={styles.paperHead}>
         <p className={styles.paperKicker}>리버스 엔지니어링 연구서 · {kindLabel[target.kind]}{target.mine && ' · 내 제품'}</p>
@@ -54,7 +58,7 @@ export default function PaperView() {
           <h4>{chapter.topic}.{si + 1} {section.title}</h4>
           {section.items.map(item => item.kind === 'open'
             ? <p key={item.q.id} className={styles.openSlot}>
-              <span>아직 묻지 않은 질문 · {item.q.ask}</span>
+              <span><span className={styles.srOnly}>아직 묻지 않은 질문 · </span>{item.q.ask}</span>
               <Link to={ask(item.q.id)}>지금 답하기</Link>
             </p>
             : <div key={item.q.id} id={`q-${item.q.id}`} className={styles.claim} data-status={item.obs.status}>
@@ -90,8 +94,58 @@ export default function PaperView() {
           : <p className={styles.muted}>아직 붙은 개념이 없습니다. 질문에 답하면 그 답이 가리키는 개념이 여기에 모입니다.</p>}
       </section>
     </article>
+    <SideContents chapters={paper.chapters} />
+    </div>
     <div className={styles.row}>
       <button type="button" className={styles.quiet} onClick={remove} disabled={busy}>이 탐사 대상 지우기</button>
     </div>
   </div>
+}
+
+const answeredIn = (chapter: PaperChapter) => chapter.sections.reduce((n, s) => n + s.items.filter(i => i.kind === 'answer').length, 0)
+const openIn = (chapter: PaperChapter) => chapter.sections.reduce((n, s) => n + s.items.length, 0)
+
+/**
+ * The contents again, pinned beside the paper on wide screens (the copy inside the paper takes over on narrow
+ * screens and in print). It marks the chapter being read and how many of its open questions have answers.
+ */
+function SideContents({ chapters }: { chapters: PaperChapter[] }) {
+  const [current, setCurrent] = useState('')
+  const watched = [...chapters.map(c => `ch-${c.topic}`), 'index-title'].join(' ')
+  useEffect(() => {
+    const ids = watched.split(' ')
+    let frame = 0
+    // The chapter being read is the last one whose heading has passed the upper 40% of the screen.
+    const look = () => {
+      frame = 0
+      const line = window.innerHeight * 0.4
+      let reading = ''
+      for (const id of ids) {
+        const el = document.getElementById(id)
+        if (el && el.getBoundingClientRect().top <= line) reading = id
+      }
+      setCurrent(reading)
+    }
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(look) }
+    look()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [watched])
+
+  return <nav className={styles.sideToc} aria-label="연구서 목차">
+    <p className={styles.paperKicker}>목차</p>
+    <ol>{chapters.map(c => <li key={c.topic}>
+      <a href={`#ch-${c.topic}`} aria-current={current === `ch-${c.topic}` ? 'location' : undefined}>
+        <span>{c.topic}장 {c.name}</span>
+        <span className={styles.tocCount}><span className={styles.srOnly}>답한 질문 </span>{answeredIn(c)}/{openIn(c)}</span>
+      </a>
+    </li>)}
+      <li><a href="#index-title" aria-current={current === 'index-title' ? 'location' : undefined}><span>개념 색인</span></a></li>
+    </ol>
+  </nav>
 }

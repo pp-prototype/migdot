@@ -243,6 +243,8 @@ test.describe('리버스프레임 다이버 화면 · 로컬 체험', () => {
     await page.getByRole('button', { name: '탐사 시작' }).click()
     await expect(page).toHaveURL(/\/reverse-frame-diver\/t\/[^/]+$/)
     await expect(page.getByRole('heading', { name: '첫 화면에서 달리기가 시작되기까지 몇 번 눌러야 하는가?' })).toBeVisible()
+    // Inside a target the 탐사 대상 tab stays selected.
+    await expect(page.getByRole('navigation', { name: '리버스프레임 다이버 메뉴' }).getByRole('link', { name: '탐사 대상' })).toHaveAttribute('aria-current', 'page')
 
     // A picture, a choice, saved: the next question comes up.
     await page.getByLabel('관찰 사진 고르기').setInputFiles(await pictures(page, ['#3a6f8f']))
@@ -290,6 +292,13 @@ test.describe('리버스프레임 다이버 화면 · 로컬 체험', () => {
     await expect(paper.getByRole('region', { name: '개념 색인' })).toContainText('태스크 플로우')
     await page.screenshot({ path: testInfo.outputPath('paper-desktop.png'), fullPage: true })
 
+    // On a wide screen the contents stay beside the paper and mark the chapter being read.
+    const contents = page.getByRole('navigation', { name: '연구서 목차' })
+    await expect(paper.getByRole('navigation', { name: '목차' })).toBeHidden()
+    await contents.getByRole('link', { name: /^3장/ }).click()
+    await expect(contents.getByRole('link', { name: /^3장/ })).toHaveAttribute('aria-current', 'location')
+    await expect(contents).toBeInViewport()
+
     // An empty slot opens its question; the edited answer goes back to the paper.
     await paper.locator('p', { hasText: '아직 묻지 않은 질문 · 버튼을 길게 누르면 더 높이 뛰는가?' }).getByRole('link', { name: '지금 답하기' }).click()
     await expect(page.getByRole('heading', { name: '버튼을 길게 누르면 더 높이 뛰는가?' })).toBeVisible()
@@ -318,6 +327,9 @@ test.describe('리버스프레임 다이버 화면 · 로컬 체험', () => {
     await page.screenshot({ path: testInfo.outputPath('question-mobile.png'), fullPage: true })
     await page.getByRole('link', { name: '연구서' }).click()
     await expect(page.getByRole('article', { name: '예시 러너 게임 연구서' })).toBeVisible()
+    // On a narrow screen the contents sit inside the paper instead.
+    await expect(page.getByRole('navigation', { name: '연구서 목차' })).toBeHidden()
+    await expect(page.getByRole('article', { name: '예시 러너 게임 연구서' }).getByRole('navigation', { name: '목차' })).toBeAttached()
     expect(await fits()).toBe(true)
     await page.screenshot({ path: testInfo.outputPath('paper-mobile.png') })
     await page.goto('/reverse-frame-diver/search?q=점프')
