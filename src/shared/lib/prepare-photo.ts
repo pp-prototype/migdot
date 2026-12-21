@@ -1,4 +1,5 @@
-import type { PreparedPhoto } from './backend'
+/** A picked photo shrunk to WebP. */
+export type PreparedPhoto = { blob: Blob; width: number; height: number }
 
 export const PHOTO_LONG_EDGE = 1600
 const MAX_INPUT = 20 * 1024 * 1024

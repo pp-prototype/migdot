@@ -8,6 +8,9 @@ import { nextReviewDay, reviewDue, saveReview, snapshotNotes, upcomingReview, we
 import { addMeasurement, completeSetup, toggleRepresentative } from '../src/modules/hangjeok/records'
 import { hangjeokView } from '../src/modules/hangjeok/today'
 import { destinationProgress, seaStatus, setDestination } from '../src/modules/hangjeok/status'
+import { addPhotos, MAX_PHOTOS, photosOf, removePhoto, slidePhotos, stageOn, stampFor, stampLines, updatePhoto } from '../src/modules/hangjeok/photos'
+import { readTakenAt } from '../src/modules/hangjeok/exif'
+import type { VoyagePhoto } from '../src/modules/hangjeok/model'
 import { applyPlan, arrivalSentence, chapters, healthySteps, healthyWeeks, latestCheck, openChapters, plannedFrom, readCheck, spreadTargets } from '../src/modules/hangjeok/plan'
 
 /* 2026-12-14 is a Monday. */
@@ -248,6 +251,92 @@ test.describe('오늘 보드 카드', () => {
   })
 })
 
+function photo(id: string, takenAt: string, patch: Partial<VoyagePhoto> = {}): VoyagePhoto {
+  return { id, path: `owner/${id}.webp`, takenAt, takenTime: null, width: 1600, height: 1200, note: '', onSlide: true, addedAt: takenAt, ...patch }
+}
+
+/** A minimal JPEG whose EXIF holds DateTime in IFD0 and, optionally, DateTimeOriginal in the Exif IFD. */
+function jpegWithExif(dateTime: string, original: string | null, little = false) {
+  const bytes: number[] = []
+  const u16 = (v: number) => little ? [v & 0xff, v >> 8] : [v >> 8, v & 0xff]
+  const u32 = (v: number) => little ? [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, v >>> 24] : [v >>> 24, (v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff]
+  const text = (s: string) => [...s].map(c => c.charCodeAt(0)).concat(0)
+  // TIFF: header 8, IFD0 at 8 with 2 entries (2 + 24 + 4 = 30) → Exif IFD at 38 with 1 entry (2 + 12 + 4 = 18) → strings at 56 and 76.
+  const tiff = [
+    ...(little ? [0x49, 0x49] : [0x4d, 0x4d]), ...u16(42), ...u32(8),
+    ...u16(2), ...u16(0x0132), ...u16(2), ...u32(20), ...u32(56), ...u16(0x8769), ...u16(4), ...u32(1), ...u32(38), ...u32(0),
+    ...u16(original ? 1 : 0), ...(original ? [...u16(0x9003), ...u16(2), ...u32(20), ...u32(76)] : []), ...u32(0),
+  ]
+  while (tiff.length < 56) tiff.push(0)
+  tiff.push(...text(dateTime))
+  if (original) tiff.push(...text(original))
+  const app1 = [...text('Exif'), 0, ...tiff]
+  bytes.push(0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xe1, (app1.length + 2) >> 8, (app1.length + 2) & 0xff, ...app1, 0xff, 0xda, 0, 2)
+  return new Uint8Array(bytes).buffer
+}
+
+test.describe('항해 사진과 도장', () => {
+  const sailing = () => {
+    let w = addRule(ws(), '적정량 먹기', ['cruise', 'anchor', 'port'], '2026-06-01')
+    w = addPort(w, { title: '생활의 정착', note: '', criteria: noCriteria() }, '2026-06-01')
+    w = addPort(w, { title: '첫 번째 변화', note: '', criteria: noCriteria() }, '2026-06-01')
+    return w
+  }
+
+  test('도장은 출항일부터 항해 일수를 세고 출항 전 사진은 출항 전으로 찍는다', () => {
+    const w = sailing()
+    expect(stampFor(w, '2026-06-01').voyageDay).toBe(1)
+    expect(stampLines(stampFor(w, '2026-12-31')).headline).toBe('항해 214일째')
+    expect(stampLines(stampFor(w, '2026-12-31')).mark).toBe('D+214')
+    expect(stampFor(w, '2026-05-30').voyageDay).toBeNull()
+    expect(stampLines(stampFor(w, '2026-05-30')).headline).toBe('출항 전')
+  })
+
+  test('도장의 단계는 그날 향하던 기항지이고, 체중은 들어가지 않는다', () => {
+    let w = sailing()
+    w = { ...w, measurements: series('2026-07-01', [100, 99, 98]), settings: { ...w.settings, weightVisible: true } }
+    w = reachPort(w, w.ports[0].id, '2026-07-01')
+    expect(stageOn(w, '2026-06-20')).toEqual({ kind: 'sailing', portNo: 1, title: '생활의 정착' })
+    expect(stampLines(stampFor(w, '2026-07-02')).stage).toBe('제2기항지 · 첫 번째 변화')
+    expect(JSON.stringify(stampLines(stampFor(w, '2026-07-02')))).not.toMatch(/kg|\b(100|99|98)\b/)
+    w = reachPort(w, w.ports[1].id, '2026-08-01')
+    expect(stampLines(stampFor(w, '2026-08-05')).stage).toBe('제2기항지 도착 · 첫 번째 변화')
+    expect(stampLines(stampFor(setMode(w, '2026-08-05', 'port'), '2026-08-05')).date).toBe('2026.08.05 · 기항')
+  })
+
+  test('기항지가 없으면 목적지 이름이나 항해 중으로 찍는다', () => {
+    const w = addRule(ws(), '적정량 먹기', ['cruise'], MON)
+    expect(stageOn(w, MON)).toEqual({ kind: 'open', title: '항해 중' })
+    expect(stageOn(setDestination(w, { title: '가벼운 생활', targetKg: null, note: '' }), MON).title).toBe('가벼운 생활')
+  })
+
+  test('사진은 촬영일 순으로 보이고 슬라이드에서 뺀 사진은 슬라이드에만 안 나온다', () => {
+    let w = addPhotos(ws(), [photo('b', '2026-12-10'), photo('a', '2026-11-01'), photo('c', '2026-12-10', { takenTime: '09:00' })])
+    expect(photosOf(w).map(p => p.id)).toEqual(['a', 'b', 'c'])
+    w = updatePhoto(w, 'a', { onSlide: false, note: '  처음   입은 바지  ' })
+    expect(slidePhotos(w).map(p => p.id)).toEqual(['b', 'c'])
+    expect(photosOf(w)[0].note).toBe('처음 입은 바지')
+    w = updatePhoto(w, 'c', { takenAt: '2026-10-01' })
+    expect(photosOf(w)[0]).toMatchObject({ id: 'c', takenTime: null })
+    expect(removePhoto(w, 'b').photos?.map(p => p.id)).toEqual(['a', 'c'])
+  })
+
+  test('사진 정보가 없던 일지도 읽고, 정해 둔 장수를 넘기지 않는다', () => {
+    expect(isWorkspace(emptyWorkspace())).toBe(true)
+    expect(photosOf(emptyWorkspace())).toEqual([])
+    const full = { ...ws(), photos: Array.from({ length: MAX_PHOTOS }, (_, i) => photo(`p${i}`, MON)) }
+    expect(() => addPhotos(full, [photo('x', MON)])).toThrow('300장')
+  })
+
+  test('JPEG EXIF에서 촬영 시각만 읽는다', () => {
+    expect(readTakenAt(jpegWithExif('2026:12:01 08:00:00', '2026:11:30 21:45:10'))).toEqual({ day: '2026-11-30', time: '21:45' })
+    expect(readTakenAt(jpegWithExif('2026:12:01 08:00:00', null, true))).toEqual({ day: '2026-12-01', time: '08:00' })
+    expect(readTakenAt(jpegWithExif('0000:00:00 00:00:00', null))).toBeNull()
+    expect(readTakenAt(new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer)).toBeNull()
+    expect(readTakenAt(new Uint8Array([0xff, 0xd8, 0xff]).buffer)).toBeNull()
+  })
+})
+
 test.describe('항적 화면 · 로컬 체험', () => {
   test('선교에서 오늘 일지를 쓰고 정박일에는 운동이 빠진다', async ({ page }, testInfo) => {
     const errors: string[] = []
@@ -274,6 +363,64 @@ test.describe('항적 화면 · 로컬 체험', () => {
     await page.setViewportSize({ width: 400, height: 860 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await page.screenshot({ path: testInfo.outputPath('bridge-mobile.png'), fullPage: true })
+    expect(errors).toEqual([])
+  })
+
+  test('항해 사진을 올리면 도장이 찍히고 선교 슬라이드에서 차례로 보인다', async ({ page }, testInfo) => {
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.goto('/hangjeok')
+    const reel = page.getByRole('region', { name: '항해 사진' })
+    await expect(reel).toContainText('아직 항해 사진이 없습니다')
+    await reel.getByRole('link', { name: '첫 사진 올리기' }).click()
+    await expect(page).toHaveURL('/hangjeok/photos')
+
+    // Two plain pictures drawn in the browser stand in for camera photos.
+    const pictures = await page.evaluate(() => ['#d9825a', '#5f8f4e'].map(colour => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 1200
+      canvas.height = 800
+      const g = canvas.getContext('2d')!
+      g.fillStyle = colour
+      g.fillRect(0, 0, 1200, 800)
+      return canvas.toDataURL('image/png').split(',')[1]
+    }))
+    await page.getByLabel('항해 사진 고르기').setInputFiles(pictures.map((data, i) => ({ name: `voyage-${i}.png`, mimeType: 'image/png', buffer: Buffer.from(data, 'base64') })))
+    await expect(page.getByText('2장 · 슬라이드 2장')).toBeVisible()
+    const cards = page.getByRole('list', { name: '올린 항해 사진' }).getByRole('listitem')
+    await expect(cards.first()).toContainText('항해 21일째')
+    await expect(cards.first()).toContainText('제2기항지 · 첫 번째 변화')
+    await expect(cards.first()).not.toContainText('kg')
+    await expect(cards.first().getByRole('img')).toHaveAttribute('src', /^blob:/)
+
+    await cards.first().getByLabel('한 줄 메모 (선택)').fill('처음으로 끝까지 오른 언덕')
+    await cards.first().getByLabel('한 줄 메모 (선택)').press('Enter')
+    await cards.nth(1).getByLabel('선교 슬라이드에 띄우기').uncheck()
+    await expect(page.getByText('2장 · 슬라이드 1장')).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('photos-desktop.png'), fullPage: true })
+
+    await page.getByRole('link', { name: '선교' }).click()
+    await expect(reel).toContainText('항해 21일째')
+    await expect(reel).toContainText('처음으로 끝까지 오른 언덕')
+    await expect(reel.getByRole('button', { name: '다음 사진' })).toHaveCount(0)
+
+    await page.getByRole('link', { name: '항해 사진', exact: true }).click()
+    await cards.nth(1).getByLabel('선교 슬라이드에 띄우기').check()
+    await page.getByRole('link', { name: '선교' }).click()
+    await reel.getByRole('button', { name: '슬라이드 멈춤' }).click()
+    await expect(reel.getByRole('button', { name: '슬라이드 재생' })).toHaveAttribute('aria-pressed', 'true')
+    await reel.getByRole('button', { name: '다음 사진' }).click()
+    await expect(reel.getByRole('figure', { name: '2장 중 2번째' })).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('reel-desktop.png') })
+
+    await page.setViewportSize({ width: 400, height: 860 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await page.screenshot({ path: testInfo.outputPath('reel-mobile.png') })
+
+    await page.getByRole('link', { name: '항해 사진', exact: true }).click()
+    await cards.first().getByRole('button', { name: '사진 지우기' }).click()
+    await cards.first().getByRole('group', { name: /지우기 확인/ }).getByRole('button', { name: '지우기' }).click()
+    await expect(page.getByText('1장 · 슬라이드 1장')).toBeVisible()
     expect(errors).toEqual([])
   })
 

@@ -1,3 +1,4 @@
+import type { PreparedPhoto } from '../../shared/lib/prepare-photo'
 import { randomId } from '../../shared/lib/uuid'
 import { supabase } from '../../shared/lib/supabase'
 import type { LegacyPlan } from './legacy'
@@ -67,7 +68,7 @@ export class GalpiError extends Error {}
 const companionRow = (spaceId: string, visitId: string, pick: CompanionPick) =>
   ({ space_id: spaceId, visit_id: visitId, user_id: 'userId' in pick ? pick.userId : null, tag_id: 'tagId' in pick ? pick.tagId : null })
 
-export type PreparedPhoto = { blob: Blob; width: number; height: number }
+export type { PreparedPhoto } from '../../shared/lib/prepare-photo'
 export const PHOTO_BUCKET = 'galpi-photos'
 
 type PgError = { code?: string; message?: string }

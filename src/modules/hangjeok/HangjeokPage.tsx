@@ -15,6 +15,8 @@ import ChartView from './ChartView'
 import RecordsView from './RecordsView'
 import ReviewView from './ReviewView'
 import SettingsView from './SettingsView'
+import PhotosView from './PhotosView'
+import { usePhotoLibrary } from './usePhotoLibrary'
 import styles from './hangjeok.module.css'
 
 export default function HangjeokPage() {
@@ -64,9 +66,11 @@ function Hangjeok({ owner, preview }: { owner?: string; preview?: boolean }) {
     }
   }, [owner, snapshot])
 
+  const report = useCallback((message: string) => setNotice(message), [])
+  const photos = usePhotoLibrary({ owner, ws: snapshot?.workspace ?? null, today, save, report })
   const openReturn = useCallback(() => setReturning(true), [])
   const closeReturn = useCallback(() => setReturning(false), [])
-  const store = useMemo<HangjeokStore | null>(() => (snapshot ? { ws: snapshot.workspace, today, busy, save, openReturn } : null), [snapshot, today, busy, save, openReturn])
+  const store = useMemo<HangjeokStore | null>(() => (snapshot ? { ws: snapshot.workspace, today, busy, save, openReturn, photos } : null), [snapshot, today, busy, save, openReturn, photos])
   const onboarded = store?.ws.settings.onboarded ?? false
 
   return <div className={styles.app}>
@@ -92,6 +96,7 @@ function Hangjeok({ owner, preview }: { owner?: string; preview?: boolean }) {
             <NavLink to="/hangjeok/log">오늘 일지</NavLink>
             <NavLink to="/hangjeok/voyage">항로</NavLink>
             <NavLink to="/hangjeok/chart">항적도</NavLink>
+            <NavLink to="/hangjeok/photos">항해 사진</NavLink>
             <NavLink to="/hangjeok/records">측정 기록</NavLink>
             <NavLink to="/hangjeok/review">항해 회의</NavLink>
           </nav> : <div style={{ height: 28 }} />}
@@ -101,6 +106,7 @@ function Hangjeok({ owner, preview }: { owner?: string; preview?: boolean }) {
         <div className={`${styles.inner} ${styles.page}`}>
           {preview && <p className={styles.notice}>로컬 체험 중 · 새로고침하면 기록이 처음 예시로 돌아갑니다{onboarded && <> · <button type="button" className={styles.inlineLink} onClick={() => { setSnapshot({ workspace: emptyWorkspace(), revision: null }); window.scrollTo(0, 0) }}>출항 전부터 체험하기</button></>}</p>}
           {busy && <p className={styles.notice} role="status">저장 중…</p>}
+          {photos.progress && <p className={styles.notice} role="status">{photos.progress}</p>}
           {notice && <p className={styles.alert} role="alert">{notice}</p>}
           {!store && (loadError
             ? <section className={styles.section}><p role="alert">{loadError}</p><button type="button" className={styles.button} onClick={() => { setLoadError(''); setAttempt(attempt + 1) }}>다시 불러오기</button></section>
@@ -110,6 +116,7 @@ function Hangjeok({ owner, preview }: { owner?: string; preview?: boolean }) {
             <Route path="log" element={<LogView />} />
             <Route path="voyage" element={<VoyageView />} />
             <Route path="chart" element={<ChartView />} />
+            <Route path="photos" element={<PhotosView />} />
             <Route path="records" element={<RecordsView />} />
             <Route path="review" element={<ReviewView />} />
             <Route path="settings" element={<SettingsView />} />
