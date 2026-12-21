@@ -24,6 +24,7 @@ export const modules: Module[] = [
   { access: 'restricted', kind: 'app', id: 'galpi', title: '갈피', description: '갈까? 싶은 곳을 지도에 꽂아 두고, 맛·볼·놀 갈피로 함께 모아 보세요.', path: '/galpi', icon: 'bookmark', favicon: '/icons/galpi.svg', component: lazy(() => import('../modules/galpi/GalpiPage')) },
   { access: 'restricted', kind: 'app', id: 'rec-obs', title: 'REC-OBS', description: '방송 오버레이 기록을 고치고, 방송 컴퓨터에서 로컬 서버를 실행하세요.', path: '/rec-obs', icon: 'rec', favicon: '/icons/rec-obs.svg', component: lazy(() => import('../modules/rec-obs/RecObsPage')) },
   { access: 'restricted', kind: 'app', id: 'hangjeok', title: '항적', description: '오늘의 작은 약속과 체중 흐름을 일지에 적고, 흔들려도 항로로 돌아오세요.', path: '/hangjeok', icon: 'wake', favicon: '/icons/hangjeok-64.png', component: lazy(() => import('../modules/hangjeok/HangjeokPage')), today: lazy(() => import('../modules/hangjeok/TodayCard')) },
+  { access: 'restricted', kind: 'app', id: 'reverse-frame-diver', title: '리버스프레임 다이버', description: '시스템이 내는 질문에 답하며 제품을 한 프레임씩 분해하고, 답을 논문 같은 연구서로 쌓으세요.', path: '/reverse-frame-diver', icon: 'dive', favicon: '/icons/reverse-frame-diver.svg', component: lazy(() => import('../modules/reverse-frame-diver/DiverPage')) },
 ]
 
 export function availableApps(canAccess: (id: string) => boolean): AppShortcut[] {
