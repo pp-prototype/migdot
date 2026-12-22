@@ -3,7 +3,7 @@ import { preparePhoto } from '../../shared/lib/prepare-photo'
 import { newId, type Day, type VoyagePhoto, type Workspace } from './model'
 import { addPhotos, photoRoom, removePhoto, MAX_PHOTOS } from './photos'
 import { readTakenAt } from './exif'
-import { removePhotoFiles, signedFor, signPhotos, uploadPhoto } from './storage'
+import { extensionOf, removePhotoFiles, signedFor, signPhotos, uploadPhoto } from './storage'
 
 type Options = {
   /** No owner: the local preview, where photos live as object URLs until the page reloads. */
@@ -59,11 +59,11 @@ export function usePhotoLibrary({ owner, ws, today, save, report }: Options): Ph
         setProgress(`사진 ${i + 1} / ${files.length} 올리는 중…`)
         try {
           const taken = isJpeg(file) ? readTakenAt(await file.slice(0, 256 * 1024).arrayBuffer()) : null
-          const prepared = await preparePhoto(file)
+          const prepared = await preparePhoto(file, { jpegFallback: true })
           let path: string
-          if (owner) path = await uploadPhoto(owner, prepared.blob)
+          if (owner) path = await uploadPhoto(owner, prepared.blob, prepared.type)
           else {
-            path = `preview/${newId()}.webp`
+            path = `preview/${newId()}.${extensionOf(prepared.type)}`
             local[path] = URL.createObjectURL(prepared.blob)
           }
           made.push({ id: newId(), path, takenAt: taken?.day ?? today, takenTime: taken?.time ?? null, width: prepared.width, height: prepared.height, note: '', onSlide: true, addedAt: today })
