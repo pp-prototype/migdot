@@ -15,7 +15,7 @@ export type Photos = {
 /** No owner: the local preview, where pictures live as object URLs until the page reloads. */
 export function usePhotos(owner: string | undefined, ws: Workspace | null, report: (message: string) => void): Photos {
   const [urls, setUrls] = useState<Record<string, string>>({})
-  const pathsKey = (ws?.observations ?? []).flatMap(o => o.photos.map(p => p.path)).sort().join('|')
+  const pathsKey = [...(ws?.observations ?? []).flatMap(o => o.photos.map(p => p.path)), ...(ws?.screens ?? []).map(s => s.photo.path)].sort().join('|')
 
   useEffect(() => {
     if (!owner || !pathsKey) return

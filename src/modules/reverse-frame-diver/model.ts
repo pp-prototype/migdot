@@ -35,17 +35,53 @@ export type Observation = {
   answeredAt: Day
 }
 
-export type Workspace = { version: 1; targets: Target[]; observations: Observation[] }
+/** One screen of a target, kept in its screen library; the sitemap's parent lives here too. */
+export type Screen = {
+  id: string
+  targetId: string
+  photo: Photo
+  name: string
+  /** The screen this one is reached from, or null for a top-level screen. */
+  parent: string | null
+  addedAt: Day
+}
+
+/** One step of a task flow: a screen, the action that leaves it, and an optional fork. */
+export type FlowStep = { screenId: string; action: string; branch?: { when: string; screenId: string } }
+/** A loop drawn as steps that come back to the first one; the outer (meta) loop may be empty. */
+export type LoopData = { core: string[]; meta: string[] }
+/** A part cut out of a screen: the box is in fractions (0–1) of the screen picture. */
+export type Part = { id: string; screenId: string; box: { x: number; y: number; w: number; h: number }; kind: string; name: string; variant: string }
+
+/** The result of one work (a longer exercise) for one target. Only the field its kind uses is set. */
+export type Work = {
+  id: string
+  targetId: string
+  workId: string
+  done: boolean
+  note: string
+  flow?: { task: string; steps: FlowStep[] }
+  loop?: LoopData
+  parts?: Part[]
+  updatedAt: Day
+}
+
+export type Workspace = { version: 1; targets: Target[]; observations: Observation[]; screens: Screen[]; works: Work[] }
 
 export const MAX_PHOTOS_PER_ANSWER = 4
 
-export const emptyWorkspace = (): Workspace => ({ version: 1, targets: [], observations: [] })
+export const emptyWorkspace = (): Workspace => ({ version: 1, targets: [], observations: [], screens: [], works: [] })
 
+/** Records saved before screens and works existed have neither list; both may be missing, never something else. */
 export function isWorkspace(value: unknown): value is Workspace {
   if (!value || typeof value !== 'object') return false
   const w = value as Record<string, unknown>
-  return w.version === 1 && Array.isArray(w.targets) && Array.isArray(w.observations)
+  const listOrMissing = (v: unknown) => v === undefined || Array.isArray(v)
+  return w.version === 1 && Array.isArray(w.targets) && Array.isArray(w.observations) && listOrMissing(w.screens) && listOrMissing(w.works)
 }
+
+/** Fills the lists an older record lacks. */
+export const normalizeWorkspace = (ws: Workspace): Workspace => ({ ...ws, screens: ws.screens ?? [], works: ws.works ?? [] })
 
 export const newId = () => randomId()
 

@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { defaultPacks, packsFor } from './bank'
 import { kindLabel, type TargetKind } from './model'
-import { addTarget, nextQuestion, progressOf } from './research'
+import { addTarget, nextCard, progressOf } from './research'
+import { workProgressOf } from './works'
 import { useDiver } from './store'
 import { DepthGauge, ProgressLine } from './parts'
 import { base } from './paths'
@@ -21,13 +22,13 @@ export default function TargetsView() {
       {ws.targets.length
         ? <ul className={styles.targets} aria-label="탐사 대상 목록">{ws.targets.map(target => {
           const progress = progressOf(ws, target)
-          const next = nextQuestion(ws, target)
+          const next = nextCard(ws, target)
           return <li key={target.id} className={styles.targetCard}>
             <p className={styles.kicker}>{kindLabel[target.kind]}{target.mine && ' · 내 제품'}{target.version && ` · ${target.version}`}</p>
             <h3>{target.name}</h3>
-            <ProgressLine progress={progress} />
+            <ProgressLine progress={progress} works={workProgressOf(ws, target)} />
             <DepthGauge progress={progress} label={`${target.name} 진행`} />
-            <p className={styles.nextAsk}>{next ? <>다음 질문 · {next.ask}</> : '지금 열린 질문에 모두 답했습니다.'}</p>
+            <p className={styles.nextAsk}>{next ? (next.kind === 'work' ? <>다음 작업 · {next.def.title}</> : <>다음 질문 · {next.q.ask}</>) : '지금 열린 질문과 작업을 모두 끝냈습니다.'}</p>
             <div className={styles.row}>
               <Link className={styles.primary} to={`${base}/t/${target.id}`}>{next ? '질문 받기' : '질문 보기'}</Link>
               <Link className={styles.button} to={`${base}/t/${target.id}/paper`}>연구서</Link>

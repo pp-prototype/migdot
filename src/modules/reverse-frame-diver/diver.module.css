@@ -41,7 +41,7 @@
 }
 .app h1, .app h2, .app h3, .app h4, .app p { margin: 0; }
 .app a { color: inherit; }
-.app button, .app input, .app textarea { font: inherit; color: inherit; }
+.app button, .app input, .app textarea, .app select { font: inherit; color: inherit; }
 .app :focus-visible { outline: 2px solid var(--amber-ink); outline-offset: 2px; }
 .app button, .app a { transition: background-color .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease); }
 .inner { max-width: 1200px; margin: 0 auto; padding: 0 48px; box-sizing: border-box; }
@@ -92,7 +92,7 @@
 /* ---- form fields ---- */
 .field { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .field > span, .field legend, .legend { padding: 0; color: var(--text-2); font-size: 13px; font-weight: 500; }
-.field input:not([type="radio"]):not([type="checkbox"]):not([type="file"]), .field textarea, .frames input {
+.field input:not([type="radio"]):not([type="checkbox"]):not([type="file"]), .field textarea, .field select, .frames input {
   width: 100%; min-height: 40px; box-sizing: border-box; padding: 8px 12px; border: 1px solid rgba(18, 26, 28, .18); border-radius: 8px; background: #fff; resize: vertical;
 }
 .field:disabled { opacity: .45; }
@@ -223,6 +223,102 @@
   .sideToc a:hover { border-left-color: var(--muted); color: var(--ink); }
   .sideToc a[aria-current] { border-left-color: var(--amber); color: var(--ink); font-weight: 500; }
   .tocCount { flex: none; color: var(--muted); font-family: var(--mono); font-size: 12px; font-weight: 400; }
+}
+
+/* ---- works: the longer exercises and the figures the app draws from them ---- */
+.steps { display: grid; gap: 4px; margin: 0; padding-left: 20px; list-style: decimal; }
+.stackTight { display: grid; gap: 16px; min-width: 0; }
+.preview { display: grid; gap: 8px; min-width: 0; padding: 16px; border-radius: 8px; background: var(--floor); }
+.editorSplit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.editList { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.editList > li { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.inlineField { display: grid; gap: 4px; flex: 1; min-width: 0; font-size: 13px; }
+.inlineField select { width: 100%; min-height: 36px; padding: 0 8px; border: 1px solid rgba(18, 26, 28, .18); border-radius: 8px; background: #fff; }
+.screenName { font-size: 13px; font-weight: 500; line-height: 1.4; }
+.figureBody { display: grid; gap: 12px; min-width: 0; }
+.figureMeta { color: var(--muted); font-size: 12px; }
+.workTag { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--raised); color: var(--text-2); font-size: 11px; line-height: 18px; vertical-align: 1px; }
+.drafts { margin-top: 4px !important; color: var(--text-2); font-size: 13px; }
+
+/* sitemap: an indented tree with hairline connectors */
+.tree, .treeLevel { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.treeLevel { margin-left: 20px; padding-left: 16px; border-left: 1px solid rgba(18, 26, 28, .18); }
+.treeLevel > li { position: relative; }
+.treeLevel > li::before { content: ""; position: absolute; left: -16px; top: 20px; width: 12px; border-top: 1px solid rgba(18, 26, 28, .18); }
+.treeNode { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 13px; }
+.treeThumb { flex: none; width: 56px; }
+.treeThumb .frame { border-radius: 4px; }
+
+/* flow: thumbnails joined by the action that leads on */
+.flow { display: flex; gap: 0; margin: 0; padding: 0 0 8px; overflow-x: auto; list-style: none; }
+.flowStep { display: flex; align-items: flex-start; flex: none; }
+.flowScreen { position: relative; display: grid; gap: 4px; width: 148px; }
+.flowNo { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--deck); color: var(--amber); font-family: var(--mono); font-size: 11px; }
+.flowScreen .flowNo { position: absolute; z-index: 1; right: 4px; top: 4px; }
+.flowBranch { padding: 4px 8px; border-left: 2px dashed var(--amber-ink); color: var(--amber-ink); font-size: 12px; line-height: 1.4; }
+.flowArrow { display: grid; justify-items: center; gap: 4px; width: 104px; padding: 24px 8px 0; color: var(--text-2); font-size: 12px; line-height: 1.4; text-align: center; }
+.flowArrow svg { color: var(--muted); }
+.flowEdit { align-items: flex-start !important; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.flowFields, .branchFields { display: grid; flex: 1; gap: 8px; min-width: 0; }
+.branchFields { padding-left: 12px; border-left: 2px dashed var(--amber-ink); }
+.flowFields select, .flowFields input { width: 100%; min-height: 36px; box-sizing: border-box; padding: 0 8px; border: 1px solid rgba(18, 26, 28, .18); border-radius: 8px; background: #fff; }
+.flowFields .textLink { justify-self: start; font-size: 13px; }
+.stepTools { display: flex; flex-direction: column; gap: 4px; }
+.stepTools .quiet { min-height: 32px; padding: 0 8px; font-size: 12px; }
+
+/* loop: steps on a ring with arrows between them */
+.rings { display: flex; flex-wrap: wrap; gap: 24px; }
+.ring { display: grid; gap: 8px; flex: 1 1 280px; max-width: 400px; margin: 0; }
+.ringArt { position: relative; aspect-ratio: 1; }
+.ringArt svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--amber-ink); stroke-width: .6; }
+.ringArt marker path { fill: var(--amber-ink); stroke: none; }
+.ringStep { position: absolute; max-width: 34%; padding: 4px 8px; transform: translate(-50%, -50%); border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: 12px; line-height: 1.4; text-align: center; box-shadow: 0 1px 2px rgba(18, 26, 28, .06); }
+.ringLabel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--muted); font-family: var(--serif); font-size: 14px; }
+.ringList { display: none; gap: 4px; margin: 0; padding-left: 20px; list-style: decimal; }
+.loopInputs { display: grid; gap: 8px; margin: 0; padding-left: 20px; list-style: decimal; }
+.loopInputs li::marker { color: var(--muted); font-family: var(--mono); font-size: 12px; }
+.loopInputs li { display: flex; gap: 8px; }
+.loopInputs input { flex: 1; min-width: 0; min-height: 40px; box-sizing: border-box; padding: 8px 12px; border: 1px solid rgba(18, 26, 28, .18); border-radius: 8px; background: #fff; }
+
+/* parts: cut-outs of screens, grouped by kind */
+.partGroup { display: grid; gap: 8px; }
+.partGroup h5 { margin: 0; font-size: 13px; font-weight: 600; }
+.partGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.partGrid li { display: grid; align-content: start; gap: 4px; }
+.partMeta { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.partGrid .quiet { justify-self: start; min-height: 32px; padding: 0 8px; font-size: 13px; }
+.crop { width: 100%; max-height: 160px; border: 1px solid var(--line); border-radius: 6px; background-color: var(--deck); background-repeat: no-repeat; }
+.screenPicker { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.screenPicker button { display: grid; flex: none; gap: 4px; justify-items: start; width: 88px; padding: 4px; border: 1px solid transparent; border-radius: 8px; background: none; font-size: 12px; text-align: left; cursor: pointer; }
+.screenPicker button .treeThumb { width: 78px; }
+.screenPicker button[aria-pressed="true"] { border-color: var(--ink); background: #fff; }
+.cutter { position: relative; max-width: 560px; overflow: hidden; border-radius: 8px; background: var(--deck); }
+.cutter img { display: block; width: 100%; height: auto; user-select: none; }
+.cutLayer { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
+.cutBox, .cutDone { position: absolute; box-sizing: border-box; pointer-events: none; }
+.cutBox { border: 2px solid var(--amber); background: rgba(227, 163, 59, .16); }
+.cutDone { border: 1px dashed rgba(255, 255, 255, .8); box-shadow: 0 0 0 1px rgba(14, 21, 24, .5); }
+.partForm { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 12px; align-items: end; }
+
+/* a work's figure in the paper */
+.workFigure { display: grid; gap: 12px; margin: 0; padding: 20px; border: 1px solid var(--line); border-radius: 8px; background: #fff; scroll-margin-top: 24px; line-height: 1.6; }
+.workFigure > figcaption { color: var(--text-2); font-size: 13px; }
+.workFigure .frames, .card .frames { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
+.openWork { border-color: rgba(138, 86, 8, .35); }
+
+@media (max-width: 900px) {
+  .editorSplit, .partForm { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .ringArt { display: none; }
+  .ringList { display: grid; }
+  .flow { flex-direction: column; overflow: visible; }
+  .flowStep { flex-direction: column; }
+  .flowScreen { width: min(100%, 240px); }
+  .flowArrow { width: auto; padding: 8px 0 8px 24px; grid-auto-flow: column; justify-content: start; text-align: left; }
+  .flowArrow svg { transform: rotate(90deg); }
+  .flowEdit { flex-wrap: wrap; }
+  .stepTools { flex-direction: row; width: 100%; }
 }
 
 /* ---- search ---- */

@@ -1,6 +1,7 @@
 import { concepts, type Concept } from './concepts'
 import { packById, topics, type Question, type TopicId } from './bank'
-import { MAX_PHOTOS_PER_ANSWER, newId, type Day, type Observation, type Photo, type Status, type Target, type TargetKind, type Workspace } from './model'
+import { MAX_PHOTOS_PER_ANSWER, newId, type Day, type Observation, type Photo, type Status, type Target, type TargetKind, type Work, type Workspace } from './model'
+import { isWorkOpen, workOf, workQueue, worksOf, type WorkDef } from './works'
 
 /* ---- targets ---- */
 
@@ -15,12 +16,16 @@ export function addTarget(ws: Workspace, input: TargetInput, today: Day): { ws: 
   return { ws: { ...ws, targets: [...ws.targets, target] }, id: target.id }
 }
 
-/** Removes the target and its answers; returns the photo paths that no longer belong to anything. */
+/** Removes the target with its answers, screens and works; returns the photo paths that no longer belong to anything. */
 export function removeTarget(ws: Workspace, id: string): { ws: Workspace; orphaned: string[] } {
   const gone = ws.observations.filter(o => o.targetId === id)
+  const screens = ws.screens.filter(s => s.targetId === id)
   return {
-    ws: { ...ws, targets: ws.targets.filter(t => t.id !== id), observations: ws.observations.filter(o => o.targetId !== id) },
-    orphaned: gone.flatMap(o => o.photos.map(p => p.path)),
+    ws: {
+      ...ws, targets: ws.targets.filter(t => t.id !== id), observations: ws.observations.filter(o => o.targetId !== id),
+      screens: ws.screens.filter(s => s.targetId !== id), works: ws.works.filter(w => w.targetId !== id),
+    },
+    orphaned: [...gone.flatMap(o => o.photos.map(p => p.path)), ...screens.map(s => s.photo.path)],
   }
 }
 
@@ -52,6 +57,26 @@ export function queue(ws: Workspace, target: Target): Question[] {
 
 export const nextQuestion = (ws: Workspace, target: Target): Question | null => queue(ws, target)[0] ?? null
 
+export type Card = { kind: 'question'; q: Question } | { kind: 'work'; def: WorkDef }
+
+/**
+ * What the question card shows next. Works mix in as soon as they open: open works not passed over come first, then
+ * unanswered questions, then whatever was skipped (works before questions).
+ */
+export function cards(ws: Workspace, target: Target): Card[] {
+  const { fresh, later } = workQueue(ws, target)
+  const waiting = queue(ws, target)
+  const asks = (list: Question[]) => list.map(q => ({ kind: 'question' as const, q }))
+  return [
+    ...fresh.map(def => ({ kind: 'work' as const, def })),
+    ...asks(waiting.filter(q => !target.skipped.includes(q.id))),
+    ...later.map(def => ({ kind: 'work' as const, def })),
+    ...asks(waiting.filter(q => target.skipped.includes(q.id))),
+  ]
+}
+
+export const nextCard = (ws: Workspace, target: Target): Card | null => cards(ws, target)[0] ?? null
+
 export type Progress = { answered: number; waiting: number; locked: number; counts: Record<Status, number> }
 
 export function progressOf(ws: Workspace, target: Target): Progress {
@@ -65,6 +90,7 @@ export function progressOf(ws: Workspace, target: Target): Progress {
   return { answered, waiting, locked, counts }
 }
 
+/** Passes over a question or a work (by its ID); it comes back after everything else. */
 export function skip(ws: Workspace, targetId: string, questionId: string): Workspace {
   return { ...ws, targets: ws.targets.map(t => (t.id === targetId ? { ...t, skipped: [...t.skipped.filter(id => id !== questionId), questionId] } : t)) }
 }
@@ -139,34 +165,56 @@ export type Figure = { n: number; photo: Photo }
 export type PaperItem =
   | { kind: 'answer'; q: Question; obs: Observation; sentence: string; figures: Figure[]; concepts: Concept[] }
   | { kind: 'open'; q: Question }
+  | { kind: 'work'; def: WorkDef; work: Work; figure: number; concepts: Concept[] }
+  | { kind: 'openWork'; def: WorkDef }
 export type PaperSection = { title: string; items: PaperItem[] }
 export type PaperChapter = { topic: TopicId; name: string; ask: string; sections: PaperSection[]; locked: number }
-export type Paper = { chapters: PaperChapter[]; figures: number; index: { concept: Concept; questions: string[] }[] }
+/** `records` counts the answers and works that point to the concept. */
+export type Paper = { chapters: PaperChapter[]; figures: number; index: { concept: Concept; records: string[] }[] }
 
-/** Chapters in topic order, sections in bank order; figures numbered through the whole paper. Locked questions stay out of sight. */
+/**
+ * Chapters in topic order; in each chapter the works' figures come first, then the questions in bank order. Figures are
+ * numbered through the whole paper. Locked questions and works stay out of sight and are only counted.
+ */
 export function paperOf(ws: Workspace, target: Target): Paper {
   let figure = 0
-  const index = new Map<string, { concept: Concept; questions: string[] }>()
+  const index = new Map<string, { concept: Concept; records: string[] }>()
+  const note = (found: Concept[], record: string) => {
+    for (const c of found) {
+      const entry = index.get(c.id) ?? { concept: c, records: [] }
+      entry.records.push(record)
+      index.set(c.id, entry)
+    }
+  }
   const chapters: PaperChapter[] = []
-  const all = questionsOf(target)
+  const asks = questionsOf(target)
+  const tasks = worksOf(target)
   for (const topic of topics) {
-    const mine = all.filter(q => q.topic === topic.id)
-    if (!mine.length) continue
+    const mineW = tasks.filter(w => w.topic === topic.id)
+    const mine = asks.filter(q => q.topic === topic.id)
+    if (!mine.length && !mineW.length) continue
     const sections: PaperSection[] = []
+    const into = (title: string) => {
+      let section = sections.find(s => s.title === title)
+      if (!section) sections.push(section = { title, items: [] })
+      return section
+    }
     let locked = 0
+    for (const def of mineW) {
+      if (!isWorkOpen(ws, target, def)) { locked++; continue }
+      const work = workOf(ws, target.id, def.id)
+      if (!work?.done) { into(def.section).items.push({ kind: 'openWork', def }); continue }
+      const found = def.concepts.map(id => concepts.get(id)).filter((c): c is Concept => !!c)
+      note(found, def.id)
+      into(def.section).items.push({ kind: 'work', def, work, figure: ++figure, concepts: found })
+    }
     for (const q of mine) {
       if (!isOpen(ws, target, q)) { locked++; continue }
-      let section = sections.find(s => s.title === q.section)
-      if (!section) sections.push(section = { title: q.section, items: [] })
       const obs = observationOf(ws, target.id, q.id)
-      if (!obs) { section.items.push({ kind: 'open', q }); continue }
+      if (!obs) { into(q.section).items.push({ kind: 'open', q }); continue }
       const found = conceptsOf(q, obs)
-      for (const c of found) {
-        const entry = index.get(c.id) ?? { concept: c, questions: [] }
-        entry.questions.push(q.id)
-        index.set(c.id, entry)
-      }
-      section.items.push({ kind: 'answer', q, obs, sentence: sentenceOf(q, obs), figures: obs.photos.map(photo => ({ n: ++figure, photo })), concepts: found })
+      note(found, q.id)
+      into(q.section).items.push({ kind: 'answer', q, obs, sentence: sentenceOf(q, obs), figures: obs.photos.map(photo => ({ n: ++figure, photo })), concepts: found })
     }
     chapters.push({ topic: topic.id, name: topic.name, ask: topic.ask, sections, locked })
   }

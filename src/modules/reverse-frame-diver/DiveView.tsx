@@ -3,13 +3,15 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { questionById, topicName, type Question } from './bank'
 import type { Concept } from './concepts'
 import { MAX_PHOTOS_PER_ANSWER, type Observation, type Photo, type Status, type Target, type Workspace } from './model'
-import { answer, answerProblem, clearAnswer, conceptsOf, isOpen, observationOf, progressOf, queue, questionsOf, skip } from './research'
+import { answer, answerProblem, cards, clearAnswer, conceptsOf, isOpen, observationOf, progressOf, questionsOf, skip } from './research'
+import { isWorkOpen, workById, workProgressOf, worksOf } from './works'
+import WorkCard from './WorkCard'
 import { useDiver } from './store'
 import { MissingTarget, TargetHeader } from './parts'
 import { base, frameNo, useTarget } from './paths'
 import styles from './diver.module.css'
 
-type Found = { ask: string; concepts: Concept[]; opened: Question[] }
+type Found = { ask: string; concepts: Concept[]; opened: Question[]; works: string[] }
 
 export default function DiveView() {
   const target = useTarget()
@@ -22,29 +24,46 @@ export default function DiveView() {
   const asked = params.get('q')
   const chosen = asked ? questionById.get(asked) : undefined
   const editing = chosen && questionsOf(target).includes(chosen) && isOpen(ws, target, chosen) ? chosen : undefined
-  const waiting = queue(ws, target)
-  const q = editing ?? waiting[0]
+  // ?w= opens one work, from the paper or from a work in progress.
+  const wanted = params.get('w')
+  const chosenWork = wanted ? workById.get(wanted) : undefined
+  const editingWork = !editing && chosenWork && worksOf(target).includes(chosenWork) && isWorkOpen(ws, target, chosenWork) ? chosenWork : undefined
+  const waiting = cards(ws, target)
+  const next = waiting[0]
+  const q = editing ?? (!editingWork && next?.kind === 'question' ? next.q : undefined)
+  const work = editingWork ?? (!editing && next?.kind === 'work' ? next.def : undefined)
 
   function done(before: Workspace, after: Workspace, answered: Question) {
     const t = after.targets.find(x => x.id === target!.id)!
     const opened = questionsOf(t).filter(x => !isOpen(before, t, x) && isOpen(after, t, x))
-    setFound({ ask: answered.ask, concepts: conceptsOf(answered, observationOf(after, t.id, answered.id)), opened })
+    const works = worksOf(t).filter(w => !isWorkOpen(before, t, w) && isWorkOpen(after, t, w)).map(w => w.title)
+    setFound({ ask: answered.ask, concepts: conceptsOf(answered, observationOf(after, t.id, answered.id)), opened, works })
     if (editing) navigate(`${base}/t/${t.id}/paper#q-${answered.id}`)
+    else window.scrollTo({ top: 0 })
+  }
+
+  function workDone() {
+    setFound(null)
+    if (editingWork) navigate(`${base}/t/${target!.id}/paper#w-${editingWork.id}`)
     else window.scrollTo({ top: 0 })
   }
 
   return <div className={styles.stack}>
     <TargetHeader target={target} />
     <div className={styles.dive}>
-    {found && !editing && (found.concepts.length > 0 || found.opened.length > 0) && <section className={styles.found} aria-label="방금 건져 올린 것">
+    {found && !editing && !editingWork && (found.concepts.length > 0 || found.opened.length > 0 || found.works.length > 0) && <section className={styles.found} aria-label="방금 건져 올린 것">
       <p className={styles.kicker}>방금 답에서 · {found.ask}</p>
       {found.concepts.length > 0 && <ul className={styles.conceptList}>{found.concepts.map(c => <li key={c.id}>
         <b>{c.name}</b> <span className={styles.aka}>{c.aka}</span>
         <p>{c.summary}</p>
       </li>)}</ul>}
       {found.opened.length > 0 && <p className={styles.opened}>새로 열린 질문 {found.opened.length}개 · {found.opened.map(x => x.section).filter((s, i, all) => all.indexOf(s) === i).join(', ')}</p>}
+      {found.works.length > 0 && <p className={styles.opened}>새로 열린 작업 · {found.works.join(', ')}</p>}
     </section>}
-    {q
+    {work
+      ? <WorkCard key={`${target.id}:${work.id}`} target={target} def={work} editing={!!editingWork}
+        onDone={workDone} onCancel={() => navigate(`${base}/t/${target.id}/paper`)} />
+      : q
       ? <QuestionCard key={`${target.id}:${q.id}:${editing ? 'edit' : 'new'}`} target={target} q={q} existing={observationOf(ws, target.id, q.id)}
         waiting={waiting.length} editing={!!editing} onDone={done} onCancel={() => navigate(`${base}/t/${target.id}/paper`)} />
       : <Finished target={target} />}
@@ -54,11 +73,11 @@ export default function DiveView() {
 
 function Finished({ target }: { target: Target }) {
   const { ws } = useDiver()
-  const { locked } = progressOf(ws, target)
+  const locked = progressOf(ws, target).locked + workProgressOf(ws, target).locked
   return <section className={styles.panel} aria-label="열린 질문 끝">
     <h2>지금 열린 질문에 모두 답했습니다</h2>
     <p className={styles.muted}>{locked > 0
-      ? `질문 ${locked}개는 앞선 답과 맞지 않아 열리지 않았습니다. 답을 고치면 다시 열릴 수 있습니다.`
+      ? `질문과 작업 ${locked}개는 앞선 답이나 모은 화면이 조건에 닿지 않아 열리지 않았습니다. 답을 고치거나 화면을 더 모으면 열릴 수 있습니다.`
       : '이 묶음의 질문을 모두 답했습니다.'} 미확인으로 남긴 답은 연구서에서 다시 열어 고칠 수 있습니다.</p>
     <div className={styles.row}>
       <Link className={styles.primary} to={`${base}/t/${target.id}/paper`}>연구서 읽기</Link>
@@ -155,7 +174,7 @@ function QuestionCard({ target, q, existing, waiting, editing, onDone, onCancel 
 
   const name = `answer-${q.id}`
   return <section className={styles.card} aria-labelledby="question-ask">
-    <p className={styles.kicker}>{q.topic}장 {topicName(q.topic)} › {q.section}{!editing && ` · 남은 질문 ${waiting}개`}{editing && ' · 답 고치기'}</p>
+    <p className={styles.kicker}>{q.topic}장 {topicName(q.topic)} › {q.section}{!editing && ` · 남은 질문·작업 ${waiting}개`}{editing && ' · 답 고치기'}</p>
     <h2 id="question-ask" className={styles.ask}>{q.ask}</h2>
     <div className={styles.how}>
       <p className={styles.kicker}>관찰 방법</p>
