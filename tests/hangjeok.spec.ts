@@ -424,6 +424,41 @@ test.describe('항적 화면 · 로컬 체험', () => {
     expect(errors).toEqual([])
   })
 
+  test('WebP를 만들지 못하는 브라우저(Safari, 아이폰)에서는 JPEG로 줄여 올린다', async ({ page }) => {
+    // Safari's canvas ignores 'image/webp' and hands back a PNG; this makes Chrome do the same.
+    await page.addInitScript(() => {
+      const toBlob = HTMLCanvasElement.prototype.toBlob
+      HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
+        return toBlob.call(this, callback, type === 'image/webp' ? 'image/png' : type, quality)
+      }
+    })
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.goto('/hangjeok/photos')
+    const picture = await page.evaluate(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 2400
+      canvas.height = 1600
+      canvas.getContext('2d')!.fillRect(0, 0, 800, 800)
+      return canvas.toDataURL('image/png').split(',')[1]
+    })
+    await page.getByLabel('항해 사진 고르기').setInputFiles({ name: 'iphone.png', mimeType: 'image/png', buffer: Buffer.from(picture, 'base64') })
+    await expect(page.getByText('1장 · 슬라이드 1장')).toBeVisible()
+    await expect(page.getByText('사진을 줄이지 못했어요')).toHaveCount(0)
+    const img = page.getByRole('list', { name: '올린 항해 사진' }).getByRole('img').first()
+    const shrunk = await img.evaluate(async (el: HTMLImageElement) => {
+      const blob = await (await fetch(el.src)).blob()
+      const bitmap = await createImageBitmap(blob)
+      // The see-through part sits on white, not black.
+      const canvas = new OffscreenCanvas(1, 1)
+      const g = canvas.getContext('2d')!
+      g.drawImage(bitmap, -1500, -1000)
+      return { type: blob.type, width: bitmap.width, height: bitmap.height, corner: Array.from(g.getImageData(0, 0, 1, 1).data) }
+    })
+    expect(shrunk).toEqual({ type: 'image/jpeg', width: 1600, height: 1067, corner: [255, 255, 255, 255] })
+    expect(errors).toEqual([])
+  })
+
   test('QA-04 항로 복귀는 보상 행동 없이 다음 행동을 고르고, 돌아온 것은 따로 확인한다', async ({ page }, testInfo) => {
     await page.goto('/hangjeok')
     await page.getByRole('button', { name: '항로 복귀' }).first().click()

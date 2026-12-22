@@ -46,10 +46,13 @@ const bucket = 'hangjeok-photos'
 /** Signed URLs outlive a long session; the page signs again well before they expire. */
 export const signedFor = 60 * 60 * 12
 
-export async function uploadPhoto(owner: string, blob: Blob): Promise<string> {
+export const extensionOf = (type: 'image/webp' | 'image/jpeg') => (type === 'image/jpeg' ? 'jpg' : 'webp')
+
+/** WebP where the browser makes it; JPEG from Safari and iPhone, which cannot. */
+export async function uploadPhoto(owner: string, blob: Blob, type: 'image/webp' | 'image/jpeg'): Promise<string> {
   if (!supabase) throw new Error('저장소에 연결할 수 없습니다.')
-  const path = `${owner}/${randomId()}.webp`
-  const { error } = await supabase.storage.from(bucket).upload(path, blob, { contentType: 'image/webp', upsert: false })
+  const path = `${owner}/${randomId()}.${extensionOf(type)}`
+  const { error } = await supabase.storage.from(bucket).upload(path, blob, { contentType: type, upsert: false })
   if (error) throw new Error('사진을 올리지 못했습니다.')
   return path
 }
