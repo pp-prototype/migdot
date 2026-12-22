@@ -55,10 +55,39 @@ test('허브와 문서 페이지의 이동·검색·새로고침', async ({ page
 test('시작하기의 앱 안내에서 관련 문서로 이동한다', async ({ page }) => {
   await page.goto('/documentations?doc=%2Fdocs%2Fdocumentations%2Fmig-dot%2Fgetting-started.md')
   const article = page.locator('article.markdown')
-  await article.getByRole('link', { name: '메타 월렛', exact: true }).click()
+  await article.getByRole('link', { name: '메타 월렛', exact: true }).first().click()
   await expect(article.getByRole('heading', { name: '메타 월렛 생활비와 돈 계획 사용 안내' })).toBeVisible()
   await article.getByRole('link', { name: '메타 월렛 개발·디자인 원칙', exact: true }).click()
   await expect(article.getByRole('heading', { name: '메타 월렛 개발·디자인 원칙', level: 1 })).toBeVisible()
+  await expect(page.getByRole('button', { name: /개발 문서/ })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('문서는 사용 안내와 개발 문서로 나뉜다', async ({ page }) => {
+  await page.goto('/documentations')
+  const sets = page.getByRole('navigation', { name: '문서 묶음' })
+  const list = page.locator('#document-list')
+  await expect(sets.getByRole('button', { name: /사용 안내/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(list.getByRole('button', { name: 'MIG DOT 시작하기', exact: true })).toBeVisible()
+  await expect(list.getByRole('button', { name: 'MIG DOT 개발 환경과 배포' })).toHaveCount(0)
+  await sets.getByRole('button', { name: /개발 문서/ }).click()
+  await expect(page).toHaveURL('/documentations?set=development')
+  await list.getByRole('button', { name: 'MIG DOT 개발 환경과 배포' }).click()
+  await page.reload()
+  await expect(page.locator('article.markdown h1')).toHaveText('MIG DOT 개발 환경과 배포')
+  await expect(list.getByRole('button', { name: 'MIG DOT 시작하기', exact: true })).toHaveCount(0)
+  await page.locator('article.markdown').getByRole('link', { name: 'MIG DOT 시작하기' }).click()
+  await expect(sets.getByRole('button', { name: /사용 안내/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('article.markdown h1')).toHaveText('MIG DOT 시작하기')
+  // A link saved before the split still opens the moved developer document.
+  await page.goto('/documentations?doc=%2Fdocs%2Fdocumentations%2Fmeta-wallet%2Fprinciples.md')
+  await expect(page.locator('article.markdown h1')).toHaveText('메타 월렛 개발·디자인 원칙')
+  await expect(sets.getByRole('button', { name: /개발 문서/ })).toHaveAttribute('aria-pressed', 'true')
+  await sets.getByRole('button', { name: /사용 안내/ }).click()
+  // Every user guide starts with its first five minutes.
+  for (const name of ['스틸라 단어장과 복습 사용 안내', '갈피 장소 모으기와 우리 갈피 사용 안내', '웨어 앤 아웃 옷장과 착장 기록 사용 안내']) {
+    await list.getByRole('button', { name, exact: true }).click()
+    await expect(page.locator('article.markdown h2').first()).toHaveText('처음 5분')
+  }
 })
 
 test('모바일에서 헤더와 문서가 화면 안에 표시된다', async ({ page }, testInfo) => {

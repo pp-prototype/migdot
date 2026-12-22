@@ -110,7 +110,7 @@ Pixel Journal(`journal`) 리마스터가 콘셉트 시안 적용, 스티커·휴
 5. **화풍은 break-1·event-1 쪽으로 한다.** 회색 콘크리트 바탕, 밝은 외곽선 패널, 형광 연두 강조다.
 6. **캐릭터는 2등신 치비를 유지한다.** 작은 스티커에서 잘 읽힌다. journal과의 구분은 화풍(도시, 비디오 가게, 검정·연두)으로 한다.
 
-**후속**: 플레이 화면만 break-1 화풍으로 다시 생성한다. 상단 바에서 HP/SP와 아이콘 버튼을, 하단 바에서 재생 조작 버튼을 뺀다. 문구는 [fancy 콘셉트 시안 프롬프트](../documentations/rec-obs/fancy-concept-prompts.md)의 "시안 1 다시 생성"에 있다.
+**후속**: 플레이 화면만 break-1 화풍으로 다시 생성한다. 상단 바에서 HP/SP와 아이콘 버튼을, 하단 바에서 재생 조작 버튼을 뺀다. 문구는 [fancy 콘셉트 시안 프롬프트](../development/rec-obs/fancy-concept-prompts.md)의 "시안 1 다시 생성"에 있다.
 
 ## play-3 판정 (2026-12-13, AI 판정)
 
@@ -134,7 +134,7 @@ Pixel Journal(`journal`) 리마스터가 콘셉트 시안 적용, 스티커·휴
 - 스티커 자르기에 `largest` 옵션을 더했다. 스티커 옆 패널 테두리가 패널 조각을 가둬서 함께 남는 문제를 막는다.
 - `node local/rec-obs/fancy-art.mjs`가 임시본 7개를 만든다: `scene-shop`, `scene-stamp`, `break-scene`, `break-cutin`, `sticker-customer`, `sticker-peek`, `sticker-rider`.
 - 빼꼼 스티커는 채팅 창 테두리 바로 위에서 자른다. 테두리 아래의 어두운 선이 손에 닿아 배경 지우기가 몸으로 새어 들어갔기 때문이다.
-- 매니페스트는 `public/_rec-obs/styles/fancy/assets/manifest.json`, 정식본 목록은 [fancy 에셋 생성 요청서](../documentations/rec-obs/fancy-asset-requests.md)다.
+- 매니페스트는 `public/_rec-obs/styles/fancy/assets/manifest.json`, 정식본 목록은 [fancy 에셋 생성 요청서](../development/rec-obs/fancy-asset-requests.md)다.
 
 **칸 구성**
 
@@ -192,7 +192,7 @@ Pixel Journal(`journal`) 리마스터가 콘셉트 시안 적용, 스티커·휴
 9. **데미지 수치는 HTML로 그리고 실제 값이 바뀔 때만 터진다**(AI 제안). 그림에 글자를 넣지 않는 원칙과 가짜 수치를 띄우지 않는 원칙(journal SP 막대) 때문이다. 시안에서는 모양만 본다.
 - 그림 없이 되는 연출(검격, 총알 궤적, 총구 불꽃, 데미지 수치, 탄흔, 휴식 시작 검격)은 코드로 먼저 넣었다. 캐릭터 그림만 전투원판 시안을 기다린다.
 - **전투원판 시안 판정 (AI 분석)**: 4장 모두 전투 팀으로 읽히고 무기·이펙트·데미지 숫자가 들어갔다. 다만 세 가지가 판정 기준에 걸린다. 운반책과 오퍼레이터 스티커가 게임 칸을 크게 덮고, 데미지 숫자가 그림에 들어갔고, 휴식 시안 상단에 HP·SP 막대와 아이콘 같은 불필요한 HUD가 생겼다. 그래서 캐릭터만 잘라 쓰고 배치와 숫자는 오버레이 규칙을 따른다. 칼잡이는 숫자 없는 combat-play-2, 나머지는 combat-play-3과 combat-break-1에서 잘랐다. 이벤트 시안은 없어서 도장 장면은 뺐다.
-- 프롬프트는 [fancy 콘셉트 시안 프롬프트](../documentations/rec-obs/fancy-concept-prompts.md)의 "전투원판 시안"에 있다. 화풍, 비디오 가게 모티프, 패널 구성은 그대로다.
+- 프롬프트는 [fancy 콘셉트 시안 프롬프트](../development/rec-obs/fancy-concept-prompts.md)의 "전투원판 시안"에 있다. 화풍, 비디오 가게 모티프, 패널 구성은 그대로다.
 
 ## 보류·후속
 
@@ -201,8 +201,8 @@ Pixel Journal(`journal`) 리마스터가 콘셉트 시안 적용, 스티커·휴
   - ~~현재 색을 유지할지~~ → 결정 5의 화풍(검정 패널, 형광 연두 강조)으로 정해졌다.
 - **다음 순서**
   1. ~~레퍼런스 조사~~ → 장면은 분석했고, UI 캡처는 완료 판정 전까지 받는다(사용자 동의, 시안 먼저 진행).
-  2. ~~템플릿과 콘셉트 시안 프롬프트~~ → [fancy 콘셉트 시안 프롬프트](../documentations/rec-obs/fancy-concept-prompts.md). 템플릿은 `art/rec-obs/fancy/templates/`.
+  2. ~~템플릿과 콘셉트 시안 프롬프트~~ → [fancy 콘셉트 시안 프롬프트](../development/rec-obs/fancy-concept-prompts.md). 템플릿은 `art/rec-obs/fancy/templates/`.
   3. ~~사용자 생성과 시안 판정~~ → 위 "첫 시안 판정"과 "play-3 판정". 시안은 play-3, break-1, event-1이다.
   4. ~~부품 분리, 매니페스트, 조립 계획~~ → 위 "부품 분리와 조립 계획"
-  5. ~~글꼴 확정과 코드 조립~~ → [변경 기록](../updates/2026-12-13-rec-obs-fancy-remaster.md). 남은 일은 정식본 그림 생성([요청서](../documentations/rec-obs/fancy-asset-requests.md))과 표시 이름이다.
+  5. ~~글꼴 확정과 코드 조립~~ → [변경 기록](../updates/2026-12-13-rec-obs-fancy-remaster.md). 남은 일은 정식본 그림 생성([요청서](../development/rec-obs/fancy-asset-requests.md))과 표시 이름이다.
   6. 1080p·720p 비교 판정

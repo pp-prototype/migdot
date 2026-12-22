@@ -1,10 +1,10 @@
 /*
  * What each app is for, in the words its introduction page (/apps/:id) uses to win someone over: one line, the moments
  * it helps with, three steps to start and the apps that go well with it. Keep it to what the app really does today;
- * the full manual lives in docs/documentations.
+ * the full manual lives in docs/documentations and opens at /apps/:id/guide (docPart: the heading it starts at).
  */
 export type AppGroup = 'day' | 'life' | 'learn' | 'make'
-export type AppIntro = { group: AppGroup; tagline: string; goodFor: string[]; steps: [string, string, string]; pairs: string[]; doc?: string }
+export type AppIntro = { group: AppGroup; tagline: string; goodFor: string[]; steps: [string, string, string]; pairs: string[]; doc?: string; docPart?: string }
 
 export const groups: { id: AppGroup; title: string; description: string }[] = [
   { id: 'day', title: '하루를 움직이기', description: '할 일, 루틴, 목표를 오늘의 행동으로' },
@@ -29,6 +29,7 @@ export const intros: Record<string, AppIntro> = {
     steps: ['건강한 한 끼처럼 아주 작은 루틴을 등록합니다.', '실천한 날 체크하면 닌자가 표창을 던집니다.', '실천 기록에서 날짜별로 지난 실천을 돌아봅니다.'],
     pairs: ['execution-tracker', 'hangjeok'],
     doc: '/docs/documentations/execution-tracker/overview.md',
+    docPart: 'habit-ninja-루틴',
   },
   'goal-keeper': {
     group: 'day',
@@ -92,6 +93,7 @@ export const intros: Record<string, AppIntro> = {
     goodFor: ['게임을 하며 느낀 점을 흘려보내기 아까울 때', '좋아하는 게임의 구조를 분석해 보고 싶을 때', '기획 포트폴리오를 차곡차곡 쌓고 싶을 때'],
     steps: ['플레이하면서 짧은 메모를 남깁니다.', '메모를 모아 시스템과 재미 요소를 분석합니다.', '위키 형식의 기획서로 정리합니다.'],
     pairs: ['post-it-learner', 'rec-obs'],
+    doc: '/docs/documentations/exp-essay/overview.md',
   },
   galpi: {
     group: 'make',

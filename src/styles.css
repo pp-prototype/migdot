@@ -375,3 +375,27 @@ footer{display:flex;align-items:center;gap:16px;max-width:1120px;margin:0 auto;b
   .requests-panel li{flex-wrap:wrap}
   .requests-panel li>div{flex-basis:100%}
 }
+
+/* 문서: 사용 안내 / 개발 문서 묶음 */
+.doc-sets{display:inline-flex;gap:4px;padding:4px;margin:-12px 0 24px;border:1px solid var(--border);border-radius:12px;background:var(--sunken)}
+.doc-sets button{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 14px;border:0;border-radius:9px;background:transparent;font-size:13px;color:var(--text-2)}
+.doc-sets button>span{font-size:11px;color:var(--muted)}
+.doc-sets button[aria-pressed=true]{background:white;color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgb(0 0 0/.06)}
+
+/* 앱 사용 안내 (/apps/:id/guide) */
+.guide-page{max-width:880px}
+.guide-bar{position:sticky;top:12px;z-index:2;display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:16px;align-items:center;padding:14px 16px;margin-bottom:16px;background:var(--surface);border:1px solid var(--border);border-radius:16px}
+.guide-bar .intro-icon{width:48px;height:48px;border-radius:14px}
+.guide-bar .intro-icon svg{width:22px;height:22px}
+.guide-bar p{display:flex;flex-direction:column;gap:2px;min-width:0}
+.guide-bar strong{font-size:15px;font-weight:600}
+.guide-bar p span{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.guide-bar .secondary-action{display:inline-flex;align-items:center;white-space:nowrap}
+.guide-page .markdown h2,.guide-page .markdown h3{scroll-margin-top:96px}
+@media(max-width:760px){
+  .doc-sets{display:flex;margin:-6px 0 16px}
+  .doc-sets button{flex:1;justify-content:center}
+  .guide-bar{position:static;grid-template-columns:40px minmax(0,1fr);gap:12px}
+  .guide-bar .intro-icon{width:40px;height:40px;border-radius:12px}
+  .guide-bar>a{grid-column:1/-1}
+}

@@ -74,7 +74,7 @@ journal에 이어 두 번째로 리마스터한 테마다. 기준 게임은 젠�
 - (처음 조립 기준) `node local/rec-obs/fancy-art.mjs`가 시안에서 임시본 7개를 잘라 `public/_rec-obs/styles/fancy/assets/`에 넣는다: 디오라마 2장, 휴식 배경, 휴식 컷인, 스티커 3개. 매니페스트는 같은 폴더의 `manifest.json`이다.
 - 자르기 함수는 `local/rec-obs/art-cut.mjs`로 옮겨 journal과 함께 쓴다. journal 그림은 다시 잘라도 바이트 단위로 같다.
 - 스티커 자르기에 `largest` 옵션을 더했다. 스티커 옆 패널 테두리가 가둔 패널 조각을 버리고 가장 큰 덩어리만 남긴다.
-- 휴식 배경 임시본은 게임 칸에서 약 2.3배로 늘어나 흐리다. 정식본 목록은 [fancy 에셋 생성 요청서](../documentations/rec-obs/fancy-asset-requests.md)에 있다.
+- 휴식 배경 임시본은 게임 칸에서 약 2.3배로 늘어나 흐리다. 정식본 목록은 [fancy 에셋 생성 요청서](../development/rec-obs/fancy-asset-requests.md)에 있다.
 
 ## 글꼴
 

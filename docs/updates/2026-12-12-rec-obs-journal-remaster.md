@@ -40,13 +40,13 @@
 ## 에셋 준비
 
 - `public/_rec-obs/styles/journal/assets/manifest.json`: 에셋 15개(창, 제목 줄, 대화 상자, 캡슐, 막대 홈·채움, 아이콘 6개, 돌바닥, BREAK/AFK 그림)의 크기, 9-slice 여백, 쓰는 곳, 상태를 적었다. 지금은 모두 `missing`이다.
-- [journal 에셋 생성 요청서](../documentations/rec-obs/journal-asset-requests.md): ChatGPT 이미지 생성용 시트 4장의 프롬프트다. 생성한 원본은 `art/rec-obs/journal/`에 둔다.
+- [journal 에셋 생성 요청서](../development/rec-obs/journal-asset-requests.md): ChatGPT 이미지 생성용 시트 4장의 프롬프트다. 생성한 원본은 `art/rec-obs/journal/`에 둔다.
 
 ## 콘셉트 시안 템플릿 (방향 수정 2)
 
 - 첫 콘셉트 시안이 게임 칸을 화면의 약 46%로 줄여서, 게임 칸은 Studio 프리셋 크기 아래로 줄이지 않기로 했다. 캐릭터는 패널 가장자리에 걸치는 스티커로 등장한다.
 - `node local/rec-obs/concept-template.mjs`: Studio 프리셋 좌표로 1920×1080 구역 색 템플릿을 `art/rec-obs/journal/templates/`에 만든다(16:9·4:3, 생성기용과 사람용). 설치된 Chrome으로 그린다.
-- [journal 콘셉트 시안 프롬프트](../documentations/rec-obs/journal-concept-prompts.md)를 템플릿 첨부 방식으로 다시 썼다. 시안은 플레이·휴식·이벤트 3종이다.
+- [journal 콘셉트 시안 프롬프트](../development/rec-obs/journal-concept-prompts.md)를 템플릿 첨부 방식으로 다시 썼다. 시안은 플레이·휴식·이벤트 3종이다.
 
 ## 2단계: 콘셉트 시안 적용
 
@@ -62,7 +62,7 @@
 | BREAK/AFK | 저녁 마을 장면과 컷인 위에 `[PlayREC]` 대화 상자 |
 | 레벨업 | 진행 개수가 오르면 4초 동안 게임 칸 위쪽 띠에 `LEVEL UP!`, 장면과 하단 스티커가 레벨업 그림으로 바뀜 |
 
-- **그림**: `node local/rec-obs/journal-art.mjs`가 시안에서 17개를 잘라 `assets/`에 넣는다. 스티커는 흰 외곽선 바깥을 지운다. 모두 임시본(`placeholder`)이고, 정식본 목록은 [에셋 생성 요청서](../documentations/rec-obs/journal-asset-requests.md)에 다시 썼다.
+- **그림**: `node local/rec-obs/journal-art.mjs`가 시안에서 17개를 잘라 `assets/`에 넣는다. 스티커는 흰 외곽선 바깥을 지운다. 모두 임시본(`placeholder`)이고, 정식본 목록은 [에셋 생성 요청서](../development/rec-obs/journal-asset-requests.md)에 다시 썼다.
 - **매니페스트**: 1단계의 창 테두리용 항목(창, 제목 줄, 캡슐, 막대, 아이콘)을 지우고, 잘라 낸 그림과 바닥 타일로 다시 썼다(version 2).
 - **런타임**: 스타일 훅 `window.recObsRender(data, stage, real)`에 세 번째 인자를 더했다. 처음 그리는 빈 값(`real` false)과 실제 값을 구분해, 페이지를 열 때 레벨업이 뜨지 않게 한다. 다른 스타일은 이 훅을 쓰지 않는다.
 - **스타일 설명**: "판타지 MMO 상태창과 마을 장면, 캐릭터 스티커. PlayREC 기본 디자인"으로 바꿨다.
@@ -73,12 +73,12 @@
 
 - 4:3에서 휴식 장면 왼쪽이 크게 잘리는 문제 때문에, 정식본은 배경 `break-scene.png`와 컷인 `break-cutin.png` 두 장으로 받기로 했다([회의록](../meetings/2026-12-11-rec-obs-remastered.md)의 "4:3 휴식 장면").
 - 컷인 그림을 불러오면 배경은 가운데 아래 기준으로 자르고, 컷인은 게임 칸 오른쪽 아래, 대화 상자 옆에 둔다. 폭은 16:9 480px, 4:3 600px이다. 컷인이 없으면 지금처럼 배경을 오른쪽 아래 기준으로 쓴다.
-- 매니페스트에 `break-cutin`(missing)을 더하고, [에셋 생성 요청서](../documentations/rec-obs/journal-asset-requests.md)의 휴식 장면 항목을 두 장으로 나눴다.
+- 매니페스트에 `break-cutin`(missing)을 더하고, [에셋 생성 요청서](../development/rec-obs/journal-asset-requests.md)의 휴식 장면 항목을 두 장으로 나눴다.
 - `tests/rec-obs-journal.spec.ts`: 컷인이 없을 때와 있을 때의 배경 기준점, 컷인이 게임 칸 안에 있고 대화 상자와 겹치지 않는지를 16:9·4:3에서 확인한다.
 
 ## 스티커와 휴식 장면 정식본
 
-- 사용자가 생성한 `art/rec-obs/journal/concepts/sticker_set.png`와 `break-scene.png`에서 스티커 4개, 휴식 배경, 휴식 컷인을 잘라 정식본으로 바꿨다. 매니페스트의 `status`를 `final`로 바꿨다. 무엇을 어디에 썼는지는 [에셋 생성 요청서](../documentations/rec-obs/journal-asset-requests.md)의 "정식본 반영"에 있다.
+- 사용자가 생성한 `art/rec-obs/journal/concepts/sticker_set.png`와 `break-scene.png`에서 스티커 4개, 휴식 배경, 휴식 컷인을 잘라 정식본으로 바꿨다. 매니페스트의 `status`를 `final`로 바꿨다. 무엇을 어디에 썼는지는 [에셋 생성 요청서](../development/rec-obs/journal-asset-requests.md)의 "정식본 반영"에 있다.
 - `local/rec-obs/journal-art.mjs`에 시트용 `sheet` 자르기를 더했다. 회색 테두리에서 배경 채우기를 멈추고, 옆 스티커의 조각이 따라오지 않게 가장 큰 덩어리만 남긴다.
 - 컷인이 생겨 휴식 화면이 두 층 배치로 바뀌었다. 16:9와 4:3 모두 벤치 장면, 컷인, 대화 상자가 함께 보인다.
 - 빼꼼 스티커가 얼굴까지 보이도록 상자를 170×114로 바꿨다. 아래쪽 위치는 그대로라 채팅 창 위에서 잘리는 자리는 같다.

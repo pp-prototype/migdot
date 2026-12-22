@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { CANVAS, PRESETS } from './studio/layout.mjs'
 
-// Zone colours are named in docs/documentations/rec-obs/journal-concept-prompts.md. Change both together.
+// Zone colours are named in docs/development/rec-obs/journal-concept-prompts.md. Change both together.
 const COLOR = { background: '#e8d9b5', ui: '#ffffff', scene: '#9fd39a', sticker: '#ff4fd8', keep: '#808080' }
 
 /** Splits a preset into template zones. Rects are [x, y, width, height]. */

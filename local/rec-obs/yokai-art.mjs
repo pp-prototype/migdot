@@ -1,5 +1,5 @@
 // Prepares 월하 요괴담's pictures from the character sheets in art/rec-obs/yokai/characters/
-// (docs/documentations/rec-obs/yokai-concept-prompts.md, "캐릭터 시트"). Usage: node local/rec-obs/yokai-art.mjs
+// (docs/development/rec-obs/yokai-concept-prompts.md, "캐릭터 시트"). Usage: node local/rec-obs/yokai-art.mjs
 // Characters are painted on a flat green background without an outline, so they are chroma-keyed here instead of
 // cut with art-cut.mjs: alpha comes from how much greener than red and blue a pixel is, green spill on the soft
 // edges is pulled back, and the result is trimmed to the character and scaled to about twice its slot.

@@ -549,6 +549,33 @@ test('승인을 기다리는 계정도 앱을 둘러보고 신청할 수 있다'
   expect(control.requests.map(item => item.module_id)).toEqual(['hangjeok'])
 })
 
+test('문서 권한이 없어도 앱 소개에서 사용 안내와 처음 5분을 읽는다', async ({ page }, testInfo) => {
+  await mockAuth(page, { approved: false })
+  await page.goto('/apps/stilla')
+  await page.getByRole('link', { name: '사용 안내 보기' }).click()
+  await expect(page).toHaveURL('/apps/stilla/guide')
+  const guide = page.locator('.guide-page .markdown')
+  await expect(guide.getByRole('heading', { name: '스틸라 단어장과 복습 사용 안내', level: 1 })).toBeVisible()
+  await expect(guide.getByRole('heading', { name: '처음 5분' })).toBeVisible()
+  await expect(page.getByRole('link', { name: '소개와 이용 신청' })).toHaveAttribute('href', '/apps/stilla')
+  // A guide links to the other guides it mentions, without going through the 문서 page this account cannot open.
+  await page.goto('/apps/post-it-learner/guide')
+  await guide.getByRole('link', { name: 'exp=essay' }).click()
+  await expect(page).toHaveURL('/apps/exp-essay/guide')
+  await expect(guide.getByRole('heading', { name: 'exp=essay 게임 연구 노트 사용 안내', level: 1 })).toBeVisible()
+  await page.goto('/apps/habit-ninja')
+  await page.getByRole('link', { name: '사용 안내 보기' }).click()
+  await expect(page).toHaveURL(/\/apps\/habit-ninja\/guide#habit-ninja-/)
+  await expect(guide.getByRole('heading', { name: 'Habit Ninja 루틴', level: 2 })).toBeInViewport()
+  for (const width of [1440, 400]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/apps/rec-obs/guide')
+    await expect(guide.getByRole('heading', { name: '처음 5분' })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await page.screenshot({ path: testInfo.outputPath(`app-guide-${width}.png`), fullPage: true })
+  }
+})
+
 test('운영자는 이용 신청을 허용해 계정 승인과 앱 권한을 한 번에 주고, 거절로 지운다', async ({ page }) => {
   const control = await mockAuth(page, { role: 'owner' })
   control.requests = [{ user_id: guestId, module_id: 'stilla', requested_at: '2026-12-22T03:00:00Z' }, { user_id: guestId, module_id: 'galpi', requested_at: '2026-12-22T04:00:00Z' }]

@@ -52,10 +52,9 @@ function Catalog({ requests }: { requests: Requests }) {
 }
 
 function Intro({ app, requests }: { app: App; requests: Requests }) {
-  const auth = useAuth()
   const intro = intros[app.id]
   const state = useAppState(requests)(app)
-  const doc = intro.doc && auth.canAccess('documentations') && documentIndex.some(entry => entry.path === intro.doc) ? intro.doc : null
+  const guide = intro.doc && documentIndex.some(entry => entry.path === intro.doc) ? `/apps/${app.id}/guide${intro.docPart ? `#${intro.docPart}` : ''}` : null
   const pairs = intro.pairs.flatMap(id => apps.filter(item => item.id === id))
   return <article className="app-intro">
     <p className="breadcrumb"><Link to="/">메인</Link><span>/</span><Link to="/apps">앱 둘러보기</Link><span>/</span>{shortName(app)}</p>
@@ -72,7 +71,7 @@ function Intro({ app, requests }: { app: App; requests: Requests }) {
       <section aria-labelledby="steps"><h2 id="steps">이렇게 시작해요</h2><ol className="intro-steps">{intro.steps.map(step => <li key={step}>{step}</li>)}</ol></section>
     </div>
     {pairs.length > 0 && <section className="intro-pairs" aria-labelledby="pairs"><h2 id="pairs">함께 쓰면 좋아요</h2><div>{pairs.map(item => <Link key={item.id} to={`/apps/${item.id}`}><Icon name={item.icon ?? 'grid'} />{shortName(item)}</Link>)}</div></section>}
-    {doc && <Link className="text-link intro-doc" to={`/documentations?${new URLSearchParams({ doc })}`}>자세한 사용법 보기 <Icon name="arrow" /></Link>}
+    {guide && <Link className="text-link intro-doc" to={guide}>사용 안내 보기 <Icon name="arrow" /></Link>}
   </article>
 }
 

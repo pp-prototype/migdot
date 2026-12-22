@@ -1,7 +1,7 @@
 // Cuts the fancy theme's placeholder art out of the approved concepts in art/rec-obs/fancy/concepts/
 // (combat squad: combat-play-2, combat-play-3, combat-break-1; docs/meetings/2026-12-13-rec-obs-fancy-remaster.md).
 // Usage: node local/rec-obs/fancy-art.mjs
-// Everything here is a placeholder until the asset requests in docs/documentations/rec-obs/fancy-asset-requests.md
+// Everything here is a placeholder until the asset requests in docs/development/rec-obs/fancy-asset-requests.md
 // come back. Concept pixels are 1672x941 (about 0.87 of the 1920x1080 overlay).
 import { cutAll } from './art-cut.mjs'
 

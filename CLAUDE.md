@@ -1,7 +1,7 @@
 # MIG DOT — Claude 작업 안내
 
 개인용 모듈형 모놀리스 웹 플랫폼. React 19 + Vite + Tailwind 4 + Supabase, 테스트는 Playwright.
-설계 원칙은 `Readme.md`, 모듈 추가·문서 작성 규칙은 `docs/documentations/mig-dot/development.md`를 따른다.
+설계 원칙은 `Readme.md`, 모듈 추가·문서 작성 규칙은 `docs/development/mig-dot/development.md`를 따른다.
 
 ## 명령
 
