@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { safeReturnPath, parseAccess } from '../src/shared/auth/access'
 import { openSwitcher } from './helpers/shell'
+import { seoulDay } from '../supabase/functions/_shared/daily-dots.ts'
 
 test.use({ baseURL: 'http://127.0.0.1:5176' })
 const userId = '22222222-2222-4222-8222-222222222222'
@@ -10,7 +11,9 @@ async function mockAuth(page: Page, options: { signedIn?: boolean; role?: 'owner
   const token = `${btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))}.${btoa(JSON.stringify({ sub: userId, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 }))}.test-signature`
   const session = { access_token: token, refresh_token: 'test-refresh', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user }
   const control = { fail: false, mismatch: false, moduleIds: options.moduleIds ?? ['post-it-learner'], exchanges: 0, verifier: '', approved: options.approved ?? true, members: [{ user_id: guestId, email: 'friend@example.invalid', role: 'member', active: false, module_ids: [] as string[] }],
-    requests: [] as { user_id: string; module_id: string; requested_at: string }[], requestsMissing: false }
+    requests: [] as { user_id: string; module_id: string; requested_at: string }[], requestsMissing: false,
+    // Daily dots from get_activity_days; null means the migration is not applied yet.
+    days: null as { day: string; modules: string[] }[] | null }
   const walletControl = { failSave: false, conflict: false }
   let wallet: { revision: string; workspace: unknown } | null = null
   if (options.signedIn !== false) await page.addInitScript(value => localStorage.setItem('migdot-127-0-0-1-54329-auth', JSON.stringify(value)), session)
@@ -68,6 +71,7 @@ async function mockAuth(page: Page, options: { signedIn?: boolean; role?: 'owner
       control.requests = control.requests.filter(item => !(item.user_id === body.target_user && item.module_id === body.target_module))
       return json(null)
     }
+    if (path.endsWith('/get_activity_days')) return control.days ? json(control.days) : json({ code: 'PGRST202', message: 'Could not find the function' }, 404)
     if (path.endsWith('/admin_list_app_members')) return json(control.members)
     if (path.endsWith('/admin_set_app_member')) {
       const body = request.postDataJSON()
@@ -604,4 +608,48 @@ test('신청 마이그레이션 전에는 신청 버튼과 운영자 목록이 �
   memberControl.requestsMissing = true
   await member.goto('/apps/galpi')
   await expect(member.getByRole('button', { name: '이용 신청 준비 중' })).toBeDisabled()
+})
+
+test('하루 점: 기록한 날이 홈과 런처에 보이고, 앱을 다녀오면 오늘 칸이 채워진다', async ({ page }, testInfo) => {
+  const control = await mockAuth(page, { moduleIds: ['post-it-learner'] })
+  const today = seoulDay()
+  const before = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10)
+  control.days = [8, 7, 6, 5, 4, 3, 2, 1].map(n => ({ day: before(n), modules: ['post-it-learner'] }))
+  await page.goto('/')
+  const card = page.getByRole('region', { name: '오늘의 점' })
+  await expect(card.getByRole('heading', { name: '8일 연속' })).toBeVisible()
+  await expect(card.getByRole('status')).toHaveText('오늘 1분이면 9일째 칸이 채워져요.')
+  await expect(card.locator('.token.on')).toHaveCount(1)
+  await expect(card.getByRole('img', { name: '16칸 중 1칸을 채운 그림' })).toBeVisible()
+  await expect(card.locator('.dot-cell.next')).toHaveCount(1)
+  await page.screenshot({ path: testInfo.outputPath('dots-home.png'), fullPage: true })
+
+  // Inside an app the gold dot carries the streak; it turns solid once today's cell is filled.
+  await page.goto('/post-it-learner')
+  const badge = page.locator('.launcher-streak')
+  await expect(badge).toHaveText('8')
+  await expect(badge).not.toHaveClass(/done/)
+  control.days.push({ day: today, modules: ['post-it-learner'] })
+  const sheet = await openSwitcher(page)
+  await expect(sheet.getByText('9일 연속')).toBeVisible()
+  await expect(sheet.getByText('오늘 칸을 채웠어요')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(badge).toHaveClass(/done/)
+  await page.goto('/')
+  await expect(card.getByRole('status')).toHaveText('오늘 칸을 채웠어요. 내일 또 만나요.')
+  await expect(card.locator('.dot-cell.today')).toHaveCount(1)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('하루 점: 마이그레이션 전에는 숨고, 승인 전 계정에는 예시 그림만 보인다', async ({ page }) => {
+  await mockAuth(page)
+  await page.goto('/')
+  await expect(page.locator('.today-board, .app-grid').first()).toBeVisible()
+  await expect(page.getByRole('region', { name: '오늘의 점' })).toHaveCount(0)
+  await expect(page.locator('.launcher-streak')).toHaveCount(0)
+  const pending = await page.context().newPage()
+  await mockAuth(pending, { approved: false })
+  await pending.goto('/')
+  await expect(pending.getByRole('figure', { name: '하루 한 칸씩 채우는 점 그림 예시' })).toBeVisible()
+  await expect(pending.getByRole('region', { name: '오늘의 점' })).toHaveCount(0)
 })

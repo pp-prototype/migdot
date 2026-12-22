@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../shared/auth/context'
+import { useDailyDots } from '../shared/dots/useDailyDots'
 import { Icon } from '../shared/Icon'
 import { availableApps, modules } from './modules'
 
@@ -12,6 +13,9 @@ import { availableApps, modules } from './modules'
 export function AppSwitcher({ variant, currentId }: { variant: 'dot' | 'header'; currentId?: string }) {
   const [open, setOpen] = useState(false)
   const hidden = useHideOnScroll(variant === 'dot' && !open)
+  const { state: dots, refresh } = useDailyDots()
+  const streak = dots.status === 'ready' && dots.dots.streak > 0 ? dots.dots : null
+  const show = () => { refresh(); setOpen(true) }
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
@@ -23,9 +27,17 @@ export function AppSwitcher({ variant, currentId }: { variant: 'dot' | 'header';
     return () => window.removeEventListener('keydown', key)
   }, [])
   const trigger = variant === 'dot'
-    ? <button type="button" className="launcher" data-hidden={hidden || undefined} aria-label="MIG DOT 앱 전환" aria-haspopup="dialog" aria-expanded={open} title="MIG DOT 앱 전환 (Ctrl+K)" onClick={() => setOpen(true)}><span className="launcher-dot" /></button>
-    : <button type="button" className="switcher-button" aria-label="MIG DOT 앱 전환" aria-haspopup="dialog" aria-expanded={open} title="앱 전환 (Ctrl+K)" onClick={() => setOpen(true)}><Icon name="grid" /><span>앱</span></button>
+    ? <button type="button" className="launcher" data-hidden={hidden || undefined} aria-label="MIG DOT 앱 전환" aria-haspopup="dialog" aria-expanded={open} title="MIG DOT 앱 전환 (Ctrl+K)" onClick={show}><span className="launcher-dot" />{streak && <span className={streak.todayDone ? 'launcher-streak done' : 'launcher-streak'} aria-hidden="true">{streak.streak}</span>}</button>
+    : <button type="button" className="switcher-button" aria-label="MIG DOT 앱 전환" aria-haspopup="dialog" aria-expanded={open} title="앱 전환 (Ctrl+K)" onClick={show}><Icon name="grid" /><span>앱</span></button>
   return <>{trigger}{open && <SwitcherSheet currentId={currentId} close={() => setOpen(false)} />}</>
+}
+
+/** Today's dot in one line, so the streak is never more than a tap away inside an app. */
+function SheetStreak() {
+  const { state } = useDailyDots()
+  if (state.status !== 'ready') return null
+  const { streak, todayDone } = state.dots
+  return <p className={todayDone ? 'switcher-streak done' : 'switcher-streak'}><span className="gold-dot" /><strong>{streak}일 연속</strong>{todayDone ? '오늘 칸을 채웠어요' : '오늘 기록 하나면 칸이 채워져요'}</p>
 }
 
 /** The floating dot steps aside while the page scrolls down and comes back on the way up or near the top. */
@@ -77,6 +89,7 @@ function SwitcherSheet({ currentId, close }: { currentId?: string; close: () => 
       <Link className="brand" to="/" onClick={close}>MIG<span className="brand-dot" />DOT</Link>
       <button type="button" className="switcher-close" aria-label="닫기" onClick={close}><Icon name="close" /></button>
     </div>
+    <SheetStreak />
     {apps.length > 0 && <form className="switcher-search" role="search" onSubmit={event => { event.preventDefault(); if (matches[0]) go(matches[0].path) }}>
       <Icon name="search" />
       <input ref={search} type="search" aria-label="앱 찾기" placeholder="앱 찾기" value={query} onChange={event => setQuery(event.target.value)} />

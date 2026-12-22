@@ -22,6 +22,12 @@
 
 기능 앱은 셸의 헤더 없이 화면 전체에 그려지고, 왼쪽 아래에 앱 전환용 금색 점(44px)이 떠 있습니다. 앱의 고정 요소(떠 있는 버튼, 하단 막대)는 오른쪽 아래나 가운데에 두고 왼쪽 아래 모서리는 비워 둡니다. 앱의 바깥 여백을 바꿀 때는 지금처럼 `:global(.main-container):has(> .내클래스)`를 씁니다.
 
+## 오늘의 점(사용 기록)
+
+- 로그인한 계정이 앱 테이블에 쓰면 문장 트리거가 `app_activity_days`에 그날 × 앱 한 줄을 남깁니다(`supabase/migrations/202612220003_app_activity_days.sql`). 새 앱이 DB 테이블을 만들면 그 파일의 테이블 목록과 지난 기록 채우기 목록에 더하고, 운영 DB에서 파일을 다시 실행합니다.
+- 앱을 열 때 자동으로 저장하지 않습니다. 열기만 해도 저장하면 그날이 기록한 날로 셉니다.
+- 연속 일수, 토큰, 그림 계산은 `supabase/functions/_shared/daily-dots.ts` 하나입니다. 규칙을 바꾸면 `tests/daily-dots.spec.ts`를 먼저 고칩니다. 점 그림은 `src/shared/dots/pictures.ts`에 있습니다.
+
 ## 오늘 카드
 
 - 카드는 `src/modules/<모듈명>/TodayCard.tsx`의 기본 export이고, 보드가 `{ id, title, icon }`을 넘깁니다. `shared/today/`의 `useTodayData`로 자기 데이터를 불러와 `TodayCardFrame`에 핵심 한 줄(`headline`), 보조 한 줄(`detail`), 행동 하나(`action`)를 넘깁니다.

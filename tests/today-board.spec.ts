@@ -8,7 +8,7 @@ test.describe('메인 오늘 보드 · 로컬 체험', () => {
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
     await page.goto('/')
-    const board = page.getByRole('region', { name: '오늘' })
+    const board = page.getByRole('region', { name: '오늘', exact: true })
     await expect(board.getByRole('article')).toHaveCount(4)
     await expect(board.getByRole('article', { name: '익스큐셔너' })).toContainText('남은 과업 3개')
     await expect(board.getByRole('article', { name: '골. 키퍼' })).toContainText('오늘 할 일 적은 프로젝트')
@@ -83,7 +83,7 @@ test.describe('메인 오늘 보드 · 클라우드', () => {
     try {
       keeper.fail = true
       await page.goto('/')
-      const board = page.getByRole('region', { name: '오늘' })
+      const board = page.getByRole('region', { name: '오늘', exact: true })
       await expect(board.getByRole('article', { name: '익스큐셔너' })).toContainText('오늘 과업이 아직 없어요')
       await expect(board.getByRole('article', { name: 'Habit Ninja' })).toContainText('아직 루틴이 없어요')
       const keeperCard = board.getByRole('article', { name: '골. 키퍼' })

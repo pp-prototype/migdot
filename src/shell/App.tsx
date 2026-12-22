@@ -6,6 +6,7 @@ import NotificationsPage from './NotificationsPage'
 import { AppSwitcher } from './AppSwitcher'
 import { useHomeApps } from './homeApps'
 
+import { DotsCard, DotsSample } from './DailyDots'
 const AppsPage = lazy(() => import('./AppsPage'))
 const GuidePage = lazy(() => import('./GuidePage'))
 import { availableApps, modules } from './modules'
@@ -46,8 +47,9 @@ function Home() {
           {lastDate && <div><dt>마지막 기록</dt><dd><time dateTime={records[0].date}>{lastDate}</time></dd></div>}
         </dl>
       </div>
-      <Constellation names={apps.map(app => app.title)} />
+      <DotsSample />
     </section>
+    {board && <DotsCard />}
     {board && <TodayBoard />}
     {auth.status === 'ready' && !auth.access?.approved && <section className="auth-callout"><h2>이용 승인을 기다리고 있습니다</h2><p>운영자가 앱의 권한 관리 화면에서 계정을 확인할 수 있습니다. 승인 후 이용 가능한 앱이 표시됩니다. 아래 ID는 문의할 때만 사용하세요.</p><p className="account-id">{auth.user?.id}</p><button onClick={() => void auth.refresh()}>권한 다시 확인</button><Link className="auth-secondary" to="/apps">앱 둘러보고 신청하기</Link></section>}
     {auth.status === 'loading' && <p role="status">이용 가능한 공간을 확인하는 중입니다…</p>}
@@ -82,28 +84,6 @@ function workspaceName(user: User | null) {
 }
 
 /** The hub's one rich moment: each permitted app is a star tied to the gold MIG DOT. */
-function Constellation({ names }: { names: string[] }) {
-  const cx = 240, cy = 150
-  const nodes = names.map((name, i) => {
-    const angle = (-90 + 18 + (i * 360) / Math.max(names.length, 1)) * Math.PI / 180
-    const r = i % 2 ? 88 : 112
-    return { name: name.split(' · ')[0], x: cx + Math.cos(angle) * r * 1.4, y: cy + Math.sin(angle) * r }
-  })
-  return <div className="constellation" aria-hidden="true">
-    <svg viewBox="0 0 480 300" role="presentation">
-      {nodes.length > 1 && <polygon className="ring" points={nodes.map(n => `${n.x},${n.y}`).join(' ')} />}
-      {nodes.map(n => <line key={`l-${n.name}`} className="ray" x1={cx} y1={cy} x2={n.x} y2={n.y} />)}
-      {nodes.map(n => <g key={n.name}>
-        <circle className="star" cx={n.x} cy={n.y} r="4" />
-        <text x={n.x + (n.x > cx + 8 ? 10 : n.x < cx - 8 ? -10 : 0)} y={n.y + (Math.abs(n.x - cx) <= 8 ? (n.y < cy ? -12 : 18) : 4)} textAnchor={n.x > cx + 8 ? 'start' : n.x < cx - 8 ? 'end' : 'middle'}>{n.name}</text>
-      </g>)}
-      <circle className="core-halo" cx={cx} cy={cy} r="18" />
-      <circle className="core" cx={cx} cy={cy} r="7" />
-    </svg>
-    {names.length === 0 && <p>승인된 앱이 이곳에 이어집니다</p>}
-  </div>
-}
-
 /** Each app may set its own tab icon and title; everything else keeps the MIG DOT defaults. */
 function useCurrentApp() {
   const { pathname } = useLocation()

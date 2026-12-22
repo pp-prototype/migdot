@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { goHome, openSwitcher } from './helpers/shell'
+import { goHome, openApp, openSwitcher } from './helpers/shell'
 
 const pages = [
   { path: '/meetings', title: '회의록', document: '메인 허브 구성' },
@@ -184,4 +184,14 @@ test('홈에 둘 앱을 고르면 이 기기에 남고, 고르지 않은 앱도 
   await page.getByRole('button', { name: '완료' }).click()
   await expect(tiles).toHaveCount(total)
   await expect(tiles.last()).toHaveAccessibleName('스틸라')
+})
+
+test('로컬 체험의 오늘의 점: 쉬는 날 하나를 토큰이 메운 연속 기록과 그리는 중인 그림', async ({ page }) => {
+  await page.goto('/')
+  const card = page.getByRole('region', { name: '오늘의 점' })
+  await expect(card.getByRole('heading', { name: '16일 연속' })).toBeVisible()
+  await expect(card.locator('.dot-cell.frozen')).toHaveCount(1)
+  await expect(card.getByText('2번째 그림 · 9/16칸')).toBeVisible()
+  await openApp(page, '스틸라')
+  await expect(page.locator('.launcher-streak')).toHaveText('16')
 })
