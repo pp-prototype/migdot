@@ -1,6 +1,6 @@
 import { supabase } from '../../shared/lib/supabase'
 import { randomId } from '../../shared/lib/uuid'
-import { emptyWorkspace, isWorkspace, type Workspace } from './model'
+import { emptyWorkspace, isWorkspace, normalizeWorkspace, type Workspace } from './model'
 
 export type Snapshot = { workspace: Workspace; revision: string | null }
 
@@ -27,7 +27,7 @@ export async function loadWorkspace(owner: string): Promise<Snapshot> {
   if (error) throw error
   if (!data) return { workspace: emptyWorkspace(), revision: null }
   if (!isWorkspace(data.workspace)) throw new WorkspaceShapeError()
-  return { workspace: data.workspace, revision: data.revision }
+  return { workspace: normalizeWorkspace(data.workspace), revision: data.revision }
 }
 
 /** Writes only when the stored revision is still the one we read. */

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, NavLink, Route, Routes } from 'react-router-dom'
+import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from '../../shared/auth/context'
 import { Icon } from '../../shared/Icon'
 import { currentSeoulDay, emptyWorkspace, type Workspace } from './model'
@@ -62,6 +62,9 @@ function Diver({ owner, preview }: { owner?: string; preview?: boolean }) {
 
   const report = useCallback((message: string) => setNotice(message), [])
   const photos = usePhotos(owner, snapshot?.workspace ?? null, report)
+  const { pathname } = useLocation()
+  // A target's question card and paper live under 탐사 대상, so that tab stays selected there.
+  const inTargets = pathname === base || pathname.startsWith(`${base}/t/`)
   const store = useMemo<DiverStore | null>(() => (snapshot ? { ws: snapshot.workspace, today, busy, save, photos, report } : null), [snapshot, today, busy, save, photos, report])
 
   return <div className={styles.app}>
@@ -76,7 +79,7 @@ function Diver({ owner, preview }: { owner?: string; preview?: boolean }) {
             </div>
           </div>
           <nav className={styles.tabs} aria-label="리버스프레임 다이버 메뉴">
-            <NavLink to={base} end>탐사 대상</NavLink>
+            <Link to={base} aria-current={inTargets ? 'page' : undefined}>탐사 대상</Link>
             <NavLink to={`${base}/search`}>찾기</NavLink>
           </nav>
         </div>
