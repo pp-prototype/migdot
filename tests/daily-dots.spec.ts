@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { dailyDots, pictureProgress, seoulDay, type Picture } from '../supabase/functions/_shared/daily-dots.ts'
+import { dailyDots, monthPicture, monthPictures, seoulDay, type DotDay, type Picture } from '../supabase/functions/_shared/daily-dots.ts'
 
 const TODAY = '2026-12-22'
 const days = (...list: string[]) => list.map(day => ({ day, module_id: 'stilla' }))
@@ -73,41 +73,67 @@ test.describe('하루 점 · 연속 기록과 쉬는 날 토큰', () => {
   })
 })
 
-test.describe('하루 점 · 그림 채우기', () => {
+test.describe('하루 점 · 이달의 그림', () => {
+  // 4 x 3 = 12 cells; '#' is the picture, '.' the background.
   const pictures: Picture[] = [
-    { id: 'a', title: '가', rows: ['#.', '.#'] },
-    { id: 'b', title: '나', rows: ['##', '#.'] },
+    { id: 'a', title: '가', rows: ['.##.', '####', '.##.'] },
+    { id: 'b', title: '나', rows: ['#..#', '.##.', '#..#'] },
   ]
+  const active = (day: string, ...modules: string[]): DotDay => ({ day, kind: 'active', modules })
 
-  test('채운 칸 수만큼 그림을 차례로 채우고, 다 채운 그림은 앨범에 들어간다', () => {
-    const filled = ['active', 'frozen', 'active'] as const
-    const progress = pictureProgress(filled.map((kind, i) => ({ day: `d${i}`, kind })), pictures)
-    expect(progress.completed.map(item => item.picture.id)).toEqual(['a'])
-    expect(progress.current.picture.id).toBe('b')
-    expect(progress.current.cells).toEqual([
-      { row: 0, col: 0, kind: 'active', day: 'd2' }, { row: 0, col: 1, kind: null, day: null },
-      { row: 1, col: 0, kind: null, day: null },
-    ])
-    expect(progress.current.filled).toBe(1)
-    expect(progress.current.size).toBe(3)
+  test('모든 사용자가 같은 달에 같은 그림을 채우고, 달마다 그림이 바뀐다', () => {
+    expect(monthPicture([], '2026-12', TODAY, pictures).picture.id).not.toBe(monthPicture([], '2027-01', TODAY, pictures).picture.id)
+    expect(monthPicture([], '2026-12', TODAY, pictures).picture.id).toBe(monthPicture([], '2028-12', TODAY, pictures).picture.id)
   })
 
-  test('첫 그림의 칸은 날짜 순서대로, 쉬는 날은 쉬는 칸으로 채운다', () => {
-    const progress = pictureProgress([{ day: 'd0', kind: 'frozen' }], pictures)
-    expect(progress.completed).toEqual([])
-    expect(progress.current.cells[0]).toEqual({ row: 0, col: 0, kind: 'frozen', day: 'd0' })
+  test('하루에 쓴 앱 하나마다 한 칸, 토큰으로 메운 날은 한 칸을 채운다', () => {
+    const month = monthPicture([active('2026-12-20', 'stilla', 'galpi'), { day: '2026-12-21', kind: 'frozen', modules: [] }, active(TODAY, 'stilla', 'galpi', 'hangjeok')], '2026-12', TODAY, pictures)
+    expect(month).toMatchObject({ filled: 6, size: 12 })
+    const byDay = (day: string) => month.cells.filter(cell => cell.day === day)
+    expect(byDay('2026-12-20').map(cell => cell.kind)).toEqual(['active', 'active'])
+    expect(byDay('2026-12-21').map(cell => cell.kind)).toEqual(['frozen'])
+    expect(byDay(TODAY)).toHaveLength(3)
   })
 
-  test('마지막 그림까지 채우면 처음 그림부터 다음 회차를 시작한다', () => {
-    const progress = pictureProgress(Array.from({ length: 6 }, (_, i) => ({ day: `d${i}`, kind: 'active' as const })), pictures)
-    expect(progress.completed.map(item => `${item.picture.id}${item.round}`)).toEqual(['a1', 'b1'])
-    expect(progress.current).toMatchObject({ round: 2, filled: 1 })
-    expect(progress.current.picture.id).toBe('a')
+  test('다른 달의 날은 이달 그림에 들어가지 않는다', () => {
+    const month = monthPicture([active('2026-11-30', 'stilla'), active('2026-12-01', 'stilla')], '2026-12', TODAY, pictures)
+    expect(month.filled).toBe(1)
   })
 
-  test('가로·세로 힌트는 칠할 칸의 묶음 길이다', () => {
-    const progress = pictureProgress([], [{ id: 'c', title: '다', rows: ['##.#', '....', '.##.'] }])
-    expect(progress.current.rowClues).toEqual([[2, 1], [], [2]])
-    expect(progress.current.colClues).toEqual([[1], [1, 1], [1], [1]])
+  test('칸은 빠짐없이 한 번씩, 그림 전체에 흩어지는 같은 순서로 채워진다', () => {
+    const month = monthPicture([], '2026-12', TODAY, pictures)
+    const order = month.cells.map(cell => cell.order).sort((a, b) => a - b)
+    expect(order).toEqual([...Array(12).keys()])
+    expect(monthPicture([], '2026-12', '2026-12-31', pictures).cells).toEqual(month.cells)
+    // The first four cells land in four different quadrants of the grid.
+    const first = month.cells.filter(cell => cell.order < 4).map(cell => `${cell.row < 1.5 ? 't' : 'b'}${cell.col < 2 ? 'l' : 'r'}`)
+    expect(new Set(first).size).toBe(4)
+    expect(month.cells.filter(cell => cell.ink)).toHaveLength(month.picture.rows.join('').split('#').length - 1)
+  })
+
+  test('다 채우면 넘치는 칸은 버리고, 그림 이름이 드러난다', () => {
+    const days = Array.from({ length: 7 }, (_, i) => active(`2026-12-0${i + 1}`, 'stilla', 'galpi'))
+    const month = monthPicture(days, '2026-12', TODAY, pictures)
+    expect(month).toMatchObject({ filled: 12, full: true, closed: false })
+    expect(month.cells.every(cell => cell.kind === 'active')).toBe(true)
+  })
+
+  test('달이 끝나면 덜 채운 그림 그대로 남고, 이번 달은 남은 날을 센다', () => {
+    const november = monthPicture([active('2026-11-03', 'stilla')], '2026-11', TODAY, pictures)
+    expect(november).toMatchObject({ filled: 1, full: false, closed: true, daysLeft: 0 })
+    expect(monthPicture([], '2026-12', TODAY, pictures).daysLeft).toBe(9)
+    expect(monthPicture([], '2026-02', '2026-02-01', pictures).daysLeft).toBe(27)
+  })
+
+  test('기록한 첫 달부터 이번 달까지 달마다 그림이 하나씩 남는다', () => {
+    const months = monthPictures([active('2026-10-05', 'stilla'), active(TODAY, 'galpi')], TODAY, pictures)
+    expect(months.map(month => [month.month, month.filled])).toEqual([['2026-10', 1], ['2026-11', 0], ['2026-12', 1]])
+    expect(monthPictures([], TODAY, pictures).map(month => month.month)).toEqual(['2026-12'])
+  })
+
+  test('임시 그림은 모두 60칸이다', async () => {
+    const { pictures: real } = await import('../src/shared/dots/pictures.ts')
+    for (const picture of real) expect(picture.rows.join('').length, picture.id).toBe(60)
+    expect(new Set(real.map(picture => picture.rows[0].length)).size).toBe(1)
   })
 })

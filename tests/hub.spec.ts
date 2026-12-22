@@ -186,12 +186,13 @@ test('홈에 둘 앱을 고르면 이 기기에 남고, 고르지 않은 앱도 
   await expect(tiles.last()).toHaveAccessibleName('스틸라')
 })
 
-test('로컬 체험의 오늘의 점: 쉬는 날 하나를 토큰이 메운 연속 기록과 그리는 중인 그림', async ({ page }) => {
+test('로컬 체험의 오늘의 점: 쉬는 날 하나를 토큰이 메운 연속 기록과 채워지는 이달의 그림', async ({ page }) => {
   await page.goto('/')
   const card = page.getByRole('region', { name: '오늘의 점' })
   await expect(card.getByRole('heading', { name: '16일 연속' })).toBeVisible()
-  await expect(card.locator('.dot-cell.frozen')).toHaveCount(1)
-  await expect(card.getByText('2번째 그림 · 9/16칸')).toBeVisible()
+  await expect(card.getByLabel('1개 / 최대 2개')).toBeVisible()
+  await expect(card.getByText(/^\d+월의 그림 · \d+\/60칸$/)).toBeVisible()
+  await expect(card.getByText(/^이달 남은 날$/)).toBeVisible()
   await openApp(page, '스틸라')
   await expect(page.locator('.launcher-streak')).toHaveText('16')
 })

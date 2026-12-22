@@ -1,11 +1,11 @@
 import type { CSSProperties } from 'react'
-import { pictureProgress, TOKEN_LIMIT, type DailyDots, type PictureState } from '../../supabase/functions/_shared/daily-dots.ts'
+import { monthPicture, seoulDay, TOKEN_LIMIT, type DailyDots, type DotDay, type MonthPicture } from '../../supabase/functions/_shared/daily-dots.ts'
 import { pictures } from '../shared/dots/pictures'
 import { useDailyDots } from '../shared/dots/useDailyDots'
 
 /*
- * "오늘의 점" on the home: the streak, today's state, rest tokens and the dot picture the filled days are painting.
- * The picture keeps its name hidden until the last cell, like a nonogram: the clues hint at it, the cells reveal it.
+ * "오늘의 점" on the home: the streak, today's state, rest tokens and this month's dot picture. Each app recorded
+ * today paints one more cell; the cells spread over the whole grid so the picture's silhouette shows as it fills.
  */
 export function DotsCard() {
   const { state } = useDailyDots()
@@ -13,54 +13,55 @@ export function DotsCard() {
   return <DotsSummary dots={state.dots} />
 }
 
+const monthName = (month: string) => `${Number(month.slice(5, 7))}월`
+
+function todayLine(dots: DailyDots, month: MonthPicture) {
+  const painted = month.cells.filter(cell => cell.day === dots.today).length
+  if (month.full) return painted ? `오늘 ${painted}칸으로 ${monthName(month.month)} 그림을 꽉 채웠어요.` : `${monthName(month.month)} 그림을 꽉 채웠어요. 연속은 계속 이어 가요.`
+  if (dots.todayDone) return `오늘 ${painted}칸을 채웠어요. 다른 앱에 기록하면 한 칸 더 채워져요.`
+  if (dots.streak > 0) return `오늘 1분이면 ${dots.streak + 1}일째 칸이 채워져요.`
+  return '아무 앱에서나 기록 하나를 남기면 첫 칸이 채워져요.'
+}
+
 function DotsSummary({ dots }: { dots: DailyDots }) {
-  const { completed, current } = pictureProgress(dots.days, pictures)
-  const done = current.filled === current.size
+  const month = monthPicture(dots.days, dots.today.slice(0, 7), dots.today, pictures)
   return <section className="dots-card" aria-label="오늘의 점">
     <div className="dots-copy">
       <p className="eyebrow"><span className="gold-dot" />오늘의 점</p>
       <h2 id="dots-title"><strong>{dots.streak}</strong>일 연속</h2>
-      <p className={dots.todayDone ? 'dots-today done' : 'dots-today'} role="status">{dots.todayDone ? '오늘 칸을 채웠어요. 내일 또 만나요.' : dots.streak > 0 ? `오늘 1분이면 ${dots.streak + 1}일째 칸이 채워져요.` : '아무 앱에서나 기록 하나를 남기면 첫 칸이 채워져요.'}</p>
+      <p className={dots.todayDone ? 'dots-today done' : 'dots-today'} role="status">{todayLine(dots, month)}</p>
       <dl className="dots-meta">
         <div><dt>최고 기록</dt><dd>{dots.best}일</dd></div>
         <div><dt>쉬는 날 토큰</dt><dd aria-label={`${dots.tokens}개 / 최대 ${TOKEN_LIMIT}개`}>{Array.from({ length: TOKEN_LIMIT }, (_, i) => <span key={i} className={i < dots.tokens ? 'token on' : 'token'} />)}</dd></div>
-        <div><dt>완성한 그림</dt><dd>{completed.length}장</dd></div>
+        <div><dt>이달 남은 날</dt><dd>{month.daysLeft}일</dd></div>
       </dl>
-      <p className="dots-note">하루 이틀 쉬어도 모아 둔 토큰이 그 칸을 대신 채워요. 7일을 이으면 하나씩, 두 개까지 모입니다.</p>
+      <p className="dots-note">앱 하나에 기록할 때마다 한 칸, 여러 앱을 쓴 날은 그만큼 더 채워져요. 그림은 매달 모두 같은 그림으로 새로 시작하고, 다 채우지 못한 그림도 그대로 남아요. 하루 이틀 쉬어도 모아 둔 토큰이 연속을 잇고 한 칸을 채워요.</p>
     </div>
     <figure className="dots-figure">
-      <DotPicture state={current} today={dots.todayDone ? dots.today : null} next={!dots.todayDone} />
-      <figcaption>{done ? current.picture.title : `${completed.length + 1}번째 그림`} · {current.filled}/{current.size}칸</figcaption>
+      <DotPicture month={month} today={dots.today} next />
+      <figcaption>{month.full || month.closed ? month.picture.title : `${monthName(month.month)}의 그림`} · {month.filled}/{month.size}칸</figcaption>
     </figure>
   </section>
 }
 
-/** A picture as a nonogram grid. `today` marks the cell filled today; `next` outlines where today's dot will go. */
-export function DotPicture({ state, today = null, next = false }: { state: PictureState; today?: string | null; next?: boolean }) {
-  const width = state.colClues.length
-  const height = state.rowClues.length
-  const byPosition = new Map(state.cells.map(cell => [`${cell.row}:${cell.col}`, cell]))
-  const upcoming = next ? state.cells.find(cell => cell.kind === null) : undefined
-  return <div className="dot-picture" style={{ '--cols': width, '--rows': height } as CSSProperties} role="img" aria-label={`${state.size}칸 중 ${state.filled}칸을 채운 그림`}>
-    <span className="dot-corner" />
-    {state.colClues.map((clue, col) => <span key={`c${col}`} className="dot-clue col">{clue.length ? clue.map((n, i) => <b key={i}>{n}</b>) : <b>0</b>}</span>)}
-    {state.rowClues.map((clue, row) => [
-      <span key={`r${row}`} className="dot-clue row">{clue.length ? clue.map((n, i) => <b key={i}>{n}</b>) : <b>0</b>}</span>,
-      ...Array.from({ length: width }, (_, col) => {
-        const cell = byPosition.get(`${row}:${col}`)
-        const kind = cell?.kind
-        const classes = ['dot-cell', kind ?? '', cell && today && cell.day === today ? 'today' : '', cell && cell === upcoming ? 'next' : ''].filter(Boolean).join(' ')
-        return <span key={`${row}:${col}`} className={classes} />
-      }),
-    ])}
+/** A month picture on its grid. `today` animates the cells painted today; `next` outlines the cell to fill next. */
+export function DotPicture({ month, today = null, next = false }: { month: MonthPicture; today?: string | null; next?: boolean }) {
+  const cols = Math.max(...month.picture.rows.map(line => line.length))
+  const upcoming = next && !month.closed ? month.filled : -1
+  return <div className="dot-picture" style={{ '--cols': cols, '--rows': month.picture.rows.length } as CSSProperties} role="img" aria-label={`${month.size}칸 중 ${month.filled}칸을 채운 그림`}>
+    {month.cells.map(cell => {
+      const classes = ['dot-cell', cell.ink ? 'ink' : 'bg', cell.kind ?? '', today && cell.day === today ? 'today' : '', cell.order === upcoming ? 'next' : ''].filter(Boolean).join(' ')
+      return <span key={`${cell.row}:${cell.col}`} className={classes} />
+    })}
   </div>
 }
 
-/** For visitors and pending accounts: what a few days look like, in place of the old app constellation. */
+/** For visitors and pending accounts: a month picture about half filled, in place of the old app constellation. */
 export function DotsSample() {
-  const sample = pictureProgress([0, 1, 2, 3].map(i => ({ day: `sample-${i}`, kind: i === 2 ? 'frozen' as const : 'active' as const })), pictures).current
+  const month = seoulDay().slice(0, 7)
+  const days: DotDay[] = Array.from({ length: 16 }, (_, i) => ({ day: `${month}-${String(i + 1).padStart(2, '0')}`, kind: i === 9 ? 'frozen' : 'active', modules: ['a', 'b'] }))
   return <figure className="dots-sample" aria-label="하루 한 칸씩 채우는 점 그림 예시">
-    <DotPicture state={sample} />
-    <figcaption>기록한 날마다 한 칸씩, 점으로 그림을 완성해요</figcaption>
+    <DotPicture month={monthPicture(days, month, `${month}-28`, pictures)} />
+    <figcaption>앱에 기록할 때마다 한 칸씩, 한 달 동안 그림을 채워요</figcaption>
   </figure>
 }

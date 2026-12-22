@@ -610,7 +610,7 @@ test('신청 마이그레이션 전에는 신청 버튼과 운영자 목록이 �
   await expect(member.getByRole('button', { name: '이용 신청 준비 중' })).toBeDisabled()
 })
 
-test('하루 점: 기록한 날이 홈과 런처에 보이고, 앱을 다녀오면 오늘 칸이 채워진다', async ({ page }, testInfo) => {
+test('하루 점: 기록한 날이 홈과 런처에 보이고, 오늘 쓴 앱마다 이달 그림이 한 칸씩 채워진다', async ({ page }, testInfo) => {
   const control = await mockAuth(page, { moduleIds: ['post-it-learner'] })
   const today = seoulDay()
   const before = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10)
@@ -620,8 +620,10 @@ test('하루 점: 기록한 날이 홈과 런처에 보이고, 앱을 다녀오�
   await expect(card.getByRole('heading', { name: '8일 연속' })).toBeVisible()
   await expect(card.getByRole('status')).toHaveText('오늘 1분이면 9일째 칸이 채워져요.')
   await expect(card.locator('.token.on')).toHaveCount(1)
-  await expect(card.getByRole('img', { name: '16칸 중 1칸을 채운 그림' })).toBeVisible()
+  const grid = card.getByRole('img', { name: /^60칸 중 \d+칸을 채운 그림$/ })
+  await expect(grid.locator('.dot-cell')).toHaveCount(60)
   await expect(card.locator('.dot-cell.next')).toHaveCount(1)
+  await expect(card.locator('.dot-cell.today')).toHaveCount(0)
   await page.screenshot({ path: testInfo.outputPath('dots-home.png'), fullPage: true })
 
   // Inside an app the gold dot carries the streak; it turns solid once today's cell is filled.
@@ -629,15 +631,15 @@ test('하루 점: 기록한 날이 홈과 런처에 보이고, 앱을 다녀오�
   const badge = page.locator('.launcher-streak')
   await expect(badge).toHaveText('8')
   await expect(badge).not.toHaveClass(/done/)
-  control.days.push({ day: today, modules: ['post-it-learner'] })
+  control.days.push({ day: today, modules: ['galpi', 'post-it-learner'] })
   const sheet = await openSwitcher(page)
   await expect(sheet.getByText('9일 연속')).toBeVisible()
   await expect(sheet.getByText('오늘 칸을 채웠어요')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(badge).toHaveClass(/done/)
   await page.goto('/')
-  await expect(card.getByRole('status')).toHaveText('오늘 칸을 채웠어요. 내일 또 만나요.')
-  await expect(card.locator('.dot-cell.today')).toHaveCount(1)
+  await expect(card.getByRole('status')).toHaveText('오늘 2칸을 채웠어요. 다른 앱에 기록하면 한 칸 더 채워져요.')
+  await expect(card.locator('.dot-cell.today')).toHaveCount(2)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 

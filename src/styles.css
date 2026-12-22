@@ -389,21 +389,20 @@ footer{display:flex;align-items:center;gap:16px;max-width:1120px;margin:0 auto;b
   .guide-bar>a{grid-column:1/-1}
 }
 
-/* 오늘의 점: streak, tokens and the dot picture (nonogram) */
-.dot-picture{--cell:20px;display:grid;grid-template-columns:auto repeat(var(--cols),var(--cell));grid-template-rows:auto repeat(var(--rows),var(--cell));gap:3px;width:max-content}
-.dot-clue{display:flex;gap:4px;align-items:flex-end;justify-content:flex-end;font-size:10px;line-height:1;color:rgba(244,239,228,.5);font-variant-numeric:tabular-nums}
-.dot-clue b{font-weight:500}
-.dot-clue.col{flex-direction:column;align-items:center;padding-bottom:4px}
-.dot-clue.row{align-items:center;padding-right:6px}
-.dot-cell{border-radius:50%;background:rgba(244,239,228,.1);transition:background .3s var(--ease),transform .3s var(--ease)}
-.dot-cell.active{background:var(--accent);box-shadow:0 0 8px rgba(201,162,75,.45)}
-.dot-cell.frozen{background:repeating-linear-gradient(135deg,var(--accent) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1.5px var(--accent)}
-.dot-cell.next{background:transparent;box-shadow:inset 0 0 0 1.5px rgba(201,162,75,.8);animation:dot-wait 2.4s var(--ease) infinite}
+/* 오늘의 점: streak, tokens and the month's dot picture. Filled picture cells are gold, filled background cells pale. */
+.dot-picture{--cell:20px;display:grid;grid-template-columns:repeat(var(--cols),var(--cell));grid-template-rows:repeat(var(--rows),var(--cell));gap:3px;width:max-content}
+.dot-cell{border-radius:50%;box-shadow:inset 0 0 0 1px rgba(244,239,228,.14);transition:background .3s var(--ease),transform .3s var(--ease)}
+.dot-cell.active.ink{background:var(--accent);box-shadow:0 0 8px rgba(201,162,75,.4)}
+.dot-cell.active.bg{background:rgba(244,239,228,.16);box-shadow:none}
+.dot-cell.frozen.ink{background:repeating-linear-gradient(135deg,var(--accent) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.dot-cell.frozen.bg{background:repeating-linear-gradient(135deg,rgba(244,239,228,.35) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1.5px rgba(244,239,228,.3)}
+.dot-cell.next{box-shadow:inset 0 0 0 1.5px rgba(201,162,75,.85);animation:dot-wait 2.4s var(--ease) infinite}
 .dot-cell.today{animation:dot-fill .9s var(--ease) both}
 @keyframes dot-wait{50%{box-shadow:inset 0 0 0 1.5px rgba(201,162,75,.25)}}
 @keyframes dot-fill{0%{transform:scale(.2);background:#fff}60%{transform:scale(1.25)}100%{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.dot-cell.next,.dot-cell.today{animation:none}}
-.dots-card{--cell:24px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:center;margin-bottom:32px;padding:28px 32px;border-radius:20px;background:radial-gradient(120% 120% at 80% 30%,var(--night-2),var(--night));color:#f4efe4}
+.dots-card .dot-picture{--cell:28px;gap:4px}
+.dots-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:center;margin-bottom:32px;padding:28px 32px;border-radius:20px;background:radial-gradient(120% 120% at 80% 30%,var(--night-2),var(--night));color:#f4efe4}
 .dots-card .eyebrow{color:rgba(244,239,228,.7)}
 .dots-card h2{margin:10px 0 6px;font-size:22px;font-weight:500;color:rgba(244,239,228,.8)}
 .dots-card h2 strong{font-size:44px;font-weight:600;color:var(--accent);margin-right:4px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
@@ -418,7 +417,7 @@ footer{display:flex;align-items:center;gap:16px;max-width:1120px;margin:0 auto;b
 .dots-figure{margin:0;display:grid;justify-items:center;gap:12px}
 .dots-figure figcaption{font-size:12px;color:rgba(244,239,228,.6)}
 .dots-sample{display:grid;place-content:center;justify-items:center;gap:16px;margin:8px;min-height:300px;border-radius:12px;background:radial-gradient(120% 90% at 50% 50%,var(--night-2),var(--night))}
-.dots-sample .dot-picture{--cell:30px;gap:5px}
+.dots-sample .dot-picture{--cell:26px;gap:5px}
 .dots-sample figcaption{font-size:13px;color:rgba(244,239,228,.6)}
 
 .launcher-streak{position:absolute;top:-6px;right:-8px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;display:grid;place-items:center;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--accent-ink);background:#fff;box-shadow:inset 0 0 0 1.5px var(--accent)}
@@ -430,7 +429,7 @@ footer{display:flex;align-items:center;gap:16px;max-width:1120px;margin:0 auto;b
   .dots-figure{order:-1}
   .dots-card h2 strong{font-size:38px}
   .dots-meta{gap:18px}
-  .dot-picture{--cell:18px}
+  .dots-card .dot-picture{--cell:24px;gap:3px}
   .dots-sample{min-height:240px}
-  .dots-sample .dot-picture{--cell:24px}
+  .dots-sample .dot-picture{--cell:22px;gap:4px}
 }
