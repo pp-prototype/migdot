@@ -9,7 +9,8 @@ async function mockAuth(page: Page, options: { signedIn?: boolean; role?: 'owner
   const user = { id: userId, email: 'tester@example.invalid', aud: 'authenticated', role: 'authenticated', created_at: '2026-11-17T00:00:00Z', app_metadata: { provider: 'google' }, user_metadata: { role: 'owner' } }
   const token = `${btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))}.${btoa(JSON.stringify({ sub: userId, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 }))}.test-signature`
   const session = { access_token: token, refresh_token: 'test-refresh', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user }
-  const control = { fail: false, mismatch: false, moduleIds: options.moduleIds ?? ['post-it-learner'], exchanges: 0, verifier: '', approved: options.approved ?? true, members: [{ user_id: guestId, email: 'friend@example.invalid', role: 'member', active: false, module_ids: [] as string[] }] }
+  const control = { fail: false, mismatch: false, moduleIds: options.moduleIds ?? ['post-it-learner'], exchanges: 0, verifier: '', approved: options.approved ?? true, members: [{ user_id: guestId, email: 'friend@example.invalid', role: 'member', active: false, module_ids: [] as string[] }],
+    requests: [] as { user_id: string; module_id: string; requested_at: string }[], requestsMissing: false }
   const walletControl = { failSave: false, conflict: false }
   let wallet: { revision: string; workspace: unknown } | null = null
   if (options.signedIn !== false) await page.addInitScript(value => localStorage.setItem('migdot-127-0-0-1-54329-auth', JSON.stringify(value)), session)
@@ -41,6 +42,32 @@ async function mockAuth(page: Page, options: { signedIn?: boolean; role?: 'owner
       }
       return json(wallet ? [wallet] : [])
     }
+    if (path === '/rest/v1/app_access_requests') {
+      if (control.requestsMissing) return json({ code: 'PGRST205', message: 'Could not find the table' }, 404)
+      return json(control.requests.filter(item => item.user_id === userId).map(item => ({ module_id: item.module_id })))
+    }
+    if (path.endsWith('/request_module_access')) {
+      const target = request.postDataJSON().target_module
+      if (!control.requests.some(item => item.user_id === userId && item.module_id === target)) control.requests.push({ user_id: userId, module_id: target, requested_at: '2026-12-22T03:00:00Z' })
+      return json(null)
+    }
+    if (path.endsWith('/cancel_module_access_request')) {
+      const target = request.postDataJSON().target_module
+      control.requests = control.requests.filter(item => !(item.user_id === userId && item.module_id === target))
+      return json(null)
+    }
+    if (path.endsWith('/admin_list_access_requests')) {
+      if (control.requestsMissing) return json({ code: 'PGRST202', message: 'Could not find the function' }, 404)
+      return json(control.requests.map(item => {
+        const member = control.members.find(row => row.user_id === item.user_id)
+        return { ...item, email: member?.email ?? '', approved: member?.active ?? false }
+      }))
+    }
+    if (path.endsWith('/admin_dismiss_access_request')) {
+      const body = request.postDataJSON()
+      control.requests = control.requests.filter(item => !(item.user_id === body.target_user && item.module_id === body.target_module))
+      return json(null)
+    }
     if (path.endsWith('/admin_list_app_members')) return json(control.members)
     if (path.endsWith('/admin_set_app_member')) {
       const body = request.postDataJSON()
@@ -51,6 +78,8 @@ async function mockAuth(page: Page, options: { signedIn?: boolean; role?: 'owner
     if (path.endsWith('/admin_set_module_access')) {
       const body = request.postDataJSON()
       control.members[0].module_ids = body.allowed ? [...control.members[0].module_ids, body.target_module] : control.members[0].module_ids.filter(id => id !== body.target_module)
+      // Like the database trigger: a grant closes the matching request.
+      if (body.allowed) control.requests = control.requests.filter(item => !(item.user_id === body.target_user && item.module_id === body.target_module))
       return json(null)
     }
     return json({ message: 'Unexpected test request' }, 400)
@@ -472,4 +501,80 @@ test('같은 브라우저의 다른 탭도 로그아웃을 수신해 보호 화�
   await expect(peer).toHaveURL('http://127.0.0.1:5176/login?next=%2Fpost-it-learner')
   await expect(peer.getByRole('heading', { name: '포스트잇 러너', exact: true })).toHaveCount(0)
   await peer.close()
+})
+
+test('회원은 앱 둘러보기에서 소개를 읽고 이용 신청을 남기거나 취소한다', async ({ page }, testInfo) => {
+  const control = await mockAuth(page)
+  await page.goto('/')
+  await page.locator('.apps-section').getByRole('link', { name: '앱 둘러보기' }).click()
+  await expect(page).toHaveURL('/apps')
+  await expect(page.getByRole('heading', { name: '하루를 움직이기' })).toBeVisible()
+  await expect(page.getByRole('link', { name: '포스트잇 러너 소개' })).toContainText('사용 중')
+  await page.screenshot({ path: testInfo.outputPath('apps-catalog-desktop.png'), fullPage: true })
+  await page.getByRole('link', { name: '포스트잇 러너 소개' }).click()
+  await expect(page.getByRole('link', { name: '포스트잇 러너 열기' })).toHaveAttribute('href', '/post-it-learner')
+  await page.goto('/apps/habit-ninja')
+  await expect(page.getByText('익스큐셔너와 함께 열립니다.')).toBeVisible()
+  await page.getByRole('region', { name: '함께 쓰면 좋아요' }).getByRole('link', { name: '익스큐셔너', exact: true }).click()
+  await page.getByRole('region', { name: '함께 쓰면 좋아요' }).getByRole('link', { name: '골. 키퍼', exact: true }).click()
+  await expect(page).toHaveURL('/apps/goal-keeper')
+  await expect(page.getByRole('heading', { name: '골. 키퍼', level: 1 })).toBeVisible()
+  await expect(page.getByRole('region', { name: '이럴 때 좋아요' }).getByRole('listitem')).toHaveCount(3)
+  await expect(page.getByRole('region', { name: '이렇게 시작해요' }).getByRole('listitem')).toHaveCount(3)
+  await page.getByRole('button', { name: '이용 신청', exact: true }).click()
+  await expect(page.getByText('이용 신청을 남겼어요')).toBeVisible()
+  expect(control.requests.map(item => item.module_id)).toEqual(['goal-keeper'])
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.screenshot({ path: testInfo.outputPath('app-intro-mobile.png'), fullPage: true })
+  await page.reload()
+  await expect(page.getByText('이용 신청을 남겼어요')).toBeVisible()
+  await page.goto('/apps')
+  await expect(page.getByRole('link', { name: '골. 키퍼 소개' })).toContainText('신청함')
+  await page.getByRole('link', { name: '골. 키퍼 소개' }).click()
+  await page.getByRole('button', { name: '신청 취소' }).click()
+  await expect(page.getByRole('button', { name: '이용 신청', exact: true })).toBeVisible()
+  expect(control.requests).toEqual([])
+})
+
+test('승인을 기다리는 계정도 앱을 둘러보고 신청할 수 있다', async ({ page }) => {
+  const control = await mockAuth(page, { approved: false })
+  await page.goto('/')
+  await page.getByRole('link', { name: '앱 둘러보고 신청하기' }).first().click()
+  await expect(page).toHaveURL('/apps')
+  await page.getByRole('link', { name: '항적 소개' }).click()
+  await expect(page.getByText('계정 승인과 함께 확인됩니다.')).toBeVisible()
+  await page.getByRole('button', { name: '이용 신청', exact: true }).click()
+  await expect(page.getByText('이용 신청을 남겼어요')).toBeVisible()
+  expect(control.requests.map(item => item.module_id)).toEqual(['hangjeok'])
+})
+
+test('운영자는 이용 신청을 허용해 계정 승인과 앱 권한을 한 번에 주고, 거절로 지운다', async ({ page }) => {
+  const control = await mockAuth(page, { role: 'owner' })
+  control.requests = [{ user_id: guestId, module_id: 'stilla', requested_at: '2026-12-22T03:00:00Z' }, { user_id: guestId, module_id: 'galpi', requested_at: '2026-12-22T04:00:00Z' }]
+  await page.goto('/settings/access')
+  const panel = page.getByRole('region', { name: /이용 신청/ })
+  await expect(panel.getByRole('listitem')).toHaveCount(2)
+  await expect(panel.getByRole('listitem').first()).toContainText('승인 대기 계정')
+  await panel.getByRole('button', { name: 'friend@example.invalid 스틸라 허용' }).click()
+  await expect(panel.getByRole('listitem')).toHaveCount(1)
+  expect(control.members[0].active).toBe(true)
+  expect(control.members[0].module_ids).toEqual(['stilla'])
+  await panel.getByRole('button', { name: 'friend@example.invalid 갈피 거절' }).click()
+  await expect(panel.getByText('새 이용 신청이 없습니다.')).toBeVisible()
+  expect(control.members[0].module_ids).toEqual(['stilla'])
+})
+
+test('신청 마이그레이션 전에는 신청 버튼과 운영자 목록이 준비 중으로 보인다', async ({ page }) => {
+  const control = await mockAuth(page, { role: 'owner' })
+  control.requestsMissing = true
+  await page.goto('/settings/access')
+  await expect(page.getByText(/202612220002_app_access_requests\.sql/)).toBeVisible()
+  await page.goto('/apps/galpi')
+  // The owner opens every app, so look at a member instead.
+  const member = await page.context().newPage()
+  const memberControl = await mockAuth(member)
+  memberControl.requestsMissing = true
+  await member.goto('/apps/galpi')
+  await expect(member.getByRole('button', { name: '이용 신청 준비 중' })).toBeDisabled()
 })

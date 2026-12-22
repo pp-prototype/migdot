@@ -94,6 +94,7 @@ function SwitcherSheet({ currentId, close }: { currentId?: string; close: () => 
     </nav>}
     <div className="switcher-links">
       <Link to="/" onClick={close}><Icon name="home" />MIG DOT 메인</Link>
+      {(auth.status === 'ready' || auth.status === 'preview') && <Link to="/apps" onClick={close}><Icon name="grid" />앱 둘러보기</Link>}
       {member && <Link to="/notifications" onClick={close}><Icon name="bell" />알림 설정</Link>}
     </div>
     {records.length > 0 && <section className="switcher-records" aria-label="만드는 기록">

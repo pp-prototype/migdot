@@ -88,6 +88,18 @@ npm run test:ui
 - [Vercel Vite SPA](https://vercel.com/docs/frameworks/frontend/vite)
 
 
+## 앱 이용 신청 적용
+
+공통 인증 마이그레이션이 적용된 프로젝트의 SQL Editor에서 [이용 신청 마이그레이션](migrations/202612220002_app_access_requests.sql) 전체를 한 번 실행합니다.
+
+- **만드는 것:** `app_access_requests` 테이블(본인 신청만 읽기)과 함수 다섯 개.
+  - 로그인한 계정용: `request_module_access`, `cancel_module_access_request`
+  - 운영자 전용: `admin_list_access_requests`, `admin_dismiss_access_request`
+  - 트리거 함수: 모듈 권한을 주면 그 신청을 지웁니다.
+- **기존 데이터:** 권한과 회원 데이터는 바꾸지 않습니다.
+- **적용 전:** 앱 소개 페이지의 신청 버튼은 '이용 신청 준비 중'으로, 권한 관리 화면은 마이그레이션 안내로 보입니다.
+- **검증:** `npm run test:access`에 신청 시나리오(`tests/access-requests.sql`)가 포함되어 있습니다.
+
 ## 익스큐셔너 개인 기록 적용
 
 공통 인증 마이그레이션이 적용된 프로젝트의 SQL Editor에서 `migrations/202611170002_executioner_workspace.sql` 전체를 한 번 실행합니다. 기존 `202611170001`을 재실행하지 않습니다. 신규 테이블과 함수 생성만 수행하며 기존 Auth 사용자·모듈 권한·다른 모듈 데이터를 변경하지 않습니다. 마이그레이션은 트랜잭션으로 처리됩니다.
