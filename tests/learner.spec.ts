@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { boardPage, notePosition } from '../src/modules/post-it-learner/board-layout'
+import { goHome } from './helpers/shell'
 
 test('학습 미리보기의 홈 진입·검색·상세 URL·뒤로가기', async ({ page }) => {
   const errors: string[] = []
@@ -44,7 +45,7 @@ test('학습 미리보기의 홈 진입·검색·상세 URL·뒤로가기', asyn
   expect(errors).toEqual([])
   await page.goto('/post-it-learner/topics/missing')
   await expect(page.getByRole('heading', { name: '학습 주제를 찾을 수 없습니다' })).toBeVisible()
-  await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '메인', exact: true }).click()
+  await goHome(page)
   await expect(page.getByRole('heading', { name: 'MIG DOT', exact: true })).toBeVisible()
 })
 
@@ -62,7 +63,7 @@ test('모바일 보드와 상세, 공통 메뉴가 유지된다', async ({ page 
   await page.getByRole('button', { name: /컴포넌트는 작은 레고 블록/ }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.getByRole('button', { name: '닫기', exact: true }).click()
-  await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '메인', exact: true }).click()
+  await goHome(page)
   await expect(page).toHaveURL('/')
 })
 

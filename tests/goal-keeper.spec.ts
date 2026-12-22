@@ -5,6 +5,7 @@ import { reviewFacts } from '../src/modules/goal-keeper/facts'
 import { weeklyOverview } from '../src/modules/goal-keeper/overview'
 import { grassLevel, recordCalendar, recordsOn } from '../src/modules/goal-keeper/calendar'
 import { addRetro, bridgeText, lowestQuestions, mirrorOf, retroDue, retroQuestionIds, retroSections, retrosOf, retroSuggestion, scoreBand, sectionScore, type RetroInput } from '../src/modules/goal-keeper/retro'
+import { openApp } from './helpers/shell'
 
 /* 2026-12-07 is a Monday. */
 const MON = '2026-12-07'
@@ -494,7 +495,7 @@ test.describe('골키퍼 화면', () => {
 
   test('오늘 점검, Objective 달성도와 Key Result 값, 프로젝트 실행 체크를 보여준다', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('navigation', { name: '내 앱' }).getByRole('link', { name: '골. 키퍼' }).click()
+    await openApp(page, '골. 키퍼')
     await expect(page).toHaveURL('/goal-keeper')
     const today = page.getByRole('region', { name: '오늘 점검' })
     await expect(today.getByText('월요일 점검을 건너뛰었어요')).toBeVisible()

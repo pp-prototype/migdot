@@ -12,6 +12,7 @@ import { addPhotos, MAX_PHOTOS, photosOf, removePhoto, slidePhotos, stageOn, sta
 import { readTakenAt } from '../src/modules/hangjeok/exif'
 import type { VoyagePhoto } from '../src/modules/hangjeok/model'
 import { applyPlan, arrivalSentence, chapters, healthySteps, healthyWeeks, latestCheck, openChapters, plannedFrom, readCheck, spreadTargets } from '../src/modules/hangjeok/plan'
+import { openApp } from './helpers/shell'
 
 /* 2026-12-14 is a Monday. */
 const MON = '2026-12-14'
@@ -342,7 +343,7 @@ test.describe('항적 화면 · 로컬 체험', () => {
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
     await page.goto('/')
-    await page.getByRole('navigation', { name: '내 앱' }).getByRole('link', { name: '항적' }).click()
+    await openApp(page, '항적')
     await expect(page).toHaveURL('/hangjeok')
     await expect(page.getByRole('region', { name: '지금 기항지' })).toContainText('첫 번째 변화')
     const dashboard = page.getByRole('region', { name: '항해 대시보드' })

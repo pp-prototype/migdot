@@ -49,7 +49,7 @@ test('포스트잇에서 발견을 뽑아 계정에 저장하고 충돌 시 변�
   })
 
   await page.goto('/')
-  await page.locator('.shortcut-grid').getByRole('link', { name: /exp=essay/ }).click()
+  await page.locator('.app-grid').getByRole('link', { name: /exp=essay/ }).click()
   const essay = page.frameLocator('iframe[title="exp=essay 연구 작업실"]')
   await expect(essay.getByText('MIG DOT 계정에 저장')).toBeVisible()
   await essay.getByRole('navigation', { name: '연구 대상' }).getByRole('link', { name: '다크 소울즈 1' }).click()

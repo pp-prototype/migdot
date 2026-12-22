@@ -1,6 +1,5 @@
 /* While 골. 키퍼 is open the page itself turns white, so nothing beige shows around the sheet. */
 :global(html):has(.app), :global(body):has(.app) { background: #fafafa; }
-:global(body):has(.app) :global(.app-nav) { background: rgba(250, 250, 250, .94); }
 
 /* 골. 키퍼 — relaxed minimalism: white planes, square corners, depth from shadow instead of lines,
    light type weights, numbers as plain values. */
