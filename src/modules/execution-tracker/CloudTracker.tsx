@@ -164,7 +164,7 @@ export default function CloudTracker() {
         <section className={styles.closed}><h2>하루의 회고 · {dayJournal?.closed ? '마감됨' : '열려 있음'}</h2><p>오늘 알게 된 것 · {dayJournal?.reflection || '남긴 회고가 없습니다.'}</p><p>내일의 첫 행동 · {dayJournal?.tomorrow || '남긴 내용이 없습니다.'}</p>{dayJournal?.closed ? <ActionButton icon="unlock" label="마감 다시 열기" visibleLabel="마감 다시 열기" disabled={locked} onClick={() => void change('reopen_day', { day: date }, '선택한 날짜의 마감을 다시 열었습니다.')} /> : <ActionButton icon="edit" label="회고 수정·마감" visibleLabel="회고 수정·마감" disabled={locked} onClick={() => setEditor({ kind: 'journal', day: date })} />}<p className={styles.note}>과거 회고를 수정해도 과업 완료 시각을 과거로 바꾸지 않습니다.</p></section>
       </>}
     </>}
-    <div className={base.bottom}><Link to="/documentations?doc=%2Fdocs%2Fdocumentations%2Fexecution-tracker%2Foverview.md">사용 안내<Icon name="arrow" /></Link></div>
+    <div className={base.bottom}><Link to="/apps/execution-tracker/guide">사용 안내<Icon name="arrow" /></Link></div>
     {editor && <Dialog title={editor.kind === 'task' ? editor.task ? '과업 수정' : '과업 등록' : editor.kind === 'schedule' ? '일정 조정' : editor.kind === 'step' ? editor.step ? '실행 단위 수정' : '실행 단위 추가' : editor.kind === 'review' ? '과업 회고' : `${editor.day} 하루 마감`} busy={busy} close={() => setEditor(null)}>
       <form onSubmit={async e => {
         e.preventDefault()

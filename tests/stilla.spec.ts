@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { openApp } from './helpers/shell'
 
 test('스틸라 단어 CRUD, 예문 위치, 복습 이어가기', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 })
   await page.goto('/')
-  await page.getByRole('navigation', { name: '내 앱' }).getByRole('link', { name: '스틸라' }).click()
+  await openApp(page, '스틸라')
   await expect(page).toHaveURL('/stilla')
   await expect(page.getByRole('heading', { name: '스틸라' })).toBeVisible()
   await page.getByRole('button', { name: '첫 단어 담기' }).click()

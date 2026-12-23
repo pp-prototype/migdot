@@ -7,11 +7,6 @@
 /* The app owns the whole page. The shell's app strip joins the deck. */
 :global(html):has(.app), :global(body):has(.app) { background: #f3f6f9; }
 :global(.main-container):has(> .app) { max-width: none; min-height: 0; padding: 0; }
-:global(body):has(.app) :global(.app-nav) { background: #01354f; border-bottom-color: rgba(238, 241, 246, .1); }
-:global(body):has(.app) :global(.app-nav) a { color: #a7b1c2; }
-:global(body):has(.app) :global(.app-nav) a:hover { background: #0a4463; color: #eef1f6; }
-:global(body):has(.app) :global(.app-nav) a[aria-current="page"] { background: #0a4463; box-shadow: inset 0 0 0 1px rgba(238, 241, 246, .08); color: #eef1f6; }
-:global(body):has(.app) :global(.app-nav) a[aria-current="page"]::before { background: #d4a85c; }
 
 .app {
   /* light: chart paper and hull */

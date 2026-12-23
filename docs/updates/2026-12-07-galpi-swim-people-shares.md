@@ -2,7 +2,7 @@
 
 - 날짜 2026-12-07
 - 브랜치 `feature/galpi`
-- 설계: [공유 요청 설계](../meetings/2026-12-07-galpi-share-requests.md), [갈래 그림 제작 요청서](../documentations/galpi/kind-illustrations.md)
+- 설계: [공유 요청 설계](../meetings/2026-12-07-galpi-share-requests.md), [갈래 그림 제작 요청서](../development/galpi/kind-illustrations.md)
 
 사용자가 요청한 네 가지를 세 단계로 나눠 만들었다.
 

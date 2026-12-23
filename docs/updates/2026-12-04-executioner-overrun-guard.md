@@ -16,4 +16,4 @@
 
 `tests/execution-overrun.spec.ts` 19개(SQL 11, 클라이언트 4, 서비스 워커 4)와 화면 테스트 3개를 포함해 관련 테스트 48개를 통과했다. 카드 질문과 자동 정지 안내는 1440px·400px, 집행 창 질문은 320×220에서 스크린샷으로 확인했다. Edge Function은 저장소에 Deno가 없어 문법·타입 검사로 대신 확인했다.
 
-남은 작업: 운영 배포(마이그레이션, 함수, Cron 주기)와 실제 기기 알림 확인. 순서는 [푸시 예약 발송 복구 기록](../documentations/execution-tracker/push-cron-recovery.md)의 배포 체크리스트를 따른다.
+남은 작업: 운영 배포(마이그레이션, 함수, Cron 주기)와 실제 기기 알림 확인. 순서는 [푸시 예약 발송 복구 기록](../development/execution-tracker/push-cron-recovery.md)의 배포 체크리스트를 따른다.

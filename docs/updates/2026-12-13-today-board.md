@@ -16,7 +16,7 @@
 - **실행에 보내기.** 골. 키퍼 프로젝트의 "오늘" 한 줄을 익스큐셔너의 오늘 과업으로 보낸다.
   - 익스큐셔너 과업에는 '골. 키퍼에서 보냄 · 프로젝트 이름'이 보인다.
   - 그 과업을 완료하면 골. 키퍼를 열 때 완료한 날의 7일 칸이 한 번 채워진다. 사용자가 직접 풀면 다시 채우지 않는다.
-- **모듈 간 연결 규칙.** 다른 앱이 쓸 기능은 `ports.ts`로만 내보낸다(`docs/documentations/mig-dot/development.md`). 메인 카드는 모듈마다 `TodayCard.tsx`와 `today.ts`로 둔다.
+- **모듈 간 연결 규칙.** 다른 앱이 쓸 기능은 `ports.ts`로만 내보낸다(`docs/development/mig-dot/development.md`). 메인 카드는 모듈마다 `TodayCard.tsx`와 `today.ts`로 둔다.
 - **코드 정리.**
   - 메타 월렛의 생활비 계산을 `WalletPage.tsx`에서 `forecast.ts`로 옮겼다. 동작은 그대로다.
   - Habit Ninja 예시 데이터를 `preview.ts`로 옮겼다.

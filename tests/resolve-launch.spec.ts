@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { openApp } from './helpers/shell'
 
 test('모든 기어가 잠겨야 합체하고 직접 출격을 승인할 수 있다', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 })
   await page.goto('/')
-  await page.getByRole('navigation', { name: '내 앱' }).getByRole('link', { name: '결심 출격 관제실' }).click()
+  await openApp(page, '결심 출격 관제실')
   await page.getByRole('button', { name: '새 출격 주제' }).click()
   await page.getByLabel('주제 이름').fill('새 운동화')
   for (let i = 0; i < 3; i++) await page.getByLabel('조건 문구').nth(i).fill(`구매 조건 ${i + 1}`)

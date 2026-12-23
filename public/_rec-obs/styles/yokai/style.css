@@ -269,6 +269,8 @@
 #stage.retro #header{gap:12px;padding:0 10px}
 #stage.retro #headerLogo{display:none}
 #stage.retro #headGame{font-size:26px;line-height:1.15}
+/* The mincho strokes reach past a 1.2 line box: leave them room so overflow:hidden does not shave the last line. */
+#stage.retro .title h1{padding-bottom:3px}
 #stage.retro .state-badge{padding:0 14px}
 #stage.retro .board{gap:14px;padding:0 12px}
 #stage.retro .mode{font-size:22px;gap:8px}

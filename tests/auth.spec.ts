@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { safeReturnPath, parseAccess } from '../src/shared/auth/access'
+import { openSwitcher } from './helpers/shell'
+import { seoulDay } from '../supabase/functions/_shared/daily-dots.ts'
 
 test.use({ baseURL: 'http://127.0.0.1:5176' })
 const userId = '22222222-2222-4222-8222-222222222222'
@@ -8,7 +10,10 @@ async function mockAuth(page: Page, options: { signedIn?: boolean; role?: 'owner
   const user = { id: userId, email: 'tester@example.invalid', aud: 'authenticated', role: 'authenticated', created_at: '2026-11-17T00:00:00Z', app_metadata: { provider: 'google' }, user_metadata: { role: 'owner' } }
   const token = `${btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))}.${btoa(JSON.stringify({ sub: userId, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 }))}.test-signature`
   const session = { access_token: token, refresh_token: 'test-refresh', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user }
-  const control = { fail: false, mismatch: false, moduleIds: options.moduleIds ?? ['post-it-learner'], exchanges: 0, verifier: '', approved: options.approved ?? true, members: [{ user_id: guestId, email: 'friend@example.invalid', role: 'member', active: false, module_ids: [] as string[] }] }
+  const control = { fail: false, mismatch: false, moduleIds: options.moduleIds ?? ['post-it-learner'], exchanges: 0, verifier: '', approved: options.approved ?? true, members: [{ user_id: guestId, email: 'friend@example.invalid', role: 'member', active: false, module_ids: [] as string[] }],
+    requests: [] as { user_id: string; module_id: string; requested_at: string }[], requestsMissing: false,
+    // Daily dots from get_activity_days; null means the migration is not applied yet.
+    days: null as { day: string; modules: string[] }[] | null }
   const walletControl = { failSave: false, conflict: false }
   let wallet: { revision: string; workspace: unknown } | null = null
   if (options.signedIn !== false) await page.addInitScript(value => localStorage.setItem('migdot-127-0-0-1-54329-auth', JSON.stringify(value)), session)
@@ -40,6 +45,33 @@ async function mockAuth(page: Page, options: { signedIn?: boolean; role?: 'owner
       }
       return json(wallet ? [wallet] : [])
     }
+    if (path === '/rest/v1/app_access_requests') {
+      if (control.requestsMissing) return json({ code: 'PGRST205', message: 'Could not find the table' }, 404)
+      return json(control.requests.filter(item => item.user_id === userId).map(item => ({ module_id: item.module_id })))
+    }
+    if (path.endsWith('/request_module_access')) {
+      const target = request.postDataJSON().target_module
+      if (!control.requests.some(item => item.user_id === userId && item.module_id === target)) control.requests.push({ user_id: userId, module_id: target, requested_at: '2026-12-22T03:00:00Z' })
+      return json(null)
+    }
+    if (path.endsWith('/cancel_module_access_request')) {
+      const target = request.postDataJSON().target_module
+      control.requests = control.requests.filter(item => !(item.user_id === userId && item.module_id === target))
+      return json(null)
+    }
+    if (path.endsWith('/admin_list_access_requests')) {
+      if (control.requestsMissing) return json({ code: 'PGRST202', message: 'Could not find the function' }, 404)
+      return json(control.requests.map(item => {
+        const member = control.members.find(row => row.user_id === item.user_id)
+        return { ...item, email: member?.email ?? '', approved: member?.active ?? false }
+      }))
+    }
+    if (path.endsWith('/admin_dismiss_access_request')) {
+      const body = request.postDataJSON()
+      control.requests = control.requests.filter(item => !(item.user_id === body.target_user && item.module_id === body.target_module))
+      return json(null)
+    }
+    if (path.endsWith('/get_activity_days')) return control.days ? json(control.days) : json({ code: 'PGRST202', message: 'Could not find the function' }, 404)
     if (path.endsWith('/admin_list_app_members')) return json(control.members)
     if (path.endsWith('/admin_set_app_member')) {
       const body = request.postDataJSON()
@@ -50,6 +82,8 @@ async function mockAuth(page: Page, options: { signedIn?: boolean; role?: 'owner
     if (path.endsWith('/admin_set_module_access')) {
       const body = request.postDataJSON()
       control.members[0].module_ids = body.allowed ? [...control.members[0].module_ids, body.target_module] : control.members[0].module_ids.filter(id => id !== body.target_module)
+      // Like the database trigger: a grant closes the matching request.
+      if (body.allowed) control.requests = control.requests.filter(item => !(item.user_id === body.target_user && item.module_id === body.target_module))
       return json(null)
     }
     return json({ message: 'Unexpected test request' }, 400)
@@ -62,7 +96,9 @@ test('권한이 있는 사용자는 메타 월렛에 개인 기록을 저장할 
   await page.goto('/')
   await page.locator('.apps-section').getByRole('link', { name: /메타 월렛/ }).click()
   await expect(page).toHaveURL('/meta-wallet')
-  await expect(page.getByRole('navigation', { name: '내 앱' }).getByRole('link', { name: '메타 월렛' })).toHaveAttribute('aria-current', 'page')
+  const sheet = await openSwitcher(page)
+  await expect(sheet.getByRole('navigation', { name: '내 앱' }).getByRole('link', { name: '메타 월렛' })).toHaveAttribute('aria-current', 'page')
+  await page.keyboard.press('Escape')
   await expect(page.getByRole('heading', { name: '왜 계획해서 쓰고 싶나요' })).toBeVisible()
   const hero = page.locator('section[aria-labelledby=left-title]')
   await expect(hero).toContainText('계산 전')
@@ -289,8 +325,11 @@ test('비로그인은 홈에서 보호 모듈을 보지 못하고 직접 주소�
   await expect(page.getByRole('heading', { name: '로그인하고 나의 앱을 확인하세요' })).toBeVisible()
   await expect(page.locator('main a.card:not([href="/meta-wallet"])')).toHaveCount(0)
   await expect(page.locator('main a.card')).toHaveCount(0)
-  await expect(page.getByRole('navigation', { name: '내 앱' })).toHaveCount(0)
-  await expect(page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link')).toHaveCount(1)
+  const sheet = await openSwitcher(page)
+  await expect(sheet.getByRole('navigation', { name: '내 앱' })).toHaveCount(0)
+  await expect(sheet.getByRole('region', { name: '만드는 기록' })).toHaveCount(0)
+  await expect(sheet.getByRole('link', { name: '로그인', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
   await page.goto('/meta-wallet')
   await expect(page).toHaveURL('/login?next=%2Fmeta-wallet')
   await page.goto('/post-it-learner')
@@ -305,13 +344,15 @@ test('비로그인은 홈에서 보호 모듈을 보지 못하고 직접 주소�
 test('승인·모듈 권한·운영자 권한은 사용자 메타데이터와 분리된다', async ({ page }) => {
   await mockAuth(page)
   await page.goto('/')
-  await expect(page.locator('main a.card:not([href="/meta-wallet"])')).toHaveCount(1)
+  await expect(page.locator('.app-grid a.app-tile')).toHaveCount(1)
   await expect(page.locator('.apps-section').getByRole('link', { name: /포스트잇 러너/ })).toBeVisible()
-  const appNav = page.getByRole('navigation', { name: '내 앱' })
+  const appNav = (await openSwitcher(page)).getByRole('navigation', { name: '내 앱' })
   await expect(appNav.getByRole('link')).toHaveText(['포스트잇 러너'])
   await appNav.getByRole('link', { name: '포스트잇 러너' }).click()
+  await openSwitcher(page)
   await expect(appNav.getByRole('link', { name: '포스트잇 러너' })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('link', { name: /권한 관리/ })).toHaveCount(0)
+  await page.keyboard.press('Escape')
   await page.goto('/meta-wallet')
   await expect(page.getByRole('heading', { name: '이 공간의 이용 권한이 필요합니다.' })).toBeVisible()
   await page.goto('/execution-tracker/records')
@@ -337,18 +378,21 @@ test('승인 대기, 권한 조회 실패와 계정 불일치는 차단 상태�
 
 test('권한 확인 전에는 콘텐츠가 노출되지 않고 회수 후에는 모듈이 해제된다', async ({ page }) => {
   const control = await mockAuth(page, { delay: 400 })
-  const appNav = page.getByRole('navigation', { name: '내 앱' })
+  const appNav = page.getByRole('dialog', { name: 'MIG DOT' }).getByRole('navigation', { name: '내 앱' })
   await page.goto('/post-it-learner')
   await expect(page.getByRole('status')).toHaveText('접근 권한을 확인하는 중입니다…')
-  await expect(appNav).toHaveCount(0)
   await expect(page.getByRole('heading', { name: '포스트잇 러너', exact: true })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: '포스트잇 러너', exact: true })).toBeVisible()
+  await openSwitcher(page)
   await expect(appNav.getByRole('link')).toHaveText(['포스트잇 러너'])
   await expect(appNav.getByRole('link', { name: '포스트잇 러너' })).toHaveAttribute('aria-current', 'page')
+  await page.keyboard.press('Escape')
   control.moduleIds = []
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page.getByRole('heading', { name: '이 공간의 이용 권한이 필요합니다.' })).toBeVisible()
+  await openSwitcher(page)
   await expect(appNav).toHaveCount(0)
+  await page.keyboard.press('Escape')
   await expect(page.getByRole('heading', { name: '포스트잇 러너', exact: true })).toHaveCount(0)
 })
 
@@ -356,7 +400,7 @@ test('로그아웃은 보호 모듈과 저장된 인증 세션을 제거한다',
   await mockAuth(page)
   await page.goto('/post-it-learner')
   await expect(page.getByRole('heading', { name: '포스트잇 러너', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '로그아웃', exact: true }).click()
+  await (await openSwitcher(page)).getByRole('button', { name: '로그아웃', exact: true }).click()
   await expect(page).toHaveURL('/login?next=%2Fpost-it-learner')
   await expect(page.getByRole('navigation', { name: '내 앱' })).toHaveCount(0)
   await expect.poll(() => page.evaluate(() => localStorage.getItem('migdot-127-0-0-1-54329-auth'))).toBeNull()
@@ -457,8 +501,183 @@ test('같은 브라우저의 다른 탭도 로그아웃을 수신해 보호 화�
   await mockAuth(peer)
   await peer.goto('http://127.0.0.1:5176/post-it-learner')
   await expect(peer.getByRole('heading', { name: '포스트잇 러너', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '로그아웃', exact: true }).click()
+  await (await openSwitcher(page)).getByRole('button', { name: '로그아웃', exact: true }).click()
   await expect(peer).toHaveURL('http://127.0.0.1:5176/login?next=%2Fpost-it-learner')
   await expect(peer.getByRole('heading', { name: '포스트잇 러너', exact: true })).toHaveCount(0)
   await peer.close()
+})
+
+test('회원은 앱 둘러보기에서 소개를 읽고 이용 신청을 남기거나 취소한다', async ({ page }, testInfo) => {
+  const control = await mockAuth(page)
+  await page.goto('/')
+  await page.locator('.apps-section').getByRole('link', { name: '앱 둘러보기' }).click()
+  await expect(page).toHaveURL('/apps')
+  await expect(page.getByRole('heading', { name: '하루를 움직이기' })).toBeVisible()
+  await expect(page.getByRole('link', { name: '포스트잇 러너 소개' })).toContainText('사용 중')
+  await page.screenshot({ path: testInfo.outputPath('apps-catalog-desktop.png'), fullPage: true })
+  await page.getByRole('link', { name: '포스트잇 러너 소개' }).click()
+  await expect(page.getByRole('link', { name: '포스트잇 러너 열기' })).toHaveAttribute('href', '/post-it-learner')
+  await page.goto('/apps/habit-ninja')
+  await expect(page.getByText('익스큐셔너와 함께 열립니다.')).toBeVisible()
+  await page.getByRole('region', { name: '함께 쓰면 좋아요' }).getByRole('link', { name: '익스큐셔너', exact: true }).click()
+  await page.getByRole('region', { name: '함께 쓰면 좋아요' }).getByRole('link', { name: '골. 키퍼', exact: true }).click()
+  await expect(page).toHaveURL('/apps/goal-keeper')
+  await expect(page.getByRole('heading', { name: '골. 키퍼', level: 1 })).toBeVisible()
+  await expect(page.getByRole('region', { name: '이럴 때 좋아요' }).getByRole('listitem')).toHaveCount(3)
+  await expect(page.getByRole('region', { name: '이렇게 시작해요' }).getByRole('listitem')).toHaveCount(3)
+  await page.getByRole('button', { name: '이용 신청', exact: true }).click()
+  await expect(page.getByText('이용 신청을 남겼어요')).toBeVisible()
+  expect(control.requests.map(item => item.module_id)).toEqual(['goal-keeper'])
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.screenshot({ path: testInfo.outputPath('app-intro-mobile.png'), fullPage: true })
+  await page.reload()
+  await expect(page.getByText('이용 신청을 남겼어요')).toBeVisible()
+  await page.goto('/apps')
+  await expect(page.getByRole('link', { name: '골. 키퍼 소개' })).toContainText('신청함')
+  await page.getByRole('link', { name: '골. 키퍼 소개' }).click()
+  await page.getByRole('button', { name: '신청 취소' }).click()
+  await expect(page.getByRole('button', { name: '이용 신청', exact: true })).toBeVisible()
+  expect(control.requests).toEqual([])
+})
+
+test('승인을 기다리는 계정도 앱을 둘러보고 신청할 수 있다', async ({ page }) => {
+  const control = await mockAuth(page, { approved: false })
+  await page.goto('/')
+  await page.getByRole('link', { name: '앱 둘러보고 신청하기' }).first().click()
+  await expect(page).toHaveURL('/apps')
+  await page.getByRole('link', { name: '항적 소개' }).click()
+  await expect(page.getByText('계정 승인과 함께 확인됩니다.')).toBeVisible()
+  await page.getByRole('button', { name: '이용 신청', exact: true }).click()
+  await expect(page.getByText('이용 신청을 남겼어요')).toBeVisible()
+  expect(control.requests.map(item => item.module_id)).toEqual(['hangjeok'])
+})
+
+test('문서 권한이 없어도 앱 소개에서 사용 안내와 처음 5분을 읽는다', async ({ page }, testInfo) => {
+  await mockAuth(page, { approved: false })
+  await page.goto('/apps/stilla')
+  await page.getByRole('link', { name: '사용 안내 보기' }).click()
+  await expect(page).toHaveURL('/apps/stilla/guide')
+  const guide = page.locator('.guide-page .markdown')
+  await expect(guide.getByRole('heading', { name: '스틸라 단어장과 복습 사용 안내', level: 1 })).toBeVisible()
+  await expect(guide.getByRole('heading', { name: '처음 5분' })).toBeVisible()
+  await expect(page.getByRole('link', { name: '소개와 이용 신청' })).toHaveAttribute('href', '/apps/stilla')
+  // A guide links to the other guides it mentions, without going through the 문서 page this account cannot open.
+  await page.goto('/apps/post-it-learner/guide')
+  await guide.getByRole('link', { name: 'exp=essay' }).click()
+  await expect(page).toHaveURL('/apps/exp-essay/guide')
+  await expect(guide.getByRole('heading', { name: 'exp=essay 게임 연구 노트 사용 안내', level: 1 })).toBeVisible()
+  await page.goto('/apps/habit-ninja')
+  await page.getByRole('link', { name: '사용 안내 보기' }).click()
+  await expect(page).toHaveURL(/\/apps\/habit-ninja\/guide#habit-ninja-/)
+  await expect(guide.getByRole('heading', { name: 'Habit Ninja 루틴', level: 2 })).toBeInViewport()
+  for (const width of [1440, 400]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/apps/rec-obs/guide')
+    await expect(guide.getByRole('heading', { name: '처음 5분' })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await page.screenshot({ path: testInfo.outputPath(`app-guide-${width}.png`), fullPage: true })
+  }
+})
+
+test('운영자는 이용 신청을 허용해 계정 승인과 앱 권한을 한 번에 주고, 거절로 지운다', async ({ page }) => {
+  const control = await mockAuth(page, { role: 'owner' })
+  control.requests = [{ user_id: guestId, module_id: 'stilla', requested_at: '2026-12-22T03:00:00Z' }, { user_id: guestId, module_id: 'galpi', requested_at: '2026-12-22T04:00:00Z' }]
+  await page.goto('/settings/access')
+  const panel = page.getByRole('region', { name: /이용 신청/ })
+  await expect(panel.getByRole('listitem')).toHaveCount(2)
+  await expect(panel.getByRole('listitem').first()).toContainText('승인 대기 계정')
+  await panel.getByRole('button', { name: 'friend@example.invalid 스틸라 허용' }).click()
+  await expect(panel.getByRole('listitem')).toHaveCount(1)
+  expect(control.members[0].active).toBe(true)
+  expect(control.members[0].module_ids).toEqual(['stilla'])
+  await panel.getByRole('button', { name: 'friend@example.invalid 갈피 거절' }).click()
+  await expect(panel.getByText('새 이용 신청이 없습니다.')).toBeVisible()
+  expect(control.members[0].module_ids).toEqual(['stilla'])
+})
+
+test('신청 마이그레이션 전에는 신청 버튼과 운영자 목록이 준비 중으로 보인다', async ({ page }) => {
+  const control = await mockAuth(page, { role: 'owner' })
+  control.requestsMissing = true
+  await page.goto('/settings/access')
+  await expect(page.getByText(/202612220002_app_access_requests\.sql/)).toBeVisible()
+  await page.goto('/apps/galpi')
+  // The owner opens every app, so look at a member instead.
+  const member = await page.context().newPage()
+  const memberControl = await mockAuth(member)
+  memberControl.requestsMissing = true
+  await member.goto('/apps/galpi')
+  await expect(member.getByRole('button', { name: '이용 신청 준비 중' })).toBeDisabled()
+})
+
+test('하루 점: 기록한 날이 홈과 런처에 보이고, 오늘 쓴 앱마다 이달 그림 조각이 들어온다', async ({ page }, testInfo) => {
+  const control = await mockAuth(page, { moduleIds: ['post-it-learner'] })
+  const today = seoulDay()
+  const before = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10)
+  control.days = [8, 7, 6, 5, 4, 3, 2, 1].map(n => ({ day: before(n), modules: ['post-it-learner'] }))
+  await page.goto('/')
+  const card = page.getByRole('region', { name: '오늘의 점' })
+  await expect(card.getByRole('heading', { name: '8일 연속' })).toBeVisible()
+  await expect(card.getByRole('status')).toHaveText('오늘 1분이면 9일째 조각이 들어와요.')
+  await expect(card.locator('.token.on')).toHaveCount(1)
+  const grid = card.getByRole('img', { name: /^\d+월 눈꽃 연주자, 30조각 중 \d+조각을 모은 그림$/ })
+  await expect(grid.locator('.dot-tile')).toHaveCount(36)
+  await expect(grid.locator('.dot-tile.fixed')).toHaveCount(6)
+  await expect(card.locator('.dot-tile.next')).toHaveCount(1)
+  await expect(card.locator('.dot-tile.today')).toHaveCount(0)
+  await page.screenshot({ path: testInfo.outputPath('dots-home.png'), fullPage: true })
+
+  // Inside an app the gold dot carries the streak; it turns solid once today's cell is filled.
+  await page.goto('/post-it-learner')
+  const badge = page.locator('.launcher-streak')
+  await expect(badge).toHaveText('8')
+  await expect(badge).not.toHaveClass(/done/)
+  control.days.push({ day: today, modules: ['galpi', 'post-it-learner'] })
+  const sheet = await openSwitcher(page)
+  await expect(sheet.getByText('9일 연속')).toBeVisible()
+  await expect(sheet.getByText('오늘 칸을 채웠어요')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(badge).toHaveClass(/done/)
+  await page.goto('/')
+  await expect(card.getByRole('status')).toHaveText('오늘 2조각을 모았어요. 다른 앱에 기록하면 한 조각 더 들어와요.')
+  await expect(card.locator('.dot-tile.today')).toHaveCount(2)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('하루 점: 마이그레이션 전에는 숨고, 승인 전 계정에는 예시 그림만 보인다', async ({ page }) => {
+  await mockAuth(page)
+  await page.goto('/')
+  await expect(page.locator('.today-board, .app-grid').first()).toBeVisible()
+  await expect(page.getByRole('region', { name: '오늘의 점' })).toHaveCount(0)
+  await expect(page.locator('.launcher-streak')).toHaveCount(0)
+  const pending = await page.context().newPage()
+  await mockAuth(pending, { approved: false })
+  await pending.goto('/')
+  await expect(pending.getByRole('figure', { name: '기록할 때마다 한 조각씩 모으는 그림 예시' })).toBeVisible()
+  await expect(pending.getByRole('region', { name: '오늘의 점' })).toHaveCount(0)
+})
+
+test('하루 점: 한 달에 30조각을 모으면 그림이 완성되고, 지난달 그림은 카드 위 띠에 남는다', async ({ page }) => {
+  const control = await mockAuth(page)
+  const month = seoulDay().slice(0, 7)
+  // Ten days of three apps each, all inside this month (the first ten days, or today and earlier ones).
+  const today = Number(seoulDay().slice(8, 10))
+  const thisMonth = Array.from({ length: 10 }, (_, i) => ({ day: `${month}-${String(Math.min(i + 1, today)).padStart(2, '0')}`, modules: ['galpi', 'stilla', 'hangjeok'] }))
+    .filter((day, i, list) => list.findIndex(other => other.day === day.day) === i)
+  const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7)
+  control.days = [{ day: `${last}-03`, modules: ['galpi', 'stilla'] }, { day: `${last}-05`, modules: ['galpi'] }, ...thisMonth]
+  const full = thisMonth.length === 10
+  await page.goto('/')
+  const card = page.getByRole('region', { name: '오늘의 점' })
+  if (full) {
+    const done = card.getByRole('img', { name: /^\d+월 눈꽃 연주자, 완성한 그림$/ })
+    await expect(done.locator('.dot-tile.missing')).toHaveCount(0)
+    await expect(done.locator('img')).toHaveCount(0)
+    await expect(card.getByText(/· 30\/30조각$/)).toBeVisible()
+  } else {
+    await expect(card.getByRole('img', { name: /^\d+월 눈꽃 연주자, 30조각 중 \d+조각을 모은 그림$/ })).toBeVisible()
+  }
+  const album = card.getByRole('list', { name: '지난달까지 모은 그림' })
+  await expect(album.getByRole('listitem')).toHaveCount(1)
+  await expect(album.getByRole('img', { name: /^\d+월 눈꽃 연주자, 30조각 중 3조각을 모은 그림$/ })).toBeVisible()
 })

@@ -1,0 +1,114 @@
+/*
+ * What each app is for, in the words its introduction page (/apps/:id) uses to win someone over: one line, the moments
+ * it helps with, three steps to start and the apps that go well with it. Keep it to what the app really does today;
+ * the full manual lives in docs/documentations and opens at /apps/:id/guide (docPart: the heading it starts at).
+ */
+export type AppGroup = 'day' | 'life' | 'learn' | 'make'
+export type AppIntro = { group: AppGroup; tagline: string; goodFor: string[]; steps: [string, string, string]; pairs: string[]; doc?: string; docPart?: string }
+
+export const groups: { id: AppGroup; title: string; description: string }[] = [
+  { id: 'day', title: '하루를 움직이기', description: '할 일, 루틴, 목표를 오늘의 행동으로' },
+  { id: 'life', title: '돈과 몸 돌보기', description: '생활비, 건강, 옷장을 가볍게 기록' },
+  { id: 'learn', title: '배우고 남기기', description: '배운 것과 플레이를 다시 꺼내 보기' },
+  { id: 'make', title: '나가고 만들기', description: '갈 곳을 모으고 방송을 꾸미기' },
+]
+
+export const intros: Record<string, AppIntro> = {
+  'execution-tracker': {
+    group: 'day',
+    tagline: '오늘 할 일을 정하고, 시작과 끝을 판결처럼 남기는 실행 트래커',
+    goodFor: ['할 일은 많은데 정작 시작이 늦어질 때', '하루가 어디로 갔는지 몰라 허무할 때', '못 끝낸 일을 내일로 미루는 기준이 필요할 때'],
+    steps: ['오늘 할 과업을 적고, 첫 행동을 작게 쪼갭니다.', '시작을 누르면 타이머가 돌고, 끝나면 완료로 판결합니다.', '하루를 마감하며 배운 것과 내일의 첫 행동을 남깁니다.'],
+    pairs: ['habit-ninja', 'goal-keeper'],
+    doc: '/docs/documentations/execution-tracker/overview.md',
+  },
+  'habit-ninja': {
+    group: 'day',
+    tagline: '작은 루틴을 실천할 때마다 닌자와 한 걸음씩 나아가는 습관 앱',
+    goodFor: ['거창한 계획보다 매일 조금씩이 필요할 때', '루틴을 몇 번 했는지 눈으로 보고 싶을 때', '익스큐셔너의 과업과 루틴을 나눠 보고 싶을 때'],
+    steps: ['건강한 한 끼처럼 아주 작은 루틴을 등록합니다.', '실천한 날 체크하면 닌자가 표창을 던집니다.', '실천 기록에서 날짜별로 지난 실천을 돌아봅니다.'],
+    pairs: ['execution-tracker', 'hangjeok'],
+    doc: '/docs/documentations/execution-tracker/overview.md',
+    docPart: 'habit-ninja-루틴',
+  },
+  'goal-keeper': {
+    group: 'day',
+    tagline: 'Objective 세 개를 지키고, 평일 점심마다 하나씩 점검하는 목표 관리',
+    goodFor: ['세운 목표를 몇 주 뒤면 잊어버릴 때', '할 일은 하는데 목표에 가까워지는지 모를 때', '사이드 프로젝트를 꾸준히 굴리고 싶을 때'],
+    steps: ['진행할 Objective를 최대 세 개 정하고 Key Result를 단계로 적습니다.', '점심 직후 그날 차례인 Objective 하나만 짧게 점검합니다.', '주간 회고에서 프로젝트 진척과 다음 행동을 정리합니다.'],
+    pairs: ['execution-tracker', 'resolve-launch'],
+    doc: '/docs/documentations/goal-keeper/goal-keeper.md',
+  },
+  'resolve-launch': {
+    group: 'day',
+    tagline: '사고 싶고 하고 싶은 순간, 내가 정한 조건을 확인하고 출격을 정하는 관제실',
+    goodFor: ['충동구매나 야식 주문을 한 번 더 생각하고 싶을 때', '미리 정한 기준대로 결정하고 싶을 때', '기다렸다가 다시 보면 마음이 바뀔 때'],
+    steps: ['다시 생각하고 싶은 행동과 확인 조건을 적습니다.', '결정 직전에 조건을 하나씩 확인하고, 필요하면 기다립니다.', '조건을 다 통과하면 출격, 아니면 보류로 결정합니다.'],
+    pairs: ['meta-wallet', 'goal-keeper'],
+    doc: '/docs/documentations/resolve-launch/overview.md',
+  },
+  'meta-wallet': {
+    group: 'life',
+    tagline: '오늘 쓸 수 있는 생활비를 바로 알려 주는 개인 지갑과 돈 계획',
+    goodFor: ['월급날까지 하루에 얼마 써도 되는지 궁금할 때', '가계부는 매번 실패했지만 지출은 남기고 싶을 때', '카드값, 대출, 적금 일정을 한눈에 보고 싶을 때'],
+    steps: ['아끼는 이유, 잔액, 다음 월급일을 적습니다.', '갚을 돈과 모을 돈을 떼면 오늘 생활비가 계산됩니다.', '기억나는 지출을 한 줄씩 남기고 리포트로 흐름을 봅니다.'],
+    pairs: ['resolve-launch', 'goal-keeper'],
+    doc: '/docs/documentations/meta-wallet/overview.md',
+  },
+  hangjeok: {
+    group: 'life',
+    tagline: '작은 약속과 체중 흐름을 항해 일지에 적고, 흔들려도 항로로 돌아오는 건강관리',
+    goodFor: ['다이어트를 몇 번 놓쳐도 다시 시작하고 싶을 때', '하루 체중보다 주간 흐름을 보고 싶을 때', '먹고 움직인 약속을 가볍게 지키고 싶을 때'],
+    steps: ['매일 지킬 작은 약속과 항해 회의 요일을 정합니다.', '오늘 일지에 약속과 체중, 사진을 남깁니다.', '항해 회의에서 7일 흐름을 보고 다음 항로를 고칩니다.'],
+    pairs: ['habit-ninja', 'meta-wallet'],
+    doc: '/docs/documentations/hangjeok/hangjeok.md',
+  },
+  'wear-and-out': {
+    group: 'life',
+    tagline: '내 옷을 마네킹에 입혀 조합하고, 오늘 착장을 날씨와 함께 남기는 옷장',
+    goodFor: ['옷은 많은데 입을 옷이 없다고 느낄 때', '오늘 기온에 뭘 입었었는지 기억하고 싶을 때', '오래 안 입은 옷과 위시리스트를 정리하고 싶을 때'],
+    steps: ['옷 사진을 올리면 배경을 지우고 가이드 틀에 맞춥니다.', '마네킹에 입혀 보며 조합을 저장합니다.', '오늘 입은 착장과 체감을 남기면 비슷한 날씨에 추천해 줍니다.'],
+    pairs: ['meta-wallet', 'galpi'],
+    doc: '/docs/documentations/wear-and-out/overview.md',
+  },
+  'post-it-learner': {
+    group: 'learn',
+    tagline: '배운 것을 주제별 포스트잇으로 붙여 두고 다시 찾아보는 학습 보드',
+    goodFor: ['공부한 내용이 흩어져서 다시 못 찾을 때', '짧게라도 배운 것을 매일 남기고 싶을 때', '주제별로 얼마나 쌓였는지 보고 싶을 때'],
+    steps: ['배우고 있는 주제를 만들고 썸네일을 고릅니다.', '배운 내용을 포스트잇 한 장씩 붙입니다.', '보드에서 최근 순으로 훑거나 검색해서 다시 봅니다.'],
+    pairs: ['stilla', 'exp-essay'],
+    doc: '/docs/documentations/post-it-learner/overview.md',
+  },
+  stilla: {
+    group: 'learn',
+    tagline: '내가 만난 단어와 문장을 한 방울씩 담고, 빈칸과 해석으로 익히는 어학 노트',
+    goodFor: ['드라마나 책에서 만난 표현을 모으고 싶을 때', '단어만 외우면 문장에서 안 떠오를 때', '하루 몇 분씩 가볍게 복습하고 싶을 때'],
+    steps: ['단어 표나 문장으로 새로 만난 말을 담습니다.', '문장 속 표현을 가리면 빈칸 문제가 만들어집니다.', '뜻 떠올리기와 문장 해석으로 복습합니다.'],
+    pairs: ['post-it-learner'],
+    doc: '/docs/documentations/stilla/overview.md',
+  },
+  'exp-essay': {
+    group: 'learn',
+    tagline: '플레이 메모를 모아 게임을 분석하고, 위키처럼 기획서를 쓰는 게임 노트',
+    goodFor: ['게임을 하며 느낀 점을 흘려보내기 아까울 때', '좋아하는 게임의 구조를 분석해 보고 싶을 때', '기획 포트폴리오를 차곡차곡 쌓고 싶을 때'],
+    steps: ['플레이하면서 짧은 메모를 남깁니다.', '메모를 모아 시스템과 재미 요소를 분석합니다.', '위키 형식의 기획서로 정리합니다.'],
+    pairs: ['post-it-learner', 'rec-obs'],
+    doc: '/docs/documentations/exp-essay/overview.md',
+  },
+  galpi: {
+    group: 'make',
+    tagline: '갈까? 싶은 곳을 지도에 꽂아 두고, 맛·볼·놀·쉼 갈피로 함께 모으는 장소 앱',
+    goodFor: ['가 보고 싶은 곳이 메모와 캡처에 흩어져 있을 때', '친구나 연인과 같이 갈 곳을 모으고 싶을 때', '다녀온 곳의 후기와 사진을 남기고 싶을 때'],
+    steps: ['카카오 지도에서 장소를 찾아 갈피로 꽂습니다.', '갈피를 코스로 묶고 같이 갈 사람과 공유합니다.', '다녀온 뒤 후기와 사진을 남깁니다.'],
+    pairs: ['wear-and-out', 'meta-wallet'],
+    doc: '/docs/documentations/galpi/galpi.md',
+  },
+  'rec-obs': {
+    group: 'make',
+    tagline: '방송 기록판을 MIG DOT에서 고치면 OBS 오버레이에 바로 뜨는 방송 도구',
+    goodFor: ['도전 방송의 회차와 기록을 화면에 보여 주고 싶을 때', '방송 중에도 휴대폰으로 기록을 고치고 싶을 때', '방송 분위기에 맞는 오버레이 스타일이 필요할 때'],
+    steps: ['방송 컴퓨터에 로컬 서버를 한 번 설치합니다.', 'MIG DOT에서 게임명, 목표, 회차, 기록을 고칩니다.', 'OBS가 로컬 서버의 오버레이를 읽어 화면에 보여 줍니다.'],
+    pairs: ['exp-essay'],
+    doc: '/docs/documentations/rec-obs/overview.md',
+  },
+}

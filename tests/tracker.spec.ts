@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { sampleDay, shiftDay, taskProgress, validDay } from '../src/modules/execution-tracker/data'
 import { createJournal, type Mission } from '../src/modules/execution-tracker/model'
 import { isStaleRoster, josa, loadVerdict, needsFirstAction, placeOf, recentAverage, retrialLine } from '../src/modules/execution-tracker/verdicts'
+import { goHome, openApp, openSwitcher } from './helpers/shell'
 
 /** Preview starts at the judgment gate: send every retrial back to the roster and keep today's sentence. */
 async function passJudgment(page: Page) {
@@ -49,7 +50,7 @@ test('실행 미리보기의 과업·루틴 구분과 날짜별 기록 탐색', 
   expect(dataRequests).toEqual([])
   await page.goto('/execution-tracker/unknown')
   await expect(page.getByRole('heading', { name: '페이지를 찾을 수 없습니다' })).toBeVisible()
-  await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '메인', exact: true }).click()
+  await goHome(page)
   await expect(page).toHaveURL('/')
 })
 
@@ -69,8 +70,10 @@ test('실행 미리보기 모바일 레이아웃과 공통 메뉴 유지', async
     }
   }
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect(page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link')).toHaveCount(4)
-  await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '메인', exact: true }).click()
+  // The app owns the screen: no hub header or tab row, only the gold dot.
+  await expect(page.locator('.site-header')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'MIG DOT 앱 전환' })).toBeInViewport()
+  await goHome(page)
   await page.locator('.apps-section').getByRole('link', { name: /포스트잇 러너/ }).click()
   await expect(page.getByRole('heading', { name: '포스트잇 러너', exact: true })).toBeVisible()
 })
@@ -91,9 +94,10 @@ test('과업을 등록·수정·실행·완료·재계획하고 되돌린다', a
   page.on('pageerror', error => errors.push(error.message))
   page.on('request', request => { if (request.url().includes('supabase.co') || new URL(request.url()).pathname.startsWith('/api/')) dataRequests.push(request.url()) })
   await page.goto('/execution-tracker')
-  const appNav = page.getByRole('navigation', { name: '내 앱' })
+  const appNav = (await openSwitcher(page)).getByRole('navigation', { name: '내 앱' })
   await expect(appNav.getByRole('link', { name: /실행 트래커/ })).toHaveAttribute('aria-current', 'page')
   await expect(appNav.getByRole('link', { name: '포스트잇 러너' })).toBeVisible()
+  await page.keyboard.press('Escape')
   const initialStorage = await page.evaluate(async () => JSON.stringify({ local: { ...localStorage }, databases: await indexedDB.databases() }))
   await passJudgment(page)
   const createTask = page.getByRole('button', { name: '과업 등록', exact: true })
@@ -137,7 +141,7 @@ test('과업을 등록·수정·실행·완료·재계획하고 되돌린다', a
   expect(await page.evaluate(async () => JSON.stringify({ local: { ...localStorage }, databases: await indexedDB.databases() }))).toBe(initialStorage)
   expect(dataRequests).toEqual([])
   expect(errors).toEqual([])
-  await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '메인', exact: true }).click()
+  await goHome(page)
   await page.locator('.apps-section').getByRole('link', { name: /실행 트래커/ }).click()
   await passJudgment(page)
   await expect(mission).toHaveCount(0)
@@ -168,12 +172,13 @@ test('미완료가 남아도 회고와 하루 마감, 다시 열기를 체험한
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1')
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '3')
   await expect(page.getByRole('heading', { name: '오늘의 루틴' })).toHaveCount(0)
-  await page.getByRole('navigation', { name: '내 앱' }).getByRole('link', { name: 'Habit Ninja' }).click()
+  await openApp(page, 'Habit Ninja')
   const check = page.getByRole('button', { name: '건강한 한 끼 기록 실천 기록', exact: true })
   await check.click()
   await expect(page.locator('[data-dashes]')).toHaveAttribute('data-dashes', '1')
   await page.getByRole('link', { name: '실천 기록', exact: true }).click()
-  await expect(page.getByText('건강한 한 끼 기록', { exact: true })).toBeVisible()
+  // Look inside the records view: until the route changes, today's marks and routine title show the same words.
+  await expect(page.getByRole('region', { name: '실천 기록' }).getByText('건강한 한 끼 기록', { exact: true })).toBeVisible()
 })
 
 
@@ -281,10 +286,10 @@ test('익스큐셔너에 들어오면 탭 아이콘과 제목이 바뀌고 나�
   await expect(icon).toHaveAttribute('href', '/executioner/favicon.png')
   expect((await page.request.get('/executioner/favicon.png')).headers()['content-type']).toContain('image/png')
   expect((await page.request.get('/executioner/icon-192.png')).headers()['content-type']).toContain('image/png')
-  await page.getByRole('navigation', { name: '내 앱' }).getByRole('link', { name: 'Habit Ninja' }).click()
+  await openApp(page, 'Habit Ninja')
   await expect(page).toHaveTitle('Habit Ninja · MIG DOT')
   await expect(icon).toHaveAttribute('href', '/icons/habit-ninja.svg')
-  await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '메인', exact: true }).click()
+  await goHome(page)
   await expect(page).toHaveTitle('MIG DOT')
   await expect(icon).toHaveAttribute('href', '/favicon.svg')
 })

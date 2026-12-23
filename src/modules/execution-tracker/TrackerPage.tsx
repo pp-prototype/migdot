@@ -45,6 +45,6 @@ function PreviewTracker() {
       <section className={styles.panel}><div className={styles.dateBrowser}><button aria-label="이전 날짜" disabled={date <= days[0]} onClick={() => selectDate(shiftDay(date, -1))}><Icon name="chevronLeft" /></button><label>조회 날짜<input type="date" aria-label="조회 날짜" min={days[0]} max={sampleDay} value={date} onChange={event => selectDate(event.target.value)} /></label><button aria-label="다음 날짜" disabled={date >= sampleDay} onClick={() => selectDate(shiftDay(date, 1))}><Icon name="chevronRight" /></button><button onClick={() => selectDate(sampleDay)}>기준일</button></div></section>
       <section className={`${styles.panel} ${styles.history}`}><div className={styles.sectionTitle}><div><h2>{date} 과업</h2><p>예시 기록과 이번 체험에서 바꾼 기준일의 과업</p></div></div><TaskList items={tasks.filter(task => task.date === date)} /></section><p className={styles.footnote}>기록 조회는 완료 상태를 변경하지 않습니다.</p>
     </>}
-    <div className={styles.bottom}><Link to={`/documentations?${new URLSearchParams({ doc: '/docs/documentations/execution-tracker/overview.md' })}`}>사용 안내<Icon name="arrow" /></Link></div>
+    <div className={styles.bottom}><Link to="/apps/execution-tracker/guide">사용 안내<Icon name="arrow" /></Link></div>
   </div>
 }

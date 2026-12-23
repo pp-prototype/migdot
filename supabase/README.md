@@ -88,6 +88,37 @@ npm run test:ui
 - [Vercel Vite SPA](https://vercel.com/docs/frameworks/frontend/vite)
 
 
+## 앱 이용 신청 적용
+
+공통 인증 마이그레이션이 적용된 프로젝트의 SQL Editor에서 [이용 신청 마이그레이션](migrations/202612220002_app_access_requests.sql) 전체를 한 번 실행합니다.
+
+- **만드는 것:** `app_access_requests` 테이블(본인 신청만 읽기)과 함수 다섯 개.
+  - 로그인한 계정용: `request_module_access`, `cancel_module_access_request`
+  - 운영자 전용: `admin_list_access_requests`, `admin_dismiss_access_request`
+  - 트리거 함수: 모듈 권한을 주면 그 신청을 지웁니다.
+- **기존 데이터:** 권한과 회원 데이터는 바꾸지 않습니다.
+- **적용 전:** 앱 소개 페이지의 신청 버튼은 '이용 신청 준비 중'으로, 권한 관리 화면은 마이그레이션 안내로 보입니다.
+- **검증:** `npm run test:access`에 신청 시나리오(`tests/access-requests.sql`)가 포함되어 있습니다.
+
+## 오늘의 점(사용 기록) 적용
+
+공통 인증 마이그레이션이 적용된 프로젝트의 SQL Editor에서 [오늘의 점 마이그레이션](migrations/202612220003_app_activity_days.sql) 전체를 실행합니다. **앱 마이그레이션을 다 적용한 뒤에 실행합니다.** 그때 있는 앱 테이블에만 트리거를 답니다. 나중에 새 앱 테이블을 만들었으면 이 파일을 다시 실행합니다. 다시 실행해도 안전합니다.
+
+- **만드는 것:**
+  - `app_activity_days` 테이블: 계정 × 한국 날짜 × 앱마다 한 줄이고, 본인 것만 읽습니다.
+  - `get_activity_days`: 하루 한 줄 JSON을 돌려주는 함수입니다.
+  - 앱 테이블마다 `record_activity` 트리거를 답니다.
+- **세는 것:** 로그인한 계정이 앱 테이블에 쓰거나 고친 날을 셉니다.
+  - 서버가 직접 하는 일(Cron, service role)은 세지 않습니다.
+  - 삭제와 조회도 세지 않습니다.
+- **기존 데이터:** 지금 있는 기록의 날짜로 지난 날들을 한 번 채웁니다.
+  - 익스큐셔너·Habit Ninja·포스트잇 러너·갈피·REC-OBS: 테이블의 날짜
+  - 메타 월렛·항적·골. 키퍼·스틸라: 저장된 기록 안의 날짜
+  - exp=essay와 웨어 앤 아웃: 날짜가 없어 적용한 날부터 셉니다.
+- **적용 전:** 홈의 '오늘의 점'과 런처의 연속 일수가 보이지 않습니다. 나머지는 그대로 동작합니다.
+- **결심 출격 관제실:** 브라우저에만 저장해서 세지 않습니다.
+- **검증:** `npm run test:access`에 `tests/activity-seed.sql`과 `tests/activity-days.sql`이 포함되어 있습니다. 과거 기록 채우기, 트리거, 서버 쓰기 제외, 삭제 제외, 본인만 읽기를 확인합니다.
+
 ## 익스큐셔너 개인 기록 적용
 
 공통 인증 마이그레이션이 적용된 프로젝트의 SQL Editor에서 `migrations/202611170002_executioner_workspace.sql` 전체를 한 번 실행합니다. 기존 `202611170001`을 재실행하지 않습니다. 신규 테이블과 함수 생성만 수행하며 기존 Auth 사용자·모듈 권한·다른 모듈 데이터를 변경하지 않습니다. 마이그레이션은 트랜잭션으로 처리됩니다.
@@ -253,7 +284,7 @@ Edge Functions의 시크릿은 함수가 읽고, Vault의 시크릿은 Cron이 �
 | 구독 저장에 실패함 | 1번·1-1번 DB 마이그레이션, 로그인 계정의 승인 상태, 기기 알림 권한을 확인합니다. |
 | 오후 5시·9시 알림만 오고 아침·점심·저녁 알림이 없음 | 4번 발송 함수를 다시 배포했는지, Cron 일정이 `*/5 * * * *`인지 확인합니다. |
 | Cron 작업이 목록에 없음 | 5번의 Vault 이름과 예약 등록 SQL의 실행 결과를 확인합니다. |
-| Cron 로그에 `schema "net" does not exist`가 표시됨 | 운영 DB에서 `pg_net`을 활성화하고 다음 예약을 확인합니다. [장애 복구 기록](../docs/documentations/execution-tracker/push-cron-recovery.md) |
+| Cron 로그에 `schema "net" does not exist`가 표시됨 | 운영 DB에서 `pg_net`을 활성화하고 다음 예약을 확인합니다. [장애 복구 기록](../docs/development/execution-tracker/push-cron-recovery.md) |
 | Cron 이력은 성공인데 알림이 없음 | Cron 성공은 HTTP 요청을 큐에 넣었다는 뜻일 수 있습니다. **Edge Functions → send-execution-reminders → Logs**에서 응답을 확인하세요. `401`이면 Vault와 함수의 예약 비밀값이 같은지 확인합니다. 정상 호출이어도 미완료·미기록 대상이 없거나 알림 권한이 꺼져 있으면 받을 알림이 없습니다. |
 
 발송 서비스가 만료된 구독에 `404` 또는 `410`을 반환하면 해당 구독을 제거합니다. 예약 발송을 멈추려면 **Cron → Jobs**에서 `send-execution-reminders`를 비활성화합니다.

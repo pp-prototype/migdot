@@ -1,7 +1,7 @@
 # REC-OBS 새 스타일: 월하 요괴담
 
 - **날짜** 2026-12-14
-- **관련** [회의록](../meetings/2026-12-13-rec-obs-yokai-style.md), [REC-OBS 안내](../documentations/rec-obs/overview.md), [그림 프롬프트](../documentations/rec-obs/yokai-concept-prompts.md)
+- **관련** [회의록](../meetings/2026-12-13-rec-obs-yokai-style.md), [REC-OBS 안내](../documentations/rec-obs/overview.md), [그림 프롬프트](../development/rec-obs/yokai-concept-prompts.md)
 
 ## 바뀐 점
 
