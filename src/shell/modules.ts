@@ -7,16 +7,18 @@ type AppShortcut = { id: string; accessId?: string; title: string; description: 
   favicon?: string }
 type Module = AppShortcut & { access: 'restricted'; kind: 'records' | 'app'; component: LazyExoticComponent<ComponentType>
   /** Optional card for the main page's "today" board; it loads its own data (see shared/today). */
-  today?: LazyExoticComponent<ComponentType<TodayCardProps>> }
+  today?: LazyExoticComponent<ComponentType<TodayCardProps>>
+  /** Taken off the hub, launcher, catalog, today board and notices; the route and its data stay for direct links. */
+  retired?: true }
 export const modules: Module[] = [
   { access: 'restricted', kind: 'records', id: 'meetings', title: '회의록', description: '프로젝트 논의와 의사결정의 배경을 확인합니다.', path: '/meetings', component: ReportsPage },
   { access: 'restricted', kind: 'records', id: 'updates', title: '개발업데이트', description: '기능 변경과 개발 진행 내용을 확인합니다.', path: '/updates', component: ReportsPage },
   { access: 'restricted', kind: 'records', id: 'documentations', title: '문서', description: 'MIG DOT와 모듈 앱의 사용 방법을 확인합니다.', path: '/documentations', component: ReportsPage },
   { access: 'restricted', kind: 'app', id: 'post-it-learner', title: '포스트잇 러너', description: '학습 주제별로 작은 배움을 기록하고 다시 찾아보세요.', path: '/post-it-learner', icon: 'note', favicon: '/icons/post-it-learner.svg', component: lazy(() => import('../modules/post-it-learner/LearnerPage')) },
   { access: 'restricted', kind: 'app', id: 'execution-tracker', title: '익스큐셔너 · 실행 트래커', description: '오늘의 과업을 정리하고 시작과 완료를 기록하세요.', path: '/execution-tracker', icon: 'checklist', favicon: '/executioner/favicon.png', component: lazy(() => import('../modules/execution-tracker/TrackerPage')), today: lazy(() => import('../modules/execution-tracker/TodayCard')) },
-  { access: 'restricted', kind: 'app', id: 'habit-ninja', accessId: 'execution-tracker', title: 'Habit Ninja', description: '작은 루틴을 실천할 때마다 닌자와 함께 한 걸음 나아가세요.', path: '/habit-ninja', icon: 'target', favicon: '/icons/habit-ninja.svg', component: lazy(() => import('../modules/habit-ninja/HabitNinjaPage')), today: lazy(() => import('../modules/habit-ninja/TodayCard')) },
+  { access: 'restricted', kind: 'app', retired: true, id: 'habit-ninja', accessId: 'execution-tracker', title: 'Habit Ninja', description: '작은 루틴을 실천할 때마다 닌자와 함께 한 걸음 나아가세요.', path: '/habit-ninja', icon: 'target', favicon: '/icons/habit-ninja.svg', component: lazy(() => import('../modules/habit-ninja/HabitNinjaPage')), today: lazy(() => import('../modules/habit-ninja/TodayCard')) },
   { access: 'restricted', kind: 'app', id: 'meta-wallet', title: '메타 월렛', description: '오늘 생활비를 확인하고 지출 일기와 돈 계획을 써 보세요.', path: '/meta-wallet', icon: 'wallet', favicon: '/icons/meta-wallet.svg', component: lazy(() => import('../modules/meta-wallet/WalletPage')), today: lazy(() => import('../modules/meta-wallet/TodayCard')) },
-  { access: 'restricted', kind: 'app', id: 'resolve-launch', title: '결심 출격 관제실', description: '내가 정한 조건을 확인하고 출격 여부를 결정하세요.', path: '/resolve-launch', icon: 'rocket', favicon: '/icons/resolve-launch.svg', component: lazy(() => import('../modules/resolve-launch/ResolveLaunchPage')) },
+  { access: 'restricted', kind: 'app', retired: true, id: 'resolve-launch', title: '결심 출격 관제실', description: '내가 정한 조건을 확인하고 출격 여부를 결정하세요.', path: '/resolve-launch', icon: 'rocket', favicon: '/icons/resolve-launch.svg', component: lazy(() => import('../modules/resolve-launch/ResolveLaunchPage')) },
   { access: 'restricted', kind: 'app', id: 'stilla', title: '스틸라', description: '내가 만난 말을 한 방울씩 담고, 문장과 함께 익혀보세요.', path: '/stilla', icon: 'stilla', favicon: '/icons/stilla.svg', component: lazy(() => import('../modules/stilla/StillaPage')) },
   { access: 'restricted', kind: 'app', id: 'exp-essay', title: 'exp=essay', description: '플레이 메모를 모아 게임을 분석하고 위키 기획서를 작성하세요.', path: '/exp-essay', icon: 'gamepad', favicon: '/icons/exp-essay.svg', component: lazy(() => import('../modules/exp-essay/EssayPage')) },
   { access: 'restricted', kind: 'app', id: 'wear-and-out', title: '웨어 앤 아웃', description: '내 옷을 조합하고 오늘 입은 착장을 기록하세요.', path: '/wear-and-out', icon: 'shirt', favicon: '/icons/wear-and-out.svg', component: lazy(() => import('../modules/wear-and-out/WearPage')) },
@@ -27,15 +29,18 @@ export const modules: Module[] = [
   { access: 'restricted', kind: 'app', id: 'reverse-frame-diver', title: '리버스프레임 다이버', description: '시스템이 내는 질문에 답하며 제품을 한 프레임씩 분해하고, 답을 논문 같은 연구서로 쌓으세요.', path: '/reverse-frame-diver', icon: 'dive', favicon: '/icons/reverse-frame-diver.svg', component: lazy(() => import('../modules/reverse-frame-diver/DiverPage')) },
 ]
 
+/** Apps still offered: not retired (see docs/meetings/2026-12-23-retire-habit-ninja-resolve-launch.md). */
+export const liveApps = modules.filter(module => module.kind === 'app' && !module.retired)
+
 export function availableApps(canAccess: (id: string) => boolean): AppShortcut[] {
-  return modules.filter(module => module.kind === 'app' && canAccess(module.accessId ?? module.id))
+  return liveApps.filter(module => canAccess(module.accessId ?? module.id))
 }
 
 /** Today cards the user can open, in the board's order: what to do now first, money, habits and health after. */
-const todayOrder = ['execution-tracker', 'goal-keeper', 'meta-wallet', 'habit-ninja', 'hangjeok']
+const todayOrder = ['execution-tracker', 'goal-keeper', 'meta-wallet', 'hangjeok']
 export function todayCards(canAccess: (id: string) => boolean) {
   return modules
-    .filter((module): module is Module & { today: NonNullable<Module['today']> } => !!module.today && canAccess(module.accessId ?? module.id))
+    .filter((module): module is Module & { today: NonNullable<Module['today']> } => !!module.today && !module.retired && canAccess(module.accessId ?? module.id))
     .sort((a, b) => todayOrder.indexOf(a.id) - todayOrder.indexOf(b.id))
     // Cards are narrow: keep the name before the subtitle ("익스큐셔너 · 실행 트래커" → "익스큐셔너").
     .map(({ id, title, icon, today }) => ({ id, title: title.split(' · ')[0], icon: icon ?? 'grid', Card: today }))

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { sampleDay, shiftDay, taskProgress, validDay } from '../src/modules/execution-tracker/data'
 import { createJournal, type Mission } from '../src/modules/execution-tracker/model'
 import { isStaleRoster, josa, loadVerdict, needsFirstAction, placeOf, recentAverage, retrialLine } from '../src/modules/execution-tracker/verdicts'
-import { goHome, openApp, openSwitcher } from './helpers/shell'
+import { goHome, openSwitcher } from './helpers/shell'
 
 /** Preview starts at the judgment gate: send every retrial back to the roster and keep today's sentence. */
 async function passJudgment(page: Page) {
@@ -172,7 +172,8 @@ test('미완료가 남아도 회고와 하루 마감, 다시 열기를 체험한
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1')
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '3')
   await expect(page.getByRole('heading', { name: '오늘의 루틴' })).toHaveCount(0)
-  await openApp(page, 'Habit Ninja')
+  // Habit Ninja is retired from the launcher; its route still opens.
+  await page.goto('/habit-ninja')
   const check = page.getByRole('button', { name: '건강한 한 끼 기록 실천 기록', exact: true })
   await check.click()
   await expect(page.locator('[data-dashes]')).toHaveAttribute('data-dashes', '1')
@@ -182,7 +183,7 @@ test('미완료가 남아도 회고와 하루 마감, 다시 열기를 체험한
 })
 
 
-test('알림 설정은 메인 알림 화면에서 오후 5시와 9시를 보여 주고 뒤로 가면 익스큐셔너로 돌아온다', async ({ page }) => {
+test('알림 설정은 메인 알림 화면에서 오후 5시를 보여 주고 뒤로 가면 익스큐셔너로 돌아온다', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 })
   await page.goto('/execution-tracker')
   await passJudgment(page)
@@ -191,7 +192,6 @@ test('알림 설정은 메인 알림 화면에서 오후 5시와 9시를 보여 
   await tabs.getByRole('link', { name: '알림 설정' }).click()
   await expect(page).toHaveURL('/notifications')
   await expect(page.getByRole('combobox', { name: '익스큐셔너 미완료 과업 시' })).toHaveValue('17')
-  await expect(page.getByRole('combobox', { name: 'Habit Ninja 루틴 실천 시' })).toHaveValue('21')
   await expect(page.getByRole('button', { name: '알림 켜기' })).toBeDisabled()
   await page.getByText('홈 화면에 추가하는 방법', { exact: true }).click()
   await expect(page.getByText('iPhone·iPad', { exact: true })).toBeVisible()
@@ -286,7 +286,7 @@ test('익스큐셔너에 들어오면 탭 아이콘과 제목이 바뀌고 나�
   await expect(icon).toHaveAttribute('href', '/executioner/favicon.png')
   expect((await page.request.get('/executioner/favicon.png')).headers()['content-type']).toContain('image/png')
   expect((await page.request.get('/executioner/icon-192.png')).headers()['content-type']).toContain('image/png')
-  await openApp(page, 'Habit Ninja')
+  await page.goto('/habit-ninja')
   await expect(page).toHaveTitle('Habit Ninja · MIG DOT')
   await expect(icon).toHaveAttribute('href', '/icons/habit-ninja-64.png')
   await goHome(page)

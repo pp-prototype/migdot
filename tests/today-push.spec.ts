@@ -68,7 +68,8 @@ test.describe('알림 문구', () => {
     expect(noticeFor('tasks', context({ openTasks: 3 }), TODAY)).toEqual({ app: 'execution-tracker', title: '익스큐셔너 · 미완료 과업', body: '아직 마치지 않은 과업이 3개 있어요.', path: '/execution-tracker', tag: `tasks-${TODAY}` })
     expect(noticeFor('tasks', context(), TODAY)).toBeNull()
     expect(noticeFor('tasks', context({ openTasks: 3, modules: [] }), TODAY)).toBeNull()
-    expect(noticeFor('routines', context({ routinesLeft: 2 }), TODAY)).toMatchObject({ app: 'habit-ninja', body: '오늘 실천 기록이 없는 루틴이 2개 있어요.', path: '/habit-ninja' })
+    // Habit Ninja is retired: its routine notice stays silent.
+    expect(noticeFor('routines', context({ routinesLeft: 2 }), TODAY)).toBeNull()
     expect(noticeFor('routines', context(), TODAY)).toBeNull()
   })
 
@@ -100,9 +101,9 @@ test.describe('알림 문구', () => {
 
   test('아침 요약은 권한 있는 앱 중 오늘 할 것이 있는 것만 모은다', () => {
     const full = context({ openTasks: 3, routinesLeft: 2, keeper: keeper([goal('a', { title: '건강' }), goal('b')]), wallet: { journal: {}, plan: plan({}) } })
-    expect(noticeFor('morning', full, TODAY)).toEqual({ app: 'mig-dot', title: 'MIG DOT · 오늘 할 일', body: '과업 3개 · 루틴 2개 · 점검 ‘건강’ 외 1개 · 생활비 30,000원', path: '/', tag: `morning-${TODAY}` })
+    expect(noticeFor('morning', full, TODAY)).toEqual({ app: 'mig-dot', title: 'MIG DOT · 오늘 할 일', body: '과업 3개 · 점검 ‘건강’ 외 1개 · 생활비 30,000원', path: '/', tag: `morning-${TODAY}` })
     expect(noticeFor('morning', { ...full, modules: ['goal-keeper'] }, TODAY)!.body).toBe('점검 ‘건강’ 외 1개')
-    expect(noticeFor('morning', context({ routinesLeft: 1 }), TODAY)!.body).toBe('루틴 1개')
+    expect(noticeFor('morning', context({ routinesLeft: 1 }), TODAY)).toBeNull()
     expect(noticeFor('morning', context(), TODAY)).toBeNull()
     expect(noticeFor('morning', { ...full, modules: [] }, TODAY)).toBeNull()
   })

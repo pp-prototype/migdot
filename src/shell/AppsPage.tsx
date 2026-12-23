@@ -5,10 +5,10 @@ import { Icon } from '../shared/Icon'
 import { AppIcon } from '../shared/AppIcon'
 import { documentIndex } from '../shared/documents/index'
 import { groups, intros } from './appIntros'
-import { modules } from './modules'
+import { liveApps, modules } from './modules'
 
 /* "앱 둘러보기" (/apps) and each app's introduction (/apps/:id), for every signed-in account. */
-const apps = modules.filter(module => module.kind === 'app' && intros[module.id])
+const apps = liveApps.filter(module => intros[module.id])
 type App = (typeof apps)[number]
 type Requests = ReturnType<typeof useAccessRequests>
 const accessOf = (app: App) => app.accessId ?? app.id
