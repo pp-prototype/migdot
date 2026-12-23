@@ -201,7 +201,7 @@ test('앱 타일과 탭은 그림 아이콘을 쓰고, 자체 파비콘이 있�
   await openApp(page, '익스큐셔너 · 실행 트래커')
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/executioner/favicon.png')
   await goHome(page)
-  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon.svg')
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon-64.png')
 })
 
 test('로컬 체험의 오늘의 점: 쉬는 날 하나를 토큰이 메운 연속 기록과 채워지는 이달의 그림', async ({ page }) => {

@@ -44,8 +44,8 @@ test.describe('메인 알림 설정 · 로컬 체험', () => {
     await expect(icon()).toHaveAttribute('href', '/executioner/favicon.png')
     await expect(icon()).toHaveAttribute('type', 'image/png')
     await page.goto('/')
-    await expect(icon()).toHaveAttribute('href', '/favicon.svg')
-    for (const path of ['/icons/goal-keeper.svg', '/icons/habit-ninja-192.png', '/icons/meta-wallet-badge.png', '/icons/mig-dot-badge.png', '/icons/execution-tracker-badge.png']) {
+    await expect(icon()).toHaveAttribute('href', '/favicon-64.png')
+    for (const path of ['/icons/goal-keeper.svg', '/icons/habit-ninja-192.png', '/favicon-64.png', '/pwa-icon-maskable-512.png', '/icons/reverse-frame-diver-128.png', '/icons/meta-wallet-badge.png', '/icons/mig-dot-badge.png', '/icons/execution-tracker-badge.png']) {
       expect((await page.request.get(path)).status(), path).toBe(200)
     }
   })

@@ -101,8 +101,9 @@ function useAppIdentity() {
     document.title = title
     const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
     if (!link) return
-    link.href = favicon ?? '/favicon.svg'
-    link.type = favicon?.endsWith('.png') ? 'image/png' : 'image/svg+xml'
+    // Leaving an app restores the hub's globe (public/favicon-64.png, from scripts/app-art.mjs).
+    link.href = favicon ?? '/favicon-64.png'
+    link.type = link.href.endsWith('.svg') ? 'image/svg+xml' : 'image/png'
   }, [favicon, title])
 }
 

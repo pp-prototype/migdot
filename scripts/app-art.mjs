@@ -24,13 +24,15 @@ const crops = {
   'resolve-launch': { x: 0.22, y: 0.02, size: 0.72 }, // the fingertip and the rocket it launches
   stilla: { x: 0.4, y: 0.2, size: 0.56 }, // the drop falling into the jar
   'wear-and-out': { x: 0.1, y: 0.22, size: 0.68 }, // the jacket on its hanger
+  'reverse-frame-diver': { x: 0.44, y: 0, size: 0.5 }, // the brass diving helmet
+  'mig-dot': { x: 0.1, y: 0.07, size: 0.81 }, // the glass globe with the clock-tower town inside
 }
 /** Crops in source pixels for pictures that are not square: [left, top, side, right edge to stop drawing at]. */
 const pixelCrops = {
   'rec-obs': [-30, -12, 560, 492], // the PlayREC camera robot, without the wordmark bar to its right
 }
 /** Colour under pictures with transparent parts, and around maskable icons; otherwise the picture's top-left pixel. */
-const backgrounds = { 'rec-obs': '#2b2e38', 'execution-tracker': '#17161a' }
+const backgrounds = { 'rec-obs': '#2b2e38', 'execution-tracker': '#17161a', 'mig-dot': '#26331d' }
 /** Pictures that live elsewhere: 항적's illustration predates this script, the executioner keeps its own pixel face,
  *  REC-OBS uses its PlayREC logo. exp-essay's pixel art is drawn by scripts/exp-essay-icon.mjs into art/icons/. */
 const sources = {
@@ -62,7 +64,8 @@ async function render(id, size, file, { radius = 0, inset = 0 } = {}) {
       const [r, gr, b] = probe.getImageData(0, 0, 1, 1).data; background = `rgb(${r},${gr},${b})`
     }
     g.fillStyle = background; g.fillRect(0, 0, size, size)
-    const [sx, sy, side, right] = pixelCrop ?? [crop.x * img.width, crop.y * img.width, crop.size * img.width, img.width]
+    const [sx, sy, side, cut] = pixelCrop ?? [crop.x * img.width, crop.y * img.width, crop.size * img.width, Infinity]
+    const right = Math.min(cut, sx + side) // never draw past the crop: it would show in the maskable margin
     // Pixel art lands on whole-pixel steps so every source pixel stays a sharp square.
     const inner = pixel ? Math.floor(size * (1 - inset * 2) / side) * side : size * (1 - inset * 2)
     const scale = inner / side, offset = (size - inner) / 2
