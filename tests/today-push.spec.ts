@@ -161,3 +161,18 @@ test.describe('알림 서비스 워커', () => {
     expect(sw.opened).toEqual(['https://example.invalid/habit-ninja'])
   })
 })
+
+test('포스트잇 러너 멈춘 보드 알림은 마지막 장면을 보여 준다', () => {
+  expect(noticeFor('postit-stall', context(), TODAY)).toBeNull()
+  expect(noticeFor('postit-stall', context({ stalls: [] }), TODAY)).toBeNull()
+  const stalls = [
+    { topic_id: 'old', name: '스타듀밸리', last_heading: '', last_day: '2026-11-20' },
+    { topic_id: 'pkr', name: '포케로그', last_heading: '보스 전에 회복 아이템 남겨 두기', last_day: '2026-12-02' },
+  ]
+  expect(noticeFor('postit-stall', context({ stalls }), TODAY)).toEqual({
+    app: 'post-it-learner', title: '포스트잇 러너 · 멈춘 보드',
+    body: '『포케로그』 마지막 포스트잇은 12일 전이에요. ‘보스 전에 회복 아이템 남겨 두기’ 멈춘 보드가 1개 더 있어요.',
+    path: '/post-it-learner/topics/pkr', tag: `postit-stall-${TODAY}`,
+  })
+  expect(noticeFor('postit-stall', context({ stalls: [stalls[0]] }), TODAY)?.body).toBe('『스타듀밸리』 보드는 24일째 비어 있어요.')
+})

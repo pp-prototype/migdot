@@ -6,7 +6,7 @@
  * runs both on the same data, so a change on one side fails there.
  */
 
-export const pushKinds = ['morning', 'goal-review', 'tasks', 'wallet-evening', 'routines'] as const
+export const pushKinds = ['morning', 'goal-review', 'tasks', 'wallet-evening', 'routines', 'postit-stall'] as const
 export type PushKind = typeof pushKinds[number]
 
 /** Apps whose data the notices read; the claim says which of them the user may open. */
@@ -21,7 +21,12 @@ export type PushContext = {
   /** Stored Goal Keeper and Meta Wallet workspaces, or null when the user has none. */
   keeper: unknown
   wallet: unknown
+  /** Post-it Learner topics that stalled and were not told yet, claimed by claim_learning_stalls (only for 'postit-stall'). */
+  stalls?: Stall[]
 }
+
+/** A topic with no post-it for 14+ Seoul days. last_heading is '' when the board has no post-it. */
+export type Stall = { topic_id: string; name: string; last_heading: string; last_day: string }
 
 /** What the service worker shows. `app` picks the icon; `path` is where a tap opens. */
 export type Notice = { app: string; title: string; body: string; path: string; tag: string }
@@ -99,6 +104,19 @@ export function walletSpent(wallet: unknown, today: string): { count: number; am
 
 const leftLabel = (left: number) => (left >= 0 ? `${money(left)} 남았어요` : `${money(-left)} 넘었어요`)
 
+/**
+ * The quiet memo's line (service card, item 6): the last scene, no nudging.
+ * 『포케로그』 마지막 포스트잇은 12일 전이에요. ‘보스 전에 회복 아이템 남겨 두기’
+ */
+export function stallLine(stall: Stall, today: string, others = 0) {
+  const days = Math.round((toMs(today) - toMs(stall.last_day)) / DAY_MS)
+  const name = `『${clip(stall.name, 30)}』`
+  const scene = stall.last_heading
+    ? `${name} 마지막 포스트잇은 ${days}일 전이에요. ‘${clip(stall.last_heading)}’`
+    : `${name} 보드는 ${days}일째 비어 있어요.`
+  return others > 0 ? `${scene} 멈춘 보드가 ${others}개 더 있어요.` : scene
+}
+
 /** The notice for one kind, or null when there is nothing to say. */
 export function noticeFor(kind: PushKind, context: PushContext, today: string): Notice | null {
   const can = (module: PushModule) => context.modules.includes(module)
@@ -130,6 +148,11 @@ export function noticeFor(kind: PushKind, context: PushContext, today: string): 
       body: daily === null ? '오늘 쓴 돈을 기록해 두세요.' : `${written} · ${leftLabel(daily - spent.amount)}`,
       path: '/meta-wallet?go=add', tag,
     }
+  }
+  if (kind === 'postit-stall') {
+    const stalls = [...(context.stalls ?? [])].sort((a, b) => b.last_day.localeCompare(a.last_day))
+    if (!stalls.length) return null
+    return { app: 'post-it-learner', title: '포스트잇 러너 · 멈춘 보드', body: stallLine(stalls[0], today, stalls.length - 1), path: `/post-it-learner/topics/${stalls[0].topic_id}`, tag }
   }
   // Morning: one line per app with something for today.
   const parts: string[] = []

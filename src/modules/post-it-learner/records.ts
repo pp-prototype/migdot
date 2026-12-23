@@ -1,11 +1,28 @@
 import { supabase } from '../../shared/lib/supabase'
 import { summarizeTopics, type TopicActivity } from './topic-summaries'
+import type { Outcome } from './topic-state'
 
 export type TopicFields = { name: string; description: string; thumbnail_jpeg?: string | null }
+/** Closing names the outcome (null reopens); the server stamps closed_at and reopened_at. */
+export type TopicStateFields = { outcome: Outcome | null; closing_note: string }
+type TopicStamps = { outcome: Outcome | null; closed_at: string | null; reopened_at: string | null; closing_note: string }
 export type NoteFields = { title: string; body: string; tag: string; photo_jpeg?: string | null }
 type Metadata = { id: string; version: number; created_at: string }
-export type TopicRecord = Metadata & TopicFields
+export type TopicRecord = Metadata & TopicFields & TopicStamps & {
+  /** A sample topic's bundled cover (local preview only). */
+  cover?: string
+}
 export type NoteRecord = Metadata & NoteFields & { topic_id: string; registration_number: number }
+
+/** A post-it needs one thing on it: a line, a passage or a capture (service card, item 3). */
+export function noteHasContent(fields: Pick<NoteFields, 'title' | 'body'> & { photo_jpeg?: string | null }) {
+  return Boolean(fields.title.trim() || fields.body.trim() || fields.photo_jpeg)
+}
+
+/** What to call a post-it that may have no title. */
+export function noteHeading(note: Pick<NoteRecord, 'title' | 'body' | 'registration_number'>) {
+  return note.title.trim() || note.body.trim().split('\n')[0].slice(0, 60) || `포스트잇 #${note.registration_number} 캡처`
+}
 
 const topics = 'learning_topics'
 const notes = 'learning_notes'
@@ -31,9 +48,18 @@ async function loadRecords<Record>(table: string, owner: string, topic?: string,
 async function loadTopics(owner: string) {
   const [topicRows, noteActivity] = await Promise.all([
     loadRecords<TopicRecord>(topics, owner),
-    loadRecords<Pick<NoteRecord, 'topic_id' | 'created_at'>>(notes, owner, undefined, 'topic_id,created_at'),
+    loadRecords<Pick<NoteRecord, 'id' | 'topic_id' | 'created_at' | 'title' | 'registration_number'>>(notes, owner, undefined, 'id,topic_id,created_at,title,registration_number'),
   ])
-  return summarizeTopics(topicRows, noteActivity)
+  const summaries = summarizeTopics(topicRows, noteActivity.map(note => ({ ...note, body: '' })))
+  // A last post-it without a title is named by its first line: read only those bodies.
+  const untitled = summaries.flatMap(topic => (topic.lastNote && !topic.lastNote.title.trim() ? [topic.lastNote.id] : []))
+  if (untitled.length) {
+    const { data, error } = await client().from(notes).select('id,body').eq('owner_id', owner).in('id', untitled)
+    if (error) throw error
+    const bodies = new Map((data as { id: string; body: string }[]).map(row => [row.id, row.body]))
+    for (const topic of summaries) if (topic.lastNote && bodies.has(topic.lastNote.id)) topic.lastNote.body = bodies.get(topic.lastNote.id)!
+  }
+  return summaries
 }
 const loadNotes = (owner: string, topic: string) => loadRecords<NoteRecord>(notes, owner, topic)
 
@@ -53,7 +79,7 @@ type RecordInput = {
   id: string
   version?: number
   topic?: string
-  fields: TopicFields | NoteFields
+  fields: TopicFields | NoteFields | TopicStateFields
 }
 
 async function saveRecord(owner: string, { id, version, topic, fields }: RecordInput) {
@@ -108,10 +134,12 @@ export function cloudRecords(owner: string): LearningRecords {
   }
 }
 
-export function trialRecords(): LearningRecords {
-  const topics = new Map<string, TopicRecord>()
-  const notes = new Map<string, NoteRecord>()
+/** In-memory records for the local preview; `seed` starts it with sample boards. */
+export function trialRecords(seed?: { topics: TopicRecord[]; notes: NoteRecord[] }): LearningRecords {
+  const topics = new Map<string, TopicRecord>(seed?.topics.map(topic => [topic.id, topic]))
+  const notes = new Map<string, NoteRecord>(seed?.notes.map(note => [note.id, note]))
   const lastNoteNumbers = new Map<string, number>()
+  for (const note of notes.values()) lastNoteNumbers.set(note.topic_id, Math.max(lastNoteNumbers.get(note.topic_id) ?? 0, note.registration_number))
   return {
     loadTopics: () => Promise.resolve(summarizeTopics([...topics.values()].reverse(), notes.values())),
     loadTopic: id => Promise.resolve(topics.get(id) ?? null),
@@ -129,8 +157,19 @@ export function trialRecords(): LearningRecords {
         const registration_number = existing?.registration_number ?? (lastNoteNumbers.get(topic) ?? 0) + 1
         if (!existing) lastNoteNumbers.set(topic, registration_number)
         notes.set(id, { ...existing, ...metadata, ...fields, topic_id: topic, registration_number })
-      } else if (!topic && 'name' in fields) topics.set(id, { ...topics.get(id), ...metadata, ...fields })
-      else return Promise.reject(new Error('저장할 기록을 확인해 주세요.'))
+      } else if (!topic && 'name' in fields) {
+        topics.set(id, { outcome: null, closed_at: null, reopened_at: null, closing_note: '', ...topics.get(id), ...metadata, ...fields })
+      } else if (!topic && 'outcome' in fields && previous && 'name' in previous) {
+        // Mirrors stamp_learning_topic_state.
+        const stamp = new Date().toISOString()
+        const changed = fields.outcome !== previous.outcome
+        topics.set(id, {
+          ...previous, ...metadata, ...fields,
+          closed_at: !changed ? previous.closed_at : fields.outcome ? stamp : null,
+          reopened_at: changed && !fields.outcome ? stamp : previous.reopened_at,
+          closing_note: changed && !fields.outcome ? '' : fields.closing_note,
+        })
+      } else return Promise.reject(new Error('저장할 기록을 확인해 주세요.'))
       return Promise.resolve()
     },
     removeNote: note => {

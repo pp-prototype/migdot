@@ -1,4 +1,5 @@
 export type Crop = { zoom: number; x: number; y: number }
+export const imageTypes = ['image/jpeg', 'image/png', 'image/webp']
 
 export const coverWidth = 480
 export const coverHeight = 270
@@ -9,7 +10,7 @@ export function thumbnailUrl(jpeg: string) {
 }
 
 export function decodeImage(file: File) {
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
+  if (!imageTypes.includes(file.type) || file.size > 10 * 1024 * 1024) {
     throw new Error('10 MB 이하의 JPG, PNG, WebP 이미지를 선택해 주세요.')
   }
   return createImageBitmap(file)
@@ -67,4 +68,10 @@ export async function preparePhoto(file: File) {
   } finally {
     image.close()
   }
+}
+
+
+/** The first image file in a paste, such as a screen capture copied to the clipboard. */
+export function clipboardImage(data: DataTransfer | null) {
+  return Array.from(data?.files ?? []).find(file => imageTypes.includes(file.type)) ?? null
 }

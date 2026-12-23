@@ -1,0 +1,296 @@
+/* The 책거리 board: one sheet of paper pinned to the cork, post-its gathered around a recap in the middle.
+   Radius steps follow the app's three: paper 3px, controls 10px, boards 16px. */
+.frame {
+  padding: clamp(12px, 3vw, 32px);
+  overflow: hidden;
+}
+
+.sheet {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+  padding: clamp(20px, 4vw, 40px);
+  border-radius: 3px;
+  background:
+    linear-gradient(rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 30%),
+    #fbf6e8;
+  box-shadow: 2px 6px 14px rgba(80, 56, 40, .3);
+}
+
+/* Tape at two corners instead of pins: this sheet is a keepsake, not a working board. */
+.sheet::before, .sheet::after {
+  content: '';
+  position: absolute;
+  top: -10px;
+  width: 92px;
+  height: 26px;
+  background: rgba(246, 216, 107, .55);
+  box-shadow: 0 1px 2px rgba(80, 56, 40, .12);
+}
+
+.sheet::before { left: 24px; rotate: -6deg; }
+.sheet::after { right: 24px; rotate: 5deg; }
+
+.recap {
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  align-content: start;
+  justify-items: center;
+  gap: 12px;
+  padding: 28px 20px 24px;
+  text-align: center;
+  word-break: keep-all;
+}
+
+@media (min-width: 900px) {
+  .sheet {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(320px, 1.7fr) repeat(2, minmax(0, 1fr));
+    grid-auto-flow: dense;
+  }
+
+  .recap {
+    grid-column: 3;
+    grid-row: 1 / span 3;
+  }
+}
+
+.kicker {
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: .08em;
+}
+
+.recap h2:focus { outline: none; }
+
+.recap h2 {
+  font-size: clamp(1.4rem, 3vw, 1.9rem);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.period {
+  color: var(--text-2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stamp {
+  padding: 6px 16px;
+  border: 3px solid currentColor;
+  border-radius: 3px;
+  color: var(--brass-ink);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  rotate: -8deg;
+}
+
+.stamp[data-outcome='released'] {
+  color: #5d6f63;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 28px;
+  margin: 4px 0;
+}
+
+.stats div {
+  display: grid;
+  gap: 2px;
+}
+
+.stats dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.stats dd {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats small {
+  margin-left: 2px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.closingNote {
+  max-width: 28em;
+  margin: 0;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.closingNote::before { content: '“'; }
+.closingNote::after { content: '”'; }
+
+/* "처음엔 이랬고, 끝엔 이랬다": the first and last post-it side by side. */
+.ends {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.ends figure {
+  margin: 0;
+  padding: 10px 12px;
+  border-top: 1px dashed var(--line-strong);
+  text-align: left;
+}
+
+.ends figcaption {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ends p {
+  margin-top: 4px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.photos {
+  display: flex;
+  gap: 6px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0 0 4px;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.photos img {
+  display: block;
+  width: 72px;
+  height: 54px;
+  border: 3px solid white;
+  border-radius: 3px;
+  object-fit: cover;
+  box-shadow: 0 1px 3px rgba(80, 56, 40, .25);
+}
+
+/* A post-it on the sheet: smaller than on the board, each at its own tilt. */
+.sheet .tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  aspect-ratio: 1;
+  min-height: 112px;
+  overflow: hidden;
+  padding: 20px 10px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: #fff1b9;
+  color: var(--ink);
+  text-align: left;
+  box-shadow: 1px 3px 5px rgba(81, 59, 48, .25);
+  rotate: var(--tilt, 0deg);
+  transition: rotate .15s var(--ease), box-shadow .15s var(--ease);
+}
+
+.sheet .tile[data-tone='mint'] { background: #e6f2d8; }
+.sheet .tile[data-tone='peach'] { background: #fbe1d5; }
+.sheet .tile[data-tone='blue'] { background: #dfedf5; }
+
+.sheet .tile[aria-current='true'] {
+  outline: 3px solid var(--brass-ink);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .sheet .tile:hover {
+    rotate: 0deg;
+    box-shadow: 2px 6px 10px rgba(81, 59, 48, .3);
+  }
+}
+
+.number {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  color: var(--brass-ink);
+  font-family: "Marker Felt", "Segoe Print", "Comic Sans MS", cursive;
+  font-size: 13px;
+  font-weight: 600;
+  rotate: -6deg;
+}
+
+.tile img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 3px;
+  object-fit: cover;
+}
+
+.heading {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.date {
+  margin-top: auto;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.blank {
+  grid-column: 1 / -1;
+  color: var(--text-2);
+  text-align: center;
+}
+
+/* Right after closing: the post-its fly in from where the board was and settle; then the stamp lands. */
+@media (prefers-reduced-motion: no-preference) {
+  .frame[data-arriving] .tile {
+    animation: gather .7s var(--ease) both;
+    animation-delay: calc(var(--order) * 45ms);
+  }
+
+  .frame[data-arriving] .recap > :not(.stamp) {
+    animation: rise .5s var(--ease) both;
+    animation-delay: calc(min(var(--count, 12), 24) * 45ms + 150ms);
+  }
+
+  .frame[data-arriving] .stamp {
+    animation: stamp .35s cubic-bezier(.3, 1.6, .5, 1) both;
+    animation-delay: 1.4s;
+  }
+}
+
+@keyframes gather {
+  from {
+    opacity: 0;
+    translate: var(--from-x) var(--from-y);
+    rotate: var(--from-tilt);
+    scale: 1.15;
+  }
+}
+
+@keyframes rise {
+  from { opacity: 0; translate: 0 12px; }
+}
+
+@keyframes stamp {
+  from { opacity: 0; scale: 2.2; }
+}

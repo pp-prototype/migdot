@@ -35,7 +35,9 @@ export function postitSource(owner: string): PostitSource {
         if (data.length < 100) break
       }
       return rows.map(row => ({
-        id: row.id, topic: row.topic_id, number: row.registration_number, title: row.title, body: row.body,
+        id: row.id, topic: row.topic_id, number: row.registration_number, body: row.body,
+        // A post-it may be a capture or a body with no title.
+        title: row.title || row.body.trim().split('\n')[0].slice(0, 60) || `포스트잇 #${row.registration_number}`,
         tag: row.tag, date: row.created_at, photo: row.photo_jpeg ? 'data:image/jpeg;base64,' + row.photo_jpeg : null,
       }))
     },
