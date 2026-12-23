@@ -7,13 +7,12 @@ import {
   type PushKind, type PushPreference,
 } from '../shared/lib/push'
 
-/** The five daily notices. Defaults repeat app_private.push_kinds() in 202612130004_today_push.sql. */
+/** The daily notices (the Habit Ninja routine notice is retired). Defaults repeat app_private.push_kinds() in 202612130004_today_push.sql. */
 const notices: { kind: PushKind; module: string | null; icon: string; title: string; when: string; at: string }[] = [
-  { kind: 'morning', module: null, icon: '/icons/mig-dot-128.png', title: '아침 오늘 요약', when: '남은 과업과 루틴, 점검할 Objective, 오늘 생활비를 한 번에', at: '08:00' },
+  { kind: 'morning', module: null, icon: '/icons/mig-dot-128.png', title: '아침 오늘 요약', when: '남은 과업, 점검할 Objective, 오늘 생활비를 한 번에', at: '08:00' },
   { kind: 'goal-review', module: 'goal-keeper', icon: '/icons/goal-keeper-128.png', title: '골. 키퍼 점심 점검', when: '오늘 점검할 Objective가 있을 때', at: '12:00' },
   { kind: 'tasks', module: 'execution-tracker', icon: '/executioner/icon-192.png', title: '익스큐셔너 미완료 과업', when: '오늘 할 과업이나 이월된 과업이 남아 있을 때', at: '17:00' },
   { kind: 'wallet-evening', module: 'meta-wallet', icon: '/icons/meta-wallet-128.png', title: '메타 월렛 저녁 기록', when: '오늘 쓴 돈과 남은 생활비를 확인하도록', at: '20:00' },
-  { kind: 'routines', module: 'execution-tracker', icon: '/icons/habit-ninja-128.png', title: 'Habit Ninja 루틴 실천', when: '오늘 실천 기록이 없는 루틴이 있을 때', at: '21:00' },
 ]
 
 const hours = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0'))

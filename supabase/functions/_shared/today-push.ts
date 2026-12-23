@@ -107,10 +107,8 @@ export function noticeFor(kind: PushKind, context: PushContext, today: string): 
     if (!can('execution-tracker') || context.openTasks <= 0) return null
     return { app: 'execution-tracker', title: '익스큐셔너 · 미완료 과업', body: `아직 마치지 않은 과업이 ${context.openTasks}개 있어요.`, path: '/execution-tracker', tag }
   }
-  if (kind === 'routines') {
-    if (!can('execution-tracker') || context.routinesLeft <= 0) return null
-    return { app: 'habit-ninja', title: 'Habit Ninja · 루틴 실천', body: `오늘 실천 기록이 없는 루틴이 ${context.routinesLeft}개 있어요.`, path: '/habit-ninja', tag }
-  }
+  // Habit Ninja is retired (docs/meetings/2026-12-23-retire-habit-ninja-resolve-launch.md): its routine notice stays silent.
+  if (kind === 'routines') return null
   if (kind === 'goal-review') {
     const due = can('goal-keeper') ? dueReviews(context.keeper, today) : []
     if (!due.length) return null
@@ -136,7 +134,6 @@ export function noticeFor(kind: PushKind, context: PushContext, today: string): 
   // Morning: one line per app with something for today.
   const parts: string[] = []
   if (can('execution-tracker') && context.openTasks > 0) parts.push(`과업 ${context.openTasks}개`)
-  if (can('execution-tracker') && context.routinesLeft > 0) parts.push(`루틴 ${context.routinesLeft}개`)
   const due = can('goal-keeper') ? dueReviews(context.keeper, today) : []
   if (due.length) parts.push(`점검 ‘${clip(due[0].title, 20)}’${due.length > 1 ? ` 외 ${due.length - 1}개` : ''}`)
   const daily = can('meta-wallet') ? walletDaily(context.wallet, today) : null
