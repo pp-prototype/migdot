@@ -22,13 +22,13 @@
   <!-- Side column: the character info window, then the town scene below it. -->
   <div class="slot-log" id="side">
     <div class="win" id="log">
-      <div class="titlebar"><span><i class="title-icon"></i>STATUS</span><span class="lv">Lv <b id="run" data-field="run" data-bump data-fit="30" data-fit-sizes="24 20"></b></span></div>
+      <div class="titlebar"><span><i class="title-icon"></i>STATUS<small>상태</small></span><span class="lv">Lv <b id="run" data-field="run" data-bump data-fit="30" data-fit-sizes="24 20"></b></span></div>
       <div class="body">
         <div class="name"><i class="emblem"></i><h1 data-field="game" data-empty="게임 준비 중" data-fit="100" data-fit-sizes="24 20"></h1></div>
         <p id="goal"><span data-field="goal" data-empty="목표 미정"></span></p>
         <div id="progress" class="gauge" data-progress><span class="gauge-label">EXP</span><div class="track"><div class="fill" data-progress-fill></div><b data-field="progress"></b></div><small data-field="percent"></small></div>
-        <div class="slots"><i data-item="best"></i><i data-item="potion"></i><i data-item="scroll"></i><i data-item="gem"></i></div>
-        <div class="tip" id="bestRow"><i class="tag">BEST</i><b id="best" data-field="best" data-empty="기록 없음" data-bump data-fit="100" data-fit-retro="60" data-fit-sizes="24 20"></b></div>
+        <div class="slots"><i data-item="best"></i><i data-item="potion"></i><i data-item="scroll" id="milestoneCount"></i><i data-item="gem"></i></div>
+        <div class="tip" id="bestRow"><i class="tag">최고 기록 · BEST</i><b id="best" data-field="best" data-empty="기록 없음" data-bump data-fit="100" data-fit-retro="60" data-fit-sizes="24 20"></b></div>
         <div class="buttons"><i data-button="char" class="on"></i><i data-button="bag"></i><i data-button="sword"></i><i data-button="map"></i><i data-button="gear"></i></div>
       </div>
     </div>
@@ -37,7 +37,7 @@
 
   <!-- Chat: title bar over the dark chat band; the YouTube chat source sits on the band. -->
   <div class="sticker" id="stickerPeek"></div>
-  <div class="slot-chat win" id="chat"><div class="titlebar"><span><i class="title-icon"></i>LIVE CHAT</span></div><div class="band"><p class="chat-placeholder">채팅이 여기에 표시됩니다</p></div></div>
+  <div class="slot-chat win" id="chat"><div class="titlebar"><span><i class="title-icon"></i>LIVE CHAT<small>채팅</small></span><span class="ctrl"><i></i><i class="x"></i></span></div><div class="band"><p class="chat-placeholder">채팅이 여기에 표시됩니다</p></div></div>
 
   <!-- Bottom bar: the chat input line. -->
   <div class="slot-foot" id="footer"><div class="sprite" id="sprite"><i></i></div><div class="input"><i class="title-icon"></i><span id="footGame"><span data-field="game" data-empty="게임 준비 중"></span> · 회차 <span data-field="run"></span></span><span id="footTime" data-field="elapsed"></span></div></div>
@@ -52,8 +52,17 @@
     <p class="pause-hint" data-field="broadcast" data-labels='{"BREAK":"곧 돌아옵니다.","AFK":"조금만 기다려 주세요."}'></p>
   </div></div>
 
+  <!-- Milestones (R3): written by hand in MIG DOT. A new one pops as a system window over the game for a few seconds,
+       then folds into the log in the game's top-right corner, which keeps the latest three. -->
+  <div class="slot-game" id="milestoneZone">
+    <div class="win" id="questLog" hidden><div class="titlebar"><span><i class="title-icon"></i>QUEST LOG<small>업적 <b id="questCount"></b></small></span><span class="ctrl"><i></i><i class="x"></i></span></div><ol id="questList"></ol></div>
+    <div class="win" id="questPop" aria-live="polite"><div class="titlebar"><span><i class="title-icon"></i>ACHIEVEMENT<small>업적 달성</small></span><span class="ctrl"><i class="x"></i></span></div>
+      <div class="body"><b class="star">★</b><strong id="questPopText"></strong><p id="questPopMeta"></p></div></div>
+  </div>
+
   <!-- Level up: a few seconds after the progress count goes up. -->
-  <div class="slot-game" id="eventZone"><div class="levelup"><span class="spark">✦</span>LEVEL UP!<span class="spark">✦</span></div></div>
+  <!-- New record: the same strip when the best record text changes. -->
+  <div class="slot-game" id="eventZone"><div class="levelup"><span class="spark">✦</span>LEVEL UP!<span class="spark">✦</span></div><div class="levelup newbest"><span class="spark">★</span>NEW RECORD!<span class="spark">★</span></div></div>
 
   <!-- Character stickers on the panel edges; they never cover the game or the chat source. -->
   <div class="sticker" id="stickerHead"></div>
@@ -61,22 +70,62 @@
   <div class="sticker" id="stickerCheer"></div>
 </div>
 <script>
-// Journal hook: celebrate when the progress count goes up, hide the notes bubble when there are no notes.
+// Journal hook: celebrate when the progress count goes up or the best record changes (same game only),
+// pop a newly stuck milestone and keep the latest three in the quest log, hide the notes bubble when there are no notes.
 (() => {
-  const SHOW_MS = 4000
-  let last = null, timer = 0
+  const SHOW_MS = 4000, POP_MS = 3600
+  let last = null, lastBest = null, lastGame = null, timer = 0, popTimer = 0
+  let seen = null
+  const $ = id => document.getElementById(id)
+  const celebrate = (stage, name) => {
+    stage.classList.remove('leveling', 'new-best')
+    void stage.offsetWidth
+    stage.classList.add(name)
+    clearTimeout(timer)
+    timer = setTimeout(() => stage.classList.remove(name), SHOW_MS)
+  }
+  const clock = at => { const d = new Date(at); return Number.isNaN(d.getTime()) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
+  function logMilestones(list, fresh) {
+    $('questLog').hidden = list.length === 0
+    $('questCount').textContent = list.length
+    const count = $('milestoneCount')
+    if (list.length) count.dataset.count = list.length; else delete count.dataset.count
+    $('questList').replaceChildren(...list.slice(-3).reverse().map(item => {
+      const li = document.createElement('li')
+      const text = document.createElement('span'); text.textContent = item.text
+      const time = document.createElement('time'); time.textContent = clock(item.at)
+      li.append(text, time)
+      if (fresh && item.id === fresh.id) li.className = 'fresh'
+      return li
+    }))
+  }
+  function pop(stage, item, d) {
+    $('questPopText').textContent = item.text
+    $('questPopMeta').textContent = [d.game, d.run && `회차 ${d.run}`, clock(item.at)].filter(Boolean).join(' · ')
+    stage.classList.remove('quest-pop')
+    void stage.offsetWidth
+    stage.classList.add('quest-pop')
+    clearTimeout(popTimer)
+    popTimer = setTimeout(() => stage.classList.remove('quest-pop'), POP_MS)
+  }
   window.recObsRender = (d, stage, real) => {
     stage.classList.toggle('has-notes', String(d.notes ?? '').trim() !== '')
-    if (!real) return
+    const milestones = Array.isArray(d.milestones) ? d.milestones.filter(item => item && item.id && item.text) : []
+    if (!real) { logMilestones(milestones); return }
     const now = Number(d.current) || 0
-    if (last !== null && now > last && Number(d.total) > 0) {
-      stage.classList.remove('leveling')
-      void stage.offsetWidth
-      stage.classList.add('leveling')
-      clearTimeout(timer)
-      timer = setTimeout(() => stage.classList.remove('leveling'), SHOW_MS)
+    const best = String(d.best ?? '').trim()
+    // A milestone is new when this game was already on screen and its id was not; restoring a game pops nothing.
+    const fresh = seen && lastGame === d.game ? milestones.filter(item => !seen.has(item.id)).at(-1) : undefined
+    seen = new Set(milestones.map(item => item.id))
+    logMilestones(milestones, fresh)
+    if (lastGame === d.game) {
+      if (fresh) pop(stage, fresh, d)
+      else if (last !== null && now > last && Number(d.total) > 0) celebrate(stage, 'leveling')
+      else if (lastBest !== null && best && best !== lastBest) celebrate(stage, 'new-best')
     }
     last = now
+    lastBest = best
+    lastGame = d.game
   }
 })()
 </script>

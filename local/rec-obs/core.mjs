@@ -17,7 +17,20 @@ export function homeDir(env = process.env) {
 /** Overlay values in the shape overlay.html renders (kept from PlayREC Studio). */
 export const EMPTY_OVERLAY = Object.freeze({
   style: 'journal', mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: 'on', sprite: '', current: '', total: 0, notes: '',
+  milestones: [],
 })
+
+/** How many of the latest milestones reach the overlay; the whole series stays in MIG DOT. */
+export const MILESTONES_ON_AIR = 20
+
+/** Keeps well-formed milestones ({ id, text, at }), oldest first, the latest MILESTONES_ON_AIR only. */
+export function toMilestones(value) {
+  if (!Array.isArray(value)) return []
+  return value
+    .filter(item => item && typeof item.id === 'string' && typeof item.text === 'string' && item.text.trim() && typeof item.at === 'string')
+    .map(item => ({ id: item.id.slice(0, 64), text: item.text.trim().slice(0, 40), at: item.at.slice(0, 40) }))
+    .slice(-MILESTONES_ON_AIR)
+}
 
 const text = (value, max) => typeof value === 'string' ? value.slice(0, max) : ''
 const count = value => Number.isInteger(value) && value >= 0 ? value : null
@@ -34,6 +47,7 @@ export function toOverlay(row) {
     sprite: typeof row.sprite === 'string' && /^[a-z0-9-]{1,40}$/.test(row.sprite) ? row.sprite : '',
     current: count(row.current) ?? '', total: count(row.total) ?? 0,
     notes: text(row.notes, 100),
+    milestones: toMilestones(row.milestones),
   }
 }
 
@@ -113,13 +127,6 @@ export function formatBytes(bytes) {
 export function formatDuration(seconds) {
   const h = Math.floor(seconds / 3600), m = Math.floor(seconds % 3600 / 60), s = seconds % 60
   return h ? `${h}시간 ${m}분` : m ? `${m}분 ${s}초` : `${s}초`
-}
-
-export function usageLine(snapshot) {
-  const p = snapshot.projection
-  return `[사용량] ${formatDuration(snapshot.durationSeconds)} · 요청 ${snapshot.requests}건(변경 ${snapshot.changed}, 실패 ${snapshot.failures}) · `
-    + `받음 ${formatBytes(snapshot.receivedBytes)} · 보냄 ${formatBytes(snapshot.sentBytes)} · `
-    + `예상: 방송 ${p.hoursPerBroadcast}시간 ${formatBytes(p.broadcastReceivedBytes)}, 한 달 ${formatBytes(p.monthReceivedBytes)}`
 }
 
 /** Parses --name value / --flag arguments. */

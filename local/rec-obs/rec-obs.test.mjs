@@ -19,7 +19,7 @@ async function until(check, timeout = 3000) {
 describe('core', () => {
   test('converts a database row to overlay values and clamps unexpected input', () => {
     assert.deepEqual(toOverlay({ style: 'mmo', mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(50), goal: 'goal', run: '3', best: '10 F', logo: false, sprite: 'pipa-girl', current: 2, total: 5, notes: 'n' }), {
-      style: 'mmo', mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(40), goal: 'goal', run: '3', best: '10 F', logo: 'off', sprite: 'pipa-girl', current: 2, total: 5, notes: 'n',
+      style: 'mmo', mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(40), goal: 'goal', run: '3', best: '10 F', logo: 'off', sprite: 'pipa-girl', current: 2, total: 5, notes: 'n', milestones: [],
     })
     assert.equal(toOverlay({}).sprite, '', 'no sprite until one is chosen')
     assert.equal(toOverlay({ sprite: '../x' }).sprite, '', 'only catalog-shaped ids')
@@ -29,6 +29,18 @@ describe('core', () => {
     assert.equal(toOverlay({ current: -1 }).current, '')
     assert.equal(toOverlay(null).game, '')
     assert.equal(toOverlay({ style: 'neon' }).style, 'journal')
+  })
+
+  test('passes the latest well-formed milestones to the overlay', () => {
+    const at = '2026-12-24T12:00:00Z'
+    const many = Array.from({ length: 25 }, (_, i) => ({ id: `m${i}`, text: `마일스톤 ${i}`, at }))
+    const kept = toOverlay({ milestones: many }).milestones
+    assert.equal(kept.length, 20, 'only the latest twenty go on air')
+    assert.equal(kept.at(-1).text, '마일스톤 24')
+    assert.deepEqual(toOverlay({ milestones: [{ id: 'a', text: '  보스 클리어  ', at }, { id: 'b', text: '   ', at }, { text: 'no id', at }, 'x'] }).milestones,
+      [{ id: 'a', text: '보스 클리어', at }])
+    assert.deepEqual(toOverlay({ milestones: 'nope' }).milestones, [])
+    assert.deepEqual(toOverlay({}).milestones, [])
   })
 
   test('style list matches the style folders and the database check', async () => {

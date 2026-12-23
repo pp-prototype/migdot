@@ -22,9 +22,9 @@ test('draws with CSS when no art exists yet, with the Galmuri web font', async (
   await expect(page.locator('h1[data-field=game]')).toHaveText('천하제일상 거상')
   expect(await page.evaluate(() => document.fonts.ready.then(() => document.fonts.check('24px Galmuri11')))).toBe(true)
   expect(await page.locator('#stage').getAttribute('class')).not.toContain('asset-')
-  await expect(page.locator('#log')).toHaveCSS('border-top-width', '2px')
+  await expect(page.locator('#log')).toHaveCSS('border-top-width', '1px')
   await expect(page.locator('#header [data-progress]')).toBeVisible()
-  await expect(page.locator('[data-item=best]')).toHaveCSS('border-top-width', '2px')
+  await expect(page.locator('[data-item=best]')).toHaveCSS('border-top-width', '1px')
   for (const sticker of ['#stickerHead', '#stickerFoot', '#stickerPeek']) await expect(page.locator(sticker)).toBeHidden()
   await expect(page.locator('#notes')).toHaveText('- 메모')
 })
@@ -72,7 +72,7 @@ test('fits text at whole multiples of the pixel font and hides progress without 
 test('shows LEVEL UP for a few seconds only when the progress count goes up', async ({ page }) => {
   await page.clock.install()
   await page.goto(overlay())
-  const levelup = page.locator('.levelup')
+  const levelup = page.locator('.levelup:not(.newbest)')
   await show(page, { game: 'PokeRogue', current: 3, total: 10 })
   await expect(page.locator('#log [data-field=progress]')).toHaveText('3 / 10')
   await expect(levelup, 'the first data is not a level up').toBeHidden()
@@ -87,6 +87,76 @@ test('shows LEVEL UP for a few seconds only when the progress count goes up', as
   await expect(page.locator('#log [data-field=progress]')).toHaveText('2 / 10')
   await expect(levelup, 'going down is not a level up').toBeHidden()
 })
+
+test('shows NEW RECORD when the best record changes in the same game, not when switching games', async ({ page }) => {
+  await page.clock.install()
+  await page.goto(overlay())
+  const banner = page.locator('.newbest')
+  await show(page, { game: '별의 탑', best: '47층' })
+  await expect(page.locator('#best')).toHaveText('47층')
+  await expect(banner, 'the first data is not a record').toBeHidden()
+
+  await show(page, { game: '별의 탑', best: '48층' })
+  await expect(banner).toBeVisible()
+  await expect(page.locator('#stage')).toHaveClass(/\bnew-best\b/)
+  await expect(page.locator('#best'), 'the changed value pops').toHaveClass(/\bbump\b/)
+  await page.clock.runFor(4100)
+  await expect(banner).toBeHidden()
+
+  await show(page, { game: '마을 농장', best: '호박 금상' })
+  await expect(page.locator('#best')).toHaveText('호박 금상')
+  await expect(banner, 'restoring another game is not a record').toBeHidden()
+})
+
+// Milestones are written by hand in MIG DOT. A new one pops as a system window over the game, then folds into the
+// quest log in the game's top-right corner (the player's choice), which keeps the latest three.
+for (const mode of ['wide', 'retro'] as const) {
+  test(`pops a new milestone and keeps the latest three in the quest log (${mode})`, async ({ page }) => {
+    await page.clock.install()
+    await page.goto(overlay(mode))
+    const at = '2026-12-24T12:00:00Z'
+    const m = (id: string, text: string) => ({ id, text, at })
+    const log = page.locator('#questLog')
+    const pop = page.locator('#questPop')
+
+    await show(page, { game: '별의 탑', milestones: [] })
+    await expect(log, 'no log until something is stuck').toBeHidden()
+
+    await show(page, { game: '별의 탑', milestones: [m('a', '첫 보스 클리어'), m('b', '30층 돌파')] })
+    await expect(pop).toBeVisible()
+    await expect(page.locator('#questPopText')).toHaveText('30층 돌파')
+    await page.clock.runFor(3700)
+    await expect(pop).toBeHidden()
+    await expect(log).toBeVisible()
+    await expect(page.locator('#questCount')).toHaveText('2')
+    await expect(page.locator('[data-item=scroll]')).toHaveAttribute('data-count', '2')
+
+    await show(page, { game: '별의 탑', milestones: [m('a', '첫 보스 클리어'), m('b', '30층 돌파'), m('c', '40층 돌파'), m('d', '50층 수문장 격파')] })
+    await expect(page.locator('#questPopText')).toHaveText('50층 수문장 격파')
+    await expect(page.locator('#questList li span')).toHaveText(['50층 수문장 격파', '40층 돌파', '30층 돌파'])
+
+    // The log sits in the game's top-right corner and stays clear of the chat source.
+    const box = (await log.boundingBox())!
+    const [x, y, w] = PRESETS[mode].game
+    expect(box.x + box.width, 'right edge of the game').toBeLessThanOrEqual(x + w)
+    expect(box.x + box.width, 'near the right edge').toBeGreaterThan(x + w - 40)
+    expect(box.y, 'near the top of the game').toBeLessThan(y + 40)
+    const [cx, cy, cw, ch] = PRESETS[mode].chat
+    expect(box.x + box.width <= cx || box.x >= cx + cw || box.y + box.height <= cy || box.y >= cy + ch, 'off the chat').toBe(true)
+
+    // Restoring another game shows its log without a pop; a removed milestone leaves quietly.
+    await page.clock.runFor(3700)
+    await show(page, { game: '마을 농장', milestones: [m('x', '호박 축제 금상')] })
+    await expect(pop).toBeHidden()
+    await expect(page.locator('#questList li span')).toHaveText(['호박 축제 금상'])
+    await show(page, { game: '마을 농장', milestones: [] })
+    await expect(log).toBeHidden()
+    await expect(page.locator('[data-item=scroll]')).not.toHaveAttribute('data-count', /./)
+
+    await show(page, { game: '마을 농장', broadcast: 'BREAK', milestones: [m('y', '겨울 나기')] })
+    await expect(log, 'hidden on the break screen').toBeHidden()
+  })
+}
 
 for (const mode of ['wide', 'retro'] as const) {
   test(`keeps stickers off the game and the chat source (${mode})`, async ({ page }) => {

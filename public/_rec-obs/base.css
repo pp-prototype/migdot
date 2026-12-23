@@ -27,8 +27,9 @@ html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:transpa
 .chat-placeholder{display:none}
 #stage:not(.logo-on) [data-logo]{display:none!important}
 [hidden]{display:none!important}
-@keyframes rec-obs-bump{0%{transform:scale(1)}35%{transform:scale(1.06)}100%{transform:scale(1)}}
-.bump{animation:rec-obs-bump .6s ease-out}
+/* A changed record has to show on air (R3): a clear pop and a warm glow that fades over about two seconds. */
+@keyframes rec-obs-bump{0%{transform:scale(1);filter:none}12%{transform:scale(1.35);filter:drop-shadow(0 0 10px rgba(255,214,90,.95)) brightness(1.35)}30%{transform:scale(.96)}45%{transform:scale(1.08)}100%{transform:scale(1);filter:none}}
+.bump{transform-origin:center;animation:rec-obs-bump 1.8s cubic-bezier(.2,.9,.3,1)}
 /* Logo sticker on the chat panel, the same shape as Pixel Journal's. Always shown, not tied to the logo setting.
    It hangs over the top edge of the chat panel and stays above the chat source (70px down). */
 .chat-sticker{position:absolute;z-index:30;right:26px;top:calc(var(--cy) - 44px);width:208px;height:auto;pointer-events:none;transform:rotate(-2.5deg);image-rendering:pixelated;filter:drop-shadow(5px 5px 0 var(--sticker-shadow,rgba(0,0,0,.55)))}
