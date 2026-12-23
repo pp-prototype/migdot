@@ -7,7 +7,7 @@
 //
 // Output: temp/ui-audit/<stamp>/ (report.md, report.json, contact-desktop.png, contact-mobile.png, shots/)
 /* global process, console, fetch, setTimeout -- Node */
-/* global document, getComputedStyle, innerWidth, innerHeight, scrollY -- used inside page.evaluate, which runs in the browser */
+/* global document, getComputedStyle, innerWidth, innerHeight, scrollY, scrollTo -- used inside page.evaluate, which runs in the browser */
 import { spawn, execSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -90,13 +90,22 @@ function measure() {
     // A short label (own text, icons allowed beside it) that breaks onto two lines.
     const t = ownText(el)
     if (t.length < 2 || t.length > 14 || srOnly(el)) continue
-    const tops = new Set()
+    // Only a break inside a word counts ("데 / 님"); a break at a space is the browser doing its job.
+    let midWord = false
     for (const node of el.childNodes) {
       if (node.nodeType !== 3 || !node.textContent.trim()) continue
-      const range = document.createRange(); range.selectNodeContents(node)
-      for (const r of range.getClientRects()) if (r.width > 1) tops.add(Math.round(r.top))
+      const text = node.textContent, range = document.createRange()
+      let lastTop = null
+      for (let i = 0; i < text.length && !midWord; i++) {
+        if (/\s/.test(text[i])) continue
+        range.setStart(node, i); range.setEnd(node, i + 1)
+        const box = range.getClientRects()[0]; if (!box) continue
+        const top = Math.round(box.top)
+        if (lastTop !== null && top > lastTop + 2 && i > 0 && !/[\s\-·/]/.test(text[i - 1])) midWord = true
+        lastTop = top
+      }
     }
-    if (tops.size > 1) wrapped.push(t)
+    if (midWord) wrapped.push(t)
   }
 
   const lowContrast = []
@@ -119,7 +128,13 @@ function measure() {
   const radii = new Set(), fonts = new Set()
   for (const el of all) {
     const s = getComputedStyle(el)
-    const r = parseFloat(s.borderTopLeftRadius); if (r > 0 && r < 100 && el.getBoundingClientRect().width > 24) radii.add(Math.round(r))
+    const box = el.getBoundingClientRect(), raw = s.borderTopLeftRadius
+    const r = raw.endsWith('%') ? parseFloat(raw) * box.width / 100 : parseFloat(raw)
+    // Pictures (role=img: the dot picture, drawings) are artwork, not UI shape. A small square icon is one shape at
+    // several sizes, so it counts as its ratio (30% at 32px and at 56px is the same step).
+    if (!(r > 0 && r < 100 && box.width > 24) || el.closest('[role=img]')) continue
+    const icon = Math.abs(box.width - box.height) < 1 && box.width <= 64 && r < box.width / 2 - 0.5
+    radii.add(icon ? `${Math.round(r / box.width * 20) * 5}%` : Math.round(r))
   }
   for (const el of texts) fonts.add(getComputedStyle(el).fontFamily.split(',')[0].replace(/["']/g, '').trim())
 
@@ -143,10 +158,33 @@ function measure() {
   seq.sort((a, b) => a.top - b.top || a.left - b.left)
   const firstScreen = seq.map(s => s.k).filter((k, i, list) => k !== list[i - 1]).slice(0, 6)
 
-  let launcherCovers = []
-  if (launcher && visible(launcher)) {
-    const r = launcher.getBoundingClientRect()
-    const hits = new Set()
+  const body = document.body.innerText
+  return {
+    overflowX: document.scrollingElement.scrollWidth > vw + 1,
+    deadEnd: /ACCESS REQUIRED|이용 권한이 필요|권한이 없/.test(body),
+    truncated: [...new Set(truncated)], wrapped: [...new Set(wrapped)], lowContrast: [...new Set(lowContrast)],
+    smallText: smallText.length, smallTextSample: [...new Set(smallText)].slice(0, 5), capsLabels: [...new Set(capsLabels)],
+    notices, radii: [...radii].sort((a, b) => parseFloat(a) - parseFloat(b)), fonts: [...fonts],
+    firstScreen,
+    primaryInView: seq.some(s => s.k === '주 행동'),
+  }
+}
+
+/*
+ * B1: what the launcher sits on. The launcher hides while the page scrolls down, so a chance overlap on the first
+ * screen goes away with one flick. It stays put on a page that cannot scroll, and it comes back at the end of the
+ * page when the reader scrolls up a little, so those two places are the defects. `at` is 'first' or 'end'.
+ */
+function launcherCheck(at) {
+  const launcher = document.querySelector('.launcher')
+  if (!launcher) return { scrolls: false, covers: [] }
+  const scrolls = document.scrollingElement.scrollHeight > innerHeight + 8
+  if (at === 'end') { scrollTo(0, document.scrollingElement.scrollHeight); launcher.style.transition = 'none'; launcher.removeAttribute('data-hidden') }
+  const ownText = el => [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim()
+  const r = launcher.getBoundingClientRect()
+  const hits = new Set()
+  const s = getComputedStyle(launcher)
+  if (r.width > 0 && s.visibility !== 'hidden' && s.display !== 'none') {
     for (let x = r.left + 4; x < r.right - 2; x += 8) for (let y = r.top + 4; y < r.bottom - 2; y += 8) {
       for (const el of document.elementsFromPoint(x, y)) {
         if (launcher.contains(el)) continue
@@ -154,19 +192,9 @@ function measure() {
         break
       }
     }
-    launcherCovers = [...hits]
   }
-
-  const body = document.body.innerText
-  return {
-    overflowX: document.scrollingElement.scrollWidth > vw + 1,
-    deadEnd: /ACCESS REQUIRED|이용 권한이 필요|권한이 없/.test(body),
-    truncated: [...new Set(truncated)], wrapped: [...new Set(wrapped)], lowContrast: [...new Set(lowContrast)],
-    smallText: smallText.length, smallTextSample: [...new Set(smallText)].slice(0, 5), capsLabels: [...new Set(capsLabels)],
-    notices, radii: [...radii].sort((a, b) => a - b), fonts: [...fonts],
-    firstScreen, launcherCovers,
-    primaryInView: seq.some(s => s.k === '주 행동'),
-  }
+  if (at === 'end') { scrollTo(0, 0); launcher.style.transition = '' }
+  return { scrolls, covers: [...hits] }
 }
 
 async function main() {
@@ -190,6 +218,10 @@ async function main() {
         const shot = `shots/${route.id}-${vp.tag}.png`
         await page.screenshot({ path: join(out, shot) })
         const m = await page.evaluate(measure).catch(e => ({ error: e.message }))
+        const first = await page.evaluate(launcherCheck, 'first').catch(() => ({ scrolls: false, covers: [] }))
+        const end = first.scrolls ? await page.evaluate(launcherCheck, 'end').catch(() => ({ covers: [] })) : { covers: [] }
+        m.launcherCovers = first.scrolls ? end.covers : first.covers
+        m.launcherFirstOnly = first.scrolls ? first.covers.filter(c => !end.covers.includes(c)) : []
         page.off('pageerror', onError)
         results.push({ ...route, viewport: vp.tag, shot, errors, ...m })
         process.stdout.write(`${vp.tag} ${route.id}\n`)
@@ -229,7 +261,7 @@ function report(results, stamp) {
     r.deadEnd && '막다른 화면(권한 안내)',
     r.overflowX && '가로 넘침',
     r.truncated?.length && `잘린 글자 ${r.truncated.length}: ${r.truncated.slice(0, 3).join(' / ')}`,
-    r.wrapped?.length && `짧은 레이블 줄바꿈 ${r.wrapped.length}: ${r.wrapped.slice(0, 3).join(' / ')}`,
+    r.wrapped?.length && `단어 중간 줄바꿈 ${r.wrapped.length}: ${r.wrapped.slice(0, 3).join(' / ')}`,
     r.lowContrast?.length && `버튼 대비 부족 ${r.lowContrast.length}: ${r.lowContrast.slice(0, 3).join(' / ')}`,
     r.launcherCovers?.length && `런처가 가림: ${r.launcherCovers.slice(0, 3).join(' / ')}`,
     r.viewport === 'mobile' && r.primaryInView === false && r.id !== 'hub' && r.id !== 'apps' && '모바일 첫 화면에 주 행동 없음',
@@ -237,6 +269,12 @@ function report(results, stamp) {
 
   lines.push('## 1. 결함 후보 (자동)', '', '| 화면 | 폭 | 후보 |', '|---|---|---|')
   for (const r of results) { const f = flag(r); if (f.length) lines.push(`| ${r.title} | ${r.viewport} | ${f.join('<br>')} |`) }
+
+  const firstOnly = results.filter(r => r.launcherFirstOnly?.length)
+  if (firstOnly.length) {
+    lines.push('', '### 관찰: 첫 화면에서만 런처와 겹침', '', '스크롤하면 런처가 숨으므로 결함이 아니다. 핵심 숫자나 주 행동이 늘 그 자리에 오도록 짠 화면이면 판단에 쓴다.', '')
+    for (const r of firstOnly) lines.push(`- ${r.title} (${r.viewport}): ${r.launcherFirstOnly.slice(0, 3).join(' / ')}`)
+  }
 
   lines.push('', '## 2. 첫 화면 순서 (데스크톱) — 앞 세 블록이 같은 앱끼리 묶음', '', '앱마다 자율이므로 순서가 같다고 결함은 아니다. 같은 묶음에 많은 앱이 있으면 "템플릿처럼 보임" 판정의 근거로 쓴다. 비교 시트와 함께 본다.', '')
   const groups = {}

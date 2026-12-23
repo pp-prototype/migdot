@@ -27,6 +27,12 @@ test('스틸라 단어 CRUD, 예문 위치, 복습 이어가기', async ({ page 
   await expect(secondWord).toBeFocused()
   await secondWord.press('Shift+Tab')
   await expect(firstNotes).toBeFocused()
+  // Enter never saves: it moves down a row, and the words stay in the table until the button is pressed.
+  await firstWord.press('Enter')
+  await expect(secondWord).toBeFocused()
+  await page.getByRole('textbox', { name: '학습 언어' }).press('Enter')
+  await expect(firstWord).toHaveValue('again')
+  await expect(page.getByRole('heading', { name: '단어 담기' })).toBeVisible()
 
   await secondWord.evaluate(element => {
     const clipboardData = new DataTransfer()
