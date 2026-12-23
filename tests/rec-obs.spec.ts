@@ -14,7 +14,8 @@ async function signIn(page: Page) {
 }
 
 type Row = Record<string, unknown>
-async function mockSupabase(page: Page, state: { overlay: Row | null; devices: Row[]; saves: Row[]; allowedStyles?: string[]; noSpriteColumn?: boolean }) {
+type State = { overlay: Row | null; devices: Row[]; saves: Row[]; games?: Row[]; gameSaves?: Row[]; noGamesTable?: boolean; noMilestonesColumn?: boolean; allowedStyles?: string[]; noSpriteColumn?: boolean }
+async function mockSupabase(page: Page, state: State) {
   const user = await signIn(page)
   await page.route('http://127.0.0.1:54329/**', async route => {
     const request = route.request()
@@ -32,6 +33,9 @@ async function mockSupabase(page: Page, state: { overlay: Row | null; devices: R
     if (pathname.endsWith('/rec_obs_overlays')) {
       if (method === 'GET') {
         expect(searchParams.get('owner_id')).toBe('eq.' + uid)
+        if (state.noMilestonesColumn && searchParams.get('select')?.split(',').includes('milestones')) {
+          return json({ code: '42703', details: null, hint: null, message: 'column rec_obs_overlays.milestones does not exist' }, 400)
+        }
         if (state.noSpriteColumn && searchParams.get('select')?.split(',').includes('sprite')) {
           return json({ code: '42703', details: null, hint: null, message: 'column rec_obs_overlays.sprite does not exist' }, 400)
         }
@@ -39,6 +43,9 @@ async function mockSupabase(page: Page, state: { overlay: Row | null; devices: R
       }
       const body = request.postDataJSON()
       expect(searchParams.get('on_conflict')).toBe('owner_id')
+      if (state.noMilestonesColumn && 'milestones' in body) {
+        return json({ code: 'PGRST204', details: null, hint: null, message: "Could not find the 'milestones' column of 'rec_obs_overlays' in the schema cache" }, 400)
+      }
       if (state.noSpriteColumn && 'sprite' in body) {
         return json({ code: 'PGRST204', details: null, hint: null, message: "Could not find the 'sprite' column of 'rec_obs_overlays' in the schema cache" }, 400)
       }
@@ -48,6 +55,23 @@ async function mockSupabase(page: Page, state: { overlay: Row | null; devices: R
       state.saves.push(body)
       state.overlay = { ...body, updated_at: '2026-12-04T02:00:00+00:00' }
       return json(single ? { updated_at: '2026-12-04T02:00:00+00:00' } : [{ updated_at: '2026-12-04T02:00:00+00:00' }], 201)
+    }
+    if (pathname.endsWith('/rec_obs_games')) {
+      if (state.noGamesTable) return json({ code: 'PGRST205', details: null, hint: null, message: "Could not find the table 'public.rec_obs_games' in the schema cache" }, 404)
+      state.games ??= []
+      if (method === 'GET') return json([...state.games].sort((x, y) => String(y.updated_at).localeCompare(String(x.updated_at))))
+      const body = request.postDataJSON() as Row
+      const stamped = { ...body, updated_at: new Date().toISOString() }
+      state.gameSaves?.push({ method, ...body })
+      if (method === 'PATCH') {
+        const from = (searchParams.get('game') ?? '').replace(/^eq\./, '')
+        const found = state.games.filter(game => game.game === from)
+        state.games = state.games.map(game => game.game === from ? { ...game, ...stamped } : game)
+        return json(found.map(() => ({ game: body.game })))
+      }
+      expect(searchParams.get('on_conflict')).toBe('owner_id,game')
+      state.games = [...state.games.filter(game => game.game !== body.game), stamped]
+      return json(null, 201)
     }
     if (pathname.endsWith('/rpc/rec_obs_create_device')) {
       expect(request.postDataJSON()).toEqual({ device_label: '거실 방송 PC' })
@@ -65,132 +89,230 @@ async function mockSupabase(page: Page, state: { overlay: Row | null; devices: R
   })
 }
 
+const board = (game: string, extra: Row = {}): Row => ({ game, goal: '', run: '1', best: '', current: null, total: null, notes: '', next_note: '', updated_at: '2026-12-01T00:00:00Z', ...extra })
+const onAir = (extra: Row = {}): Row => ({ style: 'journal', mode: 'wide', broadcast: 'PLAYING', game: '거상', goal: '', run: '1', best: '', logo: true, current: null, total: null, notes: '', updated_at: '2026-12-04T01:00:00+00:00', ...extra })
+const save = (page: Page) => page.getByRole('button', { name: '저장', exact: true }).click()
+const openSetup = (page: Page, name: RegExp) => page.locator('summary').filter({ hasText: name }).click()
+
 test.describe('REC-OBS with an account', () => {
   test.use({ baseURL: 'http://127.0.0.1:5176' })
 
-  test('explains a save rejected because the style migration is missing', async ({ page }) => {
-    const state = { overlay: { style: 'journal', mode: 'wide', broadcast: 'PLAYING', game: '거상', goal: '', run: '1', best: '', logo: true, current: null, total: null, notes: '', updated_at: '2026-12-04T01:00:00+00:00' } as Row, devices: [], saves: [] as Row[], allowedStyles: ['journal', 'tape', 'mmo', 'lab'] }
-    await mockSupabase(page, state)
-    await page.goto('/rec-obs')
-    await page.getByRole('radio', { name: /사이버 RTS/ }).check()
-    await page.getByRole('button', { name: '저장', exact: true }).click()
-    await expect(page.getByText('202612140001_rec_obs_yokai_styles.sql')).toBeVisible()
-    expect(state.saves).toHaveLength(0)
-    await page.getByRole('radio', { name: /Tape REC/ }).check()
-    await page.getByRole('button', { name: '저장', exact: true }).click()
-    await expect(page.getByText('저장했습니다.')).toBeVisible()
-  })
-
-  test('edits the broadcast record, previews it, and saves to the account', async ({ page }) => {
-    const state = { overlay: { mode: 'wide', broadcast: 'PLAYING', game: '천하제일상 거상', goal: '신수 레벨 200', run: '13', best: '기린 전직', logo: true, current: 196, total: 200, notes: '- 메모', updated_at: '2026-12-04T01:00:00+00:00' } as Row, devices: [], saves: [] as Row[] }
+  test('the board restores the last game and speaks its memo once, at the top', async ({ page }) => {
+    const state: State = {
+      overlay: onAir({ game: '천하제일상 거상', goal: '신수 레벨 200', run: '13', best: '기린 전직', current: 196, total: 200, notes: '- 메모' }),
+      games: [board('천하제일상 거상', { goal: '신수 레벨 200', run: '13', best: '기린 전직', current: 196, total: 200, notes: '- 메모', next_note: '보스 전 레벨 확인', updated_at: '2026-12-04T01:00:00Z' })],
+      devices: [], saves: [], gameSaves: [],
+    }
     await mockSupabase(page, state)
     await page.goto('/rec-obs')
 
-    await expect(page.getByLabel('게임명')).toHaveValue('천하제일상 거상')
+    const line = page.getByRole('heading', { level: 1 })
+    await expect(line).toContainText('『천하제일상 거상』 마지막 회차 13')
+    await expect(line).toContainText('지난 메모: 보스 전 레벨 확인')
+    await expect(page.getByRole('button', { name: /천하제일상 거상/ })).toHaveAttribute('aria-pressed', 'true')
+
     const preview = page.frameLocator('iframe[title="오버레이 미리보기"]')
-    await expect(page.getByRole('radio', { name: /Pixel Journal/ })).toBeChecked()
     await expect(preview.locator('html')).toHaveAttribute('data-style', 'journal')
     await expect(preview.locator('h1[data-field=game]')).toHaveText('천하제일상 거상')
 
-    await page.getByLabel('게임명').fill('PokeRogue')
-    await page.getByLabel('방송 상태').selectOption('BREAK')
-    await expect(preview.locator('h1[data-field=game]')).toHaveText('PokeRogue')
+    // Mid-broadcast edits sit at the top: state, run and progress steppers.
+    await page.getByRole('button', { name: '회차 1 더하기' }).click()
+    await expect(page.getByLabel('회차', { exact: true })).toHaveValue('14')
+    await page.getByRole('button', { name: '현재 진행 1 더하기' }).click()
+    await expect(page.getByLabel('현재 진행', { exact: true })).toHaveValue('197')
+    await page.getByRole('radio', { name: '쉬는 중' }).check()
     await expect(preview.locator('#stage')).toHaveAttribute('data-state', 'break')
     await expect(preview.getByText('잠시 쉬는 중')).toBeVisible()
+    await page.getByLabel(/다음 방송 메모/).fill('기린 2차 전직 퀘스트')
     await expect(page.getByRole('status').filter({ hasText: '저장하지 않은 변경' })).toBeVisible()
 
-    // Switching style reloads the preview with that style's page and keeps the values.
-    await page.getByRole('radio', { name: /Tape REC/ }).check()
-    await expect(preview.locator('html')).toHaveAttribute('data-style', 'tape')
-    await expect(preview.locator('#label h1')).toHaveText('PokeRogue')
-    await expect(preview.locator('#bluescreen')).toBeVisible()
-    await expect(preview.locator('.tc [data-field=elapsed]')).toHaveText(/^01:42:\d\d$/)
-
-    await page.getByRole('button', { name: '저장', exact: true }).click()
+    await save(page)
     await expect(page.getByText('저장했습니다.')).toBeVisible()
-    expect(state.saves).toHaveLength(1)
-    expect(state.saves[0]).toMatchObject({ owner_id: uid, style: 'tape', game: 'PokeRogue', broadcast: 'BREAK', current: 196, total: 200, logo: true, sprite: null })
+    expect(state.saves.at(-1)).toMatchObject({ owner_id: uid, game: '천하제일상 거상', run: '14', current: 197, broadcast: 'BREAK', sprite: null })
+    expect(state.saves.at(-1)).not.toHaveProperty('nextNote')
+    expect(state.gameSaves!.at(-1)).toMatchObject({ method: 'POST', owner_id: uid, game: '천하제일상 거상', run: '14', current: 197, next_note: '기린 2차 전직 퀘스트' })
+    // The memo never reaches the overlay row, and the Launch line now reads what was just saved.
+    await expect(line).toContainText('마지막 회차 14')
+    await expect(line).toContainText('지난 메모: 기린 2차 전직 퀘스트')
+  })
 
-    await page.getByLabel('화면 비율').selectOption('retro')
-    await expect(preview.locator('#stage')).toHaveClass(/retro/)
-    await page.getByRole('radio', { name: /고전 MMO/ }).check()
-    await expect(preview.locator('#stage')).toHaveClass(/retro/)
-    await expect(preview.locator('.exp-text')).toHaveText('196 / 200 (98.00%)')
-    for (const [name, id] of [['사이버 RTS', 'rts'], ['도트 해피니스', 'dot']]) {
-      await page.getByRole('radio', { name: new RegExp(name) }).check()
-      await expect(preview.locator('html')).toHaveAttribute('data-style', id)
-      await expect(preview.locator('h1[data-field=game], h1 [data-field=game]').first()).toHaveText('PokeRogue')
-      await expect(preview.locator('#stage')).toHaveAttribute('data-state', 'break')
-      await expect(preview.locator('.state-screen')).toBeVisible()
-      await expect(preview.locator('.state-art[data-art=break]')).toBeVisible()
-      await expect(preview.locator('.state-art[data-art=afk]')).toBeHidden()
+  test('a written milestone goes on air at once, pops in the preview and can be taken off', async ({ page }) => {
+    const state: State = { overlay: onAir({ game: '별의 탑', run: '12' }), games: [board('별의 탑', { run: '12' })], devices: [], saves: [], gameSaves: [] }
+    await mockSupabase(page, state)
+    await page.goto('/rec-obs')
+    const preview = page.frameLocator('iframe[title="오버레이 미리보기"]')
+    await expect(preview.locator('h1[data-field=game]')).toHaveText('별의 탑')
+
+    const input = page.getByLabel(/마일스톤 붙이기/)
+    await input.fill('50층 수문장 격파')
+    await input.press('Enter')
+    await expect(input).toHaveValue('')
+    await expect(page.getByText('저장했습니다.')).toBeVisible()
+    expect(state.saves.at(-1)!.milestones).toEqual([expect.objectContaining({ text: '50층 수문장 격파', at: expect.any(String), id: expect.any(String) })])
+    expect(state.gameSaves!.at(-1)!.milestones).toEqual(state.saves.at(-1)!.milestones)
+    await expect(preview.locator('#questPopText')).toHaveText('50층 수문장 격파')
+    await expect(preview.locator('#questLog')).toBeVisible()
+    await expect(page.getByRole('list', { name: '붙인 마일스톤' }).getByRole('listitem')).toHaveCount(1)
+
+    await page.getByRole('button', { name: "'50층 수문장 격파' 떼기" }).click()
+    await expect(page.getByRole('list', { name: '붙인 마일스톤' })).toHaveCount(0)
+    await expect.poll(() => state.saves.at(-1)!.milestones).toEqual([])
+    await expect(preview.locator('#questLog')).toBeHidden()
+  })
+
+  test('switching games restores that game and puts it on air; a new game starts blank', async ({ page }) => {
+    const state: State = {
+      overlay: onAir({ game: '별의 탑', run: '12', current: 47, total: 100, best: '47층' }),
+      games: [
+        board('별의 탑', { run: '12', current: 47, total: 100, best: '47층', next_note: '포션 채우기', updated_at: '2026-12-04T00:00:00Z' }),
+        board('마을 농장', { goal: '첫 겨울', run: '3', current: 21, total: 28, best: '호박 금상', next_note: '사과나무 심기', updated_at: '2026-12-02T00:00:00Z' }),
+      ],
+      devices: [], saves: [], gameSaves: [],
     }
+    await mockSupabase(page, state)
+    await page.goto('/rec-obs')
+    const games = page.getByRole('navigation', { name: '게임' })
+    await expect(games.getByRole('button')).toHaveText([/별의 탑/, /마을 농장/, '+ 새 게임'])
 
-    // 월하 요괴담 shows its teahouse break scene instead of the pixel art.
+    // Unsaved edits are asked about before switching.
+    await page.getByLabel('회차', { exact: true }).fill('13')
+    page.once('dialog', dialog => dialog.dismiss())
+    await games.getByRole('button', { name: /마을 농장/ }).click()
+    await expect(page.getByLabel('회차', { exact: true })).toHaveValue('13')
+    page.once('dialog', dialog => dialog.accept())
+    await games.getByRole('button', { name: /마을 농장/ }).click()
+
+    await expect(page.getByLabel('회차', { exact: true })).toHaveValue('3')
+    await expect(page.getByLabel('최고 기록')).toHaveValue('호박 금상')
+    await expect(page.getByLabel(/다음 방송 메모/)).toHaveValue('사과나무 심기')
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('지난 메모: 사과나무 심기')
+    await expect(page.getByText('저장했습니다.')).toBeVisible()
+    expect(state.saves.at(-1)).toMatchObject({ game: '마을 농장', goal: '첫 겨울', run: '3', current: 21, total: 28, best: '호박 금상', broadcast: 'PLAYING' })
+    await expect(page.frameLocator('iframe[title="오버레이 미리보기"]').locator('h1[data-field=game]')).toHaveText('마을 농장')
+
+    await games.getByRole('button', { name: '+ 새 게임' }).click()
+    await page.getByLabel('새 게임 이름').fill('별의 탑')
+    await expect(page.getByText('이미 있는 게임입니다.')).toBeVisible()
+    await page.getByLabel('새 게임 이름').fill('PokeRogue')
+    await page.getByRole('button', { name: '시작' }).click()
+    await expect(page.getByText('저장했습니다.')).toBeVisible()
+    expect(state.saves.at(-1)).toMatchObject({ game: 'PokeRogue', run: '1', best: '', current: null, total: null })
+    await expect(games.getByRole('button')).toHaveText([/PokeRogue/, /마을 농장/, /별의 탑/, '+ 새 게임'])
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('남긴 메모 없음')
+
+    // Renaming moves the board instead of leaving a copy behind.
+    await page.locator('summary').filter({ hasText: '게임명과 목표' }).click()
+    await page.getByLabel('게임명').fill('PokeRogue Endless')
+    await save(page)
+    await expect(page.getByText('저장했습니다.')).toBeVisible()
+    expect(state.gameSaves!.at(-1)).toMatchObject({ method: 'PATCH', game: 'PokeRogue Endless' })
+    expect(state.games!.map(game => game.game).sort()).toEqual(['PokeRogue Endless', '마을 농장', '별의 탑'])
+  })
+
+  test('saves the overlay and explains the missing games migration', async ({ page }) => {
+    const state: State = { overlay: onAir(), devices: [], saves: [], noGamesTable: true, noMilestonesColumn: true }
+    await mockSupabase(page, state)
+    await page.goto('/rec-obs')
+    await expect(page.getByRole('alert')).toContainText('202612240001_rec_obs_games.sql')
+    await expect(page.getByRole('alert')).toContainText('202612240002_rec_obs_milestones.sql')
+    await page.getByLabel('회차', { exact: true }).fill('2')
+    await save(page)
+    await expect(page.getByText('저장했습니다.')).toBeVisible()
+    expect(state.saves.at(-1)).toMatchObject({ game: '거상', run: '2' })
+    expect(state.saves.at(-1)).not.toHaveProperty('milestones')
+  })
+
+  test('offers Journal, Fancy and Yokai, and explains a save rejected by an old style check', async ({ page }) => {
+    const state: State = { overlay: onAir(), devices: [], saves: [], games: [], allowedStyles: ['journal', 'tape', 'mmo', 'lab'] }
+    await mockSupabase(page, state)
+    await page.goto('/rec-obs')
+    await openSetup(page, /방송 꾸미기/)
+    const styles = page.getByRole('group', { name: '오버레이 스타일' })
+    await expect(styles.getByRole('radio')).toHaveCount(3)
+    await expect(styles.getByRole('radio', { name: /Tape REC/ })).toHaveCount(0)
+    await styles.getByRole('radio', { name: /월하 요괴담/ }).check()
+    await save(page)
+    await expect(page.getByText('202612140001_rec_obs_yokai_styles.sql')).toBeVisible()
+    expect(state.saves).toHaveLength(0)
+  })
+
+  test('a style no longer offered stays selectable while it is on air', async ({ page }) => {
+    const state: State = { overlay: onAir({ style: 'tape' }), devices: [], saves: [], games: [] }
+    await mockSupabase(page, state)
+    await page.goto('/rec-obs')
+    await openSetup(page, /방송 꾸미기/)
+    await expect(page.getByRole('radio', { name: /Tape REC/ })).toBeChecked()
+    await expect(page.frameLocator('iframe[title="오버레이 미리보기"]').locator('html')).toHaveAttribute('data-style', 'tape')
+  })
+
+  test('styles, ratio and character are set in the folded setup and keep the values', async ({ page }) => {
+    const state: State = { overlay: onAir({ game: 'PokeRogue', broadcast: 'BREAK', current: 196, total: 200 }), devices: [], saves: [], games: [] }
+    await mockSupabase(page, state)
+    await page.goto('/rec-obs')
+    const preview = page.frameLocator('iframe[title="오버레이 미리보기"]')
+    await expect(page.getByRole('radio', { name: /Pixel Journal/ })).toBeHidden()
+    await openSetup(page, /방송 꾸미기/)
+
     await page.getByRole('radio', { name: /월하 요괴담/ }).check()
     await expect(preview.locator('html')).toHaveAttribute('data-style', 'yokai')
     await expect(preview.locator('h1[data-field=game]')).toHaveText('PokeRogue')
     await expect(preview.locator('.pause-card strong')).toHaveText('잠시 쉬어 가는 밤')
-    await expect(preview.locator('.state-art[data-art=break]')).toBeHidden()
 
-    // 팬시 유니버스 draws the shop's TV wall here and keeps the state art only as a fallback for a missing scene.
     await page.getByRole('radio', { name: /팬시 유니버스/ }).check()
     await expect(preview.locator('html')).toHaveAttribute('data-style', 'fancy')
-    await expect(preview.locator('h1[data-field=game]')).toHaveText('PokeRogue')
     await expect(preview.locator('.state-screen')).toBeVisible()
     await expect(preview.locator('.pause-card strong')).toHaveText('잠시 쉬는 중')
 
+    await page.getByLabel('화면 비율').selectOption('retro')
+    await expect(preview.locator('#stage')).toHaveClass(/retro/)
+
     // The top bar badge follows the state and flashes when it changes; AFK swaps the dialogue.
-    // Pixel Journal draws a town scene here and keeps the state art only as a fallback for a missing scene.
     await page.getByRole('radio', { name: /Pixel Journal/ }).check()
     await expect(preview.locator('.state-badge')).toHaveText('쉬는 중')
-    await page.getByLabel('방송 상태').selectOption('AFK')
+    await page.getByRole('radio', { name: '자리 비움' }).check()
     await expect(preview.locator('.state-badge')).toHaveText('자리 비움')
     await expect(preview.locator('.state-badge')).toHaveClass(/flash/)
-    await expect(preview.locator('.state-screen')).toBeVisible()
     await expect(preview.locator('.pause-card strong')).toHaveText('자리 비움')
-    await page.getByLabel('방송 상태').selectOption('PLAYING')
-    await expect(preview.locator('.state-badge')).toHaveText('플레이 중')
+    await page.getByRole('radio', { name: '플레이 중' }).check()
     await expect(preview.locator('.state-screen')).toBeHidden()
 
-    // The character sprite is picked from the built-in catalog; none by default.
     const sprites = page.getByRole('group', { name: '캐릭터 애니메이션' })
     await expect(sprites.getByRole('radio', { name: '없음' })).toBeChecked()
-    await expect(preview.locator('#sprite')).toBeHidden()
     await sprites.getByRole('radio', { name: /비파 소녀/ }).check()
     await expect(preview.locator('#sprite')).toBeVisible()
-    await page.getByRole('button', { name: '저장', exact: true }).click()
+    await save(page)
     await expect(page.getByText('저장했습니다.')).toBeVisible()
-    expect(state.saves.at(-1)).toMatchObject({ sprite: 'pipa-girl' })
-    await sprites.getByRole('radio', { name: '없음' }).check()
-    await expect(preview.locator('#sprite')).toBeHidden()
+    expect(state.saves.at(-1)).toMatchObject({ style: 'journal', mode: 'retro', broadcast: 'PLAYING', sprite: 'pipa-girl' })
   })
 
   test('still loads before the sprite migration and explains the failed save', async ({ page }) => {
-    const state = { overlay: { style: 'journal', mode: 'wide', broadcast: 'PLAYING', game: '거상', goal: '', run: '1', best: '', logo: true, current: null, total: null, notes: '', updated_at: '2026-12-04T01:00:00+00:00' } as Row, devices: [], saves: [] as Row[], noSpriteColumn: true }
+    const state: State = { overlay: onAir(), devices: [], saves: [], games: [], noSpriteColumn: true }
     await mockSupabase(page, state)
     await page.goto('/rec-obs')
-    await expect(page.getByLabel('게임명')).toHaveValue('거상')
-    await page.getByLabel('게임명').fill('PokeRogue')
-    await page.getByRole('button', { name: '저장', exact: true }).click()
+    await expect(page.getByLabel('회차', { exact: true })).toHaveValue('1')
+    await page.getByLabel('회차', { exact: true }).fill('2')
+    await save(page)
     await expect(page.getByText('202612120001_rec_obs_sprite.sql')).toBeVisible()
     expect(state.saves).toHaveLength(0)
   })
 
   test('Launch is enabled only in the browser that linked the computer', async ({ page, context }) => {
-    const state = { overlay: null, devices: [{ id: 'device-1', label: '예전 PC', created_at: '2026-12-01T00:00:00Z', last_seen_at: '2026-12-01T01:00:00Z' }] as Row[], saves: [] as Row[] }
+    const state: State = { overlay: null, games: [], devices: [{ id: 'device-1', label: '예전 PC', created_at: '2026-12-01T00:00:00Z', last_seen_at: '2026-12-01T01:00:00Z' }] as Row[], saves: [] as Row[] }
     await mockSupabase(page, state)
     await page.goto('/rec-obs')
 
     const launch = page.getByRole('button', { name: 'Launch' })
     await expect(launch).toBeDisabled()
-    await expect(page.getByText('연결된 컴퓨터의 브라우저에서만 실행할 수 있습니다.')).toBeVisible()
+    await expect(page.getByText('방송 컴퓨터로 연결한 브라우저에서만 실행합니다.')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('첫 기록판입니다.')
 
+    await openSetup(page, /방송 컴퓨터/)
     await page.getByLabel('이 컴퓨터 연결').fill('거실 방송 PC')
     await page.getByRole('button', { name: '연결 키 발급' }).click()
     const command = page.getByLabel('설치 명령')
     await expect(command).toContainText(`npm run rec-obs:setup -- --key ${key} --url http://127.0.0.1:54329 --publishable sb_publishable_ui_test`)
     await expect(launch).toBeEnabled()
+    await expect(page.getByText('거실 방송 PC', { exact: true }).first()).toBeVisible()
     await expect(page.getByRole('list', { name: '연결된 컴퓨터' }).getByText('이 브라우저', { exact: true })).toBeVisible()
 
     await page.getByRole('button', { name: '설치를 마쳤습니다' }).click()
@@ -200,8 +322,9 @@ test.describe('REC-OBS with an account', () => {
     const phone = await context.browser()!.newPage({ viewport: { width: 400, height: 860 } })
     await mockSupabase(phone, state)
     await phone.goto('/rec-obs')
-    await expect(phone.getByRole('list', { name: '연결된 컴퓨터' }).getByText('거실 방송 PC')).toBeVisible()
     await expect(phone.getByRole('button', { name: 'Launch' })).toBeDisabled()
+    await openSetup(phone, /방송 컴퓨터/)
+    await expect(phone.getByRole('list', { name: '연결된 컴퓨터' }).getByText('거실 방송 PC')).toBeVisible()
     await phone.close()
 
     page.once('dialog', dialog => dialog.accept())
@@ -211,11 +334,15 @@ test.describe('REC-OBS with an account', () => {
   })
 })
 
-test('local preview shows the trial without saving or Launch', async ({ page }) => {
+test('local preview shows the trial board without saving or Launch', async ({ page }) => {
   await page.goto('/rec-obs')
-  await expect(page.getByRole('heading', { name: '방송 오버레이' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('『별의 탑』 마지막 회차 12')
   await expect(page.getByText('체험 모드입니다.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Launch' })).toBeDisabled()
   await expect(page.getByRole('button', { name: '저장', exact: true })).toBeDisabled()
-  await expect(page.frameLocator('iframe[title="오버레이 미리보기"]').locator('h1[data-field=game]')).toHaveText('REC-OBS 체험')
+  await expect(page.frameLocator('iframe[title="오버레이 미리보기"]').locator('h1[data-field=game]')).toHaveText('별의 탑')
+  // Switching works in the trial too, without saving.
+  await page.getByRole('button', { name: /마을 농장 이야기/ }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('지난 메모: 겨울 축제 전에 사과나무 심기')
+  await expect(page.frameLocator('iframe[title="오버레이 미리보기"]').locator('h1[data-field=game]')).toHaveText('마을 농장 이야기')
 })

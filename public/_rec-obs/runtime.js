@@ -116,7 +116,7 @@
     first = false
   }
 
-  const empty = { mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: 'on', sprite: '', current: '', total: 0, notes: '', liveSince: null }
+  const empty = { mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: 'on', sprite: '', current: '', total: 0, notes: '', milestones: [], liveSince: null }
   async function load() {
     try {
       const response = await fetch('/data', { cache: 'no-store' })

@@ -6,7 +6,7 @@ import { createServer } from 'node:http'
 import { basename, dirname, extname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
-  DEFAULT_INTERVAL_SECONDS, DEFAULT_PORT, EMPTY_OVERLAY, STYLES, UsageMeter, VERSION, formatBytes, fromPlayRecData, headerBytes, homeDir, parseArgs, toOverlay, usageLine,
+  DEFAULT_INTERVAL_SECONDS, DEFAULT_PORT, EMPTY_OVERLAY, STYLES, UsageMeter, VERSION, fromPlayRecData, headerBytes, homeDir, parseArgs, toOverlay,
 } from './core.mjs'
 
 const ASSETS = fileURLToPath(new URL('../../public/_rec-obs/', import.meta.url))
@@ -170,9 +170,9 @@ export async function startServer(options = {}) {
     await pull()
     if (!stopped) timer = setTimeout(loop, intervalSeconds * 1000)
   }
+  // Usage is kept in a file for npm run rec-obs:usage; the CMD window stays quiet about it (R3).
   const usageTimer = setInterval(() => {
-    const snapshot = meter.snapshot()
-    if (!demo) { log(usageLine(snapshot)); void writeJson(usageFile, snapshot).catch(() => {}) }
+    if (!demo) void writeJson(usageFile, meter.snapshot()).catch(() => {})
   }, 60_000)
   await loop()
 
@@ -207,7 +207,7 @@ const row=(k,v,warn)=>'<dt>'+k+'</dt><dd'+(warn?' class="warn"':'')+'>'+String(v
 async function tick(){try{const s=await (await fetch('/status',{cache:'no-store'})).json();
 const src={default:'기본값',cache:'마지막 저장 내용',supabase:'MIG DOT',demo:'체험 데이터'}[s.source];
 document.getElementById('state').innerHTML=row('모드',s.mode==='demo'?'체험 (Supabase 사용 안 함)':'MIG DOT 연결')+row('스타일',{journal:'Pixel Journal',tape:'Tape REC',mmo:'고전 MMO',lab:'관측 기록지',rts:'사이버 RTS',dot:'도트 해피니스',fancy:'팬시 유니버스',yokai:'월하 요괴담'}[s.data.style]||s.data.style)+row('표시 중',s.data.game||'(게임명 없음)')+row('내용 출처',src)+row('마지막 확인',s.lastPullAt?new Date(s.lastPullAt).toLocaleTimeString():'-')+(s.linked===false?row('연결','해제됨 · MIG DOT에서 다시 연결하세요',true):'')+(s.lastError?row('오류',s.lastError,true):'');
-if(s.mode==='demo'){document.getElementById('usage').innerHTML=row('측정','체험 모드는 Supabase를 쓰지 않아 측정하지 않습니다.');return}const u=s.usage,p=u.projection;document.getElementById('usage').innerHTML=row('실행 시간',Math.floor(u.durationSeconds/60)+'분 '+u.durationSeconds%60+'초')+row('확인 간격',u.intervalSeconds+'초')+row('요청',u.requests+'건 (변경 '+u.changed+' · 그대로 '+u.unchanged+' · 실패 '+u.failures+')')+row('받음 / 보냄',bytes(u.receivedBytes)+' / '+bytes(u.sentBytes))+row('평균 응답',u.averageLatencyMs+' ms')+row('예상 · 방송 '+p.hoursPerBroadcast+'시간',p.broadcastRequests+'건 · 받음 '+bytes(p.broadcastReceivedBytes))+row('예상 · 한 달 '+p.broadcastsPerMonth+'회',bytes(p.monthReceivedBytes))}catch{}}
+if(s.mode==='demo'){document.getElementById('usage').innerHTML=row('측정','체험 모드는 Supabase를 쓰지 않아 측정하지 않습니다.');return}const u=s.usage;document.getElementById('usage').innerHTML=row('실행 시간',Math.floor(u.durationSeconds/60)+'분 '+u.durationSeconds%60+'초')+row('확인 간격',u.intervalSeconds+'초')+row('요청',u.requests+'건 (변경 '+u.changed+' · 그대로 '+u.unchanged+' · 실패 '+u.failures+')')+row('받음 / 보냄',bytes(u.receivedBytes)+' / '+bytes(u.sentBytes))+row('평균 응답',u.averageLatencyMs+' ms')}catch{}}
 const frame=document.querySelector('.frame');new ResizeObserver(([e])=>frame.firstChild.style.transform='scale('+e.contentRect.width/1920+')').observe(frame);
 tick();setInterval(tick,2000);
 </script></html>`
@@ -233,8 +233,8 @@ async function main() {
 
   const running = await probe(port)
   if (running) {
-    console.log(`REC-OBS가 이미 실행 중입니다 (포트 ${port}). 상태 페이지를 엽니다.`)
-    if (!args['no-open']) openBrowser(`http://127.0.0.1:${port}/`)
+    console.log(`REC-OBS가 이미 실행 중입니다 (포트 ${port}). 기록은 MIG DOT 화면에서 그대로 고치면 됩니다. 상태 페이지: http://127.0.0.1:${port}/`)
+    if (args.open) openBrowser(`http://127.0.0.1:${port}/`)
     return
   }
 
@@ -253,15 +253,15 @@ async function main() {
   console.log(`REC-OBS ${VERSION} 로컬 서버 실행 중 — ${demo ? '체험 모드 (Supabase 사용 안 함)' : `MIG DOT 연결 · ${intervalSeconds}초마다 확인`}`)
   console.log(`상태 페이지: ${page}\nOBS 오버레이: ${page}overlay?mode=wide&chat  (4:3은 mode=retro)`)
   console.log('종료하려면 이 창을 닫거나 Ctrl+C를 누르세요.')
-  if (!demo) console.log(`사용량 기록: ${server.usageFile}`)
-  if (!args['no-open']) openBrowser(page)
+  console.log('기록은 Launch를 누른 MIG DOT 화면에서 그대로 고치면 됩니다.')
+  // Launch keeps the player on the MIG DOT board (R3); the status page opens only when asked (--open).
+  if (args.open) openBrowser(page)
 
   let stopping = false
   const stop = async () => {
     if (stopping) return
     stopping = true
-    const snapshot = await server.stop()
-    if (!demo) console.log(`${usageLine(snapshot)}\n세션 기록 저장: ${server.usageFile} (받음 ${formatBytes(snapshot.receivedBytes)})`)
+    await server.stop()
     process.exit(0)
   }
   // Closing the CMD window sends SIGHUP on Windows; Node gets a few seconds to write the usage file.
