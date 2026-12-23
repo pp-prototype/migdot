@@ -74,16 +74,19 @@ test.describe('하루 점 · 연속 기록과 쉬는 날 토큰', () => {
 })
 
 test.describe('하루 점 · 이달의 그림 조각', () => {
-  // A 3 x 3 picture: corners are empty background, the five others are pieces, center first.
+  // A 3 x 3 picture: corners are empty background, the five others are pieces.
   const pictures: Picture[] = [
-    { id: 'a', title: '가', grid: 3, pieces: [4, 1, 3, 5, 7] },
-    { id: 'b', title: '나', grid: 3, pieces: [4, 0, 2, 6, 8] },
+    { id: 'a', title: '가', from: '2026-01', grid: 3, pieces: [4, 1, 3, 5, 7] },
+    { id: 'b', title: '나', from: '2027-01', grid: 3, pieces: [4, 0, 2, 6, 8] },
   ]
   const active = (day: string, ...modules: string[]): DotDay => ({ day, kind: 'active', modules })
 
-  test('모든 사용자가 같은 달에 같은 그림을 모으고, 그림이 여럿이면 달마다 바뀐다', () => {
-    expect(monthPicture([], '2026-12', TODAY, pictures).picture.id).not.toBe(monthPicture([], '2027-01', TODAY, pictures).picture.id)
-    expect(monthPicture([], '2026-12', TODAY, pictures).picture.id).toBe(monthPicture([], '2028-12', TODAY, pictures).picture.id)
+  test('그림은 시작하는 달부터 다음 그림이 나올 때까지 쓰이고, 새 그림을 더해도 지난달 그림은 그대로다', () => {
+    const id = (month: string, list = pictures) => monthPicture([], month, TODAY, list).picture.id
+    expect([id('2026-12'), id('2027-01'), id('2028-12')]).toEqual(['a', 'b', 'b'])
+    expect(id('2025-06')).toBe('a') // before the first picture: the first one
+    const more = [...pictures, { id: 'c', title: '다', from: '2027-03', grid: 3, pieces: [4] }]
+    expect([id('2026-12', more), id('2027-02', more), id('2027-03', more)]).toEqual(['a', 'b', 'c'])
   })
 
   test('그날 기록한 앱 하나마다 한 조각, 하루 최대 세 조각, 토큰으로 메운 날은 한 조각이다', () => {
@@ -93,12 +96,15 @@ test.describe('하루 점 · 이달의 그림 조각', () => {
     expect(month.tiles.filter(tile => tile.day === '2026-12-21').map(tile => tile.kind)).toEqual(['frozen'])
   })
 
-  test('조각은 그림에 정한 순서로 들어가고, 내용이 없는 칸은 처음부터 채워져 있다', () => {
+  test('조각은 달마다 정해진 무작위 순서로 하나씩 들어오고, 내용이 없는 칸은 처음부터 채워져 있다', () => {
     const month = monthPicture([active('2026-12-01', 'stilla', 'galpi')], '2026-12', TODAY, pictures)
-    const first = month.picture.pieces
-    expect(month.tiles[first[0]]).toMatchObject({ piece: 0, kind: 'active', day: '2026-12-01' })
-    expect(month.tiles[first[1]]).toMatchObject({ piece: 1, kind: 'active' })
-    expect(month.tiles[first[2]]).toMatchObject({ piece: 2, kind: null, day: null })
+    const byPiece = (piece: number) => month.tiles.find(tile => tile.piece === piece)!
+    expect(byPiece(0)).toMatchObject({ kind: 'active', day: '2026-12-01' })
+    expect(byPiece(1)).toMatchObject({ kind: 'active' })
+    expect(byPiece(2)).toMatchObject({ kind: null, day: null })
+    // Every piece once, the same order for every account in that month.
+    expect(month.tiles.flatMap(tile => tile.piece ?? []).sort()).toEqual([0, 1, 2, 3, 4])
+    expect(monthPicture([], '2026-12', '2026-12-31', pictures).tiles.map(tile => tile.piece)).toEqual(month.tiles.map(tile => tile.piece))
     const fixed = month.tiles.filter(tile => tile.piece === null)
     expect(fixed).toHaveLength(4)
     expect(fixed.every(tile => tile.kind === 'fixed')).toBe(true)
@@ -125,6 +131,14 @@ test.describe('하루 점 · 이달의 그림 조각', () => {
     const months = monthPictures([active('2026-10-05', 'stilla'), active(TODAY, 'galpi')], TODAY, pictures)
     expect(months.map(month => [month.month, month.filled])).toEqual([['2026-10', 1], ['2026-11', 0], ['2026-12', 1]])
     expect(monthPictures([], TODAY, pictures).map(month => month.month)).toEqual(['2026-12'])
+  })
+
+  test('무작위 순서는 달마다 다르고, 그림에 적은 순서를 따르지 않는다', () => {
+    const big: Picture[] = [{ id: 'big', title: '큰', from: '2026-01', grid: 6, pieces: Array.from({ length: 30 }, (_, i) => i + 3) }]
+    const order = (month: string) => monthPicture([], month, TODAY, big).tiles.filter(tile => tile.piece !== null).sort((a, b) => a.piece! - b.piece!).map(tile => tile.index)
+    expect(order('2026-12')).not.toEqual(big[0].pieces)
+    expect(order('2026-12')).not.toEqual(order('2027-01'))
+    expect([...order('2026-12')].sort((a, b) => a - b)).toEqual(big[0].pieces)
   })
 
   test('실제 그림은 한 달 30번 이용으로 완성되고, 조각은 겹치지 않는다', async () => {

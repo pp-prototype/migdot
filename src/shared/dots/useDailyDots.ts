@@ -8,7 +8,7 @@ import { useAuth } from '../auth/context'
  * card and the gold-dot launcher so both show the same streak from one request. It reloads when the window comes
  * back and whenever a reader asks (opening the home, opening the switcher), since saves happen inside the apps.
  * Before the migration the function is missing and the state is "unavailable": the dots then stay out of sight.
- * The local preview shows a sample: a token already used, today still open.
+ * The local preview shows a sample: a token already used, today still open, and a few earlier months.
  */
 export type DotsState = { status: 'hidden' | 'loading' | 'unavailable' } | { status: 'ready'; dots: DailyDots }
 
@@ -21,8 +21,12 @@ const subscribe = (listener: () => void) => { listeners.add(listener); return ()
 function previewRows(today: string): ActivityRow[] {
   const at = (offset: number) => new Date(Date.parse(`${today}T00:00:00Z`) - offset * 86_400_000).toISOString().slice(0, 10)
   const apps = ['execution-tracker', 'habit-ninja', 'goal-keeper', 'stilla']
-  return Array.from({ length: 16 }, (_, i) => 16 - i).filter(offset => offset !== 6)
+  // Earlier months: every other day (no run, so no tokens), for past pictures in the strip.
+  const earlier = Array.from({ length: 46 }, (_, i) => 120 - i * 2)
+    .flatMap(offset => apps.slice(0, 1 + (offset % 3)).map(module_id => ({ day: at(offset), module_id })))
+  const recent = Array.from({ length: 16 }, (_, i) => 16 - i).filter(offset => offset !== 6)
     .flatMap(offset => apps.slice(0, 1 + (offset % 2)).map(module_id => ({ day: at(offset), module_id })))
+  return [...earlier, ...recent]
 }
 
 function load(owner: string) {

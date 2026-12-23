@@ -68,15 +68,19 @@ export function dailyDots(rows: ActivityRow[], today: string): DailyDots {
 
 /*
  * The month's picture: one image cut into a square grid, the same for every account in the same month. Each app
- * recorded on a day adds one piece (DAY_PIECE_LIMIT a day at most; a rested day adds one), in the order the picture
- * lists its pieces; cells with nothing drawn on them are there from the start. A picture has PIECES_PER_MONTH
+ * recorded on a day adds one piece (DAY_PIECE_LIMIT a day at most; a rested day adds one) at a random place: the
+ * order is drawn once per month and picture, so every account sees the same one. Cells with nothing drawn on them
+ * are there from the start. A picture has PIECES_PER_MONTH
  * pieces, so about thirty uses in a month complete it. When the month ends the picture stays as far as it got.
  */
 export const PIECES_PER_MONTH = 30
 export const DAY_PIECE_LIMIT = 3
 
-/** `pieces` lists the grid cells (row-major index) that carry the picture, in the order they are added. */
-export type Picture = { id: string; title: string; grid: number; pieces: number[] }
+/**
+ * `from` is the first month (YYYY-MM) of the picture; it stays until the next picture's month. `pieces` lists the
+ * grid cells (row-major index) that carry the picture; the month draws their order.
+ */
+export type Picture = { id: string; title: string; from: string; grid: number; pieces: number[] }
 export type Tile = { index: number; row: number; col: number; piece: number | null; kind: DotDay['kind'] | 'fixed' | null; day: string | null }
 export type MonthPicture = {
   month: string; picture: Picture; tiles: Tile[]; filled: number; size: number
@@ -87,15 +91,35 @@ const monthIndex = (month: string) => Number(month.slice(0, 4)) * 12 + Number(mo
 const monthOf = (index: number) => `${Math.floor(index / 12)}-${String(index % 12 + 1).padStart(2, '0')}`
 const daysIn = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate()
 
+/** A fixed shuffle for a seed (FNV-1a into mulberry32, then Fisher-Yates). */
+function shuffled<T>(items: T[], seed: string) {
+  let hash = 2166136261
+  for (const char of seed) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619)
+  const random = () => {
+    hash = (hash + 0x6d2b79f5) | 0
+    let t = Math.imul(hash ^ (hash >>> 15), 1 | hash)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  const out = [...items]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+
+/** The picture whose `from` is the latest not after the month (the first picture for months before it). */
 export function pictureFor(month: string, pictures: Picture[]) {
-  return pictures[monthIndex(month) % pictures.length]
+  const sorted = [...pictures].sort((a, b) => a.from.localeCompare(b.from))
+  return sorted.filter(picture => picture.from <= month).at(-1) ?? sorted[0]
 }
 
 export function monthPicture(days: DotDay[], month: string, today: string, pictures: Picture[]): MonthPicture {
   const picture = pictureFor(month, pictures)
   const gains = days.filter(day => day.day.startsWith(`${month}-`))
     .flatMap(day => Array.from({ length: day.kind === 'active' ? Math.min(DAY_PIECE_LIMIT, Math.max(1, day.modules.length)) : 1 }, () => day))
-  const order = new Map(picture.pieces.map((index, piece) => [index, piece]))
+  const order = new Map(shuffled(picture.pieces, `${month}:${picture.id}`).map((index, piece) => [index, piece]))
   const tiles = Array.from({ length: picture.grid ** 2 }, (_, index): Tile => {
     const piece = order.get(index) ?? null
     const gain = piece === null ? undefined : gains[piece]

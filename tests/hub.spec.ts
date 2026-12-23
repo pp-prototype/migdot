@@ -193,6 +193,8 @@ test('로컬 체험의 오늘의 점: 쉬는 날 하나를 토큰이 메운 연�
   await expect(card.getByLabel('1개 / 최대 2개')).toBeVisible()
   await expect(card.getByText(/^\d+월의 그림 눈꽃 연주자 · \d+\/30조각$/)).toBeVisible()
   await expect(card.getByText(/^이달 남은 날$/)).toBeVisible()
+  const album = card.getByRole('list', { name: '지난달까지 모은 그림' })
+  expect(await album.getByRole('listitem').count()).toBeGreaterThanOrEqual(3)
   await openApp(page, '스틸라')
   await expect(page.locator('.launcher-streak')).toHaveText('16')
 })

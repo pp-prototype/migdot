@@ -391,8 +391,7 @@ footer{display:flex;align-items:center;gap:16px;max-width:1120px;margin:0 auto;b
 
 /* 오늘의 점: streak, tokens and the month picture, one image cut into a square grid of pieces */
 .dot-picture{--size:264px;--grid:6;display:grid;grid-template-columns:repeat(var(--grid),1fr);gap:2px;width:var(--size);aspect-ratio:1;padding:6px;border-radius:14px;background:rgba(244,239,228,.05)}
-.dot-picture.done{display:block}
-.dot-picture.done img{display:block;width:100%;height:100%;image-rendering:pixelated;animation:dot-done 1s var(--ease) both}
+.dot-picture.full{gap:0}
 .dot-tile{position:relative;border-radius:3px;background-repeat:no-repeat;image-rendering:pixelated;transition:filter .4s var(--ease),opacity .4s var(--ease)}
 .dot-tile.missing{filter:brightness(0) invert(.32);opacity:.75}
 .dot-tile.frozen::after{content:"";position:absolute;inset:0;border-radius:3px;box-shadow:inset 0 0 0 1.5px rgba(201,162,75,.55);background:repeating-linear-gradient(135deg,rgba(201,162,75,.18) 0 2px,transparent 2px 6px)}
@@ -400,9 +399,15 @@ footer{display:flex;align-items:center;gap:16px;max-width:1120px;margin:0 auto;b
 .dot-tile.today{animation:dot-drop .8s var(--ease) both;box-shadow:0 0 0 1.5px var(--accent)}
 @keyframes dot-wait{50%{outline-color:rgba(201,162,75,.25)}}
 @keyframes dot-drop{0%{transform:translateY(-14px) scale(.85);opacity:0}70%{transform:translateY(2px)}100%{transform:none;opacity:1}}
-@keyframes dot-done{0%{transform:scale(.94);filter:brightness(1.6)}100%{transform:none;filter:none}}
-@media(prefers-reduced-motion:reduce){.dot-tile.next,.dot-tile.today,.dot-picture.done img{animation:none}}
-.dots-card .dot-picture{--size:300px}
+@media(prefers-reduced-motion:reduce){.dot-tile.next,.dot-tile.today{animation:none}}
+.dots-figure .dot-picture{--size:300px}
+.dots-album{grid-column:1/-1;display:flex;gap:10px;margin:-4px 0 4px;padding:0 0 10px;list-style:none;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;border-bottom:1px solid rgba(244,239,228,.12)}
+.dots-album li{flex:none;display:grid;justify-items:center;gap:5px;scroll-snap-align:start}
+.dots-album .dot-picture{--size:68px;gap:1px;padding:3px;border-radius:8px}
+.dots-album .dot-tile{image-rendering:auto}
+.dots-album .dot-tile,.dots-album .dot-tile.frozen::after{border-radius:1px}
+.dots-album span{display:flex;gap:5px;align-items:baseline;font-size:11px;color:rgba(244,239,228,.7)}
+.dots-album small{font-size:10px;color:rgba(244,239,228,.45);font-variant-numeric:tabular-nums}
 .dots-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:center;margin-bottom:32px;padding:28px 32px;border-radius:20px;background:radial-gradient(120% 120% at 80% 30%,var(--night-2),var(--night));color:#f4efe4}
 .dots-card .eyebrow{color:rgba(244,239,228,.7)}
 .dots-card h2{margin:10px 0 6px;font-size:22px;font-weight:500;color:rgba(244,239,228,.8)}
@@ -429,9 +434,11 @@ footer{display:flex;align-items:center;gap:16px;max-width:1120px;margin:0 auto;b
 @media(max-width:760px){
   .dots-card{grid-template-columns:1fr;gap:20px;padding:22px 20px;margin-bottom:24px;border-radius:16px}
   .dots-figure{order:-1}
+  .dots-album{order:-2}
   .dots-card h2 strong{font-size:38px}
   .dots-meta{gap:18px}
-  .dots-card .dot-picture{--size:min(300px,100%)}
+  .dots-figure .dot-picture{--size:min(300px,100%)}
+  .dots-album .dot-picture{--size:60px}
   .dots-sample{min-height:240px}
   .dots-sample .dot-picture{--size:240px}
 }

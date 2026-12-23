@@ -620,7 +620,7 @@ test('하루 점: 기록한 날이 홈과 런처에 보이고, 오늘 쓴 앱마
   await expect(card.getByRole('heading', { name: '8일 연속' })).toBeVisible()
   await expect(card.getByRole('status')).toHaveText('오늘 1분이면 9일째 조각이 들어와요.')
   await expect(card.locator('.token.on')).toHaveCount(1)
-  const grid = card.getByRole('img', { name: /^30조각 중 \d+조각을 모은 그림$/ })
+  const grid = card.getByRole('img', { name: /^\d+월 눈꽃 연주자, 30조각 중 \d+조각을 모은 그림$/ })
   await expect(grid.locator('.dot-tile')).toHaveCount(36)
   await expect(grid.locator('.dot-tile.fixed')).toHaveCount(6)
   await expect(card.locator('.dot-tile.next')).toHaveCount(1)
@@ -657,20 +657,27 @@ test('하루 점: 마이그레이션 전에는 숨고, 승인 전 계정에는 �
   await expect(pending.getByRole('region', { name: '오늘의 점' })).toHaveCount(0)
 })
 
-test('하루 점: 한 달에 30조각을 모으면 그림이 완성되어 움직인다', async ({ page }) => {
+test('하루 점: 한 달에 30조각을 모으면 그림이 완성되고, 지난달 그림은 카드 위 띠에 남는다', async ({ page }) => {
   const control = await mockAuth(page)
   const month = seoulDay().slice(0, 7)
   // Ten days of three apps each, all inside this month (the first ten days, or today and earlier ones).
   const today = Number(seoulDay().slice(8, 10))
-  control.days = Array.from({ length: 10 }, (_, i) => ({ day: `${month}-${String(Math.min(i + 1, today)).padStart(2, '0')}`, modules: ['galpi', 'stilla', 'hangjeok'] }))
+  const thisMonth = Array.from({ length: 10 }, (_, i) => ({ day: `${month}-${String(Math.min(i + 1, today)).padStart(2, '0')}`, modules: ['galpi', 'stilla', 'hangjeok'] }))
     .filter((day, i, list) => list.findIndex(other => other.day === day.day) === i)
-  const full = control.days.length === 10
+  const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7)
+  control.days = [{ day: `${last}-03`, modules: ['galpi', 'stilla'] }, { day: `${last}-05`, modules: ['galpi'] }, ...thisMonth]
+  const full = thisMonth.length === 10
   await page.goto('/')
   const card = page.getByRole('region', { name: '오늘의 점' })
   if (full) {
-    await expect(card.getByRole('img', { name: '눈꽃 연주자, 완성한 그림' }).locator('img')).toHaveAttribute('src', /snow-lute.*\.gif/)
+    const done = card.getByRole('img', { name: /^\d+월 눈꽃 연주자, 완성한 그림$/ })
+    await expect(done.locator('.dot-tile.missing')).toHaveCount(0)
+    await expect(done.locator('img')).toHaveCount(0)
     await expect(card.getByText(/· 30\/30조각$/)).toBeVisible()
   } else {
-    await expect(card.getByRole('img', { name: /^30조각 중 \d+조각을 모은 그림$/ })).toBeVisible()
+    await expect(card.getByRole('img', { name: /^\d+월 눈꽃 연주자, 30조각 중 \d+조각을 모은 그림$/ })).toBeVisible()
   }
+  const album = card.getByRole('list', { name: '지난달까지 모은 그림' })
+  await expect(album.getByRole('listitem')).toHaveCount(1)
+  await expect(album.getByRole('img', { name: /^\d+월 눈꽃 연주자, 30조각 중 3조각을 모은 그림$/ })).toBeVisible()
 })
