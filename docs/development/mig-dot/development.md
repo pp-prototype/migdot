@@ -26,7 +26,13 @@
 
 - 로그인한 계정이 앱 테이블에 쓰면 문장 트리거가 `app_activity_days`에 그날 × 앱 한 줄을 남깁니다(`supabase/migrations/202612220003_app_activity_days.sql`). 새 앱이 DB 테이블을 만들면 그 파일의 테이블 목록과 지난 기록 채우기 목록에 더하고, 운영 DB에서 파일을 다시 실행합니다.
 - 앱을 열 때 자동으로 저장하지 않습니다. 열기만 해도 저장하면 그날이 기록한 날로 셉니다.
-- 연속 일수, 토큰, 그림 계산은 `supabase/functions/_shared/daily-dots.ts` 하나입니다. 규칙을 바꾸면 `tests/daily-dots.spec.ts`를 먼저 고칩니다. 이달의 그림은 `src/shared/dots/pictures.ts`에 있고, 모두 10 × 6 = 60칸이어야 합니다(테스트가 확인합니다). 달마다 차례로 고르고, 채우는 순서는 달과 그림으로 정해져서 모든 계정이 같습니다.
+- 연속 일수, 토큰, 그림 계산은 `supabase/functions/_shared/daily-dots.ts` 하나입니다. 규칙을 바꾸면 `tests/daily-dots.spec.ts`를 먼저 고칩니다. 이달의 그림:
+  - 조각 정보는 `src/shared/dots/pictures.ts`, 이미지는 `src/shared/dots/art.ts`와 `art/`에 있습니다.
+  - 그림 하나는 정사각 이미지 한 장을 6 × 6으로 나눠 보여 줍니다. 잘라 둔 파일은 없습니다.
+  - `pieces`에는 그림이 그려진 칸 30개를 들어오는 순서대로 적습니다. 테스트가 30개인지 확인합니다.
+  - 나머지 칸은 빈 배경이라 처음부터 채워 둡니다.
+  - `still`은 모으는 동안, `motion`(GIF)은 완성한 뒤 보입니다.
+  - 새 그림은 투명 배경 정사각형으로, 6 × 6 칸 중 30칸에 그림이 있게 만듭니다.
 
 ## 오늘 카드
 

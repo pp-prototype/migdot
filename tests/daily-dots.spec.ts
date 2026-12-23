@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { dailyDots, monthPicture, monthPictures, seoulDay, type DotDay, type Picture } from '../supabase/functions/_shared/daily-dots.ts'
+import { dailyDots, DAY_PIECE_LIMIT, monthPicture, monthPictures, PIECES_PER_MONTH, seoulDay, type DotDay, type Picture } from '../supabase/functions/_shared/daily-dots.ts'
 
 const TODAY = '2026-12-22'
 const days = (...list: string[]) => list.map(day => ({ day, module_id: 'stilla' }))
@@ -73,52 +73,48 @@ test.describe('하루 점 · 연속 기록과 쉬는 날 토큰', () => {
   })
 })
 
-test.describe('하루 점 · 이달의 그림', () => {
-  // 4 x 3 = 12 cells; '#' is the picture, '.' the background.
+test.describe('하루 점 · 이달의 그림 조각', () => {
+  // A 3 x 3 picture: corners are empty background, the five others are pieces, center first.
   const pictures: Picture[] = [
-    { id: 'a', title: '가', rows: ['.##.', '####', '.##.'] },
-    { id: 'b', title: '나', rows: ['#..#', '.##.', '#..#'] },
+    { id: 'a', title: '가', grid: 3, pieces: [4, 1, 3, 5, 7] },
+    { id: 'b', title: '나', grid: 3, pieces: [4, 0, 2, 6, 8] },
   ]
   const active = (day: string, ...modules: string[]): DotDay => ({ day, kind: 'active', modules })
 
-  test('모든 사용자가 같은 달에 같은 그림을 채우고, 달마다 그림이 바뀐다', () => {
+  test('모든 사용자가 같은 달에 같은 그림을 모으고, 그림이 여럿이면 달마다 바뀐다', () => {
     expect(monthPicture([], '2026-12', TODAY, pictures).picture.id).not.toBe(monthPicture([], '2027-01', TODAY, pictures).picture.id)
     expect(monthPicture([], '2026-12', TODAY, pictures).picture.id).toBe(monthPicture([], '2028-12', TODAY, pictures).picture.id)
   })
 
-  test('하루에 쓴 앱 하나마다 한 칸, 토큰으로 메운 날은 한 칸을 채운다', () => {
-    const month = monthPicture([active('2026-12-20', 'stilla', 'galpi'), { day: '2026-12-21', kind: 'frozen', modules: [] }, active(TODAY, 'stilla', 'galpi', 'hangjeok')], '2026-12', TODAY, pictures)
-    expect(month).toMatchObject({ filled: 6, size: 12 })
-    const byDay = (day: string) => month.cells.filter(cell => cell.day === day)
-    expect(byDay('2026-12-20').map(cell => cell.kind)).toEqual(['active', 'active'])
-    expect(byDay('2026-12-21').map(cell => cell.kind)).toEqual(['frozen'])
-    expect(byDay(TODAY)).toHaveLength(3)
+  test('그날 기록한 앱 하나마다 한 조각, 하루 최대 세 조각, 토큰으로 메운 날은 한 조각이다', () => {
+    const month = monthPicture([active('2026-12-20', 'stilla', 'galpi', 'hangjeok', 'meta-wallet'), { day: '2026-12-21', kind: 'frozen', modules: [] }], '2026-12', TODAY, pictures)
+    expect(month).toMatchObject({ filled: 4, size: 5, full: false })
+    expect(month.tiles.filter(tile => tile.day === '2026-12-20')).toHaveLength(DAY_PIECE_LIMIT)
+    expect(month.tiles.filter(tile => tile.day === '2026-12-21').map(tile => tile.kind)).toEqual(['frozen'])
+  })
+
+  test('조각은 그림에 정한 순서로 들어가고, 내용이 없는 칸은 처음부터 채워져 있다', () => {
+    const month = monthPicture([active('2026-12-01', 'stilla', 'galpi')], '2026-12', TODAY, pictures)
+    const first = month.picture.pieces
+    expect(month.tiles[first[0]]).toMatchObject({ piece: 0, kind: 'active', day: '2026-12-01' })
+    expect(month.tiles[first[1]]).toMatchObject({ piece: 1, kind: 'active' })
+    expect(month.tiles[first[2]]).toMatchObject({ piece: 2, kind: null, day: null })
+    const fixed = month.tiles.filter(tile => tile.piece === null)
+    expect(fixed).toHaveLength(4)
+    expect(fixed.every(tile => tile.kind === 'fixed')).toBe(true)
+    expect(month.tiles.slice(0, 4).map(tile => [tile.row, tile.col])).toEqual([[0, 0], [0, 1], [0, 2], [1, 0]])
   })
 
   test('다른 달의 날은 이달 그림에 들어가지 않는다', () => {
-    const month = monthPicture([active('2026-11-30', 'stilla'), active('2026-12-01', 'stilla')], '2026-12', TODAY, pictures)
-    expect(month.filled).toBe(1)
+    expect(monthPicture([active('2026-11-30', 'stilla'), active('2026-12-01', 'stilla')], '2026-12', TODAY, pictures).filled).toBe(1)
   })
 
-  test('칸은 빠짐없이 한 번씩, 그림 전체에 흩어지는 같은 순서로 채워진다', () => {
-    const month = monthPicture([], '2026-12', TODAY, pictures)
-    const order = month.cells.map(cell => cell.order).sort((a, b) => a - b)
-    expect(order).toEqual([...Array(12).keys()])
-    expect(monthPicture([], '2026-12', '2026-12-31', pictures).cells).toEqual(month.cells)
-    // The first four cells land in four different quadrants of the grid.
-    const first = month.cells.filter(cell => cell.order < 4).map(cell => `${cell.row < 1.5 ? 't' : 'b'}${cell.col < 2 ? 'l' : 'r'}`)
-    expect(new Set(first).size).toBe(4)
-    expect(month.cells.filter(cell => cell.ink)).toHaveLength(month.picture.rows.join('').split('#').length - 1)
+  test('조각을 다 모으면 넘치는 기록은 버리고 완성이다', () => {
+    const days = Array.from({ length: 4 }, (_, i) => active(`2026-12-0${i + 1}`, 'stilla', 'galpi'))
+    expect(monthPicture(days, '2026-12', TODAY, pictures)).toMatchObject({ filled: 5, size: 5, full: true })
   })
 
-  test('다 채우면 넘치는 칸은 버리고, 그림 이름이 드러난다', () => {
-    const days = Array.from({ length: 7 }, (_, i) => active(`2026-12-0${i + 1}`, 'stilla', 'galpi'))
-    const month = monthPicture(days, '2026-12', TODAY, pictures)
-    expect(month).toMatchObject({ filled: 12, full: true, closed: false })
-    expect(month.cells.every(cell => cell.kind === 'active')).toBe(true)
-  })
-
-  test('달이 끝나면 덜 채운 그림 그대로 남고, 이번 달은 남은 날을 센다', () => {
+  test('달이 끝나면 덜 모은 그림 그대로 남고, 이번 달은 남은 날을 센다', () => {
     const november = monthPicture([active('2026-11-03', 'stilla')], '2026-11', TODAY, pictures)
     expect(november).toMatchObject({ filled: 1, full: false, closed: true, daysLeft: 0 })
     expect(monthPicture([], '2026-12', TODAY, pictures).daysLeft).toBe(9)
@@ -131,9 +127,12 @@ test.describe('하루 점 · 이달의 그림', () => {
     expect(monthPictures([], TODAY, pictures).map(month => month.month)).toEqual(['2026-12'])
   })
 
-  test('임시 그림은 모두 60칸이다', async () => {
+  test('실제 그림은 한 달 30번 이용으로 완성되고, 조각은 겹치지 않는다', async () => {
     const { pictures: real } = await import('../src/shared/dots/pictures.ts')
-    for (const picture of real) expect(picture.rows.join('').length, picture.id).toBe(60)
-    expect(new Set(real.map(picture => picture.rows[0].length)).size).toBe(1)
+    for (const picture of real) {
+      expect(picture.pieces, picture.id).toHaveLength(PIECES_PER_MONTH)
+      expect(new Set(picture.pieces).size, picture.id).toBe(picture.pieces.length)
+      expect(picture.pieces.every(index => index >= 0 && index < picture.grid ** 2), picture.id).toBe(true)
+    }
   })
 })

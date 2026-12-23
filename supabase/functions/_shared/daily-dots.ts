@@ -1,8 +1,8 @@
 /*
  * MIG DOT's daily dot: a day counts once the account saves something in any app (recorded by the database in
  * app_activity_days). Consecutive days make the streak; every seven recorded days earn a rest token (two at most),
- * and a missed day is filled with a token when one is left. Each app recorded on a day paints a cell of the month's
- * dot picture. Shared by the hub and the push function so the numbers always agree.
+ * and a missed day is filled with a token when one is left. Each app recorded on a day adds a piece to the month's
+ * picture. Shared by the hub and the push function so the numbers always agree.
  */
 
 export type ActivityRow = { day: string; module_id: string }
@@ -67,15 +67,19 @@ export function dailyDots(rows: ActivityRow[], today: string): DailyDots {
 }
 
 /*
- * The month's dot picture: every account paints the same picture in the same month. Each app recorded on a day
- * paints one cell (a rested day paints one), so using more apps fills it faster; a picture of 60 cells is full
- * after about two apps a day. The cells fill in one fixed order spread over the whole grid, background included,
- * so the silhouette shows little by little. When the month ends the picture stays as far as it got.
+ * The month's picture: one image cut into a square grid, the same for every account in the same month. Each app
+ * recorded on a day adds one piece (DAY_PIECE_LIMIT a day at most; a rested day adds one), in the order the picture
+ * lists its pieces; cells with nothing drawn on them are there from the start. A picture has PIECES_PER_MONTH
+ * pieces, so about thirty uses in a month complete it. When the month ends the picture stays as far as it got.
  */
-export type Picture = { id: string; title: string; rows: string[] }
-export type Cell = { row: number; col: number; ink: boolean; order: number; kind: DotDay['kind'] | null; day: string | null }
+export const PIECES_PER_MONTH = 30
+export const DAY_PIECE_LIMIT = 3
+
+/** `pieces` lists the grid cells (row-major index) that carry the picture, in the order they are added. */
+export type Picture = { id: string; title: string; grid: number; pieces: number[] }
+export type Tile = { index: number; row: number; col: number; piece: number | null; kind: DotDay['kind'] | 'fixed' | null; day: string | null }
 export type MonthPicture = {
-  month: string; picture: Picture; cells: Cell[]; filled: number; size: number
+  month: string; picture: Picture; tiles: Tile[]; filled: number; size: number
   full: boolean; closed: boolean; daysLeft: number
 }
 
@@ -87,46 +91,21 @@ export function pictureFor(month: string, pictures: Picture[]) {
   return pictures[monthIndex(month) % pictures.length]
 }
 
-/** Farthest-point order: each next cell is the one farthest from those already filled; ties go by a seeded draw. */
-function fillOrder(rows: number, cols: number, seed: string) {
-  let hash = 2166136261
-  for (const char of seed) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619)
-  const random = () => {
-    hash = (hash + 0x6d2b79f5) | 0
-    let t = Math.imul(hash ^ (hash >>> 15), 1 | hash)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-  const left = Array.from({ length: rows * cols }, (_, i) => ({ row: Math.floor(i / cols), col: i % cols, gap: Infinity, tie: random() }))
-  const order: { row: number; col: number }[] = []
-  while (left.length) {
-    let best = 0
-    for (let i = 1; i < left.length; i++) {
-      if (left[i].gap > left[best].gap || (left[i].gap === left[best].gap && left[i].tie > left[best].tie)) best = i
-    }
-    const [cell] = left.splice(best, 1)
-    order.push(cell)
-    for (const other of left) other.gap = Math.min(other.gap, (other.row - cell.row) ** 2 + (other.col - cell.col) ** 2)
-  }
-  return order
-}
-
 export function monthPicture(days: DotDay[], month: string, today: string, pictures: Picture[]): MonthPicture {
   const picture = pictureFor(month, pictures)
-  const cols = Math.max(...picture.rows.map(line => line.length))
-  const order = fillOrder(picture.rows.length, cols, `${month}:${picture.id}`)
-  const paints = days.filter(day => day.day.startsWith(`${month}-`))
-    .flatMap(day => Array.from({ length: day.kind === 'active' ? Math.max(1, day.modules.length) : 1 }, () => day))
-  const rank = new Map(order.map((cell, i) => [`${cell.row}:${cell.col}`, i]))
-  const cells = picture.rows.flatMap((line, row) => Array.from({ length: cols }, (_, col) => {
-    const at = rank.get(`${row}:${col}`)!
-    return { row, col, ink: line[col] === '#', order: at, kind: paints[at]?.kind ?? null, day: paints[at]?.day ?? null }
-  }))
-  const size = cells.length
-  const filled = Math.min(paints.length, size)
+  const gains = days.filter(day => day.day.startsWith(`${month}-`))
+    .flatMap(day => Array.from({ length: day.kind === 'active' ? Math.min(DAY_PIECE_LIMIT, Math.max(1, day.modules.length)) : 1 }, () => day))
+  const order = new Map(picture.pieces.map((index, piece) => [index, piece]))
+  const tiles = Array.from({ length: picture.grid ** 2 }, (_, index): Tile => {
+    const piece = order.get(index) ?? null
+    const gain = piece === null ? undefined : gains[piece]
+    return { index, row: Math.floor(index / picture.grid), col: index % picture.grid, piece, kind: piece === null ? 'fixed' : gain?.kind ?? null, day: gain?.day ?? null }
+  })
+  const size = picture.pieces.length
+  const filled = Math.min(gains.length, size)
   const current = today.slice(0, 7)
   return {
-    month, picture, cells, filled, size, full: filled === size, closed: month < current,
+    month, picture, tiles, filled, size, full: filled === size, closed: month < current,
     daysLeft: month < current ? 0 : month > current ? daysIn(month) : daysIn(month) - Number(today.slice(8, 10)),
   }
 }

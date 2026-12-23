@@ -22,7 +22,7 @@ function previewRows(today: string): ActivityRow[] {
   const at = (offset: number) => new Date(Date.parse(`${today}T00:00:00Z`) - offset * 86_400_000).toISOString().slice(0, 10)
   const apps = ['execution-tracker', 'habit-ninja', 'goal-keeper', 'stilla']
   return Array.from({ length: 16 }, (_, i) => 16 - i).filter(offset => offset !== 6)
-    .flatMap(offset => apps.filter((_, i) => (offset + i) % 3 !== 0).map(module_id => ({ day: at(offset), module_id })))
+    .flatMap(offset => apps.slice(0, 1 + (offset % 2)).map(module_id => ({ day: at(offset), module_id })))
 }
 
 function load(owner: string) {

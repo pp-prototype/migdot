@@ -610,7 +610,7 @@ test('신청 마이그레이션 전에는 신청 버튼과 운영자 목록이 �
   await expect(member.getByRole('button', { name: '이용 신청 준비 중' })).toBeDisabled()
 })
 
-test('하루 점: 기록한 날이 홈과 런처에 보이고, 오늘 쓴 앱마다 이달 그림이 한 칸씩 채워진다', async ({ page }, testInfo) => {
+test('하루 점: 기록한 날이 홈과 런처에 보이고, 오늘 쓴 앱마다 이달 그림 조각이 들어온다', async ({ page }, testInfo) => {
   const control = await mockAuth(page, { moduleIds: ['post-it-learner'] })
   const today = seoulDay()
   const before = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10)
@@ -618,12 +618,13 @@ test('하루 점: 기록한 날이 홈과 런처에 보이고, 오늘 쓴 앱마
   await page.goto('/')
   const card = page.getByRole('region', { name: '오늘의 점' })
   await expect(card.getByRole('heading', { name: '8일 연속' })).toBeVisible()
-  await expect(card.getByRole('status')).toHaveText('오늘 1분이면 9일째 칸이 채워져요.')
+  await expect(card.getByRole('status')).toHaveText('오늘 1분이면 9일째 조각이 들어와요.')
   await expect(card.locator('.token.on')).toHaveCount(1)
-  const grid = card.getByRole('img', { name: /^60칸 중 \d+칸을 채운 그림$/ })
-  await expect(grid.locator('.dot-cell')).toHaveCount(60)
-  await expect(card.locator('.dot-cell.next')).toHaveCount(1)
-  await expect(card.locator('.dot-cell.today')).toHaveCount(0)
+  const grid = card.getByRole('img', { name: /^30조각 중 \d+조각을 모은 그림$/ })
+  await expect(grid.locator('.dot-tile')).toHaveCount(36)
+  await expect(grid.locator('.dot-tile.fixed')).toHaveCount(6)
+  await expect(card.locator('.dot-tile.next')).toHaveCount(1)
+  await expect(card.locator('.dot-tile.today')).toHaveCount(0)
   await page.screenshot({ path: testInfo.outputPath('dots-home.png'), fullPage: true })
 
   // Inside an app the gold dot carries the streak; it turns solid once today's cell is filled.
@@ -638,8 +639,8 @@ test('하루 점: 기록한 날이 홈과 런처에 보이고, 오늘 쓴 앱마
   await page.keyboard.press('Escape')
   await expect(badge).toHaveClass(/done/)
   await page.goto('/')
-  await expect(card.getByRole('status')).toHaveText('오늘 2칸을 채웠어요. 다른 앱에 기록하면 한 칸 더 채워져요.')
-  await expect(card.locator('.dot-cell.today')).toHaveCount(2)
+  await expect(card.getByRole('status')).toHaveText('오늘 2조각을 모았어요. 다른 앱에 기록하면 한 조각 더 들어와요.')
+  await expect(card.locator('.dot-tile.today')).toHaveCount(2)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
@@ -652,6 +653,24 @@ test('하루 점: 마이그레이션 전에는 숨고, 승인 전 계정에는 �
   const pending = await page.context().newPage()
   await mockAuth(pending, { approved: false })
   await pending.goto('/')
-  await expect(pending.getByRole('figure', { name: '하루 한 칸씩 채우는 점 그림 예시' })).toBeVisible()
+  await expect(pending.getByRole('figure', { name: '기록할 때마다 한 조각씩 모으는 그림 예시' })).toBeVisible()
   await expect(pending.getByRole('region', { name: '오늘의 점' })).toHaveCount(0)
+})
+
+test('하루 점: 한 달에 30조각을 모으면 그림이 완성되어 움직인다', async ({ page }) => {
+  const control = await mockAuth(page)
+  const month = seoulDay().slice(0, 7)
+  // Ten days of three apps each, all inside this month (the first ten days, or today and earlier ones).
+  const today = Number(seoulDay().slice(8, 10))
+  control.days = Array.from({ length: 10 }, (_, i) => ({ day: `${month}-${String(Math.min(i + 1, today)).padStart(2, '0')}`, modules: ['galpi', 'stilla', 'hangjeok'] }))
+    .filter((day, i, list) => list.findIndex(other => other.day === day.day) === i)
+  const full = control.days.length === 10
+  await page.goto('/')
+  const card = page.getByRole('region', { name: '오늘의 점' })
+  if (full) {
+    await expect(card.getByRole('img', { name: '눈꽃 연주자, 완성한 그림' }).locator('img')).toHaveAttribute('src', /snow-lute.*\.gif/)
+    await expect(card.getByText(/· 30\/30조각$/)).toBeVisible()
+  } else {
+    await expect(card.getByRole('img', { name: /^30조각 중 \d+조각을 모은 그림$/ })).toBeVisible()
+  }
 })

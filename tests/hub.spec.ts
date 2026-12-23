@@ -191,7 +191,7 @@ test('로컬 체험의 오늘의 점: 쉬는 날 하나를 토큰이 메운 연�
   const card = page.getByRole('region', { name: '오늘의 점' })
   await expect(card.getByRole('heading', { name: '16일 연속' })).toBeVisible()
   await expect(card.getByLabel('1개 / 최대 2개')).toBeVisible()
-  await expect(card.getByText(/^\d+월의 그림 · \d+\/60칸$/)).toBeVisible()
+  await expect(card.getByText(/^\d+월의 그림 눈꽃 연주자 · \d+\/30조각$/)).toBeVisible()
   await expect(card.getByText(/^이달 남은 날$/)).toBeVisible()
   await openApp(page, '스틸라')
   await expect(page.locator('.launcher-streak')).toHaveText('16')
