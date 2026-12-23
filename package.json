@@ -18,7 +18,8 @@
     "rec-obs:setup": "node local/rec-obs/setup.mjs",
     "rec-obs:usage": "node local/rec-obs/usage.mjs",
     "rec-obs:art": "node local/rec-obs/state-art.mjs",
-    "dots:picture": "node scripts/check-dot-picture.mjs"
+    "dots:picture": "node scripts/check-dot-picture.mjs",
+    "ui:audit": "node scripts/ui-audit.mjs"
   },
   "type": "module",
   "dependencies": {
