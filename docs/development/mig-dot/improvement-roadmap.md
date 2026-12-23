@@ -24,23 +24,20 @@
 | 갈피 | 다녀온 날에 꽂는 갈피 | 사건형 | 조용한 앨범지기 | [카드](../galpi/service-card.md) |
 | 리버스프레임 다이버 + exp=essay → 가칭 LunaR | 사다리와 렌즈의 역설계 연구실 | 사건형 | 게임 PD 출신 지도교수 | [카드](../reverse-frame-diver/service-card.md) |
 
-## 1. 지금 상태 (2026-12-23 기준)
+## 1. 지금 상태 (2026-12-23, R0·R1 뒤)
 
-- GitHub에 올린 브랜치(모두 `origin/main` 위, PR은 아직 없음)
-  - `feature/philosophy-service-cards`: 철학서, 카드, 대담 회의록. **가장 먼저 합친다**(기준서의 카드 링크가 여기에 있다).
-  - `feature/ui-audit-criteria`: 기준서, 점검 스크립트, 스킬
-  - `feature/retire-habit-ninja-resolve-launch`: 두 앱 숨김(검증: check 통과, 관련 테스트 64개 통과)
-- `feature/hangjeok` 작업 폴더에 같은 변경이 커밋되지 않은 채 남아 있다. 세 브랜치를 합친 뒤 정리한다. `docs/previews/`의 PNG 6장은 테스트가 다시 찍은 것이라 어디에도 넣지 않았다.
-- 이 로드맵 문서는 아직 어느 브랜치에도 커밋되지 않았다.
+- 철학서, 서비스 카드, 감각 기준서와 점검 도구, 두 앱 숨김, R1 수정이 모두 `main`에 들어갔다([PR #58](https://github.com/pp-prototype/migdot/pull/58), 2026-12-23).
+- Edge Function `send-execution-reminders`를 다시 배포해 숨긴 앱의 알림이 나가지 않는다.
+- `docs/previews/`의 PNG 6장은 테스트가 다시 찍은 것이라 어디에도 넣지 않았다.
 
 ## 2. 항목
 
 상태: 대기 / 진행 / 완료
 
-### R0. 정리 — 대기
-- 세 PR을 열고 순서대로 합친다(카드 → 기준서 → 숨김).
-- 숨김 배포 때 Edge Function `send-execution-reminders` 재배포(안 하면 21시 루틴 알림이 계속 간다).
-- 합친 뒤 `feature/hangjeok` 작업 폴더의 중복 변경을 정리한다.
+### R0. 정리 — 완료 (2026-12-23)
+- 세 브랜치를 순서대로(카드 → 기준서 → 숨김) `feature/ui-audit-r1`에 합치고, R1과 함께 PR #58 하나로 `main`에 넣었다.
+- Edge Function `send-execution-reminders`를 다시 배포했다.
+- `feature/hangjeok` 작업 폴더의 중복 변경은 새 브랜치로 옮기면서 정리했다.
 
 ### R1. 카드와 상관없는 공통 결함 — 완료 (2026-12-23)
 근거: [UI 점검 회의록](../../meetings/2026-12-23-ui-audit-tool.md) → 결과 [R1 회의록](../../meetings/2026-12-23-ui-audit-r1.md), [업데이트](../../updates/2026-12-23-ui-audit-r1.md)
