@@ -12,6 +12,8 @@ const GuidePage = lazy(() => import('./GuidePage'))
 import { availableApps, modules } from './modules'
 import { ModuleBoundary } from '../shared/ModuleBoundary'
 import { Icon } from '../shared/Icon'
+import { AppIcon } from '../shared/AppIcon'
+import { appArt } from '../shared/app-art'
 import { documentIndex } from '../shared/documents/index'
 import { useAuth } from '../shared/auth/context'
 import RequireAccess from '../shared/auth/RequireAccess'
@@ -59,12 +61,12 @@ function Home() {
       <div className="section-heading"><h2 id="apps-title">내 앱</h2><span className="count">{homeApps.length}</span><div className="apps-tools">{(auth.status === 'ready' || auth.status === 'preview') && <Link className="text-link" to="/apps">앱 둘러보기</Link>}{apps.length > 0 && <button type="button" className="text-link edit-apps" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? '완료' : '편집'}</button>}</div></div>
       {apps.length === 0 && <div className="empty-apps"><span className="empty-icon"><Icon name="grid" /></span><div><h3>{auth.status === 'anonymous' ? '로그인하고 나의 앱을 확인하세요' : '권한이 필요한 앱은 승인 후 표시됩니다'}</h3><p>이용 승인을 받은 모듈이 이곳에 표시됩니다</p></div>{auth.status === 'ready' ? <Link className="text-link" to="/apps">앱 둘러보고 신청하기 <Icon name="arrow" /></Link> : <Link className="text-link" to="/login">로그인 안내 <Icon name="arrow" /></Link>}</div>}
       {apps.length > 0 && !editing && <>
-        <ul className="app-grid">{homeApps.map(app => <li key={app.id}><Link className="app-tile" to={app.path} title={app.description} aria-label={app.title}><span className="app-tile-icon"><Icon name={app.icon ?? 'grid'} /></span><span className="app-tile-name">{app.title.split(' · ')[0]}</span>{app.id === 'execution-tracker' && auth.status === 'preview' && <span className="preview-label">미리보기</span>}</Link></li>)}</ul>
+        <ul className="app-grid">{homeApps.map(app => <li key={app.id}><Link className="app-tile" to={app.path} title={app.description} aria-label={app.title}><span className="app-tile-icon"><AppIcon app={app} /></span><span className="app-tile-name">{app.title.split(' · ')[0]}</span>{app.id === 'execution-tracker' && auth.status === 'preview' && <span className="preview-label">미리보기</span>}</Link></li>)}</ul>
         {homeApps.length === 0 && <p className="apps-hint">홈에 둔 앱이 없어요. 편집에서 자주 여는 앱을 골라 보세요. 모든 앱은 앱 버튼에서 열 수 있어요.</p>}
       </>}
       {apps.length > 0 && editing && <>
         <p className="apps-hint">홈에 둘 앱을 고르세요. 이 기기에만 저장되고, 고르지 않은 앱도 앱 버튼에서 열 수 있어요.</p>
-        <ul className="app-grid editing">{apps.map(app => <li key={app.id}><button type="button" className="app-tile" aria-label={app.title} aria-pressed={pinned.includes(app.id)} onClick={() => toggle(app.id)}><span className="app-tile-icon"><Icon name={app.icon ?? 'grid'} /></span><span className="app-tile-name">{app.title.split(' · ')[0]}</span><span className="app-tile-mark" aria-hidden="true"><Icon name={pinned.includes(app.id) ? 'check' : 'plus'} /></span></button></li>)}</ul>
+        <ul className="app-grid editing">{apps.map(app => <li key={app.id}><button type="button" className="app-tile" aria-label={app.title} aria-pressed={pinned.includes(app.id)} onClick={() => toggle(app.id)}><span className="app-tile-icon"><AppIcon app={app} /></span><span className="app-tile-name">{app.title.split(' · ')[0]}</span><span className="app-tile-mark" aria-hidden="true"><Icon name={pinned.includes(app.id) ? 'check' : 'plus'} /></span></button></li>)}</ul>
       </>}
     </section>
     {(recordModules.length > 0 || recent.length > 0) && <section className="records-section" aria-labelledby="records-title">
@@ -92,14 +94,16 @@ function useCurrentApp() {
 
 function useAppIdentity() {
   const app = useCurrentApp()
-  const favicon = app?.favicon
+  // A glyph SVG gives way to the app's picture tile (scripts/app-art.mjs); an app's own PNG favicon (the executioner's face) stays.
+  const favicon = app && appArt.has(app.id) && app.favicon?.endsWith('.svg') ? `/icons/${app.id}-64.png` : app?.favicon
   const title = app ? `${app.title.split(' · ')[0]} · MIG DOT` : 'MIG DOT'
   useEffect(() => {
     document.title = title
     const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
     if (!link) return
-    link.href = favicon ?? '/favicon.svg'
-    link.type = favicon?.endsWith('.png') ? 'image/png' : 'image/svg+xml'
+    // Leaving an app restores the hub's globe (public/favicon-64.png, from scripts/app-art.mjs).
+    link.href = favicon ?? '/favicon-64.png'
+    link.type = link.href.endsWith('.svg') ? 'image/svg+xml' : 'image/png'
   }, [favicon, title])
 }
 

@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../shared/auth/context'
 import { useAccessRequests } from '../shared/auth/requests'
 import { Icon } from '../shared/Icon'
+import { AppIcon } from '../shared/AppIcon'
 import { documentIndex } from '../shared/documents/index'
 import { groups, intros } from './appIntros'
 import { modules } from './modules'
@@ -41,7 +42,7 @@ function Catalog({ requests }: { requests: Requests }) {
         <div className="catalog-grid">{members.map(app => {
           const state = stateOf(app)
           return <Link className="card catalog-card" key={app.id} to={`/apps/${app.id}`} aria-label={`${app.title} 소개`}>
-            <span className="module-icon"><Icon name={app.icon ?? 'grid'} /></span>
+            <span className="module-icon"><AppIcon app={app} /></span>
             <span className="catalog-name"><strong>{shortName(app)}</strong>{state !== 'closed' && <span className={`catalog-state ${state}`}>{label[state]}</span>}</span>
             <span className="catalog-tagline">{intros[app.id].tagline}</span>
           </Link>
@@ -59,7 +60,7 @@ function Intro({ app, requests }: { app: App; requests: Requests }) {
   return <article className="app-intro">
     <p className="breadcrumb"><Link to="/">메인</Link><span>/</span><Link to="/apps">앱 둘러보기</Link><span>/</span>{shortName(app)}</p>
     <header className="intro-hero">
-      <span className="intro-icon"><Icon name={app.icon ?? 'grid'} /></span>
+      <span className="intro-icon"><AppIcon app={app} /></span>
       <div className="intro-copy">
         <h1>{app.title}</h1>
         <p>{intro.tagline}</p>

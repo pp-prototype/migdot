@@ -186,6 +186,24 @@ test('홈에 둘 앱을 고르면 이 기기에 남고, 고르지 않은 앱도 
   await expect(tiles.last()).toHaveAccessibleName('스틸라')
 })
 
+test('앱 타일과 탭은 그림 아이콘을 쓰고, 자체 파비콘이 있는 앱은 그것을 지킨다', async ({ page }) => {
+  await page.goto('/')
+  const tiles = page.locator('.apps-section .app-grid')
+  const art = tiles.getByRole('link', { name: '항적' }).locator('img.app-art')
+  await expect(art).toHaveAttribute('src', '/icons/hangjeok-128.png')
+  await expect.poll(() => art.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(128)
+  for (const [name, id] of [['익스큐셔너 · 실행 트래커', 'execution-tracker'], ['exp=essay', 'exp-essay'], ['REC-OBS', 'rec-obs']]) {
+    await expect(tiles.getByRole('link', { name, exact: true }).locator('img.app-art')).toHaveAttribute('src', `/icons/${id}-128.png`)
+  }
+  await openApp(page, 'REC-OBS')
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/icons/rec-obs-64.png')
+  // The executioner keeps its own pixel favicon in the tab.
+  await openApp(page, '익스큐셔너 · 실행 트래커')
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/executioner/favicon.png')
+  await goHome(page)
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon-64.png')
+})
+
 test('로컬 체험의 오늘의 점: 쉬는 날 하나를 토큰이 메운 연속 기록과 채워지는 이달의 그림', async ({ page }) => {
   await page.goto('/')
   const card = page.getByRole('region', { name: '오늘의 점' })

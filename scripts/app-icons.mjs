@@ -40,6 +40,9 @@ const tile = (name, color) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="
 const badge = name => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -1 26 26">${glyph(name, 2.2)}</svg>`
 const dotBadge = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="#fff"/></svg>'
 
+/** Apps with a picture (src/shared/app-art.ts, written by scripts/app-art.mjs) keep its tile icons; only their badge is made here. */
+const pictured = new Set(JSON.parse(readFileSync(new URL('../src/shared/app-art.ts', import.meta.url), 'utf8').match(/new Set\((\[.*?\])\)/)[1]))
+
 const browser = await chromium.launch({ channel: 'chrome' })
 const page = await browser.newPage()
 async function png(svg, size, file) {
@@ -50,7 +53,7 @@ async function png(svg, size, file) {
 
 try {
   for (const [id, [name, color]] of Object.entries(apps)) {
-    if (color) {
+    if (color && !pictured.has(id)) {
       const svg = tile(name, color)
       writeFileSync(new URL(`${id}.svg`, out), svg + '\n')
       await png(svg, 192, `${id}-192.png`)

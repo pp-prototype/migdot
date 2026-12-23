@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openApp } from './helpers/shell'
 import { packs, questionById, topics } from '../src/modules/reverse-frame-diver/bank'
 import { concepts } from '../src/modules/reverse-frame-diver/concepts'
 import { emptyWorkspace, isWorkspace, normalizeWorkspace, type Photo, type Status, type Workspace } from '../src/modules/reverse-frame-diver/model'
@@ -343,7 +344,7 @@ test.describe('리버스프레임 다이버 화면 · 로컬 체험', () => {
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
     await page.goto('/')
-    await page.getByRole('navigation', { name: '내 앱' }).getByRole('link', { name: '리버스프레임 다이버' }).click()
+    await openApp(page, '리버스프레임 다이버')
     await expect(page).toHaveURL('/reverse-frame-diver')
     await expect(page.getByRole('list', { name: '탐사 대상 목록' })).toContainText('예시 러너 게임')
     await page.screenshot({ path: testInfo.outputPath('targets-desktop.png'), fullPage: true })

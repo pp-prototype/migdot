@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../shared/auth/context'
 import { useDailyDots } from '../shared/dots/useDailyDots'
 import { Icon } from '../shared/Icon'
+import { AppIcon } from '../shared/AppIcon'
 import { availableApps, modules } from './modules'
 
 /*
@@ -98,7 +99,7 @@ function SwitcherSheet({ currentId, close }: { currentId?: string; close: () => 
       <ul className="switcher-apps">
         {matches.map(app => <li key={app.id}>
           <Link to={app.path} aria-label={app.title} aria-current={app.id === currentId ? 'page' : undefined} onClick={close}>
-            <span className="module-icon"><Icon name={app.icon ?? 'grid'} /></span>
+            <span className="module-icon"><AppIcon app={app} /></span>
             <span className="switcher-app-name">{app.title.split(' · ')[0]}</span>
           </Link>
         </li>)}
