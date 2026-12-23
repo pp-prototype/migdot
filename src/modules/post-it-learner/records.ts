@@ -7,6 +7,16 @@ type Metadata = { id: string; version: number; created_at: string }
 export type TopicRecord = Metadata & TopicFields
 export type NoteRecord = Metadata & NoteFields & { topic_id: string; registration_number: number }
 
+/** A post-it needs one thing on it: a line, a passage or a capture (service card, item 3). */
+export function noteHasContent(fields: Pick<NoteFields, 'title' | 'body'> & { photo_jpeg?: string | null }) {
+  return Boolean(fields.title.trim() || fields.body.trim() || fields.photo_jpeg)
+}
+
+/** What to call a post-it that may have no title. */
+export function noteHeading(note: Pick<NoteRecord, 'title' | 'body' | 'registration_number'>) {
+  return note.title.trim() || note.body.trim().split('\n')[0].slice(0, 60) || `포스트잇 #${note.registration_number} 캡처`
+}
+
 const topics = 'learning_topics'
 const notes = 'learning_notes'
 

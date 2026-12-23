@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { RecordChanged, type LearningRecords, type NoteRecord, type TopicRecord } from './records'
+import { noteHasContent, RecordChanged, type LearningRecords, type NoteRecord, type TopicRecord } from './records'
 import { clipboardImage, decodeImage, encodeCover, preparePhoto, thumbnailUrl, type Crop } from './thumbnail'
 import CoverPreview from './CoverPreview'
 import styles from './cloud.module.css'
@@ -124,8 +124,8 @@ export default function RecordEditor({ records, draft, pastedImage, cancel, done
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (conflict || confirmDelete || processingImage) return
-    if (!title.trim() || (note && !body.trim())) {
-      setError(note ? '제목과 내용을 입력해 주세요.' : '주제 이름을 입력해 주세요.')
+    if (note ? !noteHasContent({ title, body, photo_jpeg: image === undefined ? savedImage : image }) : !title.trim()) {
+      setError(note ? '제목, 내용, 사진 중 하나는 있어야 합니다.' : '주제 이름을 입력해 주세요.')
       return
     }
     let thumbnail = image
@@ -153,6 +153,28 @@ export default function RecordEditor({ records, draft, pastedImage, cancel, done
     void run(() => records.removeNote(record), () => done('포스트잇을 삭제했습니다.', undefined, true))
   }
 
+  // A capture comes first: on top of the form, with a shorter text box, so 저장 stays in view.
+  const photoFirst = note && Boolean(visibleImage || cover || processingImage)
+  const photoField = <div className={styles.thumbnailField}>
+    <label>{imageLabel} (선택)
+      <input type="file" accept="image/jpeg,image/png,image/webp" disabled={pending || processingImage} onChange={event => {
+        const file = event.currentTarget.files?.[0]
+        event.currentTarget.value = ''
+        if (file) void selectImage(file)
+      }} />
+    </label>
+    <p className={styles.pasteHint}>캡처한 이미지는 이 창에서 Ctrl+V로 바로 붙일 수 있습니다.</p>
+    {cover
+      ? <CoverPreview image={cover} crop={crop} onCrop={setCrop} disabled={pending || processingImage} />
+      : visibleImage && <img src={thumbnailUrl(visibleImage)} className={note ? styles.photoPreview : undefined} alt={`등록할 ${imageLabel} 미리보기`} />}
+    {(cover || visibleImage) && <button type="button" disabled={pending || processingImage} onClick={() => {
+      setCover(null)
+      setImage(null)
+      setImageError('')
+    }}>{imageLabel} 제거</button>}
+    {processingImage && <p role="status">이미지를 준비하는 중입니다.</p>}
+    {imageError && <p role="alert">{imageError}</p>}
+  </div>
   const latest = conflict?.latest
   const latestImage = latest && ('name' in latest ? latest.thumbnail_jpeg : latest.photo_jpeg)
   return <dialog ref={dialog} className={styles.dialog} aria-labelledby="learning-editor-title" onCancel={event => {
@@ -166,29 +188,11 @@ export default function RecordEditor({ records, draft, pastedImage, cancel, done
       event.preventDefault()
       void selectImage(file)
     }}>
-      <label>{note ? '제목' : '이름'}<input required maxLength={note ? 120 : 100} value={title} onChange={event => setTitle(event.target.value)} disabled={pending} /></label>
-      <label>{note ? '내용' : '설명 (선택)'}<textarea required={note} maxLength={note ? 10000 : 500} rows={note ? 7 : 3} value={body} onChange={event => setBody(event.target.value)} disabled={pending} /></label>
+      {photoFirst && photoField}
+      <label>{note ? '제목 (선택)' : '이름'}<input required={!note} maxLength={note ? 120 : 100} value={title} onChange={event => setTitle(event.target.value)} disabled={pending} /></label>
+      <label>{note ? '내용 (선택)' : '설명 (선택)'}<textarea maxLength={note ? 10000 : 500} rows={photoFirst ? 3 : note ? 7 : 3} value={body} onChange={event => setBody(event.target.value)} disabled={pending} /></label>
       {note && <label>태그 (선택)<input maxLength={40} value={tag} onChange={event => setTag(event.target.value)} disabled={pending} /></label>}
-      <div className={styles.thumbnailField}>
-        <label>{imageLabel} (선택)
-          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={pending || processingImage} onChange={event => {
-            const file = event.currentTarget.files?.[0]
-            event.currentTarget.value = ''
-            if (file) void selectImage(file)
-          }} />
-        </label>
-        <p className={styles.pasteHint}>캡처한 이미지는 이 창에서 Ctrl+V로 바로 붙일 수 있습니다.</p>
-        {cover
-          ? <CoverPreview image={cover} crop={crop} onCrop={setCrop} disabled={pending || processingImage} />
-          : visibleImage && <img src={thumbnailUrl(visibleImage)} className={note ? styles.photoPreview : undefined} alt={`등록할 ${imageLabel} 미리보기`} />}
-        {(cover || visibleImage) && <button type="button" disabled={pending || processingImage} onClick={() => {
-          setCover(null)
-          setImage(null)
-          setImageError('')
-        }}>{imageLabel} 제거</button>}
-        {processingImage && <p role="status">이미지를 준비하는 중입니다.</p>}
-        {imageError && <p role="alert">{imageError}</p>}
-      </div>
+      {!photoFirst && photoField}
       {error && <p role="alert">{error}</p>}
       {conflict && <div className={styles.feedback}>
         <p role="alert">{latest ? '다른 기기에서 수정한 내용이 있습니다. 현재 저장된 내용을 확인해 주세요.' : '이 기록을 다시 불러올 수 없습니다. 입력한 내용은 이 화면에서 확인할 수 있습니다.'}</p>

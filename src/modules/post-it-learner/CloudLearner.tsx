@@ -6,7 +6,7 @@ import LearnerHeader from './LearnerHeader'
 import LearnerTools from './LearnerTools'
 import { Icon } from '../../shared/Icon'
 import shell from './learner-shell.module.css'
-import { type LearningRecords, type NoteRecord, type TopicRecord } from './records'
+import { noteHeading, type LearningRecords, type NoteRecord, type TopicRecord } from './records'
 import type { TopicActivity } from './topic-summaries'
 import { clipboardImage, thumbnailUrl } from './thumbnail'
 import { randomId } from '../../shared/lib/uuid'
@@ -81,6 +81,13 @@ function LibraryView({ records, root, trial, topicId, invalid }: { records: Lear
       detail.current?.scrollIntoView({ block: 'start' })
     }
   }, [noteId])
+
+  // An editor opened by a paste had no button to return focus to: land on 새 포스트잇.
+  const hadDraft = useRef(false)
+  useEffect(() => {
+    if (!draft && hadDraft.current && document.activeElement === document.body) addNote.current?.focus()
+    hadDraft.current = Boolean(draft)
+  }, [draft])
 
   const boardTopic = library?.topic?.id
   useEffect(() => {
@@ -194,14 +201,14 @@ function LibraryView({ records, root, trial, topicId, invalid }: { records: Lear
             <section key={noteId} ref={detail} id="learning-note-detail" className={styles.detail} aria-label="포스트잇 상세" tabIndex={-1}>
               <span className={shell.pin} aria-hidden="true" />
               <div className={styles.detailHeading}>
-                {selected && <h2>{selected.title}</h2>}
+                {selected?.title && <h2>{selected.title}</h2>}
                 <button className={styles.backToBoard} onClick={() => closeNote()}><Icon name="back" />목록으로</button>
               </div>
               {selected ? <>
                 {selected.photo_jpeg && <img className={styles.detailPhoto} src={thumbnailUrl(selected.photo_jpeg)} alt="포스트잇 첨부 사진" />}
-                <p className={styles.body}>{selected.body}</p>
+                {selected.body && <p className={styles.body}>{selected.body}</p>}
                 <p className={styles.meta}>{selected.registration_number && <><span className={shell.noteNumber}>#{selected.registration_number}</span> · </>}{dateFormat.format(new Date(selected.created_at))}{selected.tag && ` · #${selected.tag}`}</p>
-                <button className={shell.detailAction} onClick={() => setDraft({ kind: 'note', id: selected.id, topic: selected.topic_id, record: selected })}><Icon name="edit" />포스트잇 수정</button>
+                <button className={shell.detailAction} onClick={() => setDraft({ kind: 'note', id: selected.id, topic: selected.topic_id, record: selected })}><Icon name="edit" />{selected.title || selected.body ? '포스트잇 수정' : '글 쓰기'}</button>
               </> : <p role="status">포스트잇을 찾을 수 없습니다.</p>}
             </section>
           )}
@@ -216,6 +223,7 @@ function LibraryView({ records, root, trial, topicId, invalid }: { records: Lear
                     <button
                       className={styles.note}
                       data-tone={paperTones[Number.parseInt(note.id.slice(-1), 16) % paperTones.length]}
+                      aria-label={note.title ? undefined : noteHeading(note)}
                       aria-current={noteId === note.id ? 'true' : undefined}
                       aria-controls={noteId === note.id ? 'learning-note-detail' : undefined}
                       onClick={event => openNote(note.id, event.currentTarget)}
@@ -223,8 +231,8 @@ function LibraryView({ records, root, trial, topicId, invalid }: { records: Lear
                       <span className={shell.pin} aria-hidden="true" />
                       {note.registration_number && <span className={`${shell.noteNumber} ${shell.noteCorner}`}>#{note.registration_number}</span>}
                       {note.photo_jpeg && <img className={styles.notePhoto} src={thumbnailUrl(note.photo_jpeg)} alt="" />}
-                      <strong>{note.title}</strong>
-                      {!note.photo_jpeg && <span className={styles.noteExcerpt} aria-hidden="true">{note.body}</span>}
+                      {note.title && <strong>{note.title}</strong>}
+                      {!note.photo_jpeg && note.body && <span className={styles.noteExcerpt} aria-hidden="true">{note.body}</span>}
                       <span className={styles.meta}>{dateFormat.format(new Date(note.created_at))}{note.tag && ` · #${note.tag}`}</span>
                     </button>
                   </li>)}

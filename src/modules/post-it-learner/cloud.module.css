@@ -388,3 +388,13 @@ button.danger, .learner [role="alert"], .dialog [role="alert"] {
     display: none;
   }
 }
+
+/* Keep 저장 in view when a capture makes the editor taller than the screen. */
+.dialog form > .actions {
+  position: sticky;
+  bottom: calc(-1 * clamp(16px, 4vw, 28px));
+  margin-bottom: calc(-1 * clamp(16px, 4vw, 28px));
+  padding-block: 12px clamp(16px, 4vw, 28px);
+  border-top: 1px solid var(--line);
+  background: white;
+}
