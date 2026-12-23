@@ -49,6 +49,7 @@
   3. 필요한 데이터가 새로 있으면 `push_context`
   4. `src/shell/NotificationsPage.tsx`의 목록, 앱 아이콘이 새로 필요하면 `public/execution-reminders-sw.js`의 `noticeApps`
 - 앱 아이콘(탭·알림·배지)은 `node scripts/app-icons.mjs`로 만듭니다. 새 앱은 스크립트의 `apps`에 글리프와 색을 넣고 `modules.ts`의 `favicon`에 `/icons/<앱>.svg`를 적습니다.
+- 그림 아이콘: 항적 화풍으로 생성한 원본을 `art/icons/<앱 id>.png`(허브는 `mig-dot.png`)에 넣고 `node scripts/app-art.mjs`를 실행합니다. 탭(64)·타일(128)·알림(192)·512 PNG와 `src/shared/app-art.ts`가 만들어지고, 허브 타일·앱 소개·앱 전환기·오늘 카드·탭이 글리프 대신 그림을 씁니다. 배지는 계속 `app-icons.mjs`의 글리프입니다. 원본이 다른 곳에 있는 앱(항적, 익스큐셔너, REC-OBS)은 스크립트의 `sources`에, 자르기는 `crops`/`pixelCrops`에 적습니다. exp=essay 픽셀아트는 `node scripts/exp-essay-icon.mjs`로 다시 그립니다. 생성 규칙과 프롬프트는 [앱 아이콘 그림 안내서](../../meetings/2026-12-23-app-icon-art.md)에 있습니다.
 
 ## 문서 작성
 

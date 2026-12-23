@@ -36,9 +36,10 @@ test.describe('메인 알림 설정 · 로컬 체험', () => {
 
   test('앱마다 자기 파비콘을 쓰고 메인으로 오면 MIG DOT 아이콘으로 돌아간다', async ({ page }) => {
     const icon = () => page.locator('link[rel="icon"]')
+    // Apps show their picture's 64px tile (scripts/app-art.mjs) instead of the glyph SVG.
     await page.goto('/goal-keeper')
-    await expect(icon()).toHaveAttribute('href', '/icons/goal-keeper.svg')
-    await expect(icon()).toHaveAttribute('type', 'image/svg+xml')
+    await expect(icon()).toHaveAttribute('href', '/icons/goal-keeper-64.png')
+    await expect(icon()).toHaveAttribute('type', 'image/png')
     await page.goto('/execution-tracker')
     await expect(icon()).toHaveAttribute('href', '/executioner/favicon.png')
     await expect(icon()).toHaveAttribute('type', 'image/png')

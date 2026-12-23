@@ -288,7 +288,7 @@ test('익스큐셔너에 들어오면 탭 아이콘과 제목이 바뀌고 나�
   expect((await page.request.get('/executioner/icon-192.png')).headers()['content-type']).toContain('image/png')
   await openApp(page, 'Habit Ninja')
   await expect(page).toHaveTitle('Habit Ninja · MIG DOT')
-  await expect(icon).toHaveAttribute('href', '/icons/habit-ninja.svg')
+  await expect(icon).toHaveAttribute('href', '/icons/habit-ninja-64.png')
   await goHome(page)
   await expect(page).toHaveTitle('MIG DOT')
   await expect(icon).toHaveAttribute('href', '/favicon.svg')

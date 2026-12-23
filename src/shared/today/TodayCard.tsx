@@ -1,13 +1,14 @@
 import { Component, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '../Icon'
+import { AppIcon } from '../AppIcon'
 import type { FrameState, TodayCardProps } from './today'
 
 export function TodayCardFrame({ id, title, icon, state, preview }: TodayCardProps & { state: FrameState; preview?: boolean }) {
   const heading = `today-${id}`
   return <article className="today-card" aria-labelledby={heading} aria-busy={state.status === 'loading' || undefined}>
     <header>
-      <span className="today-icon"><Icon name={icon} /></span>
+      <span className="today-icon"><AppIcon app={{ id, icon }} /></span>
       <h3 id={heading}>{title}</h3>
       {preview && <span className="preview-label">미리보기</span>}
     </header>
