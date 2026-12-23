@@ -10,6 +10,7 @@
 
 ## 모듈 추가
 
+0. [철학서](philosophy.md)를 읽고, 개발자와의 대담으로 [서비스 카드](service-card.md)를 `docs/development/<모듈명>/service-card.md`에 채웁니다. 1분 바닥, 지시자, 지표와 점검 주기가 정해진 뒤에 화면을 만듭니다.
 1. `src/modules/<모듈명>/`에 기본 export 페이지를 작성합니다.
 2. `src/shell/modules.ts`에 고유 ID, 제목, 설명, 경로와 `lazy` import를 등록합니다. 기능 앱은 `kind: app`, 기록 페이지는 `kind: records`로 구분합니다. 홈 **오늘** 보드에 요약을 보이려면 `TodayCard.tsx`를 만들어 `today`에 `lazy`로 등록합니다(아래 '오늘 카드').
 3. `docs/documentations/<모듈명>/`에 사용 안내를, 설정·구조·제작 기준이 있으면 `docs/development/<모듈명>/`에 개발 문서를 작성합니다.
