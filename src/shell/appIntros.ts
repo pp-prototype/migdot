@@ -95,6 +95,14 @@ export const intros: Record<string, AppIntro> = {
     pairs: ['post-it-learner', 'rec-obs'],
     doc: '/docs/documentations/exp-essay/overview.md',
   },
+  'reverse-frame-diver': {
+    group: 'learn',
+    tagline: '앱이 내는 질문에 답하며 게임·웹·앱의 구조를 논문 같은 연구서로 쌓는 제품 연구 기록',
+    goodFor: ['써 본 제품이 왜 잘 만들어졌는지 말로 설명하고 싶을 때', '현업 지식 없이도 기획자처럼 구조를 뜯어보고 싶을 때', '여러 제품의 같은 장치를 나란히 비교하고 싶을 때'],
+    steps: ['탐사할 제품을 만들고 질문 묶음을 고릅니다.', '오늘의 질문에 답하고, 본 화면을 사진으로 붙입니다.', '답과 작업 도식이 10장짜리 연구서로 쌓입니다.'],
+    pairs: ['exp-essay', 'post-it-learner'],
+    doc: '/docs/documentations/reverse-frame-diver/reverse-frame-diver.md',
+  },
   galpi: {
     group: 'make',
     tagline: '갈까? 싶은 곳을 지도에 꽂아 두고, 맛·볼·놀·쉼 갈피로 함께 모으는 장소 앱',

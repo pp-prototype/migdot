@@ -25,6 +25,7 @@ const apps = {
   'goal-keeper': ['goal', '#1d64ad'],
   galpi: ['bookmark', '#c4601f'],
   'rec-obs': ['rec', '#c0392b'],
+  'reverse-frame-diver': ['dive', '#17323a'],
   // 항적's tab and notification icons come from its illustration (scripts/hangjeok-icon.mjs); only the badge is made here.
   hangjeok: ['wake', null],
 }
