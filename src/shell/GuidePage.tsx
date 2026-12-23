@@ -5,7 +5,7 @@ import { documentRoute } from '../shared/documents/links'
 import { Icon } from '../shared/Icon'
 import { AppIcon } from '../shared/AppIcon'
 import { intros } from './appIntros'
-import { modules } from './modules'
+import { liveApps } from './modules'
 
 /*
  * An app's user guide (/apps/:id/guide), for every signed-in account like the introduction it hangs off: the guides are
@@ -13,7 +13,7 @@ import { modules } from './modules'
  * developer documents stay behind the 문서 permission.
  */
 const guides = import.meta.glob('/docs/documentations/**/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
-const apps = modules.filter(module => module.kind === 'app' && intros[module.id]?.doc)
+const apps = liveApps.filter(module => intros[module.id]?.doc)
 const shortName = (title: string) => title.split(' · ')[0]
 
 export default function GuidePage() {
