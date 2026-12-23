@@ -31,7 +31,7 @@ function NoteDetail({ note, close }: { note: Note; close: () => void }) {
     dialog.current?.showModal()
     return () => { before?.focus() }
   }, [])
-  return <dialog ref={dialog} className={styles.dialog} aria-label={note.title} onCancel={event => { event.preventDefault(); close() }} onClick={event => { if (event.target === event.currentTarget) close() }}><button className={styles.close} onClick={close} aria-label="닫기"><Icon name="close" /></button><img src={images[note.topic] ?? designImage} alt="학습 주제 예시 일러스트" /><p className={styles.date}><span className={shell.noteNumber}>#{note.registrationNumber}</span> · {note.date.slice(0, 10)}</p><h2>{note.title}</h2><p className={styles.body}>{note.body}</p><p className={styles.tag}>#{note.tag}</p></dialog>
+  return <dialog ref={dialog} className={styles.dialog} aria-label={note.title} onCancel={event => { event.preventDefault(); close() }} onClick={event => { if (event.target === event.currentTarget) close() }}><button className={styles.close} onClick={close} aria-label="닫기"><Icon name="close" /></button><img src={images[note.topic] ?? designImage} alt="주제 예시 일러스트" /><p className={styles.date}><span className={shell.noteNumber}>#{note.registrationNumber}</span> · {note.date.slice(0, 10)}</p><h2>{note.title}</h2><p className={styles.body}>{note.body}</p><p className={styles.tag}>#{note.tag}</p></dialog>
 }
 
 export default function LearnerPage() {
@@ -72,19 +72,19 @@ function PreviewLearner() {
       <p>예시 데이터로 둘러보는 중 · 개인 기록을 불러오거나 저장하지 않습니다</p>
       <Link className={shell.primaryLink} to={`${root}/try`}>기록 기능 체험하기</Link>
     </div>
-    {invalid ? <div className={shell.cork}><section className={shell.emptyNote}><span className={shell.pin} aria-hidden="true" /><h2>학습 주제를 찾을 수 없습니다</h2><Link to={root}>학습 주제 목록으로</Link></section></div> : <>
+    {invalid ? <div className={shell.cork}><section className={shell.emptyNote}><span className={shell.pin} aria-hidden="true" /><h2>주제를 찾을 수 없습니다</h2><Link to={root}>주제 목록으로</Link></section></div> : <>
       <div className={shell.sectionHead}>
         {topic
           ? <div><h2>{topic.name}</h2><p>{topic.description}</p></div>
-          : <h2>학습 주제 <span>{sampleWorkspace.topics.length}개</span></h2>}
-        <LearnerTools key={subpath} label={topic ? '포스트잇 검색' : '학습 주제 검색'} query={query} onSearch={updateQuery} />
+          : <h2>주제 <span>{sampleWorkspace.topics.length}개</span></h2>}
+        <LearnerTools key={subpath} label={topic ? '포스트잇 검색' : '주제 검색'} query={query} onSearch={updateQuery} />
       </div>
       {!topic ? <div className={`${shell.cork} ${styles.topics}`}>
         {topicMatches.map(item => <TopicCard key={item.id} to={`${root}/topics/${item.id}`} cover={images[item.id] ?? designImage} name={item.name} description={item.description} noteCount={item.noteCount} latestUpload={item.latestUpload} />)}
-        {topicMatches.length === 0 && <p className={shell.emptyNote} role="status"><span className={shell.pin} aria-hidden="true" />일치하는 학습 주제가 없습니다</p>}
+        {topicMatches.length === 0 && <p className={shell.emptyNote} role="status"><span className={shell.pin} aria-hidden="true" />일치하는 주제가 없습니다</p>}
       </div> : <>
         <section className={`${shell.cork} ${styles.frame}`} aria-label={`${topic.name} 코르크 보드`}><div className={styles.board} style={boardRows(stack.notes.length)}>
-          {stack.notes.map((note, index) => <button key={note.id} className={`${styles.note} ${styles[note.color]}`} style={notePosition(index, stack.notes.length)} onClick={() => { const next = new URLSearchParams(params); next.set('note', note.id); setParams(next) }}><span className={shell.pin} /><span className={`${shell.noteNumber} ${shell.noteCorner}`}>#{note.registrationNumber}</span><div className={styles.polaroid}><img src={images[note.topic] ?? designImage} alt="학습 주제 예시 일러스트" /><span>{note.date.slice(0, 10)}</span></div><h3>{note.title}</h3><p>#{note.tag}</p></button>)}
+          {stack.notes.map((note, index) => <button key={note.id} className={`${styles.note} ${styles[note.color]}`} style={notePosition(index, stack.notes.length)} onClick={() => { const next = new URLSearchParams(params); next.set('note', note.id); setParams(next) }}><span className={shell.pin} /><span className={`${shell.noteNumber} ${shell.noteCorner}`}>#{note.registrationNumber}</span><div className={styles.polaroid}><img src={images[note.topic] ?? designImage} alt="주제 예시 일러스트" /><span>{note.date.slice(0, 10)}</span></div><h3>{note.title}</h3><p>#{note.tag}</p></button>)}
           {notes.length === 0 && <p className={shell.emptyNote} role="status"><span className={shell.pin} aria-hidden="true" />일치하는 기록이 없습니다</p>}
         </div></section>
         <div className={styles.pagination}>

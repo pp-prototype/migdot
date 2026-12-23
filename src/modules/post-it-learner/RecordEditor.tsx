@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { RecordChanged, type LearningRecords, type NoteRecord, type TopicRecord } from './records'
-import { decodeImage, encodeCover, preparePhoto, thumbnailUrl, type Crop } from './thumbnail'
+import { clipboardImage, decodeImage, encodeCover, preparePhoto, thumbnailUrl, type Crop } from './thumbnail'
 import CoverPreview from './CoverPreview'
 import styles from './cloud.module.css'
 
@@ -8,9 +8,11 @@ export type Draft =
   | { kind: 'topic'; id: string; record?: TopicRecord }
   | { kind: 'note'; id: string; topic: string; record?: NoteRecord }
 
-export default function RecordEditor({ records, draft, cancel, done }: {
+export default function RecordEditor({ records, draft, pastedImage, cancel, done }: {
   records: LearningRecords
   draft: Draft
+  /** An image pasted on the board, which opens the editor with it attached. */
+  pastedImage?: File
   cancel: () => void
   done: (message: string, newTopic?: string, deleted?: boolean) => void
 }) {
@@ -34,7 +36,7 @@ export default function RecordEditor({ records, draft, cancel, done }: {
   const dialog = useRef<HTMLDialogElement>(null)
   const busy = useRef(false)
   const active = useRef(false)
-  const label = note ? '포스트잇' : '학습 주제'
+  const label = note ? '포스트잇' : '주제'
   const originalTitle = draft.kind === 'note' ? draft.record?.title : draft.record?.name
   const originalBody = draft.kind === 'note' ? draft.record?.body : draft.record?.description
   const originalTag = draft.kind === 'note' ? draft.record?.tag : undefined
@@ -69,6 +71,14 @@ export default function RecordEditor({ records, draft, cancel, done }: {
   }, [])
 
   useEffect(() => () => cover?.close(), [cover])
+
+  const pastedOnBoard = useRef(pastedImage)
+  useEffect(() => {
+    const file = pastedOnBoard.current
+    pastedOnBoard.current = undefined
+    if (file) void selectImage(file)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the image the board was given
+  }, [])
 
   async function run(action: () => Promise<void>, onSuccess: () => void) {
     if (busy.current) return
@@ -115,7 +125,7 @@ export default function RecordEditor({ records, draft, cancel, done }: {
     event.preventDefault()
     if (conflict || confirmDelete || processingImage) return
     if (!title.trim() || (note && !body.trim())) {
-      setError(note ? '제목과 내용을 입력해 주세요.' : '학습 주제 이름을 입력해 주세요.')
+      setError(note ? '제목과 내용을 입력해 주세요.' : '주제 이름을 입력해 주세요.')
       return
     }
     let thumbnail = image
@@ -150,7 +160,12 @@ export default function RecordEditor({ records, draft, cancel, done }: {
     requestClose()
   }}>
     <h2 id="learning-editor-title">{label} {draft.record ? '수정' : '작성'}</h2>
-    <form onSubmit={submit}>
+    <form onSubmit={submit} onPaste={event => {
+      const file = clipboardImage(event.clipboardData)
+      if (!file || pending || processingImage) return
+      event.preventDefault()
+      void selectImage(file)
+    }}>
       <label>{note ? '제목' : '이름'}<input required maxLength={note ? 120 : 100} value={title} onChange={event => setTitle(event.target.value)} disabled={pending} /></label>
       <label>{note ? '내용' : '설명 (선택)'}<textarea required={note} maxLength={note ? 10000 : 500} rows={note ? 7 : 3} value={body} onChange={event => setBody(event.target.value)} disabled={pending} /></label>
       {note && <label>태그 (선택)<input maxLength={40} value={tag} onChange={event => setTag(event.target.value)} disabled={pending} /></label>}
@@ -162,6 +177,7 @@ export default function RecordEditor({ records, draft, cancel, done }: {
             if (file) void selectImage(file)
           }} />
         </label>
+        <p className={styles.pasteHint}>캡처한 이미지는 이 창에서 Ctrl+V로 바로 붙일 수 있습니다.</p>
         {cover
           ? <CoverPreview image={cover} crop={crop} onCrop={setCrop} disabled={pending || processingImage} />
           : visibleImage && <img src={thumbnailUrl(visibleImage)} className={note ? styles.photoPreview : undefined} alt={`등록할 ${imageLabel} 미리보기`} />}

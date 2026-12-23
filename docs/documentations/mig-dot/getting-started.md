@@ -48,7 +48,7 @@ MIG DOT은 하루, 돈과 몸, 배움, 나들이와 방송을 돕는 작은 앱�
 | [메타 월렛](../meta-wallet/overview.md) | 오늘 생활비를 확인하고 지출 일기와 돈 계획을 작성합니다. |
 | [항적](../hangjeok/hangjeok.md) | 작은 약속과 체중 흐름을 항해 일지에 적습니다. |
 | [웨어 앤 아웃](../wear-and-out/overview.md) | 옷을 마네킹에 입혀 조합하고 오늘 착장을 남깁니다. |
-| [포스트잇 러너](../post-it-learner/overview.md) | 학습 주제를 만들고 보드에 포스트잇을 기록합니다. |
+| [포스트잇 러너](../post-it-learner/overview.md) | 게임, 책, 공부를 하는 도중의 깨달음을 주제별 보드에 포스트잇으로 붙입니다. |
 | [스틸라](../stilla/overview.md) | 만나고 배운 단어를 모아 예문과 함께 복습합니다. |
 | [exp=essay](../exp-essay/overview.md) | 플레이 메모에서 발견을 뽑아 게임기획서로 쌓습니다. |
 | [갈피](../galpi/galpi.md) | 가 보고 싶은 곳을 지도에 꽂아 함께 모읍니다. |

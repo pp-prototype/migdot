@@ -376,3 +376,15 @@ button.danger, .learner [role="alert"], .dialog [role="alert"] {
 @media (max-width: 600px) {
   .learner { gap: 16px; }
 }
+
+.pasteHint {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 0.85rem;
+}
+
+@media (pointer: coarse) {
+  .pasteHint {
+    display: none;
+  }
+}

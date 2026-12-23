@@ -8,7 +8,8 @@ import { Icon } from '../../shared/Icon'
 import shell from './learner-shell.module.css'
 import { type LearningRecords, type NoteRecord, type TopicRecord } from './records'
 import type { TopicActivity } from './topic-summaries'
-import { thumbnailUrl } from './thumbnail'
+import { clipboardImage, thumbnailUrl } from './thumbnail'
+import { randomId } from '../../shared/lib/uuid'
 import defaultCover from './assets/design.svg'
 import styles from './cloud.module.css'
 
@@ -32,6 +33,7 @@ function LibraryView({ records, root, trial, topicId, invalid }: { records: Lear
   const [status, setStatus] = useState('')
   const [revision, setRevision] = useState(0)
   const [draft, setDraft] = useState<Draft | null>(null)
+  const [pasted, setPasted] = useState<{ draft: string; file: File } | null>(null)
   const detail = useRef<HTMLElement>(null)
   const opener = useRef<HTMLButtonElement | null>(null)
   const pendingFocus = useRef<string | null>(null)
@@ -80,6 +82,22 @@ function LibraryView({ records, root, trial, topicId, invalid }: { records: Lear
     }
   }, [noteId])
 
+  const boardTopic = library?.topic?.id
+  useEffect(() => {
+    if (!boardTopic || draft) return
+    const topic = boardTopic
+    function onPaste(event: ClipboardEvent) {
+      const file = clipboardImage(event.clipboardData)
+      if (!file || event.defaultPrevented) return
+      event.preventDefault()
+      const id = randomId()
+      setPasted({ draft: id, file })
+      setDraft({ kind: 'note', id, topic })
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [boardTopic, draft])
+
   function openNote(id: string, button: HTMLButtonElement) {
     opener.current = button
     if (noteId === id) {
@@ -127,15 +145,15 @@ function LibraryView({ records, root, trial, topicId, invalid }: { records: Lear
   const missing = invalid || (topicId && library && !topic)
 
   const tools = <LearnerTools
-    label={topic ? '포스트잇 검색' : '학습 주제 검색'}
+    label={topic ? '포스트잇 검색' : '주제 검색'}
     query={query}
     onSearch={value => updateParam('q', value, true)}
     create={<button ref={topic ? addNote : undefined} className={shell.create} onClick={() => {
-      const id = crypto.randomUUID()
+      const id = randomId()
       setDraft(topic ? { kind: 'note', id, topic: topic.id } : { kind: 'topic', id })
     }}>
       <span className={`${shell.logo} ${shell.createPaper}`} aria-hidden="true"><Icon name="plus" /></span>
-      {topic ? '새 포스트잇' : '새 학습 주제'}
+      {topic ? '새 포스트잇' : '새 주제'}
     </button>}
     management={{ label: topic ? '보드 관리' : '목록 관리', actions: <>
       {topic && <button onClick={() => setDraft({ kind: 'topic', id: topic.id, record: topic })}><Icon name="edit" />주제 수정</button>}
@@ -145,8 +163,8 @@ function LibraryView({ records, root, trial, topicId, invalid }: { records: Lear
   const searching = Boolean(query.trim())
   const empty = topic ? visibleNotes.length === 0 : visibleTopics.length === 0
   const emptyMessage = topic
-    ? '아직 포스트잇이 없습니다. 배운 내용을 한 장으로 남겨보세요.'
-    : '아직 학습 주제가 없습니다. 기록할 주제를 먼저 만들어 보세요.'
+    ? <>아직 포스트잇이 없습니다. 하다가 떠오른 것을 한 장 붙여 보세요.<span className={styles.pasteHint}> 캡처는 이 보드에서 Ctrl+V로 바로 붙일 수 있습니다.</span></>
+    : '아직 주제가 없습니다. 지금 하고 있는 게임, 책, 공부를 주제로 만들어 보세요.'
 
   return <div className={styles.learner}>
     <LearnerHeader root={root} inTopic={Boolean(topicId)} />
@@ -160,13 +178,13 @@ function LibraryView({ records, root, trial, topicId, invalid }: { records: Lear
       <p role="alert">기록을 불러오지 못했습니다. 연결 상태 또는 로그인 상태를 확인해 주세요.</p>
       <button onClick={refresh}>다시 불러오기</button>
     </div>}
-    {missing ? <div className={shell.cork}><div className={shell.emptyNote}><span className={shell.pin} aria-hidden="true" /><h2>학습 주제를 찾을 수 없습니다</h2><Link to={root}>학습 주제 목록</Link></div></div>
+    {missing ? <div className={shell.cork}><div className={shell.emptyNote}><span className={shell.pin} aria-hidden="true" /><h2>주제를 찾을 수 없습니다</h2><Link to={root}>주제 목록</Link></div></div>
       : !library ? !error && <p className={styles.status} role="status">기록을 불러오는 중입니다</p>
         : <>
           <div className={shell.sectionHead}>
             <div>
               <h2 id={topic ? undefined : 'learning-topic-list'}>
-                {topic ? topic.name : <>학습 주제 <span>{visibleTopics.length}개</span></>}
+                {topic ? topic.name : <>주제 <span>{visibleTopics.length}개</span></>}
               </h2>
               {topic?.description && <p>{topic.description}</p>}
             </div>
@@ -230,6 +248,6 @@ function LibraryView({ records, root, trial, topicId, invalid }: { records: Lear
             </section>
           )}
         </>}
-    {draft && <RecordEditor key={draft.id} draft={draft} records={records} cancel={() => setDraft(null)} done={finish} />}
+    {draft && <RecordEditor key={draft.id} draft={draft} pastedImage={pasted?.draft === draft.id ? pasted.file : undefined} records={records} cancel={() => setDraft(null)} done={finish} />}
   </div>
 }
