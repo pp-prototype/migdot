@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react'
 import Flashcards from './Flashcards'
 import Sentences from './Sentences'
 import { Drops, Ripples } from './Water'
@@ -190,6 +190,17 @@ function Capture({ workspace, busy, commit, onSaved }: { workspace: Workspace; b
     updateCells(row, column, pasted)
   }
 
+  // Enter in a field never saves: in the table it moves down a row like a spreadsheet, and only the button saves.
+  // While an IME is composing (Japanese, Korean), Enter belongs to the IME.
+  function enter(event: KeyboardEvent<HTMLFormElement>) {
+    const field = event.target
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing || !(field instanceof HTMLInputElement)) return
+    event.preventDefault()
+    const cell = field.closest('td')
+    const below = cell?.parentElement?.nextElementSibling?.children[cell.cellIndex]?.querySelector('input')
+    below?.focus()
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault()
     if (!language.trim() || !fresh.length || invalid) return
@@ -205,9 +216,9 @@ function Capture({ workspace, busy, commit, onSaved }: { workspace: Workspace; b
 
   return <section className={styles.panel}>
     <h2>단어 담기</h2>
-    <form className={styles.form} onSubmit={save}>
+    <form className={styles.form} onSubmit={save} onKeyDown={enter}>
       <label>학습 언어<input value={language} onChange={event => setLanguage(event.target.value)} required maxLength={40} disabled={busy} /></label>
-      <p className={styles.muted} id="stilla-capture-help">원어만 입력해도 담을 수 있어요. Tab으로 다음 칸에 이동하고, 스프레드시트에서 복사한 행은 원어 칸에 붙여넣으세요.</p>
+      <p className={styles.muted} id="stilla-capture-help">원어만 입력해도 담을 수 있어요. Tab은 옆 칸, Enter는 아래 칸으로 이동해요. 저장은 아래 버튼으로만 돼요. 스프레드시트에서 복사한 행은 원어 칸에 붙여넣으세요.</p>
       <div className={styles.captureScroll}><table className={styles.captureTable} aria-label="담을 단어" aria-describedby="stilla-capture-help">
         <thead><tr><th scope="col"><span aria-label="행 번호">#</span></th>{wordColumns.map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
         <tbody>{cells.map((row, index) => <tr key={index}>

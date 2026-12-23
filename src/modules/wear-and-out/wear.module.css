@@ -6,6 +6,8 @@
   --accent: #78453b;
   color: var(--ink);
   container-type: inline-size;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .workspace h1, .workspace h2, .dialog h2 { color: var(--ink); }
 .workspace button, .dialog button {
@@ -159,6 +161,8 @@
 .status { padding: 12px 0; font-size: .82rem; }
 .returnLink { display: none; }
 .dialog {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   --ink: #302a27;
   --paper: #fffdf8;
   --line: #e4d9cd;

@@ -39,7 +39,7 @@
 .verdicts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .verdict { display: grid; gap: 4px; min-height: 64px; padding: 12px; border: 1px solid var(--line-strong, var(--line)); border-radius: 10px; background: transparent; color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
 .verdict strong { font-size: 15px; font-weight: 600; }
-.verdict span { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.verdict span { color: var(--muted); font-size: 13px; line-height: 1.4; word-break: keep-all; }
 .verdict:hover { background: var(--surface); }
 .verdict[data-primary] { border-color: var(--accent); }
 .verdict[aria-expanded='true'] { background: var(--surface); border-color: var(--ink); }
