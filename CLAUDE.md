@@ -9,6 +9,7 @@
 - 검증: `npm run check` (lint + typecheck + build). 작업 완료 전에 반드시 실행하고 결과를 확인한다.
 - UI 테스트: `npm run test:ui` (Playwright가 5177/5176/4175 포트에 서버를 직접 띄운다. 이미 떠 있으면 충돌하므로 먼저 종료)
 - 단일 테스트: `npx playwright test tests/<이름>.spec.ts`
+- UI 점검: `npm run ui:audit` (5191 포트에 직접 서버를 띄움). 판정은 `ui-audit` 스킬과 `docs/development/mig-dot/design-criteria.md` 기준으로 한다
 
 ## 플러그인 활용 흐름
 
