@@ -2,6 +2,7 @@
 
 개인용 모듈형 모놀리스 웹 플랫폼. React 19 + Vite + Tailwind 4 + Supabase, 테스트는 Playwright.
 설계 원칙은 `Readme.md`, 모듈 추가·문서 작성 규칙은 `docs/development/mig-dot/development.md`를 따른다.
+새 앱이나 기능을 기획할 때는 **`docs/development/mig-dot/philosophy.md`(철학서)를 가장 먼저 읽고**, 해당 앱의 서비스 카드(`docs/development/<앱 id>/service-card.md`, 양식은 `docs/development/mig-dot/service-card.md`)를 따른다. 카드가 없거나 카드와 어긋나는 요구면 먼저 개발자와 대담으로 카드를 채운다.
 
 ## 명령
 
