@@ -224,7 +224,8 @@ test('개인 주제와 기록을 저장하고 응답 유실과 동시 수정을 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.getByRole('link', { name: '주제 목록' }).click()
   await expect(topicCard.getByRole('img', { name: '포스트잇 1장' })).toHaveText('1')
-  await expect(topicCard.locator('time')).toHaveAttribute('datetime', '2026-11-18T00:00:00Z')
+  // The note is from 2026-11-18: the board has stalled, and the card shows its last scene.
+  await expect(topicCard).toContainText(/마지막 포스트잇은 \d+일 전이에요.*선명한 포커스/)
   await topicCard.click()
   await searchToggle.click()
   await search.fill('선명한 포커스')
@@ -241,5 +242,5 @@ test('개인 주제와 기록을 저장하고 응답 유실과 동시 수정을 
   expect(notes).toHaveLength(0)
   await page.getByRole('link', { name: '주제 목록' }).click()
   await expect(topicCard.getByRole('img', { name: '포스트잇 0장' })).toHaveText('0')
-  await expect(topicCard).toContainText('업로드 없음')
+  await expect(topicCard).toContainText('아직 붙인 포스트잇이 없어요')
 })

@@ -6,12 +6,14 @@ function focusSearch(input: HTMLInputElement | null) {
   input?.focus({ preventScroll: true })
 }
 
-export default function LearnerTools({ label, query, onSearch, create, management }: {
+export default function LearnerTools({ label, query, onSearch, create, management, searchable = true }: {
   label: string
   query: string
   onSearch: (value: string) => void
   create?: ReactNode
   management?: { label: string; actions: ReactNode }
+  /** False on a finished board, which always shows every post-it. */
+  searchable?: boolean
 }) {
   const [panel, setPanel] = useState<'search' | 'management' | null>(() => query ? 'search' : null)
   const searchButton = useRef<HTMLButtonElement>(null)
@@ -28,12 +30,12 @@ export default function LearnerTools({ label, query, onSearch, create, managemen
   }}>
     <div className={styles.toolRow}>
       {create}
-      <button ref={searchButton} type="button" className={styles.toolToggle}
+      {searchable && <button ref={searchButton} type="button" className={styles.toolToggle}
         aria-label={query.trim() ? '검색 (필터 적용 중)' : '검색'}
         aria-controls={searchId} aria-expanded={panel === 'search'} data-filtered={Boolean(query.trim())}
         title={label} onClick={() => setPanel(panel === 'search' ? null : 'search')}>
         <Icon name="search" />
-      </button>
+      </button>}
       {management && <button ref={manageButton} type="button" className={styles.toolToggle}
         aria-label={management.label} title={management.label} aria-controls={manageId}
         aria-expanded={panel === 'management'} onClick={() => setPanel(panel === 'management' ? null : 'management')}>

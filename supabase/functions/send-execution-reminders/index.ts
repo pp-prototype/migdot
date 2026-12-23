@@ -1,7 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
 import webPush from 'npm:web-push@3.6.7'
 import { timingSafeEqual } from 'node:crypto'
-import { noticeFor, type PushContext, type PushKind } from '../_shared/today-push.ts'
+import { noticeFor, type PushContext, type PushKind, type Stall } from '../_shared/today-push.ts'
 
 /** One device and one daily notice, claimed by claim_push_batch (202612130004_today_push.sql). */
 type Delivery = {
@@ -120,10 +120,21 @@ Deno.serve(async request => {
       if (error) { console.error('Reminder context failed', error.code); remindersFailed = true; continue }
       for (const row of data as ContextRow[]) contexts.set(`${day}:${row.owner_id}`, row)
     }
+    // Stalled Post-it Learner topics: claiming marks them told, so read them only for owners with that notice due.
+    const stalls = new Map<string, Stall[]>()
+    for (const day of new Set(deliveries.filter(delivery => delivery.kind === 'postit-stall').map(delivery => delivery.day))) {
+      const owners = [...new Set(deliveries.filter(delivery => delivery.kind === 'postit-stall' && delivery.day === day).map(delivery => delivery.owner_id))]
+      const { data, error } = await db.rpc('claim_learning_stalls', { owner_ids: owners, target_day: day })
+      if (error) { console.error('Stall claim failed', error.code); remindersFailed = true; continue }
+      for (const row of data as (Stall & { owner_id: string })[]) {
+        const key = `${day}:${row.owner_id}`
+        stalls.set(key, [...(stalls.get(key) ?? []), { topic_id: row.topic_id, name: row.name, last_heading: row.last_heading, last_day: row.last_day }])
+      }
+    }
     await sendAll(deliveries.flatMap(delivery => {
       const row = contexts.get(`${delivery.day}:${delivery.owner_id}`)
       if (!row) return []
-      const context: PushContext = { modules: delivery.modules, openTasks: Number(row.open_tasks), routinesLeft: Number(row.routines_left), keeper: row.keeper, wallet: row.wallet }
+      const context: PushContext = { modules: delivery.modules, openTasks: Number(row.open_tasks), routinesLeft: Number(row.routines_left), keeper: row.keeper, wallet: row.wallet, stalls: stalls.get(`${delivery.day}:${delivery.owner_id}`) }
       const notice = noticeFor(delivery.kind, context, delivery.day)
       if (!notice) { results.skipped++; return [] }
       return [() => send(
