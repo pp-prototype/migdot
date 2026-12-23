@@ -428,12 +428,10 @@ test('운영자는 승인과 모듈 권한을 서버 RPC로 부여·회수한다
   await member.getByRole('button', { name: '이용 승인 취소', exact: true }).click()
   await expect(member.getByRole('checkbox', { name: '포스트잇 러너', exact: true })).toBeDisabled()
   expect(control.members[0].module_ids).toEqual([])
-  await page.screenshot({ path: 'docs/previews/access-admin-desktop.png', fullPage: true })
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
-  await page.screenshot({ path: 'docs/previews/access-admin-mobile.png', fullPage: true })
 })
 
 test('PKCE 콜백은 한 번만 교환하고 원래 모듈로 복귀하며 외부 리디렉션을 허용하지 않는다', async ({ page }) => {
