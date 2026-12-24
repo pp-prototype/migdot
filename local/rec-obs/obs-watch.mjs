@@ -54,7 +54,10 @@ export class LiveClock {
 export function watchObs({ port = OBS_DEFAULT_PORT, password = '', onChange = () => {}, log = () => {}, WebSocketImpl = globalThis.WebSocket, retryMs = 10_000, now = () => Date.now() } = {}) {
   const clock = new LiveClock()
   let socket = null, timer = null, state = 'connecting', stopped = false, everConnected = false
-  const changed = () => onChange({ live: clock.live, since: clock.since })
+  // The first known state is always reported, even "not live": the window may have been closed mid-broadcast last time,
+  // and MIG DOT would keep showing that broadcast as running.
+  let reported = false
+  const changed = () => { reported = true; onChange({ live: clock.live, since: clock.since }) }
 
   function schedule() {
     if (stopped || state === 'auth-failed') return
@@ -68,6 +71,7 @@ export function watchObs({ port = OBS_DEFAULT_PORT, password = '', onChange = ()
     let sock
     try { sock = new WebSocketImpl(`ws://127.0.0.1:${port}`, 'obswebsocket.json') } catch { schedule(); return }
     socket = sock
+    const waiting = new Set(['stream', 'record'])
     const send = (op, d) => sock.send(JSON.stringify({ op, d }))
     sock.onmessage = event => {
       let message
@@ -83,9 +87,11 @@ export function watchObs({ port = OBS_DEFAULT_PORT, password = '', onChange = ()
         everConnected = true
         send(6, { requestType: 'GetStreamStatus', requestId: 'stream' })
         send(6, { requestType: 'GetRecordStatus', requestId: 'record' })
-      } else if (op === 7 && (d.requestId === 'stream' || d.requestId === 'record') && d.requestStatus?.result) {
-        const data = d.responseData ?? {}
-        if (clock.update(d.requestId, data.outputActive, now(), data.outputActive ? data.outputDuration : 0)) changed()
+      } else if (op === 7 && (d.requestId === 'stream' || d.requestId === 'record')) {
+        waiting.delete(d.requestId)
+        const data = d.requestStatus?.result ? d.responseData ?? {} : null
+        if (data && clock.update(d.requestId, data.outputActive, now(), data.outputActive ? data.outputDuration : 0)) changed()
+        else if (!waiting.size && !reported) changed()
       } else if (op === 5 && (d.eventType === 'StreamStateChanged' || d.eventType === 'RecordStateChanged')) {
         const state = d.eventData?.outputState
         if (state !== STARTED && state !== STOPPED) return
@@ -101,10 +107,11 @@ export function watchObs({ port = OBS_DEFAULT_PORT, password = '', onChange = ()
       socket = null
       if (event?.code === 4009) {
         state = 'auth-failed'
+        if (clock.reset() || !reported) changed()
         log('[OBS] 비밀번호가 맞지 않아 방송 시계는 이 창을 켠 시각부터 셉니다. 비밀번호 저장: npm run rec-obs:setup -- --obs-password <비밀번호>')
         return
       }
-      if (clock.reset()) changed()
+      if (clock.reset() || (!reported && !stopped)) changed()
       schedule()
     }
     sock.onerror = () => {}

@@ -307,12 +307,46 @@ describe('broadcast clock from OBS', () => {
     } finally { watcher.stop() }
 
     const wrong = fakeObs({ password: 'secret' })
-    const failing = watchObs({ password: 'nope', WebSocketImpl: wrong.FakeSocket, retryMs: 10, log: () => {} })
+    const refused = []
+    const failing = watchObs({ password: 'nope', WebSocketImpl: wrong.FakeSocket, onChange: change => refused.push(change), retryMs: 10, log: () => {} })
     try {
       await until(() => failing.status() === 'auth-failed')
       await new Promise(resolve => setTimeout(resolve, 50))
       assert.equal(wrong.sockets.length, 1, 'a wrong password is not retried')
+      assert.deepEqual(refused, [{ live: false, since: null }], 'and the last broadcast is not left open')
     } finally { failing.stop() }
+  })
+
+  test('reports an idle or missing OBS once, so a broadcast left open by a closed CMD window ends', async () => {
+    const changes = []
+    const idle = fakeObs()
+    const watcher = watchObs({ WebSocketImpl: idle.FakeSocket, onChange: change => changes.push(change), retryMs: 10 })
+    try {
+      await until(() => changes.length === 1)
+      assert.deepEqual(changes[0], { live: false, since: null })
+      idle.sockets[0].close(1006)
+      await until(() => idle.sockets.length === 2 && watcher.status() === 'connected')
+      await new Promise(resolve => setTimeout(resolve, 30))
+      assert.equal(changes.length, 1, 'reconnecting to an idle OBS reports nothing new')
+    } finally { watcher.stop() }
+
+    const recording = []
+    const busy = fakeObs({ record: { outputActive: true, outputDuration: 60_000 } })
+    const joined = watchObs({ WebSocketImpl: busy.FakeSocket, onChange: change => recording.push(change), retryMs: 10 })
+    try {
+      await until(() => recording.length === 1)
+      await new Promise(resolve => setTimeout(resolve, 30))
+      assert.deepEqual(recording.map(change => change.live), [true], 'a running recording is never reported as ended first')
+    } finally { joined.stop() }
+
+    const missing = []
+    let tries = 0
+    class NoObs { constructor() { tries++; setTimeout(() => this.onclose?.({ code: 1006 })) } send() {} close() {} }
+    const waiting = watchObs({ WebSocketImpl: NoObs, onChange: change => missing.push(change), retryMs: 5 })
+    try {
+      await until(() => tries >= 3)
+      assert.deepEqual(missing, [{ live: false, since: null }], 'OBS not running is reported once, not on every retry')
+    } finally { waiting.stop() }
   })
 
   test('the server clock moves to the OBS start, is reported, and the restart marker stays put', async () => {
