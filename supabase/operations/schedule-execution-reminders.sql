@@ -1,6 +1,6 @@
 -- Run after setting the two named Vault secrets and deploying the Edge Function.
--- Runs every five minutes all day: each user picks the time of each daily notice (claim_push_batch),
--- and forgotten timers are checked on every run. Re-running updates the existing job of the same name.
+-- Runs every minute all day, so the executioner's parking calls (0, 5, 10, 15 … minutes over) arrive on time: each user picks the time of each daily notice (claim_push_batch),
+-- and the claims decide what is due, so most runs send nothing. Re-running updates the existing job of the same name.
 do $$
 begin
   if (select count(distinct name) from vault.decrypted_secrets
@@ -13,7 +13,7 @@ $$;
 
 select cron.schedule(
   'send-execution-reminders',
-  '*/5 * * * *',
+  '* * * * *',
   $job$
     select net.http_post(
       url := (select decrypted_secret from vault.decrypted_secrets where name = 'execution_push_url')

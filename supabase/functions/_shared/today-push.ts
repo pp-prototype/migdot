@@ -14,7 +14,7 @@ export type PushModule = 'execution-tracker' | 'goal-keeper' | 'meta-wallet'
 
 export type PushContext = {
   modules: string[]
-  /** Open tasks scheduled for today or carried over. */
+  /** Today's deadlines that are locked and not sealed yet. */
   openTasks: number
   /** Active routines without a check today. */
   routinesLeft: number
@@ -117,13 +117,40 @@ export function stallLine(stall: Stall, today: string, others = 0) {
   return others > 0 ? `${scene} 멈춘 보드가 ${others}개 더 있어요.` : scene
 }
 
+/** One row of claim_execution_shift_batch (202612240004_execution_shifts.sql). */
+export type ShiftCall = {
+  owner_id: string; kind: 'park' | 'sitting' | 'due'; ref: string; title: string
+  parked_minutes: number | null; over_minutes: number | null; due_title: string | null; due_minutes: number | null
+}
+const spell = (minutes: number) => {
+  const hours = Math.floor(minutes / 60), rest = minutes % 60
+  return hours ? (rest ? `${hours}시간 ${rest}분` : `${hours}시간`) : `${rest}분`
+}
+/** What the executioner says on the phone (service card, item 6). The longer the absence, the harder the line. */
+export function shiftNotice(call: ShiftCall): Notice {
+  const base = { app: 'execution-tracker', path: '/execution-tracker' }
+  const name = `‘${clip(call.title)}’`
+  if (call.kind === 'due') return { ...base, title: `마감 ${spell(call.due_minutes ?? 0)} 전, 미착수`, body: `${name}. 아직 시작 선고가 없다. 지금 시작하라.`, tag: `due-${call.ref}` }
+  if (call.kind === 'sitting') return { ...base, title: '선고한 시간이 끝났다', body: `${name}. 끝냈으면 봉인하고, 남았으면 다시 선고받아라.`, tag: `sitting-${call.ref}` }
+  const over = call.over_minutes ?? 0, parked = call.parked_minutes ?? 0
+  const due = call.due_title === null || call.due_minutes === null ? ''
+    : call.due_minutes > 0 ? ` ‘${clip(call.due_title, 24)}’ 마감까지 ${spell(call.due_minutes)}.` : ` ‘${clip(call.due_title, 24)}’ 마감이 지났다.`
+  // A new tag each time: replacing a notice under the same tag may stay silent.
+  const tag = `park-${call.ref}-${over}`
+  if (over < 5) return { ...base, title: `집행 유예 ${spell(parked)}이 끝났다`, body: `복귀하라. 다음 행동은 ${name}.${due}`, tag }
+  const away = `${spell(parked + over)}째 미복귀.`
+  if (over < 15) return { ...base, title: `유예 ${spell(over)} 초과`, body: `${away}${due} 복귀하라.`, tag }
+  if (over < 120) return { ...base, title: `${spell(over)} 초과. 집행관이 찾아왔다`, body: `${away}${due} ${name}부터 하면 된다. 지금 복귀하라.`, tag }
+  return { ...base, title: '마지막 통보', body: `${away} 더는 부르지 않는다. 돌아오면 거기서부터 잇는다.`, tag }
+}
+
 /** The notice for one kind, or null when there is nothing to say. */
 export function noticeFor(kind: PushKind, context: PushContext, today: string): Notice | null {
   const can = (module: PushModule) => context.modules.includes(module)
   const tag = `${kind}-${today}`
   if (kind === 'tasks') {
     if (!can('execution-tracker') || context.openTasks <= 0) return null
-    return { app: 'execution-tracker', title: '익스큐셔너 · 미완료 과업', body: `아직 마치지 않은 과업이 ${context.openTasks}개 있어요.`, path: '/execution-tracker', tag }
+    return { app: 'execution-tracker', title: '익스큐셔너 · 봉인 전 마감', body: `봉인하지 않은 마감 ${context.openTasks}건. 봉인하거나 퇴근 판결을 받아라.`, path: '/execution-tracker', tag }
   }
   // Habit Ninja is retired (docs/meetings/2026-12-23-retire-habit-ninja-resolve-launch.md): its routine notice stays silent.
   if (kind === 'routines') return null
@@ -156,7 +183,7 @@ export function noticeFor(kind: PushKind, context: PushContext, today: string): 
   }
   // Morning: one line per app with something for today.
   const parts: string[] = []
-  if (can('execution-tracker') && context.openTasks > 0) parts.push(`과업 ${context.openTasks}개`)
+  if (can('execution-tracker') && context.openTasks > 0) parts.push(`마감 ${context.openTasks}건`)
   const due = can('goal-keeper') ? dueReviews(context.keeper, today) : []
   if (due.length) parts.push(`점검 ‘${clip(due[0].title, 20)}’${due.length > 1 ? ` 외 ${due.length - 1}개` : ''}`)
   const daily = can('meta-wallet') ? walletDaily(context.wallet, today) : null

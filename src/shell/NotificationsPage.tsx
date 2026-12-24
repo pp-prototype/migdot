@@ -11,7 +11,7 @@ import {
 const notices: { kind: PushKind; module: string | null; icon: string; title: string; when: string; at: string }[] = [
   { kind: 'morning', module: null, icon: '/icons/mig-dot-128.png', title: '아침 오늘 요약', when: '남은 과업, 점검할 Objective, 오늘 생활비를 한 번에', at: '08:00' },
   { kind: 'goal-review', module: 'goal-keeper', icon: '/icons/goal-keeper-128.png', title: '골. 키퍼 점심 점검', when: '오늘 점검할 Objective가 있을 때', at: '12:00' },
-  { kind: 'tasks', module: 'execution-tracker', icon: '/executioner/icon-192.png', title: '익스큐셔너 미완료 과업', when: '오늘 할 과업이나 이월된 과업이 남아 있을 때', at: '17:00' },
+  { kind: 'tasks', module: 'execution-tracker', icon: '/executioner/icon-192.png', title: '익스큐셔너 봉인 전 마감', when: '출근한 날, 봉인하지 않은 마감이 남아 있을 때', at: '17:00' },
   { kind: 'wallet-evening', module: 'meta-wallet', icon: '/icons/meta-wallet-128.png', title: '메타 월렛 저녁 기록', when: '오늘 쓴 돈과 남은 생활비를 확인하도록', at: '20:00' },
   { kind: 'postit-stall', module: 'post-it-learner', icon: '/icons/post-it-learner-128.png', title: '포스트잇 러너 멈춘 보드', when: '2주 동안 붙이지 않은 주제가 생겼을 때, 주제마다 한 번', at: '19:00' },
 ]
@@ -197,7 +197,7 @@ export default function NotificationsPage() {
       {preview && <p className="notify-note">체험 모드에서는 기본 일정만 보여 주고 바꿀 수 없어요.</p>}
       <p className="notify-note" role="status">{status}</p>
       {failure && <p className="notify-failure" role="alert">{failure}</p>}
-      {auth.canAccess('execution-tracker') && <p className="notify-note">잊은 타이머 경고와 자동 멈춤 알림은 익스큐셔너를 지키는 장치라 항상 보내요.</p>}
+      {auth.canAccess('execution-tracker') && <p className="notify-note">집행 유예가 끝났을 때, 선고한 시간이 끝났을 때, 시작하지 않은 마감이 1시간 남았을 때는 익스큐셔너가 항상 불러요.</p>}
     </section>
   </section>
 }

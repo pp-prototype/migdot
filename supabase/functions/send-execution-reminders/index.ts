@@ -1,7 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
 import webPush from 'npm:web-push@3.6.7'
 import { timingSafeEqual } from 'node:crypto'
-import { noticeFor, type PushContext, type PushKind, type Stall } from '../_shared/today-push.ts'
+import { noticeFor, shiftNotice, type PushContext, type PushKind, type ShiftCall, type Stall } from '../_shared/today-push.ts'
 
 /** One device and one daily notice, claimed by claim_push_batch (202612130004_today_push.sql). */
 type Delivery = {
@@ -165,7 +165,27 @@ Deno.serve(async request => {
       ))), overrunResults)
   }
 
-  const failed = remindersFailed || overrunFailed
-  return Response.json({ ...results, overrun: overrunResults },
-    { status: failed ? 500 : results.failed || overrunResults.failed ? 502 : 200 })
+  // Parking that ran out, sittings that are over and deadlines never started. The claim records each call before it is sent.
+  const shiftResults = { sent: 0, expired: 0, failed: 0 }
+  const calls = await db.rpc('claim_execution_shift_batch')
+  let shiftFailed = !!calls.error
+  if (calls.error) console.error('Shift claim failed', calls.error.code)
+  else if ((calls.data as ShiftCall[]).length) {
+    const rows = calls.data as ShiftCall[]
+    const { data: subscriptions, error } = await db.from('execution_push_subscriptions')
+      .select('id, owner_id, endpoint, p256dh, auth_key').in('owner_id', [...new Set(rows.map(row => row.owner_id))])
+    if (error) { console.error('Shift subscription lookup failed', error.code); shiftFailed = true }
+    else await sendAll(rows.flatMap(row => (subscriptions as { id: string; owner_id: string; endpoint: string; p256dh: string; auth_key: string }[])
+      .filter(subscription => subscription.owner_id === row.owner_id)
+      .map(subscription => () => send(
+        { subscription_id: subscription.id, owner_id: subscription.owner_id, endpoint: subscription.endpoint, p256dh: subscription.p256dh, auth_key: subscription.auth_key },
+        { kind: 'notice', ...shiftNotice(row) },
+        // Undelivered calls about the same absence collapse into the latest one.
+        `${row.kind}-${row.ref.slice(0, 23)}`,
+      ))), shiftResults)
+  }
+
+  const failed = remindersFailed || overrunFailed || shiftFailed
+  return Response.json({ ...results, overrun: overrunResults, shift: shiftResults },
+    { status: failed ? 500 : results.failed || overrunResults.failed || shiftResults.failed ? 502 : 200 })
 })

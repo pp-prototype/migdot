@@ -10,7 +10,7 @@ test.describe('메인 오늘 보드 · 로컬 체험', () => {
     await page.goto('/')
     const board = page.getByRole('region', { name: '오늘', exact: true })
     await expect(board.getByRole('article')).toHaveCount(3)
-    await expect(board.getByRole('article', { name: '익스큐셔너' })).toContainText('남은 과업 3개')
+    await expect(board.getByRole('article', { name: '익스큐셔너' })).toContainText('아직 출근 전이다')
     await expect(board.getByRole('article', { name: '골. 키퍼' })).toContainText('오늘 할 일 적은 프로젝트')
     // Habit Ninja is retired: no card on the board.
     await expect(board.getByRole('article', { name: 'Habit Ninja' })).toHaveCount(0)
@@ -56,6 +56,7 @@ async function cloud(page: Page) {
     if (path.endsWith('/get_app_access')) return json({ user_id: uid, approved: true, role: 'owner', module_ids: ['execution-tracker', 'goal-keeper'] })
     try {
       if (path.endsWith('/get_execution_workspace')) return json((await db.query<{ data: unknown }>('select public.get_execution_workspace() as data')).rows[0].data)
+      if (path.endsWith('/get_execution_shift')) return json({ now: new Date().toISOString(), today, settings: { playlist_url: '', shortcut_name: '' }, shifts: [], charges: [], sittings: [], blocks: [], ideas: [], tasks: [] })
       if (path.endsWith('/change_execution_workspace')) {
         const body = req.postDataJSON()
         return json((await db.query<{ data: unknown }>('select public.change_execution_workspace($1,$2,$3::jsonb) as data', [body.expected_revision, body.command, JSON.stringify(body.payload)])).rows[0].data)
@@ -83,7 +84,7 @@ test.describe('메인 오늘 보드 · 클라우드', () => {
       keeper.fail = true
       await page.goto('/')
       const board = page.getByRole('region', { name: '오늘', exact: true })
-      await expect(board.getByRole('article', { name: '익스큐셔너' })).toContainText('오늘 과업이 아직 없어요')
+      await expect(board.getByRole('article', { name: '익스큐셔너' })).toContainText('아직 출근 전이다')
       await expect(board.getByRole('article', { name: 'Habit Ninja' })).toHaveCount(0)
       const keeperCard = board.getByRole('article', { name: '골. 키퍼' })
       await expect(keeperCard).toContainText('불러오지 못했어요')
