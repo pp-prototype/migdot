@@ -10,7 +10,7 @@ test.describe('메인 알림 설정 · 로컬 체험', () => {
     await page.getByRole('region', { name: '오늘', exact: true }).getByRole('link', { name: '알림 설정' }).click()
     await expect(page).toHaveURL('/notifications')
     await expect(page.getByRole('heading', { name: '알림', level: 1 })).toBeVisible()
-    await expect(page.getByRole('heading', { level: 3 })).toHaveText(['아침 오늘 요약', '골. 키퍼 점심 점검', '익스큐셔너 봉인 전 마감', '포스트잇 러너 멈춘 보드', '1일 1극기 저녁 바닥', '1일 1극기 복귀'])
+    await expect(page.getByRole('heading', { level: 3 })).toHaveText(['아침 오늘 요약', '골. 키퍼 점심 점검', '익스큐셔너 봉인 전 마감', '메타 월렛 주간 보고', '메타 월렛 월급날', '포스트잇 러너 멈춘 보드', '1일 1극기 저녁 바닥', '1일 1극기 복귀'])
     await expect(page.getByRole('combobox', { name: '익스큐셔너 봉인 전 마감 시' })).toHaveValue('17')
     await expect(page.getByRole('combobox', { name: '아침 오늘 요약 분' })).toHaveValue('00')
     await expect(page.getByRole('switch', { name: '골. 키퍼 점심 점검' })).toBeChecked()
@@ -56,7 +56,7 @@ const uid = '22222222-2222-4222-8222-222222222222'
 /** Real push SQL in PGlite behind the Supabase routes the page calls. */
 async function cloud(page: Page) {
   const db = await PGlite.create()
-  for (const file of ['supabase/tests/bootstrap.sql', 'supabase/migrations/202611170001_common_auth_access.sql', 'supabase/migrations/202611170002_executioner_workspace.sql', 'supabase/migrations/202611220003_execution_push.sql', 'supabase/migrations/202611250001_meta_wallet_workspace.sql', 'supabase/migrations/202612050001_goal_keeper.sql', 'supabase/migrations/202612130004_today_push.sql']) await db.exec(await readFile(file, 'utf8'))
+  for (const file of ['supabase/tests/bootstrap.sql', 'supabase/migrations/202611170001_common_auth_access.sql', 'supabase/migrations/202611170002_executioner_workspace.sql', 'supabase/migrations/202611220003_execution_push.sql', 'supabase/migrations/202611250001_meta_wallet_workspace.sql', 'supabase/migrations/202612050001_goal_keeper.sql', 'supabase/migrations/202612130004_today_push.sql', 'supabase/migrations/202612240006_meta_wallet_report_push.sql']) await db.exec(await readFile(file, 'utf8'))
   await db.exec(`insert into auth.users(id,email) values('${uid}','tester@example.invalid'); insert into public.app_members(user_id,role) values('${uid}','owner'); select set_config('request.jwt.claim.sub','${uid}',false);`)
   const user = { id: uid, email: 'tester@example.invalid', aud: 'authenticated', role: 'authenticated', created_at: '2026-11-17T00:00:00Z', app_metadata: { provider: 'google' }, user_metadata: {} }
   const token = `${btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))}.${btoa(JSON.stringify({ sub: uid, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 }))}.test-signature`
@@ -93,20 +93,20 @@ test.describe('메인 알림 설정 · 클라우드', () => {
     const { db, controls } = await cloud(page)
     try {
       await page.goto('/notifications')
-      await expect(page.getByRole('heading', { level: 3 })).toHaveText(['아침 오늘 요약', '골. 키퍼 점심 점검', '익스큐셔너 봉인 전 마감', '메타 월렛 저녁 기록'])
-      await page.getByRole('combobox', { name: '메타 월렛 저녁 기록 시' }).selectOption('21')
+      await expect(page.getByRole('heading', { level: 3 })).toHaveText(['아침 오늘 요약', '골. 키퍼 점심 점검', '익스큐셔너 봉인 전 마감', '메타 월렛 주간 보고', '메타 월렛 월급날'])
+      await page.getByRole('combobox', { name: '메타 월렛 주간 보고 시' }).selectOption('21')
       await expect(page.getByRole('status').filter({ hasText: '저장했어요.' })).toBeVisible()
-      await page.getByRole('combobox', { name: '메타 월렛 저녁 기록 분' }).selectOption('30')
-      await expect(page.getByRole('combobox', { name: '메타 월렛 저녁 기록 분' })).toBeEnabled()
+      await page.getByRole('combobox', { name: '메타 월렛 주간 보고 분' }).selectOption('30')
+      await expect(page.getByRole('combobox', { name: '메타 월렛 주간 보고 분' })).toBeEnabled()
       await page.getByRole('switch', { name: '골. 키퍼 점심 점검' }).click()
       await expect(page.getByRole('switch', { name: '골. 키퍼 점심 점검' })).not.toBeChecked()
       await expect(page.getByRole('switch', { name: '골. 키퍼 점심 점검' })).toBeEnabled()
       expect((await db.query('select kind, enabled, send_at::text as at from public.push_preferences order by kind')).rows)
-        .toEqual([{ kind: 'goal-review', enabled: false, at: '12:00:00' }, { kind: 'wallet-evening', enabled: true, at: '21:30:00' }])
+        .toEqual([{ kind: 'goal-review', enabled: false, at: '12:00:00' }, { kind: 'wallet-report', enabled: true, at: '21:30:00' }])
 
       await page.reload()
-      await expect(page.getByRole('combobox', { name: '메타 월렛 저녁 기록 시' })).toHaveValue('21')
-      await expect(page.getByRole('combobox', { name: '메타 월렛 저녁 기록 분' })).toHaveValue('30')
+      await expect(page.getByRole('combobox', { name: '메타 월렛 주간 보고 시' })).toHaveValue('21')
+      await expect(page.getByRole('combobox', { name: '메타 월렛 주간 보고 분' })).toHaveValue('30')
       await expect(page.getByRole('switch', { name: '골. 키퍼 점심 점검' })).not.toBeChecked()
       await expect(page.getByRole('switch', { name: '아침 오늘 요약' })).toBeChecked()
 

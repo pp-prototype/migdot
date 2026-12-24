@@ -1,24 +1,18 @@
-import { supabase } from '../../shared/lib/supabase'
 import type { TodayView } from '../../shared/today/today'
-import { blank, normalize, project, type StoredShape, type Workspace } from './forecast'
-import { money } from './format'
-import { dayTotal, recordStreak } from './journal'
+import { dailyMoney, daysBetween, dueDay, measureState, missedWeeks, needsReason, pendingPayday, playLeft, stageNames, stageProgress, type Program } from '../../../supabase/functions/_shared/money.ts'
+import { dateLabel, money } from './format'
 
-export async function loadWallet(owner: string): Promise<Workspace> {
-  if (!supabase) throw new Error('저장소에 연결할 수 없습니다.')
-  const { data, error } = await supabase.from('meta_wallet_workspaces').select('workspace').eq('owner_id', owner).maybeSingle()
-  if (error) throw error
-  return data ? normalize((data as { workspace: StoredShape }).workspace) : blank
-}
-
-export function walletView(w: Workspace, today: string): TodayView {
-  const { daily } = project(w.plan, today)
-  const day = w.journal[today]
-  const spent = day ? dayTotal(day) : null
-  const streak = recordStreak(w.journal, today)
-  const record = { label: '지출 기록', to: '/meta-wallet?go=add' }
-  const detail = [spent ? `오늘 ${spent.counted}건 기록` : '오늘 기록 전', streak > 1 && `${streak}일 연속`].filter(Boolean).join(' · ')
-  if (daily === null) return { headline: '생활비 계산 전', detail: '잔액과 기간을 정하면 오늘 쓸 돈이 보여요', action: { label: '잔액 입력', to: '/meta-wallet' } }
-  const left = daily - (spent?.amount ?? 0)
-  return { headline: left >= 0 ? `오늘 ${money(left)} 남았어요` : `오늘 ${money(-left)} 넘었어요`, detail, action: record }
+/** The card on the hub: the terminal's own line for today. */
+export function walletView(p: Program | null, today: string): TodayView {
+  const to = '/meta-wallet'
+  if (!p || !p.reports.length) return { headline: '한 달에 얼마를 모을 수 있는지 압니까?', detail: '4주 동안 재고 판정합니다.', action: { label: p ? '첫 보고' : '개통하기', to } }
+  const detail = `${p.stage}단계 ${stageNames[p.stage]}, ${stageProgress(p, today)}`
+  if (needsReason(p.reports.at(-1)!)) return { headline: '계획과 다릅니다. 이유를 보고하세요.', detail, action: { label: '이유 보고', to } }
+  if (measureState(p, today).ready) return { headline: '측정이 끝났습니다. 하나를 고르세요.', detail, action: { label: '판정서 보기', to } }
+  if (pendingPayday(p, today)) return { headline: '월급날입니다. 지시대로 이체하세요.', detail, action: { label: '지시서 보기', to } }
+  const missed = missedWeeks(p, today), due = dueDay(p)
+  if (missed) return { headline: `${missed}주 치 보고가 없습니다.`, detail: '한 번의 보고로 이어집니다.', action: { label: '보고하기', to } }
+  if (today >= due) return { headline: today === due ? '보고하는 날입니다.' : `보고가 ${daysBetween(due, today)}일 늦었습니다.`, detail, action: { label: '보고하기', to } }
+  if (p.play === null) return { headline: '측정하는 중입니다. 평소대로 쓰세요.', detail: `다음 보고 ${dateLabel(due)}`, action: { label: '단말기 보기', to } }
+  return { headline: `이번 주 놀 돈 ${money(playLeft(p))}`, detail: `생활비 하루 ${money(dailyMoney(p, today).amount)}. ${detail}`, action: { label: '단말기 보기', to } }
 }

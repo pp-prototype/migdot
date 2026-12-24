@@ -1,17 +1,16 @@
-import type { Spend } from './journal'
+import { money } from '../../../supabase/functions/_shared/money.ts'
 
-export const won = new Intl.NumberFormat('ko-KR')
-export const money = (amount: number) => `${won.format(amount)}원`
+export { money }
 const seoulDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' })
-export const currentSeoulDay = () => seoulDate.format(Date.now())
-export function offsetDate(today: string, days: number) {
-  const date = new Date(today)
-  date.setUTCDate(date.getUTCDate() + days)
-  return date.toISOString().slice(0, 10)
+export const seoulToday = () => seoulDate.format(Date.now())
+const number = new Intl.NumberFormat('ko-KR')
+export const won = (n: number) => number.format(n)
+export const signed = (n: number) => (n ? `${n > 0 ? '+' : '−'}${number.format(Math.abs(n))}` : '0')
+export const dateLabel = (day: string) => `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`
+export const monthsLabel = (n: number) => [n >= 12 && `${Math.floor(n / 12)}년`, n % 12 > 0 && `${n % 12}개월`].filter(Boolean).join(' ')
+export const weekdays = ['월', '화', '수', '목', '금', '토', '일']
+const passed: Record<number, string> = {
+  0: '4주를 다 쟀습니다.', 1: '한 달 동안 고정비가 새지 않았습니다.', 2: '놀 돈을 4주 연속 지켰습니다.',
+  3: '금리 높은 빚을 모두 갚았습니다.', 4: '한 달 치 생활비가 통장에 있습니다.',
 }
-export const dayDistance = (today: string, date: string) => (Date.parse(date) - Date.parse(today)) / 86_400_000
-export const dateLabel = (date: string) => new Intl.DateTimeFormat('ko-KR', {
-  month: 'long', day: 'numeric', timeZone: 'UTC',
-}).format(new Date(date))
-export const amountOkay = (value: string) => value !== '' && Number.isSafeInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 100_000_000
-export const spendText = (item: Spend) => item.amount === null ? '메모만' : `${item.approximate ? '약 ' : ''}${money(item.amount)}`
+export const passReason = (stage: number) => passed[stage]
