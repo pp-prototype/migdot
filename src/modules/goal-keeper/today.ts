@@ -1,19 +1,14 @@
+import { awaits, isOpen, type Day, type Design } from '../../../supabase/functions/_shared/plan.ts'
 import type { TodayView } from '../../shared/today/today'
-import { formatDay, weekdayNames, type Day, type Workspace } from './model'
-import { activeGoals, nextReview, planOf, todayReviews } from './rules'
+import { dateLabel } from './format'
 
-export function keeperView(ws: Workspace, today: Day): TodayView {
-  const projects = ws.projects.filter(p => p.state === 'active')
-  const planned = projects.filter(p => planOf(p, today).today).length
-  const detail = projects.length ? `오늘 할 일 적은 프로젝트 ${planned} / ${projects.length}` : '진행 중인 프로젝트가 없어요'
-  const due = todayReviews(ws, today)
-  if (due.length) return { headline: `오늘 점검 · ${due[0].title}`, detail, action: { label: '점검하기', to: `/goal-keeper/review/${due[0].id}` } }
-  if (!activeGoals(ws).length) return { headline: '진행 중인 Objective가 없어요', detail: 'Objective를 정하면 점검 요일을 함께 잡아 드려요', action: { label: 'Objective 정하기', to: '/goal-keeper/goals/new' } }
-  const next = nextReview(ws, today)
-  const goal = next && ws.goals.find(g => g.id === next.goalId)
-  return {
-    headline: next && goal ? `다음 점검 · ${formatDay(next.day)} ${weekdayNames[goal.reviewDay!]}` : '오늘은 점검이 없어요',
-    detail,
-    action: { label: '오늘 열기', to: '/goal-keeper' },
-  }
+export function studioView(designs: Design[], today: Day): TodayView {
+  const ended = designs.filter(d => awaits(d, today))
+  if (ended.length) return { headline: '계획대로 됐습니까?', detail: `기한이 끝난 설계도: ${ended[0].title}`, action: { label: '판정하기', to: `/goal-keeper/${ended[0].id}` } }
+  const draft = designs.find(d => !d.confirmedAt)
+  const open = designs.filter(isOpen).sort((a, b) => a.due!.localeCompare(b.due!))
+  const next = open.length ? `다음 판정은 ${dateLabel(open[0].due!, today)}입니다.` : undefined
+  if (draft) return { headline: `그리다 만 설계도: ${draft.title}`, detail: next, action: { label: '이어서 답하기', to: `/goal-keeper/${draft.id}` } }
+  if (open.length) return { headline: next!, detail: open[0].title, action: { label: '설계도 보기', to: `/goal-keeper/${open[0].id}` } }
+  return { headline: '무엇을 이루고 싶습니까?', action: { label: '설계 시작하기', to: '/goal-keeper/new' } }
 }

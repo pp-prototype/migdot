@@ -22,7 +22,8 @@ const apps = {
   stilla: ['stilla', '#5b6fb5'],
   'exp-essay': ['gamepad', '#6d4c9a'],
   'wear-and-out': ['shirt', '#8a5a3b'],
-  'goal-keeper': ['goal', '#1d64ad'],
+  // 목표 설계실's picture is drawn by scripts/goal-keeper-icon.mjs.
+  'goal-keeper': ['stairs', '#123a7a'],
   galpi: ['bookmark', '#c4601f'],
   'rec-obs': ['rec', '#c0392b'],
   'reverse-frame-diver': ['dive', '#17323a'],

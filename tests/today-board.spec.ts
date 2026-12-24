@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
-import { emptyWorkspace, type Workspace } from '../src/modules/goal-keeper/model'
 
 test.describe('메인 오늘 보드 · 로컬 체험', () => {
   test('권한 있는 앱 카드를 맨 위에 보여 주고 대표 행동으로 이동한다', async ({ page }, testInfo) => {
@@ -11,7 +10,7 @@ test.describe('메인 오늘 보드 · 로컬 체험', () => {
     const board = page.getByRole('region', { name: '오늘', exact: true })
     await expect(board.getByRole('article')).toHaveCount(4)
     await expect(board.getByRole('article', { name: '익스큐셔너' })).toContainText('아직 출근 전이다')
-    await expect(board.getByRole('article', { name: '골. 키퍼' })).toContainText('오늘 할 일 적은 프로젝트')
+    await expect(board.getByRole('article', { name: '목표 설계실' })).toContainText('그리다 만 설계도: 단편 소설 초고 끝내기')
     // Habit Ninja is retired: no card on the board.
     await expect(board.getByRole('article', { name: 'Habit Ninja' })).toHaveCount(0)
     await expect(board.getByRole('article', { name: '1일 1극기' })).toContainText('남은 오늘을 다시 짠다')
@@ -38,12 +37,9 @@ async function cloud(page: Page) {
   for (const file of ['supabase/tests/bootstrap.sql', 'supabase/migrations/202611170001_common_auth_access.sql', 'supabase/migrations/202611170002_executioner_workspace.sql', 'supabase/migrations/202611220001_execution_routine_goals.sql', 'supabase/migrations/202611220002_execution_habit_coaching.sql', 'supabase/migrations/202611220003_execution_push.sql', 'supabase/migrations/202611270002_habit_ninja_day_independence.sql', 'supabase/migrations/202611270003_execution_task_sessions.sql', 'supabase/migrations/202612040004_execution_overrun_guard.sql', 'supabase/migrations/202612050001_goal_keeper.sql']) await db.exec(await readFile(file, 'utf8'))
   await db.exec(`insert into auth.users(id,email) values('${uid}','tester@example.invalid'); insert into public.app_members(user_id,role) values('${uid}','owner'); select set_config('request.jwt.claim.sub','${uid}',false);`)
   const today = seoulToday()
-  const goal = { id: 'g1', areaId: null, title: '첫 고객 열 명', why: '', start: '2026-11-01', end: null, state: 'active', reviewDay: null, activatedAt: '2026-11-01', overLimitReason: null, directions: [], closed: null }
-  const projects = [
-    { id: 'p1', goalId: 'g1', areaId: null, title: '랜딩 페이지', state: 'active', due: null, checks: [], plan: { day: today, text: '첫 화면 문구 쓰기' } },
-    { id: 'p2', goalId: 'g1', areaId: null, title: '인터뷰', state: 'active', due: null, checks: [], plan: { day: today, text: '두 명에게 연락' } },
-  ]
-  const keeper = { row: { revision: 'r0', workspace: { ...emptyWorkspace(), goals: [goal], projects } } as { revision: string; workspace: Workspace }, fail: false }
+  // An old 골. 키퍼 record that the studio has not opened yet: the running objective reads as a draft.
+  const workspace = { version: 1, settings: { activeLimit: 3 }, areas: [], goals: [{ id: 'g1', title: '첫 고객 열 명', state: 'active', end: null }], measures: [], progress: [], projects: [], tasks: [], reviews: [] }
+  const keeper = { row: { revision: 'r0', workspace }, fail: false }
   const user = { id: uid, email: 'tester@example.invalid', aud: 'authenticated', role: 'authenticated', created_at: '2026-11-17T00:00:00Z', app_metadata: { provider: 'google' }, user_metadata: {} }
   const token = `${btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))}.${btoa(JSON.stringify({ sub: uid, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 }))}.test-signature`
   await page.addInitScript(value => localStorage.setItem('migdot-127-0-0-1-54329-auth', JSON.stringify(value)), { access_token: token, refresh_token: 'test-refresh', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user })
@@ -86,11 +82,32 @@ test.describe('메인 오늘 보드 · 클라우드', () => {
       const board = page.getByRole('region', { name: '오늘', exact: true })
       await expect(board.getByRole('article', { name: '익스큐셔너' })).toContainText('아직 출근 전이다')
       await expect(board.getByRole('article', { name: 'Habit Ninja' })).toHaveCount(0)
-      const keeperCard = board.getByRole('article', { name: '골. 키퍼' })
+      const keeperCard = board.getByRole('article', { name: '목표 설계실' })
       await expect(keeperCard).toContainText('불러오지 못했어요')
       keeper.fail = false
       await keeperCard.getByRole('button', { name: '다시 시도' }).click()
-      await expect(keeperCard).toContainText('오늘 할 일 적은 프로젝트 2 / 2')
+      await expect(keeperCard).toContainText('그리다 만 설계도: 첫 고객 열 명')
+    } finally { await db.close() }
+  })
+
+  test('옛 목표를 이어서 답하면 새 설계만 더하고, 다른 기기의 기록은 덮지 않는다', async ({ page }) => {
+    const { db, keeper } = await cloud(page)
+    try {
+      await page.goto('/goal-keeper/g1')
+      const panel = page.getByRole('region', { name: '코치의 질문' })
+      const old = keeper.row.workspace
+      await panel.getByLabel('재는 것').fill('고객')
+      await panel.getByLabel('목표').fill('10')
+      await panel.getByRole('button', { name: '답하기' }).click()
+      await expect(panel.getByRole('heading')).toContainText('목표에서 멀어질 수 있습니까?')
+      expect(keeper.row.workspace).toEqual({ ...old, studio: { designs: [expect.objectContaining({ id: 'g1', title: '첫 고객 열 명', metric: { kind: 'number', name: '고객', unit: '', from: 0, to: 10 } })] } })
+      // Another device saved in the meantime.
+      const elsewhere = { revision: 'other', workspace: { ...old, studio: { designs: [{ id: 'g1', createdAt: '2026-12-01', title: '다른 기기의 목표' }] } } }
+      keeper.row = elsewhere
+      await panel.getByRole('button', { name: '멀어질 일은 없습니다' }).click()
+      await expect(page.getByRole('alert')).toContainText('다른 기기에서 바뀐 설계도를 불러왔습니다.')
+      await expect(page.getByRole('article', { name: '다른 기기의 목표' })).toBeVisible()
+      expect(keeper.row).toEqual(elsewhere)
     } finally { await db.close() }
   })
 })

@@ -33,9 +33,9 @@ export const intros: Record<string, AppIntro> = {
   },
   'goal-keeper': {
     group: 'day',
-    tagline: 'Objective 세 개를 지키고, 평일 점심마다 하나씩 점검하는 목표 관리',
-    goodFor: ['세운 목표를 몇 주 뒤면 잊어버릴 때', '할 일은 하는데 목표에 가까워지는지 모를 때', '사이드 프로젝트를 꾸준히 굴리고 싶을 때'],
-    steps: ['진행할 Objective를 최대 세 개 정하고 Key Result를 단계로 적습니다.', '점심 직후 그날 차례인 Objective 하나만 짧게 점검합니다.', '주간 회고에서 프로젝트 진척과 다음 행동을 정리합니다.'],
+    tagline: '이루고 싶은 것을 질문에 답하며 할 수 있는 계획으로 바꾸는 설계실',
+    goodFor: ['목표는 세웠는데 정말 할 수 있는지 모를 때', '늘 생각보다 오래 걸릴 때', '무엇을 해야 목표에 닿는지 막막할 때'],
+    steps: ['이루고 싶은 것을 한 줄로 적고, 코치의 질문에 하나씩 답합니다.', '지표, 여유, 기간이 모두 맞으면 설계도를 확정합니다.', '기한이 지나면 달성, 일부, 미달 가운데 하나와 이유를 한 줄 적습니다.'],
     pairs: ['execution-tracker', 'resolve-launch'],
     doc: '/docs/documentations/goal-keeper/goal-keeper.md',
   },
