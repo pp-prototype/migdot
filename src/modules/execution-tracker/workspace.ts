@@ -21,11 +21,6 @@ export type Workspace = {
   tasks: CloudTask[]; events: TaskEvent[]; routines: Routine[]
   checks: RoutineCheck[]; days: DayJournal[]
 }
-const dayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' })
-export function seoulDay(timestamp: string) { return dayFormat.format(new Date(timestamp)) }
-export function elapsedDays(from: string, to: string) {
-  return Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 86400000))
-}
 const optionalTime = (value: unknown) => value === undefined || value === null || (typeof value === 'string' && Number.isFinite(Date.parse(value)))
 
 export function parseWorkspace(value: unknown, owner: string): Workspace {
@@ -80,29 +75,5 @@ export function routineProgress(workspace: Workspace) {
     const count = checks.length
     const level: 1 | 2 = count >= FIRST_LEVEL_DAYS ? 2 : 1
     return { routine, todayCheck, checked: Boolean(todayCheck), count, level, suggestion: routineSuggestion(routine, checks, today) }
-  })
-}
-
-// Past-day results use event-time snapshots, never today's mutable task status.
-export function dayRows(w: Workspace, day: string) {
-  const byTask = new Map<string, TaskEvent[]>()
-  for (const event of w.events) {
-    if (seoulDay(event.happened_at) > day) continue
-    const events = byTask.get(event.task_id) ?? []
-    events.push(event); byTask.set(event.task_id, events)
-  }
-  return w.tasks.flatMap(current => {
-    const events = (byTask.get(current.id) ?? [])
-      .sort((a, b) => a.happened_at.localeCompare(b.happened_at) || a.id - b.id)
-    if (!events.length) return []
-    const earlier = events.filter(e => seoulDay(e.happened_at) < day).at(-1)?.snapshot
-    const sameDay = events.filter(e => seoulDay(e.happened_at) === day)
-    const belongs = (earlier?.status === 'open' && earlier.scheduled_date <= day) ||
-      sameDay.some(e => (e.snapshot.status === 'open' && e.snapshot.scheduled_date <= day))
-    if (!belongs) return []
-    const task = events.at(-1)!.snapshot
-    const completed = task.status === 'completed' && task.completed_at !== null && seoulDay(task.completed_at) === day
-    const moved = task.status === 'open' && task.scheduled_date > day
-    return [{ task, current, completed, moved, carried: task.status === 'open' && !moved }]
   })
 }

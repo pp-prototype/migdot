@@ -36,6 +36,6 @@ create extension if not exists pg_net with schema extensions;
 
 1. 마이그레이션 `202612040004_execution_overrun_guard.sql`을 운영 DB에 적용한다.
 2. `supabase functions deploy send-execution-reminders`로 함수를 다시 배포한다.
-3. **Cron → Jobs → send-execution-reminders**의 일정이 하루 종일 5분마다(`*/5 * * * *`)인지 확인한다. 오후 5시·9시 근처에만 돈다면 바꾼다. 기존 알림은 SQL이 시간대를 걸러 내므로 중복되지 않는다.
+3. **Cron → Jobs → send-execution-reminders**의 일정이 하루 종일 1분마다(`* * * * *`)인지 확인한다(2026-12-24부터. 그전에는 5분마다). 집행 유예가 끝난 때를 제때 알리기 위해서다. 오후 5시·9시 근처에만 돈다면 바꾼다. 기존 알림은 SQL이 시간대를 걸러 내므로 중복되지 않는다.
 4. **Edge Functions → Logs**에서 응답 JSON의 `overrun: { sent, expired, failed }`를 확인한다. 응답 코드 `500`은 점검이나 알림 대상 조회 중 하나가 실패한 것이고, `502`는 일부 기기 발송이 실패한 것이다.
 5. 기기에서 확인한다: 과업을 시작하고 DB에서 `running_since`를 91분 전으로 바꾼다 → 5분 안에 “아직 집행 중인가?” 알림 → 30분 뒤 “타이머를 멈췄어요” 알림이 같은 자리를 대체하는지 본다.

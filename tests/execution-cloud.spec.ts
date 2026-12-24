@@ -1,8 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
-import { dayRows, elapsedDays, parseWorkspace, seoulDay, type Workspace } from '../src/modules/execution-tracker/workspace'
-import { stubPip } from './helpers/pip'
+import type { Workspace } from '../src/modules/execution-tracker/workspace'
 
 test.use({ baseURL: 'http://127.0.0.1:5176' })
 const uid = '22222222-2222-4222-8222-222222222222'
@@ -40,43 +39,11 @@ async function setup(page: Page) {
   return { db, controls }
 }
 
-test('실제 SQL로 개인 과업·루틴·마감을 저장하고 새로고침해 복원한다', async ({ page }, testInfo) => {
+test('실제 SQL로 루틴을 저장하고 새로고침해 복원한다', async ({ page }) => {
   const { db } = await setup(page)
   try {
-    await page.goto('/execution-tracker')
-    await expect(page.getByRole('heading', { name: '익스큐셔너', level: 1, exact: true })).toHaveCount(1)
-    const trackerMenu = page.getByRole('navigation', { name: '실행 트래커 메뉴' })
-    await expect(trackerMenu).toHaveCount(1)
-    // Notices are set on the main page (tests/notifications.spec.ts).
-    await expect(trackerMenu.getByRole('link', { name: '알림 설정' })).toHaveAttribute('href', '/notifications')
-    await expect(page.getByText('아직 오늘 계획한 과업이 없습니다. 작은 일 하나부터 등록하세요.')).toBeVisible()
-    await page.getByRole('button', { name: '과업 등록', exact: true }).click()
-    const dialog = page.getByRole('dialog')
-    await dialog.getByLabel('과업 이름').fill('기획서 초안 작성')
-    await dialog.getByLabel('첫 행동 · 선택').fill('목차 세 가지 적기')
-    await dialog.getByRole('button', { name: '저장', exact: true }).click()
-    const task = page.locator('li').filter({ has: page.getByRole('heading', { name: '기획서 초안 작성' }) })
-    await task.getByRole('button', { name: '시작하기' }).click()
-    await expect(page.getByText('지금 집중 · 기획서 초안 작성')).toBeVisible()
-    await expect(page.getByRole('heading', { name: /집중 중인 과업/ })).toBeVisible()
-    await page.reload()
-    await expect(page.getByText('지금 집중 · 기획서 초안 작성')).toBeVisible()
-    await task.getByRole('button', { name: '과업 완료', exact: true }).click()
-    await expect(task.getByText('집행 완료', { exact: true })).toBeVisible()
-    await task.getByRole('button', { name: '완료 취소' }).click()
-    await expect(task.getByRole('button', { name: '과업 완료', exact: true })).toBeVisible()
-    const manage = task.getByRole('button', { name: '과업 관리', exact: true })
-    await manage.click()
-    await expect(manage).toHaveAttribute('aria-expanded', 'true')
-    await task.getByRole('button', { name: '보류', exact: true }).press('Escape')
-    await expect(manage).toBeFocused()
-    await expect(manage).toHaveAttribute('aria-expanded', 'false')
-    await manage.click()
-    await task.getByRole('button', { name: '보류', exact: true }).click()
-    await page.getByText('예정·보류한 과업 1개').click()
-    await task.getByRole('button', { name: '오늘로 복귀' }).click()
-    await expect(page.getByRole('heading', { name: '오늘의 루틴' })).toHaveCount(0)
     await page.goto('/habit-ninja')
+    const dialog = page.getByRole('dialog')
     await page.getByRole('button', { name: '루틴 등록', exact: true }).click()
     await dialog.getByLabel('루틴 이름').fill('책 한 쪽 읽기')
     await dialog.getByText('목표와 시작 신호 · 선택').click()
@@ -118,111 +85,14 @@ test('실제 SQL로 개인 과업·루틴·마감을 저장하고 새로고침�
     await expect(routine.getByText('레벨 1', { exact: true })).toBeVisible()
     await routine.getByRole('button', { name: '책 한 쪽 읽기 실천 기록' }).click()
     await expect(routine.getByText('누적 7 XP · 7일 실천')).toBeVisible()
-    await page.goto('/execution-tracker')
-    await page.getByRole('button', { name: '하루 마감하기' }).click()
-    await dialog.getByLabel('오늘 알게 된 것 · 선택').fill('과업을 작게 나누자')
-    await dialog.getByLabel('내일의 첫 행동 · 선택').fill('목차부터 다시 읽기')
-    await dialog.getByRole('button', { name: '하루 마감 완료' }).click()
-    await expect(page.getByRole('heading', { name: '오늘을 정리했습니다' })).toBeVisible()
-    await expect(page.getByRole('button', { name: '과업 등록', exact: true })).toBeDisabled()
-    await page.reload()
-    await expect(page.getByText('오늘 알게 된 것 · 과업을 작게 나누자')).toBeVisible()
     await page.goto('/habit-ninja')
     await routine.getByRole('button', { name: '책 한 쪽 읽기 실천 취소' }).click()
     await expect(routine.getByText('오늘 기록 전')).toBeVisible()
     await routine.getByRole('button', { name: '책 한 쪽 읽기 실천 기록' }).click()
     await expect(page.locator('[data-dashes]')).toHaveAttribute('data-dashes', '1')
-    await page.goto('/execution-tracker')
-    await page.getByRole('button', { name: '마감 다시 열기' }).click()
-    await expect(page.getByRole('button', { name: '과업 등록', exact: true })).toBeEnabled()
-    await page.getByRole('link', { name: '기록', exact: true }).click()
-    await expect(page.getByText(/당일 완료 0 \/ 당시 대상 1 · 이어짐 1/)).toBeVisible()
-    await page.screenshot({ path: testInfo.outputPath('executioner-cloud-records.png'), fullPage: true })
-    await page.setViewportSize({ width: 320, height: 720 })
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    for (const name of ['이전 날짜', '다음 날짜']) {
-      const control = (await page.getByRole('button', { name }).boundingBox())!
-      expect(control.width).toBeGreaterThanOrEqual(44)
-      expect(control.height).toBeGreaterThanOrEqual(44)
-    }
-    await page.setViewportSize({ width: 1440, height: 1000 })
-    await page.getByRole('link', { name: '오늘', exact: true }).click()
-    await page.screenshot({ path: testInfo.outputPath('executioner-cloud-desktop.png'), fullPage: true })
-    const taskHeading = page.getByRole('heading', { name: /오늘 계획한 과업/ })
-    const register = page.getByRole('button', { name: '과업 등록', exact: true })
-    for (const width of [320, 390, 768]) {
-      await page.setViewportSize({ width, height: 720 })
-      await page.evaluate(() => window.scrollTo(0, 0))
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-      await expect(register).toBeInViewport()
-      await expect(taskHeading).toBeInViewport()
-      expect((await register.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-    }
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.screenshot({ path: testInfo.outputPath('executioner-cloud-mobile.png'), fullPage: true })
   } finally { await db.close() }
 })
 
-test('충돌·응답 유실에서 입력을 유지하고 확인 전 중복 저장을 막는다', async ({ page }) => {
-  const { db, controls } = await setup(page)
-  try {
-    await page.goto('/execution-tracker')
-    await page.getByRole('button', { name: '과업 등록', exact: true }).click()
-    const dialog = page.getByRole('dialog')
-    await dialog.getByLabel('과업 이름').fill('유실되면 안 되는 입력')
-    // A committed write whose response is lost must be checked before retrying.
-    controls.loseResponse = true
-    await dialog.getByRole('button', { name: '저장', exact: true }).click()
-    await expect(dialog.getByText(/저장 결과를 확인하지 못했습니다/)).toBeVisible()
-    await expect(dialog.getByLabel('과업 이름')).toHaveValue('유실되면 안 되는 입력')
-    await expect(dialog.getByRole('button', { name: '저장', exact: true })).toBeDisabled()
-    await dialog.getByRole('button', { name: '최신 기록 불러오기' }).click()
-    await expect(dialog.getByRole('button', { name: '저장', exact: true })).toBeEnabled()
-    await dialog.getByRole('button', { name: '저장', exact: true }).click()
-    await expect(dialog).not.toBeVisible()
-    await expect(page.getByText(/앞서 저장된 요청을 확인했습니다/).first()).toBeVisible()
-    await expect(page.getByRole('heading', { name: '유실되면 안 되는 입력' })).toHaveCount(1)
-    await page.getByRole('button', { name: '과업 관리', exact: true }).click()
-    await page.getByRole('button', { name: '계획 수정', exact: true }).click()
-    await dialog.getByLabel('과업 이름').fill('다른 기기 변경 확인')
-    controls.conflict = true
-    await dialog.getByRole('button', { name: '저장', exact: true }).click()
-    await expect(dialog.getByText(/다른 화면에서 기록이 변경되었습니다/)).toBeVisible()
-    await expect(dialog.getByLabel('과업 이름')).toHaveValue('다른 기기 변경 확인')
-    await dialog.getByRole('button', { name: '최신 기록 불러오기' }).click()
-    await expect(dialog.getByRole('button', { name: '저장', exact: true })).toBeEnabled()
-    await dialog.getByRole('button', { name: '저장', exact: true }).click()
-    await expect(page.getByRole('heading', { name: '다른 기기 변경 확인' })).toBeVisible()
-  } finally { await db.close() }
-})
-
-test('며칠 접속하지 않아도 이월은 중복되지 않고 과거 완료율을 바꾸지 않는다', async ({ page }) => {
-  const { db } = await setup(page)
-  try {
-    // Backdated fixtures represent elapsed real days; application RPCs cannot backdate tasks.
-    const result = await db.query<{ data: Workspace }>(`select public.change_execution_workspace(0,'create_task','{"title":"이어온 기획서"}') as data`)
-    const w = result.rows[0].data; const task = w.tasks[0]; const past = shift(w.today, -3)
-    await db.query(`update public.execution_tasks set original_date=$1,scheduled_date=$1,created_at=($1::date::timestamp at time zone 'Asia/Seoul') where id=$2`, [past, task.id])
-    await db.query(`update public.execution_task_events set happened_at=($1::date::timestamp at time zone 'Asia/Seoul'),snapshot=(select to_jsonb(t) from public.execution_tasks t where id=$2) where task_id=$2`, [past, task.id])
-    await page.goto('/execution-tracker')
-    await page.getByRole('button', { name: '과업 관리', exact: true }).click()
-    await expect(page.getByText('현재 일정 경과 3일', { exact: false })).toBeVisible()
-    await expect(page.getByRole('heading', { name: /이전부터 이어온 과업/ })).toBeVisible()
-    await expect(page.getByRole('heading', { name: /오늘 계획한 과업/ })).toHaveCount(0)
-    await page.reload()
-    await expect(page.getByRole('heading', { name: '이어온 기획서' })).toHaveCount(1)
-    await page.getByRole('button', { name: '과업 완료', exact: true }).click()
-    await page.goto(`/execution-tracker/records?date=${past}`)
-    await expect(page.getByText(/당일 완료 0 \/ 당시 대상 1 · 이어짐 1/)).toBeVisible()
-    await expect(page.getByText(`이후 ${w.today} 완료`)).toBeVisible()
-    const latest = await db.query<{ data: unknown }>('select public.get_execution_workspace() as data')
-    const parsed = parseWorkspace(latest.rows[0].data, uid)
-    expect(dayRows(parsed, past)[0].completed).toBe(false)
-    expect(dayRows(parsed, parsed.today)[0].completed).toBe(true)
-    expect(elapsedDays(past, parsed.today)).toBe(3)
-    expect(seoulDay(`${past}T15:00:00Z`)).toBe(shift(past, 1))
-  } finally { await db.close() }
-})
 function shift(day: string, count: number) {
   const value = new Date(`${day}T12:00:00Z`); value.setUTCDate(value.getUTCDate() + count); return value.toISOString().slice(0, 10)
 }
@@ -280,165 +150,23 @@ test('루틴 상세 기록을 복원하고 반복과 난이도에 따라 실천�
   } finally { await db.close() }
 })
 
-
-test('확정한 과업만 일괄 저장하고 단위별 타이머와 회고를 복원한다', async ({ page }, testInfo) => {
-  const { db } = await setup(page)
-  try {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/execution-tracker')
-    await page.getByLabel('나는 오늘…').fill('나는 오늘 기획안을 쓰고, 지수에게 검토를 부탁할 것이다.\n- 오후 일정 정리하기')
-    await page.getByRole('button', { name: '과업으로 나누기' }).click()
-    await expect(page.getByLabel('과업 후보 1', { exact: true })).toHaveValue('기획안을 쓰기')
-    await page.getByRole('button', { name: '과업 후보 3 빼기' }).click()
-    await expect(page.getByRole('heading', { name: '기획안을 쓰기' })).toHaveCount(0)
-    await page.getByRole('button', { name: '오늘 과업에 추가' }).click()
-    const task = page.locator('li').filter({ has: page.getByRole('heading', { name: '기획안을 쓰기' }) })
-    await expect(task).toBeVisible()
-    await task.getByRole('button', { name: '과업 관리', exact: true }).click()
-    await task.getByRole('button', { name: '계획 수정', exact: true }).click()
-    const dialog = page.getByRole('dialog')
-    await dialog.getByLabel('완료 기준 · 선택').fill('초안 한 장')
-    await dialog.getByLabel('목표 시간(분) · 선택').fill('25')
-    await dialog.getByRole('button', { name: '저장' }).click()
-    await task.getByRole('button', { name: '실행 단위 추가' }).click()
-    await dialog.getByLabel('실행 단위 이름').fill('목차 쓰기')
-    await dialog.getByRole('button', { name: '저장' }).click()
-    await task.getByRole('button', { name: '목차 쓰기 시작' }).click()
-    await expect(task.getByRole('button', { name: '잠시 멈추기' })).toBeVisible()
-    await page.reload()
-    await expect(task.getByRole('button', { name: '잠시 멈추기' })).toBeVisible()
-    await expect(task.getByText('목표 25분')).toBeVisible()
-    await expect.poll(async () => (await db.query<{ active: boolean }>(
-      'select active_step_id is not null and running_since is not null as active from public.execution_tasks where title=$1', ['기획안을 쓰기'],
-    )).rows[0].active).toBe(true)
-    await task.getByRole('button', { name: '잠시 멈추기' }).click()
-    await expect(task.getByRole('button', { name: '시작하기', exact: true })).toBeVisible()
-    const { rows: [paused] } = await db.query<{ stopped: boolean; step_ms: number }>(
-      `select running_since is null and step_started_at is null as stopped,
-        (steps->0->>'elapsed_ms')::integer as step_ms from public.execution_tasks where title=$1`, ['기획안을 쓰기'],
-    )
-    expect(paused.stopped).toBe(true)
-    expect(paused.step_ms).toBeGreaterThan(0)
-    await task.getByRole('button', { name: '목차 쓰기 시작' }).click()
-    await expect(task.getByRole('button', { name: '잠시 멈추기' })).toBeVisible()
-    await task.scrollIntoViewIfNeeded()
-    await page.screenshot({ path: testInfo.outputPath('execution-session-mobile.png') })
-    await task.getByRole('button', { name: '목차 쓰기 단위 완료' }).click()
-    await expect(task.locator('li[data-done="true"]').filter({ hasText: '목차 쓰기' }).getByRole('img', { name: '완료' })).toBeVisible()
-    await expect(page.locator('main [data-strike]')).toHaveAttribute('data-strike', 'false')
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await task.getByRole('button', { name: '과업 완료', exact: true }).click()
-    const stage = page.locator('main [data-strike]')
-    await expect(stage).toHaveAttribute('data-strike', 'true')
-    await expect(stage.getByText('집행 완료')).toBeVisible()
-    await task.getByRole('button', { name: '과업 회고' }).click()
-    await dialog.getByLabel('무엇을 끝냈나요?').fill('검토용 초안 작성')
-    await dialog.getByLabel('다음에는 어떻게 할까요?').fill('목차부터 적기')
-    await dialog.getByRole('button', { name: '저장' }).click()
-    await page.getByRole('link', { name: '기록', exact: true }).click()
-    await expect(page.getByText('검토용 초안 작성')).toBeVisible()
-    await expect(page.getByText('목차부터 적기')).toBeVisible()
-    const { rows: [stored] } = await db.query<{ stopped: boolean; elapsed_ms: number; step_ms: number }>(
-      `select running_since is null and step_started_at is null as stopped,
-        elapsed_ms::integer, (steps->0->>'elapsed_ms')::integer as step_ms from public.execution_tasks where title=$1`, ['기획안을 쓰기'],
-    )
-    expect(stored.stopped).toBe(true)
-    expect(stored.step_ms).toBeGreaterThan(paused.step_ms)
-    expect(stored.elapsed_ms).toBeGreaterThanOrEqual(stored.step_ms)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  } finally { await db.close() }
-})
-
-async function addCloudTask(page: Page, title: string) {
-  await page.goto('/execution-tracker')
-  await page.getByLabel('나는 오늘…').fill(title)
-  await page.getByRole('button', { name: '과업으로 나누기' }).click()
-  await page.getByRole('button', { name: '오늘 과업에 추가' }).click()
-  const task = page.locator('li').filter({ has: page.getByRole('heading', { name: title }) })
-  await expect(task).toBeVisible()
-  return task
-}
-
-test('집행 창에서 완료를 저장하고 실패하면 창을 유지한다', async ({ page }) => {
-  await stubPip(page)
+test('충돌·응답 유실에서 입력을 유지하고 확인 전 중복 저장을 막는다', async ({ page }) => {
   const { db, controls } = await setup(page)
   try {
-    const task = await addCloudTask(page, '보고서 쓰기')
-    const popup = page.waitForEvent('popup')
-    await task.getByRole('button', { name: '시작하기', exact: true }).click()
-    const watch = await popup
-    await expect(watch.getByText('보고서 쓰기', { exact: true })).toBeVisible()
-    await expect(task.getByRole('button', { name: '잠시 멈추기' })).toBeVisible()
-    controls.conflict = true
-    await watch.getByRole('button', { name: '완료', exact: true }).click()
-    await expect(watch.getByRole('alert')).toHaveText('저장하지 못했습니다. 메인 화면을 확인하세요.')
-    expect(watch.isClosed()).toBe(false)
-    await expect(watch.getByRole('button', { name: '완료', exact: true })).toBeEnabled()
-    await page.getByRole('button', { name: '최신 기록 불러오기' }).click()
-    await expect(page.getByRole('button', { name: '최신 기록 불러오기' })).toHaveCount(0)
-    const closed = watch.waitForEvent('close')
-    await watch.getByRole('button', { name: '완료', exact: true }).click()
-    await closed
-    await expect.poll(async () => (await db.query<{ status: string }>('select status from public.execution_tasks where title=$1', ['보고서 쓰기'])).rows[0].status).toBe('completed')
-  } finally { await db.close() }
-})
-
-test('새로고침 뒤 집행 중이면 창은 열리지 않고 집행 창 열기만 보인다', async ({ page }) => {
-  await stubPip(page)
-  const { db } = await setup(page)
-  try {
-    const task = await addCloudTask(page, '자료 조사')
-    const popup = page.waitForEvent('popup')
-    await task.getByRole('button', { name: '시작하기', exact: true }).click()
-    await (await popup).close()
-    let popups = 0
-    page.on('popup', () => { popups++ })
-    await page.reload()
-    await expect(task.getByRole('button', { name: '잠시 멈추기' })).toBeVisible()
-    await expect(task.getByRole('button', { name: '집행 창 열기', exact: true })).toBeVisible()
-    expect(popups).toBe(0)
-    const reopen = page.waitForEvent('popup')
-    await task.getByRole('button', { name: '집행 창 열기', exact: true }).click()
-    await expect((await reopen).getByText('자료 조사', { exact: true })).toBeVisible()
-  } finally { await db.close() }
-})
-
-test('카드에서 계속 집행을 저장한다', async ({ page }, testInfo) => {
-  const { db } = await setup(page)
-  try {
-    const task = await addCloudTask(page, '오래 붙잡은 일')
-    await task.getByRole('button', { name: '시작하기', exact: true }).click()
-    await expect(task.getByRole('button', { name: '잠시 멈추기' })).toBeVisible()
-    await db.query("update public.execution_tasks set running_since = now() - interval '91 minutes' where title=$1", ['오래 붙잡은 일'])
-    await page.reload()
-    await expect(task.getByText('아직 집행 중인가?')).toBeVisible()
-    await task.screenshot({ path: testInfo.outputPath('overrun-card-desktop.png') })
-    await page.setViewportSize({ width: 400, height: 900 })
-    await task.screenshot({ path: testInfo.outputPath('overrun-card-mobile.png') })
-    await task.getByRole('button', { name: '계속 집행', exact: true }).click()
-    await expect(task.getByText('아직 집행 중인가?')).toHaveCount(0)
-    await expect.poll(async () => (await db.query<{ checked: boolean }>('select checked_at is not null as checked from public.execution_tasks where title=$1', ['오래 붙잡은 일'])).rows[0].checked).toBe(true)
-  } finally { await db.close() }
-})
-
-test('자동으로 멈춘 과업을 안내하고 확인하면 닫는다', async ({ page }, testInfo) => {
-  const { db } = await setup(page)
-  try {
-    const task = await addCloudTask(page, '잊고 퇴근한 일')
-    await task.getByRole('button', { name: '시작하기', exact: true }).click()
-    await expect(task.getByRole('button', { name: '잠시 멈추기' })).toBeVisible()
-    await db.query("update public.execution_tasks set running_since = now() - interval '3 hours' where title=$1", ['잊고 퇴근한 일'])
-    await db.query("select * from public.claim_execution_overrun_batch(now() - interval '89 minutes')")
-    await db.query('select * from public.claim_execution_overrun_batch(now())')
-    await page.reload()
-    const notice = page.getByRole('status').filter({ hasText: '반응이 없어 멈췄습니다' })
-    await expect(notice).toHaveText(/‘잊고 퇴근한 일’ 타이머를 반응이 없어 멈췄습니다\. 기록된 시간 01:30:00/)
-    await expect(task.getByRole('button', { name: '시작하기', exact: true })).toBeVisible()
-    await page.screenshot({ path: testInfo.outputPath('auto-stop-desktop.png') })
-    await page.setViewportSize({ width: 400, height: 900 })
-    await page.screenshot({ path: testInfo.outputPath('auto-stop-mobile.png') })
-    await notice.getByRole('button', { name: '확인', exact: true }).click()
-    await expect(notice).toHaveCount(0)
-    await expect.poll(async () => (await db.query<{ cleared: boolean }>('select auto_stopped_at is null as cleared from public.execution_tasks where title=$1', ['잊고 퇴근한 일'])).rows[0].cleared).toBe(true)
+    await page.goto('/habit-ninja')
+    await page.getByRole('button', { name: '루틴 등록', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('루틴 이름').fill('유실되면 안 되는 입력')
+    // A committed write whose response is lost must be checked before retrying.
+    controls.loseResponse = true
+    await dialog.getByRole('button', { name: '저장', exact: true }).click()
+    await expect(dialog.getByText(/저장 결과를 확인하지 못했습니다/)).toBeVisible()
+    await expect(dialog.getByLabel('루틴 이름')).toHaveValue('유실되면 안 되는 입력')
+    await expect(dialog.getByRole('button', { name: '저장', exact: true })).toBeDisabled()
+    await dialog.getByRole('button', { name: '최신 기록 불러오기' }).click()
+    await expect(dialog.getByRole('button', { name: '저장', exact: true })).toBeEnabled()
+    await dialog.getByRole('button', { name: '저장', exact: true }).click()
+    await expect(dialog).not.toBeVisible()
+    await expect(page.getByRole('heading', { name: '유실되면 안 되는 입력' })).toHaveCount(1)
   } finally { await db.close() }
 })

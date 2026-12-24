@@ -1,0 +1,38 @@
+/* The one weighty moment of the app. Beats: the drop lands .12s, the wax has spread by .5s, he strikes at .58s, leaves at 1.25s.
+   duty.module.css shakes the sheet on the strike. */
+.seal { position: relative; display: grid; place-items: center; width: 84px; height: 84px; flex: none; }
+.wax { --wax: #8c2433; --deep: #5e1521; --floor: #7b1d2b; --lit: #b34557; display: grid; place-items: center; width: 78px; height: 78px; flex: none; transform: rotate(-7deg); }
+.wax > * { grid-area: 1 / 1; }
+.wax svg { width: 100%; fill: var(--wax); filter: drop-shadow(0 3px 0 var(--deep)) drop-shadow(0 4px 4px rgba(43, 33, 39, .35)); }
+.wax i { position: relative; isolation: isolate; display: grid; place-items: center; width: 64%; height: 64%; border-radius: 50%; overflow: hidden; background: var(--floor); box-shadow: inset 0 3px 0 var(--deep), inset 0 -2px 0 var(--lit); }
+/* The hood takes the wax's own colour, so it reads as relief. */
+.wax img { width: 80%; height: 80%; object-fit: contain; image-rendering: pixelated; mix-blend-mode: luminosity; filter: brightness(1.15) contrast(1.1); }
+
+.ruling { display: flex; align-items: center; gap: 12px; font-size: 24px; font-weight: 800; white-space: nowrap; }
+.ruling .wax { width: 60px; height: 60px; }
+.ruling[data-tone=wine] { color: #942735; }
+.ruling[data-tone=gold] { color: #e2b65c; }
+.ruling[data-tone=gold] .wax { --wax: #b98a34; --deep: #6f4d14; --floor: #9c7226; --lit: #e6c273; }
+
+.act { position: absolute; inset: 0; pointer-events: none; }
+.act img { position: absolute; left: 50%; margin-left: -64px; bottom: 24px; width: 128px; height: 128px; object-fit: contain; object-position: bottom; image-rendering: pixelated; opacity: 0; }
+.act s { position: absolute; left: calc(50% - 4px); top: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%; background: #8c2433; opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .raise { animation: raise .58s linear; }
+  .strike { animation: strike .95s .58s linear; }
+  .act s { animation: bead .42s .58s cubic-bezier(.1, .7, .3, 1); }
+  .seal[data-fresh] .wax { animation: squash .4s .58s ease-out; }
+  .seal[data-fresh] svg { animation: pour .5s cubic-bezier(.3, 0, .3, 1) backwards; }
+  .seal[data-fresh] i { animation: dent .01s .58s backwards; }
+  .seal[data-fresh] i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255, 226, 214, .55) 50%, transparent 65%); transform: translateX(-110%); animation: sheen .6s 1.5s ease-in-out; }
+  .ruling[data-fresh] .wax { animation: press .4s cubic-bezier(.2, .9, .3, 1) backwards; }
+}
+@keyframes raise { from { transform: translateY(6px); opacity: 1; } 60%, 99% { transform: none; opacity: 1; } to { opacity: 0; } }
+@keyframes strike { 0% { opacity: 1; transform: translateY(10px); } 12%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translate(-26px, -18px); } }
+@keyframes pour { from { transform: translateY(-46px) scale(.14, .34); } 24% { transform: translateY(0) scale(.26, .2); } to { transform: none; } }
+@keyframes squash { 0% { transform: rotate(-7deg); } 25% { transform: rotate(-7deg) scale(1.16, 1.08); } 60% { transform: rotate(-7deg) scale(.97); } }
+@keyframes dent { from { opacity: 0; } }
+@keyframes bead { from { opacity: 1; transform: rotate(calc(var(--i) * 51deg)) translateX(34px); } 70% { opacity: 1; } to { opacity: 0; transform: rotate(calc(var(--i) * 51deg)) translateX(60px) scale(.5); } }
+@keyframes sheen { to { transform: translateX(110%); } }
+@keyframes press { from { opacity: 0; transform: rotate(-16deg) scale(2.2); } 50% { opacity: 1; transform: rotate(-7deg) scale(.92); } }

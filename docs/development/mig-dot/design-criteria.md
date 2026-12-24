@@ -41,7 +41,7 @@
 |---|---|---|
 | 포스트잇 러너 | [1.0](../post-it-learner/service-card.md) (사건형) | 코르크보드 은유가 첫 화면에 보임 |
 | REC-OBS | [1.0](../rec-obs/service-card.md) (사건형) | 오버레이 미리보기가 보임. 스타일 8종 중 실제 사용은 Journal 하나 |
-| 익스큐셔너 | [1.0](../execution-tracker/service-card.md) (매일형, 재설계 예정) | 판결 은유가 보임. PIP 감시는 원칙 위반 소지(피할 것) → 내리기로 함 |
+| 익스큐셔너 | [1.0](../execution-tracker/service-card.md) (매일형) | 재설계함(R4, 2026-12-24). 하루가 집행장 한 장이고 집행관이 상태마다 한마디 한다. PIP 감시는 내림 |
 | 메타 월렛 | [1.0](../meta-wallet/service-card.md) (주기형, 재설계 예정) | 로컬 체험에서 막다른 화면 |
 | 항적 (이름 변경 예정) | [1.0](../hangjeok/service-card.md) (매일형, 재설계 예정) | 항해 은유가 운동·식단 동작과 이어지지 않음(원칙 7) → 은유를 내려놓기로 함 |
 | 골. 키퍼 | [1.0](../goal-keeper/service-card.md) (사건형, 목표 설계실로 재설계 예정) | 문진표가 거대함(피할 것) → 점검을 내리기로 함 |

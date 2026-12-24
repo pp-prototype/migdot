@@ -16,9 +16,9 @@ export const groups: { id: AppGroup; title: string; description: string }[] = [
 export const intros: Record<string, AppIntro> = {
   'execution-tracker': {
     group: 'day',
-    tagline: '오늘 할 일을 정하고, 시작과 끝을 판결처럼 남기는 실행 트래커',
-    goodFor: ['할 일은 많은데 정작 시작이 늦어질 때', '하루가 어디로 갔는지 몰라 허무할 때', '못 끝낸 일을 내일로 미루는 기준이 필요할 때'],
-    steps: ['오늘 할 과업을 적고, 첫 행동을 작게 쪼갭니다.', '시작을 누르면 타이머가 돌고, 끝나면 완료로 판결합니다.', '하루를 마감하며 배운 것과 내일의 첫 행동을 남깁니다.'],
+    tagline: '출근해서 마감을 잠그고, 막히면 유예를 받고, 퇴근 때 판결받는 근태 관리',
+    goodFor: ['5분만 쉬려다 한두 시간이 지나갈 때', '막히면 계획만 늘리다 회피하게 될 때', '출퇴근과 마감을 숫자로 보고 싶을 때'],
+    steps: ['오늘 마감을 1~3개 적고 출근합니다. 적은 것은 뺄 수 없습니다.', '하나를 골라 시작 선고를 받고, 막히면 방안을 적고 복귀하거나 유예를 받습니다.', '끝낸 마감은 봉인하고, 퇴근할 때 오늘을 판결받습니다.'],
     pairs: ['habit-ninja', 'goal-keeper'],
     doc: '/docs/documentations/execution-tracker/overview.md',
   },
