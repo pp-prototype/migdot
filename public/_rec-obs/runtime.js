@@ -9,11 +9,16 @@
  *   .state-badge (flashes once when the broadcast state changes)
  *   window.recObsRender(data, stage, real): optional style hook after each render; real is false for the placeholder
  * Local server: polls /data every second and reloads when the chosen style changes or the server restarts
- * (liveSince changes), so OBS picks up updated files without a manual refresh.
+ * (serverSince changes), so OBS picks up updated files without a manual refresh. liveSince, the broadcast clock,
+ * may move without a reload: the server moves it to the moment OBS starts streaming or recording.
  * MIG DOT preview (?embed): receives data by postMessage from the parent page.
  * Assets: <html data-assets="/_rec-obs/styles/<id>/assets/"> loads manifest.json there and adds
  *   asset-<id> to #stage for every image that loads. Styles draw the image only under that class,
  *   so a missing or broken file falls back to the CSS drawing instead of breaking the overlay.
+ * Finale (QUEST CLEAR): when data.finale_at changes, #stage gets .finale-on for FINALE_MS and #finale is filled:
+ *   [data-finale=game|goal|run|count|best] and .finale-list (the latest milestones, oldest first). A style may draw
+ *   its own #finale in overlay.html; otherwise a plain one is added. A page opened later plays a finale set within
+ *   the last 90 seconds, so a reload or OBS opening the source a moment late still shows it, and an old one never.
  * Sprite: data.sprite names an entry of /_rec-obs/sprites/catalog.json (empty: none). Once its strip (frames side
  *   by side) loads, #stage gets .sprite-on and --sprite-url, --sprite-frames, --sprite-ms, --sprite-ratio, so a
  *   style's steps() animation fits any character. An unknown id or a failed strip leaves the class off.
@@ -113,10 +118,60 @@
     for (const el of document.querySelectorAll('[data-fit]')) fit(el)
     tick()
     if (typeof window.recObsRender === 'function') window.recObsRender(d, stage, real)
+    if (real) finale(d)
     first = false
   }
 
-  const empty = { mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: 'on', sprite: '', current: '', total: 0, notes: '', milestones: [], liveSince: null }
+  const FINALE_MS = 24000, FINALE_LIST = 8
+  let finaleSeen, finaleTimer = 0
+  function finaleElement() {
+    let el = document.getElementById('finale')
+    if (el) return el
+    el = document.createElement('section')
+    el.id = 'finale'
+    el.className = 'slot-game finale-plain'
+    el.setAttribute('aria-live', 'polite')
+    el.innerHTML = '<div class="finale-card"><p class="finale-kicker">QUEST CLEAR</p><h2 data-finale="game"></h2><p class="finale-goal" data-finale="goal"></p>'
+      + '<dl class="finale-stats"><div><dt>회차</dt><dd data-finale="run"></dd></div><div><dt>마일스톤</dt><dd data-finale="count"></dd></div><div><dt>최고 기록</dt><dd data-finale="best"></dd></div></dl>'
+      + '<ol class="finale-list"></ol></div>'
+    stage.append(el)
+    return el
+  }
+  function finale(d) {
+    const at = String(d.finale_at || '')
+    if (finaleSeen === undefined) {
+      finaleSeen = at
+      const age = Date.now() - Date.parse(at)
+      if (!at || !(age >= -60000 && age <= 90000)) return
+    } else if (at === finaleSeen) return
+    finaleSeen = at
+    clearTimeout(finaleTimer)
+    stage.classList.remove('finale-on')
+    if (!at) return
+    const el = finaleElement()
+    const milestones = Array.isArray(d.milestones) ? d.milestones.filter(item => item && item.text) : []
+    const values = {
+      game: String(d.game || '').trim() || '—', goal: String(d.goal || '').trim(), run: String(d.run || '').trim() || '—',
+      count: String(Number(d.milestoneCount) || milestones.length), best: String(d.best || '').trim() || '—',
+    }
+    for (const field of el.querySelectorAll('[data-finale]')) field.textContent = values[field.dataset.finale] ?? ''
+    const list = el.querySelector('.finale-list')
+    if (list) list.replaceChildren(...milestones.slice(-FINALE_LIST).map((item, i) => {
+      const li = document.createElement('li')
+      li.style.setProperty('--i', i)
+      const text = document.createElement('span'); text.textContent = item.text
+      const time = document.createElement('time')
+      const day = new Date(item.at)
+      time.textContent = Number.isNaN(day.getTime()) ? '' : `${day.getMonth() + 1}/${day.getDate()}`
+      li.append(text, time)
+      return li
+    }))
+    void stage.offsetWidth
+    stage.classList.add('finale-on')
+    finaleTimer = setTimeout(() => stage.classList.remove('finale-on'), FINALE_MS)
+  }
+
+  const empty = { mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: 'on', sprite: '', current: '', total: 0, notes: '', milestones: [], milestoneCount: 0, finale_at: '', liveSince: null }
   async function load() {
     try {
       const response = await fetch('/data', { cache: 'no-store' })
@@ -124,8 +179,10 @@
       const d = await response.json()
       // The server picks the page for the chosen style; reload to switch without touching OBS.
       if (d.style && ownStyle && d.style !== ownStyle) return location.reload()
-      if (servedSince && d.liveSince && d.liveSince !== servedSince) return location.reload()
-      if (!servedSince) servedSince = d.liveSince
+      // Older servers sent only liveSince, which then marked the restart.
+      const since = d.serverSince ?? d.liveSince
+      if (servedSince && since && since !== servedSince) return location.reload()
+      if (!servedSince) servedSince = since
       render({ ...empty, ...d })
     } catch { /* keep showing the last values */ }
   }

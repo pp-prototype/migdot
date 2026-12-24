@@ -211,6 +211,31 @@
 #stage.retro #questPop{width:700px;margin-left:-350px;top:72px}
 #stage:not([data-state=playing]) #milestoneZone{display:none}
 
+/* Finale (R3): a quest-complete window, the same window grammar as the status window, over a dim scrim. */
+#finale{background:rgba(14,20,34,.62)}
+#finale .finale-card{position:relative;width:1080px;max-height:780px}
+#finale .titlebar{height:44px;font-size:28px}
+#finale .body{padding:20px 34px 28px;text-align:center}
+.finale-banner{margin:0;font:700 66px/1 Galmuri11,sans-serif;letter-spacing:.06em;color:#f2b21b;text-shadow:0 0 18px rgba(255,200,60,.75),4px 4px 0 #a86a00}
+.finale-banner .spark{margin:0 .3em;font-size:.6em;vertical-align:.25em;color:#ffd75e}
+#finale h2{margin:16px 0 2px;font:700 52px/1.15 Galmuri11,'Malgun Gothic',sans-serif;color:var(--title-ink);word-break:keep-all;overflow-wrap:anywhere}
+.finale-goal{margin:0;font:24px/1.3 Galmuri9,'Malgun Gothic',sans-serif;color:var(--muted)}
+.finale-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:20px 0 16px}
+.finale-stats div{padding:10px 14px;background:var(--cell);border:1px solid var(--cell-line);border-radius:4px;text-align:left}
+.finale-stats dt{font:18px/1.2 Galmuri9,'Malgun Gothic',sans-serif;color:var(--muted)}
+.finale-stats dd{margin:4px 0 0;font:700 30px/1.2 Galmuri11,'Malgun Gothic',sans-serif;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.finale-sub{display:flex;align-items:baseline;gap:10px;margin:0 0 6px;padding-bottom:6px;border-bottom:1px solid var(--rule);font:700 20px/1 Galmuri11,sans-serif;color:var(--title-ink);text-align:left}
+.finale-sub small{font:16px/1 Galmuri9,'Malgun Gothic',sans-serif;color:var(--muted)}
+#finale .finale-list{display:grid;grid-template-columns:1fr 1fr;gap:0 26px;margin:0;padding:0;list-style:none;text-align:left}
+#finale .finale-list li{display:flex;align-items:baseline;gap:10px;padding:7px 0;border-bottom:1px solid var(--rule);font:22px/1.3 Galmuri9,'Malgun Gothic',sans-serif;color:var(--ink)}
+#finale .finale-list li::before{content:"★";flex:none;color:#d99a12}
+#finale .finale-list span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#finale .finale-list time{flex:none;font-family:GalmuriMono11,Galmuri11,monospace;color:var(--muted)}
+#finale:has(.finale-list:empty) .finale-sub{display:none}
+#stage.finale-on #milestoneZone,#stage.finale-on #eventZone{visibility:hidden}
+#stage.retro #finale .finale-card{width:1000px}
+#stage.retro .finale-banner{font-size:56px}
+
 /* Level up: a dark strip along the top of the game area for a few seconds. */
 #eventZone{pointer-events:none;overflow:hidden}
 .levelup{display:none;height:72px;align-items:center;justify-content:center;gap:28px;background:rgba(28,30,40,.78);

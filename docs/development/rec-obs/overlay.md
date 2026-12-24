@@ -8,6 +8,16 @@
 - 게임별 기록판(R3): `supabase/migrations/202612240001_rec_obs_games.sql`. 테이블 `rec_obs_games`(계정 + 게임명이 키, 기록 필드와 `next_note` 200자)를 만들고, 그때 방송 중인 게임을 첫 기록판으로 옮깁니다.
 - 마일스톤(R3): `supabase/migrations/202612240002_rec_obs_milestones.sql`(앞 파일 다음에). `rec_obs_overlays`와 `rec_obs_games`에 `milestones`(jsonb 배열 `{ id, text 1~40자, at }`, 최대 300개, `app_private.rec_obs_milestones_valid`로 검사)를 더합니다. 두 번 실행해도 됩니다. `rec_obs_pull`과 로컬 서버는 그대로 `rec_obs_overlays`만 읽습니다. 다음 방송 메모는 오버레이로 나가지 않습니다.
 
+- 목표 달성과 방송 시계(R3): `supabase/migrations/202612240003_rec_obs_clear_and_live.sql`(앞 파일 다음에, 두 번 실행해도 됨). `rec_obs_overlays`에 `finale_at`(피날레를 띄운 시각), `live_since`·`live_active`(OBS 송출·녹화 시작), `rec_obs_games`에 `cleared_at`을 더한다. `rec_obs_report_live(device_key, since, active)`는 연결 키로만 부르는 함수로, 로컬 서버가 OBS 상태가 바뀔 때 부른다(미래 5분 넘거나 7일보다 오래된 시각은 거절).
+
+## 방송 시계 (로컬 서버)
+
+`local/rec-obs/obs-watch.mjs`가 OBS WebSocket v5에 연결해(`Outputs` 이벤트 구독, 처음 연결 때 `GetStreamStatus`·`GetRecordStatus`) `LiveClock`으로 시작 시각을 정한다. 송출이나 녹화 중 먼저 시작한 쪽이 시작, 둘 다 멈춰야 끝, OBS 연결이 끊기면 끝. 실패하면 10초마다 다시 붙고, 비밀번호가 틀리면(4009) 멈춘다. `/data`는 `liveSince`(방송 시계)와 `serverSince`(서버 재시작 표시)를 따로 보낸다. 런타임은 `serverSince`가 바뀔 때만 다시 불러오므로, 새 방송이 시작돼도 오버레이가 새로 고쳐지지 않는다.
+
+## 피날레 (QUEST CLEAR)
+
+`runtime.js`가 `finale_at`이 바뀔 때마다 `#stage.finale-on`을 24초 붙이고 `#finale`을 채운다(`[data-finale=game|goal|run|count|best]`, `.finale-list`에 최근 8개). `count`는 로컬 서버가 붙이는 `milestoneCount`(방송으로 나가는 20개가 아닌 전체 수). 처음 불러올 때는 90초 안에 찍힌 피날레만 튼다. 스타일이 `#finale`을 직접 그리지 않으면 런타임이 기본판(`.finale-plain`, `base.css`의 `--finale-*` 변수)을 붙인다. Journal은 상태창과 같은 창 문법(SYSTEM 창, 금색 QUEST CLEAR 배너, 칸 세 개, ACHIEVEMENTS 목록)으로 그리고, 피날레 동안 QUEST LOG와 LEVEL UP 띠를 숨긴다. 게임 칸 안에 들어간다(16:9·4:3 테스트).
+
 ## 캐릭터 추가
 
 - 캐릭터 추가: 투명 배경 GIF를 `art/`에 넣고 `node local/rec-obs/sprite-strip.mjs <파일.gif> --id <영문-소문자-id> --name "<보일 이름>"`을 실행합니다. `public/_rec-obs/sprites/`에 `<id>.png`가 생기고 `catalog.json`에 등록되어, 배포하면 편집 화면 목록에 나타납니다. 같은 id로 다시 실행하면 교체됩니다. 시험만 하려면 `--id` 대신 `--out <파일.png>`를 씁니다.

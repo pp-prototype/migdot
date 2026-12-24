@@ -19,6 +19,8 @@ export type Overlay = {
   notes: string
   /** Milestones written by hand, oldest first. The overlay pops a new one and logs the latest. */
   milestones: Milestone[]
+  /** Set when the goal is marked reached or the finale is shown again: the overlay plays QUEST CLEAR once per value. */
+  finale_at: string | null
 }
 export type Milestone = { id: string; text: string; at: string }
 export const milestoneLimit = { text: 40, count: 300 } as const
@@ -48,16 +50,22 @@ export const styles: { id: StyleId; name: string; description: string }[] = [
   { id: 'yokai', name: '월하 요괴담', description: '달밤의 요괴 사냥. 옻칠과 금박 창, 붓글씨, 진행은 혼불. 휴식은 찻집' },
 ]
 /** One game's board, kept so switching games restores it (rec_obs_games). nextNote never reaches the overlay. */
-export type Board = Pick<Overlay, 'game' | 'goal' | 'run' | 'best' | 'current' | 'total' | 'notes' | 'milestones'> & { nextNote: string }
+export type Board = Pick<Overlay, 'game' | 'goal' | 'run' | 'best' | 'current' | 'total' | 'notes' | 'milestones'> & {
+  nextNote: string
+  /** When the goal was reached; null while it is still being played. */
+  clearedAt: string | null
+}
 export type SavedBoard = Board & { updatedAt: string | null }
 export const nextNoteLimit = 200
-export const boardOf = (overlay: Overlay, nextNote = ''): Board => ({
+export const boardOf = (overlay: Overlay, nextNote = '', clearedAt: string | null = null): Board => ({
   game: overlay.game, goal: overlay.goal, run: overlay.run, best: overlay.best, current: overlay.current, total: overlay.total, notes: overlay.notes,
-  milestones: overlay.milestones, nextNote,
+  milestones: overlay.milestones, nextNote, clearedAt,
 })
 export const sameGame = (a: string, b: string) => a.trim() === b.trim()
+/** The goal is reached by the numbers: the progress hit the final goal. The player still marks it (card, item 7). */
+export const reachedTotal = (overlay: Pick<Overlay, 'current' | 'total'>) => (overlay.total ?? 0) > 0 && (overlay.current ?? 0) >= (overlay.total ?? 0)
 
-export const emptyOverlay: Overlay = { style: 'journal', mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: true, sprite: null, current: null, total: null, notes: '', milestones: [] }
+export const emptyOverlay: Overlay = { style: 'journal', mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: true, sprite: null, current: null, total: null, notes: '', milestones: [], finale_at: null }
 export const sampleOverlay: Overlay = {
   ...emptyOverlay, game: '별의 탑', goal: '100층 정상까지 오르기', run: '12', best: '47층 · 수문장 격파', current: 47, total: 100, notes: '오늘은 50층 보스까지',
   milestones: [
@@ -66,96 +74,179 @@ export const sampleOverlay: Overlay = {
     { id: 'sample-3', text: '47층 수문장 격파', at: '2026-12-23T13:40:00Z' },
   ],
 }
-/** Trial boards: two games so switching and the Launch line can be tried without an account. */
+/** Trial boards: one being played, one cleared, so switching, the Launch line and the collection board can be tried. */
 export const sampleBoards: SavedBoard[] = [
   { ...boardOf(sampleOverlay, '50층 보스 전에 포션 20개 채우기'), updatedAt: '2026-12-23T13:00:00Z' },
-  { game: '마을 농장 이야기', goal: '첫 겨울 나기', run: '3', best: '호박 금상', current: 21, total: 28, notes: '', nextNote: '겨울 축제 전에 사과나무 심기', updatedAt: '2026-12-20T13:00:00Z',
-    milestones: [{ id: 'sample-4', text: '호박 축제 금상', at: '2026-12-20T12:50:00Z' }] },
+  { game: '마을 농장 이야기', goal: '첫 겨울 나기', run: '28', best: '호박 축제 금상', current: 28, total: 28, notes: '', nextNote: '봄이 오면 2회차로 다시', clearedAt: '2026-12-20T13:30:00Z', updatedAt: '2026-12-20T13:30:00Z',
+    milestones: [
+      { id: 'sample-4', text: '첫 수확', at: '2026-12-02T12:10:00Z' },
+      { id: 'sample-5', text: '닭장 완성', at: '2026-12-06T12:40:00Z' },
+      { id: 'sample-6', text: '광산 20층', at: '2026-12-11T13:15:00Z' },
+      { id: 'sample-7', text: '호박 축제 금상', at: '2026-12-16T12:50:00Z' },
+      { id: 'sample-8', text: '겨울 식량 다 모음', at: '2026-12-20T13:25:00Z' },
+    ] },
 ]
-
-const fields = ['style', 'mode', 'broadcast', 'game', 'goal', 'run', 'best', 'logo', 'sprite', 'current', 'total', 'notes', 'milestones', 'updated_at']
-type DbError = { code?: string; message?: string }
-const missingColumn = (column: string) => ({ code = '', message = '' }: DbError) =>
-  (code === '42703' || code === 'PGRST204') && message.includes(column)
-/** Before 202612120001_rec_obs_sprite.sql runs there is no sprite column; loading still works without it. */
-const missingSprite = missingColumn('sprite')
-/** Before 202612240002_rec_obs_milestones.sql runs there is no milestones column; loading and saving still work. */
-const missingMilestones = missingColumn('milestones')
+/** When the local server last saw OBS start streaming or recording (rec_obs_report_live). */
+export type Live = { since: string | null; active: boolean }
 
 function client() {
   if (!supabase) throw new Error('저장소에 연결할 수 없습니다.')
   return supabase
 }
 
+type DbError = { code?: string; message?: string }
+const missingColumn = (column: string) => ({ code = '', message = '' }: DbError) =>
+  (code === '42703' || code === 'PGRST204') && message.includes(column)
+/** Before 202612120001_rec_obs_sprite.sql runs there is no sprite column; loading still works without it. */
+const missingSprite = missingColumn('sprite')
+/** Columns an older database may lack, and the migration that adds each. Loading and saving go on without them. */
+const optional = { sprite: 'sprite', milestones: 'milestones', finale_at: 'clear', live_since: 'clear', live_active: 'clear' } as const
+type Optional = keyof typeof optional
+const missingOptional = (error: DbError) => (Object.keys(optional) as Optional[]).find(column => missingColumn(column)(error)) ?? null
+const fields = ['style', 'mode', 'broadcast', 'game', 'goal', 'run', 'best', 'logo', 'sprite', 'current', 'total', 'notes', 'milestones', 'finale_at', 'live_since', 'live_active', 'updated_at']
+
+export const gamesMigration = 'supabase/migrations/202612240001_rec_obs_games.sql'
+export const milestonesMigration = 'supabase/migrations/202612240002_rec_obs_milestones.sql'
+export const clearMigration = 'supabase/migrations/202612240003_rec_obs_clear_and_live.sql'
+/** Which R3 migration the database still lacks. clear: the goal mark, the finale and the OBS clock. */
+export type Missing = { games: boolean; milestones: boolean; clear: boolean }
+export const nothingMissing: Missing = { games: false, milestones: false, clear: false }
+
 /** The shape overlay.html renders, same as the local server's /data. */
-export function toOverlayData(overlay: Overlay, liveSince: string) {
-  return { ...overlay, logo: overlay.logo ? 'on' : 'off', sprite: overlay.sprite ?? '', current: overlay.current ?? '', total: overlay.total ?? 0, liveSince }
+export function toOverlayData(overlay: Overlay, liveSince: string, milestoneCount = overlay.milestones.length) {
+  return { ...overlay, logo: overlay.logo ? 'on' : 'off', sprite: overlay.sprite ?? '', current: overlay.current ?? '', total: overlay.total ?? 0, finale_at: overlay.finale_at ?? '', milestoneCount, liveSince }
 }
 
-export async function loadOverlay(owner: string): Promise<{ overlay: Overlay; updatedAt: string | null; milestones: boolean }> {
+type OverlayRow = Overlay & { updated_at: string; live_since?: string | null; live_active?: boolean }
+export async function loadOverlay(owner: string): Promise<{ overlay: Overlay; updatedAt: string | null; live: Live; missing: Pick<Missing, 'milestones' | 'clear'> }> {
   let columns = fields
   const select = () => client().from('rec_obs_overlays').select(columns.join(',')).eq('owner_id', owner).maybeSingle()
   let { data, error } = await select()
-  // An older database may lack either column; the error names one at a time, so drop it and ask again.
-  for (let tries = 0; error && tries < 2; tries++) {
-    const column = missingMilestones(error) ? 'milestones' : missingSprite(error) ? 'sprite' : null
+  // An older database may lack several columns; the error names one at a time, so drop it and ask again.
+  for (let tries = 0; error && tries < 6; tries++) {
+    const column = missingOptional(error)
     if (!column) break
     columns = columns.filter(name => name !== column)
     ;({ data, error } = await select())
   }
   if (error) throw error
-  const milestones = columns.includes('milestones')
-  if (!data) return { overlay: emptyOverlay, updatedAt: null, milestones }
-  const { updated_at, ...overlay } = data as unknown as Overlay & { updated_at: string }
-  return { overlay: { ...emptyOverlay, ...overlay, milestones: Array.isArray(overlay.milestones) ? overlay.milestones : [] }, updatedAt: updated_at, milestones }
+  const missing = { milestones: !columns.includes('milestones'), clear: !columns.includes('finale_at') || !columns.includes('live_since') }
+  if (!data) return { overlay: emptyOverlay, updatedAt: null, live: { since: null, active: false }, missing }
+  const { updated_at, live_since = null, live_active = false, ...overlay } = data as unknown as OverlayRow
+  return {
+    overlay: { ...emptyOverlay, ...overlay, milestones: Array.isArray(overlay.milestones) ? overlay.milestones : [], finale_at: overlay.finale_at ?? null },
+    updatedAt: updated_at, live: { since: live_since, active: Boolean(live_active) }, missing,
+  }
 }
 
-const missingGames = ({ code = '', message = '' }: { code?: string; message?: string }) =>
-  code === '42P01' || code === 'PGRST205' || (code === 'PGRST202' && message.includes('rec_obs_games'))
-export const gamesMigration = 'supabase/migrations/202612240001_rec_obs_games.sql'
-export const milestonesMigration = 'supabase/migrations/202612240002_rec_obs_milestones.sql'
+/** The broadcast clock the local server reported. Polled while the page is open, for the chapters. */
+export async function loadLive(owner: string): Promise<Live | null> {
+  const { data, error } = await client().from('rec_obs_overlays').select('live_since,live_active').eq('owner_id', owner).maybeSingle()
+  if (error) return null
+  const row = data as { live_since: string | null; live_active: boolean } | null
+  return row ? { since: row.live_since, active: row.live_active } : { since: null, active: false }
+}
 
-type GameRow = { game: string; goal: string; run: string; best: string; current: number | null; total: number | null; notes: string; next_note: string; milestones: Milestone[] | null; updated_at: string }
-/** Saved boards, most recent first. Before the games migration runs there are none, and missing is true. */
-export async function loadBoards(): Promise<{ boards: SavedBoard[]; missing: boolean }> {
-  const { data, error } = await client().from('rec_obs_games').select('game,goal,run,best,current,total,notes,next_note,milestones,updated_at').order('updated_at', { ascending: false })
-  if (error && missingGames(error)) return { boards: [], missing: true }
+const missingGames = ({ code = '', message = '' }: DbError) =>
+  code === '42P01' || code === 'PGRST205' || (code === 'PGRST202' && message.includes('rec_obs_games'))
+const missingCleared = missingColumn('cleared_at')
+
+type GameRow = { game: string; goal: string; run: string; best: string; current: number | null; total: number | null; notes: string; next_note: string; milestones: Milestone[] | null; cleared_at?: string | null; updated_at: string }
+const boardColumns = 'game,goal,run,best,current,total,notes,next_note,milestones,updated_at'
+/** Saved boards, most recent first. Before the games migration runs there are none, and missing.games is true. */
+export async function loadBoards(): Promise<{ boards: SavedBoard[]; missing: Pick<Missing, 'games' | 'clear'> }> {
+  const select = (columns: string) => client().from('rec_obs_games').select(columns).order('updated_at', { ascending: false })
+  let { data, error } = await select(boardColumns + ',cleared_at')
+  let clear = false
+  if (error && missingCleared(error)) { clear = true; ({ data, error } = await select(boardColumns)) }
+  if (error && missingGames(error)) return { boards: [], missing: { games: true, clear } }
   if (error) throw error
-  return { boards: ((data ?? []) as GameRow[]).map(({ next_note, updated_at, milestones, ...row }) => ({ ...row, milestones: milestones ?? [], nextNote: next_note, updatedAt: updated_at })), missing: false }
+  const boards = ((data ?? []) as unknown as GameRow[]).map(({ next_note, updated_at, milestones, cleared_at = null, ...row }) =>
+    ({ ...row, milestones: milestones ?? [], nextNote: next_note, clearedAt: cleared_at, updatedAt: updated_at }))
+  return { boards, missing: { games: false, clear } }
 }
 
 /**
  * Keeps the board under its game name. previous is the name it was loaded as: a changed name renames that row.
- * Returns false when the games table is missing (the overlay itself is saved separately).
+ * Returns 'missing' when the games table is missing (the overlay itself is saved separately), 'partial' when the
+ * cleared mark could not be kept yet.
  */
-export async function saveBoard(owner: string, board: Board, previous: string | null): Promise<boolean> {
+export async function saveBoard(owner: string, board: Board, previous: string | null): Promise<'saved' | 'partial' | 'missing'> {
   const game = board.game.trim()
-  if (!game) return true
-  const { nextNote, ...rest } = board
-  const row = { ...rest, game, next_note: nextNote, owner_id: owner }
-  if (previous && !sameGame(previous, game)) {
-    const { data, error } = await client().from('rec_obs_games').update(row).eq('owner_id', owner).eq('game', previous.trim()).select('game')
-    if (error && missingGames(error)) return false
-    // A name that already has a board (code 23505) falls through to the upsert, which overwrites that board.
-    if (error && error.code !== '23505') throw error
-    if (!error && data?.length) return true
+  if (!game) return 'saved'
+  const { nextNote, clearedAt, ...rest } = board
+  let row: Record<string, unknown> = { ...rest, game, next_note: nextNote, cleared_at: clearedAt, owner_id: owner }
+  let result: 'saved' | 'partial' = 'saved'
+  for (let tries = 0; tries < 2; tries++) {
+    const error = await writeBoard(owner, row, game, previous)
+    if (!error) return result
+    if (missingGames(error)) return 'missing'
+    if (!missingCleared(error)) throw error
+    row = { ...row }
+    delete row.cleared_at
+    result = 'partial'
   }
-  const { error } = await client().from('rec_obs_games').upsert(row, { onConflict: 'owner_id,game' })
-  if (error && missingGames(error)) return false
-  if (error) throw error
-  return true
+  return result
 }
 
-/** Saves what is on air. Returns false when the database has no milestones column yet (saved without them). */
-export async function saveOverlay(owner: string, overlay: Overlay): Promise<boolean> {
+async function writeBoard(owner: string, row: Record<string, unknown>, game: string, previous: string | null): Promise<DbError | null> {
+  if (previous && !sameGame(previous, game)) {
+    const { data, error } = await client().from('rec_obs_games').update(row).eq('owner_id', owner).eq('game', previous.trim()).select('game')
+    // A name that already has a board (code 23505) falls through to the upsert, which overwrites that board.
+    if (error && error.code !== '23505') return error
+    if (!error && data?.length) return null
+  }
+  const { error } = await client().from('rec_obs_games').upsert(row, { onConflict: 'owner_id,game' })
+  return error
+}
+
+/**
+ * Saves what is on air. Columns the database lacks yet are left out; the result names which migration is missing,
+ * so the page can say so, and the rest still reaches the broadcast.
+ */
+export async function saveOverlay(owner: string, overlay: Overlay): Promise<Pick<Missing, 'milestones' | 'clear'>> {
   const upsert = (row: Partial<Overlay>) => client().from('rec_obs_overlays')
     .upsert({ ...row, owner_id: owner }, { onConflict: 'owner_id' }).select('updated_at').single()
-  const { error } = await upsert(overlay)
-  if (!error) return true
-  if (!missingMilestones(error)) throw error
-  const retry = await upsert({ ...overlay, milestones: undefined })
-  if (retry.error) throw retry.error
-  return false
+  let row: Partial<Overlay> = overlay
+  const missing = { milestones: false, clear: false }
+  for (let tries = 0; tries < 3; tries++) {
+    const { error } = await upsert(row)
+    if (!error) return missing
+    const column = missingOptional(error)
+    if (column !== 'milestones' && column !== 'finale_at') throw error
+    missing[column === 'milestones' ? 'milestones' : 'clear'] = true
+    row = { ...row, [column]: undefined }
+  }
+  throw new Error('저장하지 못했습니다.')
+}
+
+/**
+ * YouTube chapters for one broadcast: the milestones stuck since it started, from every game played in it.
+ * YouTube shows chapters only when the list starts at 00:00 and has at least three, ten seconds apart.
+ */
+export function chaptersOf(boards: Pick<Board, 'game' | 'milestones'>[], since: string, until = Date.now()) {
+  const start = Date.parse(since)
+  const games = new Set<string>()
+  const marks = boards.flatMap(board => board.milestones.map(item => ({ ...item, game: board.game.trim() })))
+    .filter(item => { const at = Date.parse(item.at); return at > start && at <= until })
+    .filter((item, i, list) => list.findIndex(other => other.id === item.id) === i)
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  for (const item of marks) games.add(item.game)
+  const label = (item: { text: string; game: string }) => games.size > 1 ? `${item.game} · ${item.text}` : item.text
+  const lines = [{ at: start, text: games.size === 1 ? `방송 시작 · ${[...games][0]}` : '방송 시작' }]
+  for (const item of marks) {
+    const at = Date.parse(item.at)
+    // Two marks within ten seconds: YouTube would drop the list, so the later one wins the slot.
+    if (at - lines.at(-1)!.at < 10_000 && lines.length > 1) lines.pop()
+    if (at - lines.at(-1)!.at >= 10_000) lines.push({ at, text: label(item) })
+  }
+  const long = until - start >= 3600_000 || lines.some(line => line.at - start >= 3600_000)
+  const stamp = (ms: number) => {
+    const total = Math.floor(ms / 1000), h = Math.floor(total / 3600), m = Math.floor(total / 60) % 60, sec = total % 60
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return long ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`
+  }
+  return { text: lines.map(line => `${stamp(line.at - start)} ${line.text}`).join('\n'), count: lines.length }
 }
 
 /** Explains a failed save. A missing style migration is the likely cause after new styles ship. */

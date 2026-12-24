@@ -6,6 +6,8 @@ import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
 import { STYLES, UsageMeter, fromPlayRecData, parseArgs, toOverlay } from './core.mjs'
 import { startServer } from './server.mjs'
+import { LiveClock, obsAuth, watchObs } from './obs-watch.mjs'
+import { createHash } from 'node:crypto'
 import { DRAWINGS, PALETTES, png } from './state-art.mjs'
 import { CANVAS, PRESETS, overlaySettings, transform } from './studio/layout.mjs'
 
@@ -19,7 +21,7 @@ async function until(check, timeout = 3000) {
 describe('core', () => {
   test('converts a database row to overlay values and clamps unexpected input', () => {
     assert.deepEqual(toOverlay({ style: 'mmo', mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(50), goal: 'goal', run: '3', best: '10 F', logo: false, sprite: 'pipa-girl', current: 2, total: 5, notes: 'n' }), {
-      style: 'mmo', mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(40), goal: 'goal', run: '3', best: '10 F', logo: 'off', sprite: 'pipa-girl', current: 2, total: 5, notes: 'n', milestones: [],
+      style: 'mmo', mode: 'retro', broadcast: 'AFK', game: 'g'.repeat(40), goal: 'goal', run: '3', best: '10 F', logo: 'off', sprite: 'pipa-girl', current: 2, total: 5, notes: 'n', milestones: [], milestoneCount: 0, finale_at: '',
     })
     assert.equal(toOverlay({}).sprite, '', 'no sprite until one is chosen')
     assert.equal(toOverlay({ sprite: '../x' }).sprite, '', 'only catalog-shaped ids')
@@ -37,6 +39,9 @@ describe('core', () => {
     const kept = toOverlay({ milestones: many }).milestones
     assert.equal(kept.length, 20, 'only the latest twenty go on air')
     assert.equal(kept.at(-1).text, '마일스톤 24')
+    assert.equal(toOverlay({ milestones: many }).milestoneCount, 25, 'the finale counts them all')
+    assert.equal(toOverlay({ finale_at: '2026-12-24T13:00:00+00:00' }).finale_at, '2026-12-24T13:00:00+00:00')
+    assert.equal(toOverlay({ finale_at: 'soon' }).finale_at, '')
     assert.deepEqual(toOverlay({ milestones: [{ id: 'a', text: '  보스 클리어  ', at }, { id: 'b', text: '   ', at }, { text: 'no id', at }, 'x'] }).milestones,
       [{ id: 'a', text: '보스 클리어', at }])
     assert.deepEqual(toOverlay({ milestones: 'nope' }).milestones, [])
@@ -227,5 +232,128 @@ describe('local server with a fake Supabase', () => {
       assert.match(await (await fetch(`${base}/overlay?mode=retro&chat`)).text(), /data-style="tape"/)
       assert.match(await (await fetch(`${base}/chat.css`)).text(), /REC-OBS tape/)
     } finally { await server.stop() }
+  })
+})
+
+/** A stand-in for OBS: answers Hello/Identify and the two status requests, and can send output events. */
+function fakeObs({ password = '', stream = { outputActive: false }, record = { outputActive: false } } = {}) {
+  const sockets = []
+  class FakeSocket {
+    constructor(url, protocol) {
+      this.url = url; this.protocol = protocol; this.sent = []
+      sockets.push(this)
+      setTimeout(() => this.receive(0, password ? { rpcVersion: 1, authentication: { salt: 'salt', challenge: 'challenge' } } : { rpcVersion: 1 }))
+    }
+    receive(op, d) { this.onmessage?.({ data: JSON.stringify({ op, d }) }) }
+    send(text) {
+      const { op, d } = JSON.parse(text)
+      this.sent.push({ op, d })
+      if (op === 1) {
+        if (password && d.authentication !== obsAuth(password, 'salt', 'challenge')) return setTimeout(() => this.close(4009))
+        setTimeout(() => this.receive(2, { negotiatedRpcVersion: 1 }))
+      }
+      if (op === 6) setTimeout(() => this.receive(7, { requestType: d.requestType, requestId: d.requestId, requestStatus: { result: true, code: 100 }, responseData: d.requestId === 'stream' ? stream : record }))
+    }
+    event(eventType, outputState) { this.receive(5, { eventType, eventData: { outputActive: outputState.endsWith('STARTED'), outputState } }) }
+    close(code = 1000) { this.onclose?.({ code }) }
+  }
+  return { FakeSocket, sockets }
+}
+
+describe('broadcast clock from OBS', () => {
+  test('authenticates the obs-websocket v5 way', () => {
+    const sha = text => createHash('sha256').update(text).digest('base64')
+    assert.equal(obsAuth('pw', 'salt', 'challenge'), sha(sha('pwsalt') + 'challenge'))
+  })
+
+  test('starts when the first output starts, keeps it while either runs, starts over after both stop', () => {
+    const clock = new LiveClock()
+    const t = Date.parse('2026-12-24T12:00:00Z')
+    assert.equal(clock.update('record', true, t), true)
+    assert.equal(clock.since, '2026-12-24T12:00:00.000Z')
+    assert.equal(clock.update('stream', true, t + 60_000), false, 'streaming after recording keeps the start')
+    assert.equal(clock.update('record', false, t + 90_000), false)
+    assert.equal(clock.since, '2026-12-24T12:00:00.000Z')
+    assert.equal(clock.update('stream', false, t + 120_000), true, 'both stopped')
+    assert.equal(clock.update('stream', true, t + 600_000), true, 'a new broadcast')
+    assert.equal(clock.since, '2026-12-24T12:10:00.000Z')
+    const late = new LiveClock()
+    late.update('stream', true, t, 42 * 60_000)
+    assert.equal(late.since, '2026-12-24T11:18:00.000Z', 'joining a running stream uses its duration')
+  })
+
+  test('follows OBS: a running stream, a new stream without restarting, and a wrong password', async () => {
+    const changes = []
+    const obs = fakeObs({ password: 'secret', stream: { outputActive: true, outputDuration: 5 * 60_000 } })
+    const watcher = watchObs({ password: 'secret', WebSocketImpl: obs.FakeSocket, onChange: change => changes.push(change), retryMs: 10 })
+    try {
+      await until(() => changes.length === 1)
+      assert.equal(watcher.status(), 'connected')
+      assert.equal(obs.sockets[0].url, 'ws://127.0.0.1:4455')
+      assert.equal(obs.sockets[0].sent[0].d.eventSubscriptions, 64, 'subscribes to output events')
+      assert.ok(Math.abs(Date.parse(changes[0].since) - (Date.now() - 5 * 60_000)) < 2000, 'uses the stream duration')
+
+      obs.sockets[0].event('StreamStateChanged', 'OBS_WEBSOCKET_OUTPUT_STOPPED')
+      assert.deepEqual(changes.at(-1).live, false)
+      obs.sockets[0].event('StreamStateChanged', 'OBS_WEBSOCKET_OUTPUT_STARTING')
+      assert.equal(changes.length, 2, 'in-between states are ignored')
+      obs.sockets[0].event('StreamStateChanged', 'OBS_WEBSOCKET_OUTPUT_STARTED')
+      assert.equal(changes.at(-1).live, true)
+      assert.ok(Date.now() - Date.parse(changes.at(-1).since) < 2000, 'a new stream in the same CMD window starts the clock over')
+
+      obs.sockets[0].close(1006)
+      assert.equal(changes.at(-1).live, false, 'OBS closing ends the broadcast')
+      await until(() => obs.sockets.length === 2 && watcher.status() === 'connected')
+    } finally { watcher.stop() }
+
+    const wrong = fakeObs({ password: 'secret' })
+    const failing = watchObs({ password: 'nope', WebSocketImpl: wrong.FakeSocket, retryMs: 10, log: () => {} })
+    try {
+      await until(() => failing.status() === 'auth-failed')
+      await new Promise(resolve => setTimeout(resolve, 50))
+      assert.equal(wrong.sockets.length, 1, 'a wrong password is not retried')
+    } finally { failing.stop() }
+  })
+
+  test('the server clock moves to the OBS start, is reported, and the restart marker stays put', async () => {
+    let fire
+    const calls = []
+    const supabase = createServer((request, response) => {
+      let body = ''
+      request.on('data', chunk => { body += chunk })
+      request.on('end', () => {
+        calls.push({ path: request.url, body: JSON.parse(body) })
+        response.writeHead(200, { 'content-type': 'application/json' })
+        response.end(request.url.endsWith('rec_obs_pull') ? JSON.stringify({ updated_at: null, overlay: null }) : 'true')
+      })
+    })
+    await new Promise(resolve => supabase.listen(0, '127.0.0.1', resolve))
+    const home = await mkdtemp(join(tmpdir(), 'rec-obs-clock-'))
+    const server = await startServer({
+      port: 0, intervalSeconds: 10, home, log: () => {},
+      config: { supabaseUrl: `http://127.0.0.1:${supabase.address().port}`, publishableKey: 'sb_publishable_test', deviceKey: 'recobs_test' },
+      obs: { port: 4455, password: '' },
+      watchObs: ({ onChange }) => { fire = onChange; return { status: () => 'connected', stop() {} } },
+    })
+    const base = `http://127.0.0.1:${server.port}`
+    try {
+      const first = await (await fetch(`${base}/data`)).json()
+      assert.equal(first.liveSince, first.serverSince, 'before OBS goes live the clock starts with the server')
+      const since = new Date(Date.now() - 42 * 60_000).toISOString()
+      fire({ live: true, since })
+      const second = await (await fetch(`${base}/data`)).json()
+      assert.equal(second.liveSince, since)
+      assert.equal(second.serverSince, first.serverSince, 'no reload for a new broadcast')
+      await until(() => calls.some(call => call.path.endsWith('rec_obs_report_live')))
+      assert.deepEqual(calls.find(call => call.path.endsWith('rec_obs_report_live')).body, { device_key: 'recobs_test', since, active: true })
+      fire({ live: false, since })
+      await until(() => calls.filter(call => call.path.endsWith('rec_obs_report_live')).length === 2)
+      assert.deepEqual(calls.filter(call => call.path.endsWith('rec_obs_report_live')).at(-1).body, { device_key: 'recobs_test', since: null, active: false })
+      assert.equal((await (await fetch(`${base}/status`)).json()).clock, 'obs')
+    } finally {
+      await server.stop()
+      supabase.close()
+      await rm(home, { recursive: true, force: true })
+    }
   })
 })
