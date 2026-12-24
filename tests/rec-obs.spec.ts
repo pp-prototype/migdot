@@ -14,7 +14,7 @@ async function signIn(page: Page) {
 }
 
 type Row = Record<string, unknown>
-type State = { overlay: Row | null; devices: Row[]; saves: Row[]; games?: Row[]; gameSaves?: Row[]; noGamesTable?: boolean; noMilestonesColumn?: boolean; allowedStyles?: string[]; noSpriteColumn?: boolean }
+type State = { overlay: Row | null; devices: Row[]; saves: Row[]; games?: Row[]; gameSaves?: Row[]; noGamesTable?: boolean; noMilestonesColumn?: boolean; noClearColumns?: boolean; allowedStyles?: string[]; noSpriteColumn?: boolean }
 async function mockSupabase(page: Page, state: State) {
   const user = await signIn(page)
   await page.route('http://127.0.0.1:54329/**', async route => {
@@ -36,6 +36,8 @@ async function mockSupabase(page: Page, state: State) {
         if (state.noMilestonesColumn && searchParams.get('select')?.split(',').includes('milestones')) {
           return json({ code: '42703', details: null, hint: null, message: 'column rec_obs_overlays.milestones does not exist' }, 400)
         }
+        const lacking = state.noClearColumns && ['finale_at', 'live_since', 'live_active'].find(column => searchParams.get('select')?.split(',').includes(column))
+        if (lacking) return json({ code: '42703', details: null, hint: null, message: `column rec_obs_overlays.${lacking} does not exist` }, 400)
         if (state.noSpriteColumn && searchParams.get('select')?.split(',').includes('sprite')) {
           return json({ code: '42703', details: null, hint: null, message: 'column rec_obs_overlays.sprite does not exist' }, 400)
         }
@@ -45,6 +47,9 @@ async function mockSupabase(page: Page, state: State) {
       expect(searchParams.get('on_conflict')).toBe('owner_id')
       if (state.noMilestonesColumn && 'milestones' in body) {
         return json({ code: 'PGRST204', details: null, hint: null, message: "Could not find the 'milestones' column of 'rec_obs_overlays' in the schema cache" }, 400)
+      }
+      if (state.noClearColumns && 'finale_at' in body) {
+        return json({ code: 'PGRST204', details: null, hint: null, message: "Could not find the 'finale_at' column of 'rec_obs_overlays' in the schema cache" }, 400)
       }
       if (state.noSpriteColumn && 'sprite' in body) {
         return json({ code: 'PGRST204', details: null, hint: null, message: "Could not find the 'sprite' column of 'rec_obs_overlays' in the schema cache" }, 400)
@@ -59,6 +64,9 @@ async function mockSupabase(page: Page, state: State) {
     if (pathname.endsWith('/rec_obs_games')) {
       if (state.noGamesTable) return json({ code: 'PGRST205', details: null, hint: null, message: "Could not find the table 'public.rec_obs_games' in the schema cache" }, 404)
       state.games ??= []
+      if (state.noClearColumns && (searchParams.get('select')?.includes('cleared_at') || 'cleared_at' in (request.postDataJSON() ?? {}))) {
+        return json({ code: '42703', details: null, hint: null, message: 'column rec_obs_games.cleared_at does not exist' }, 400)
+      }
       if (method === 'GET') return json([...state.games].sort((x, y) => String(y.updated_at).localeCompare(String(x.updated_at))))
       const body = request.postDataJSON() as Row
       const stamped = { ...body, updated_at: new Date().toISOString() }
@@ -296,6 +304,73 @@ test.describe('REC-OBS with an account', () => {
     expect(state.saves).toHaveLength(0)
   })
 
+  test('reaching the final goal suggests the mark; marking it plays the finale and keeps a collection board', async ({ page }) => {
+    const state: State = {
+      overlay: onAir({ game: '별의 탑', goal: '100층 정상', run: '12', current: 99, total: 100, milestones: [{ id: 'm1', text: '50층 수문장', at: '2026-12-10T12:00:00Z' }] }),
+      games: [board('별의 탑', { goal: '100층 정상', run: '12', current: 99, total: 100, milestones: [{ id: 'm1', text: '50층 수문장', at: '2026-12-10T12:00:00Z' }] })],
+      devices: [], saves: [], gameSaves: [],
+    }
+    await mockSupabase(page, state)
+    await page.goto('/rec-obs')
+    // Below the final number the mark stays quiet.
+    await expect(page.getByRole('button', { name: '목표를 이뤘다면 달성 찍기' })).toBeVisible()
+    await page.getByRole('button', { name: '현재 진행 1 더하기' }).click()
+    await expect(page.getByText('최종 목표에 닿았습니다.')).toBeVisible()
+    await page.getByRole('button', { name: '목표 달성 찍기' }).click()
+
+    const collection = page.getByRole('region', { name: '『별의 탑』 모음판' })
+    await expect(collection).toBeVisible()
+    await expect(collection.getByRole('list', { name: '모은 마일스톤' }).getByRole('listitem')).toHaveText([/50층 수문장/, /목표 달성 · 100층 정상/])
+    await expect(collection).toContainText('2개')
+    const sent = state.saves.at(-1)!
+    expect(sent.current).toBe(100)
+    expect(typeof sent.finale_at).toBe('string')
+    expect(state.gameSaves!.at(-1)!.cleared_at).toBe(sent.finale_at)
+    await expect(page.getByRole('button', { name: /별의 탑/ })).toContainText('클리어')
+
+    // The preview plays the same finale viewers see.
+    const preview = page.frameLocator('iframe[title="오버레이 미리보기"]')
+    await expect(preview.locator('#stage')).toHaveClass(/finale-on/)
+    await expect(preview.locator('#finale [data-finale=game]')).toHaveText('별의 탑')
+    await expect(preview.locator('#finale .finale-list li')).toHaveCount(2)
+
+    const before = sent.finale_at
+    await collection.getByRole('button', { name: '피날레 다시 띄우기' }).click()
+    await expect.poll(() => state.saves.at(-1)!.finale_at).not.toBe(before)
+    await collection.getByRole('button', { name: '이 게임 다시 열기' }).click()
+    await expect(collection).toHaveCount(0)
+    await expect.poll(() => state.gameSaves!.at(-1)!.cleared_at).toBeNull()
+  })
+
+  test('chapters list the milestones stuck since OBS went live, from every game in the broadcast', async ({ page }) => {
+    const since = new Date(Date.now() - 50 * 60_000)
+    const at = (minutes: number) => new Date(since.getTime() + minutes * 60_000).toISOString()
+    const state: State = {
+      overlay: onAir({ game: '별의 탑', live_since: since.toISOString(), live_active: true, milestones: [{ id: 'old', text: '어제 일', at: '2026-12-01T00:00:00Z' }, { id: 'b', text: '30층 돌파', at: at(30) }] }),
+      games: [
+        board('별의 탑', { milestones: [{ id: 'old', text: '어제 일', at: '2026-12-01T00:00:00Z' }, { id: 'b', text: '30층 돌파', at: at(30) }] }),
+        board('마을 농장', { milestones: [{ id: 'a', text: '첫 수확', at: at(12) }] }),
+      ],
+      devices: [], saves: [], gameSaves: [],
+    }
+    await mockSupabase(page, state)
+    await page.goto('/rec-obs')
+    await openSetup(page, /유튜브 챕터/)
+    await expect(page.getByRole('textbox', { name: '유튜브 챕터' })).toHaveValue('00:00 방송 시작\n12:00 마을 농장 · 첫 수확\n30:00 별의 탑 · 30층 돌파')
+    await expect(page.locator('summary').filter({ hasText: /유튜브 챕터/ })).toContainText('방송 중 · 3개')
+  })
+
+  test('before the clear migration the board still saves and names the file', async ({ page }) => {
+    const state: State = { overlay: onAir({ current: 5, total: 5 }), games: [board('거상', { current: 5, total: 5 })], devices: [], saves: [], gameSaves: [], noClearColumns: true }
+    await mockSupabase(page, state)
+    await page.goto('/rec-obs')
+    await expect(page.getByRole('alert')).toContainText('202612240003_rec_obs_clear_and_live.sql')
+    await page.getByRole('button', { name: '목표 달성 찍기' }).click()
+    await expect.poll(() => state.saves.length).toBe(1)
+    expect('finale_at' in state.saves[0]).toBe(false)
+    await expect(page.getByRole('status').filter({ hasText: '저장했습니다' })).toBeVisible()
+  })
+
   test('Launch is enabled only in the browser that linked the computer', async ({ page, context }) => {
     const state: State = { overlay: null, games: [], devices: [{ id: 'device-1', label: '예전 PC', created_at: '2026-12-01T00:00:00Z', last_seen_at: '2026-12-01T01:00:00Z' }] as Row[], saves: [] as Row[] }
     await mockSupabase(page, state)
@@ -334,6 +409,14 @@ test.describe('REC-OBS with an account', () => {
   })
 })
 
+test('the trial shows a cleared game as its collection board', async ({ page }) => {
+  await page.goto('http://127.0.0.1:5177/rec-obs')
+  await page.getByRole('button', { name: /마을 농장 이야기/ }).click()
+  const collection = page.getByRole('region', { name: '『마을 농장 이야기』 모음판' })
+  await expect(collection.getByRole('listitem')).toHaveCount(5)
+  await expect(collection).toContainText('19일')
+})
+
 test('local preview shows the trial board without saving or Launch', async ({ page }) => {
   await page.goto('/rec-obs')
   await expect(page.getByRole('heading', { level: 1 })).toContainText('『별의 탑』 마지막 회차 12')
@@ -343,6 +426,6 @@ test('local preview shows the trial board without saving or Launch', async ({ pa
   await expect(page.frameLocator('iframe[title="오버레이 미리보기"]').locator('h1[data-field=game]')).toHaveText('별의 탑')
   // Switching works in the trial too, without saving.
   await page.getByRole('button', { name: /마을 농장 이야기/ }).click()
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('지난 메모: 겨울 축제 전에 사과나무 심기')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('지난 메모: 봄이 오면 2회차로 다시')
   await expect(page.frameLocator('iframe[title="오버레이 미리보기"]').locator('h1[data-field=game]')).toHaveText('마을 농장 이야기')
 })

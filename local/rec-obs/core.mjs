@@ -17,19 +17,19 @@ export function homeDir(env = process.env) {
 /** Overlay values in the shape overlay.html renders (kept from PlayREC Studio). */
 export const EMPTY_OVERLAY = Object.freeze({
   style: 'journal', mode: 'wide', broadcast: 'PLAYING', game: '', goal: '', run: '', best: '', logo: 'on', sprite: '', current: '', total: 0, notes: '',
-  milestones: [],
+  milestones: [], milestoneCount: 0, finale_at: '',
 })
 
 /** How many of the latest milestones reach the overlay; the whole series stays in MIG DOT. */
 export const MILESTONES_ON_AIR = 20
 
 /** Keeps well-formed milestones ({ id, text, at }), oldest first, the latest MILESTONES_ON_AIR only. */
-export function toMilestones(value) {
+export function toMilestones(value, limit = MILESTONES_ON_AIR) {
   if (!Array.isArray(value)) return []
   return value
     .filter(item => item && typeof item.id === 'string' && typeof item.text === 'string' && item.text.trim() && typeof item.at === 'string')
     .map(item => ({ id: item.id.slice(0, 64), text: item.text.trim().slice(0, 40), at: item.at.slice(0, 40) }))
-    .slice(-MILESTONES_ON_AIR)
+    .slice(-limit)
 }
 
 const text = (value, max) => typeof value === 'string' ? value.slice(0, max) : ''
@@ -48,6 +48,9 @@ export function toOverlay(row) {
     current: count(row.current) ?? '', total: count(row.total) ?? 0,
     notes: text(row.notes, 100),
     milestones: toMilestones(row.milestones),
+    // The finale's recap counts every milestone, not only the ones sent on air.
+    milestoneCount: toMilestones(row.milestones, 300).length,
+    finale_at: typeof row.finale_at === 'string' && !Number.isNaN(Date.parse(row.finale_at)) ? row.finale_at.slice(0, 40) : '',
   }
 }
 

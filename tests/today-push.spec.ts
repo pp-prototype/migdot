@@ -144,6 +144,16 @@ test.describe('알림 서비스 워커', () => {
     expect(sw.opened).toEqual(['https://example.invalid/goal-keeper/review/a'])
   })
 
+  test('멈춘 보드 알림을 보여 주고 누르면 그 보드를 연다', async () => {
+    const made = noticeFor('postit-stall', context({ stalls: [{ topic_id: 'pkr', name: '포케로그', last_heading: '회복 아이템 남겨 두기', last_day: '2026-11-28' }] }), TODAY)!
+    const sw = await load()
+    await sw.push({ kind: 'notice', ...made })
+    expect(sw.shown).toHaveLength(1)
+    expect(sw.shown[0]).toMatchObject({ title: '포스트잇 러너 · 멈춘 보드', options: { icon: '/icons/post-it-learner-192.png', badge: '/icons/post-it-learner-badge.png' } })
+    await sw.click(sw.shown[0].options.data)
+    expect(sw.opened).toEqual(['https://example.invalid/post-it-learner/topics/pkr'])
+  })
+
   test('다른 사이트 경로나 모르는 앱은 띄우지 않는다', async () => {
     const sw = await load()
     for (const bad of [

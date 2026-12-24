@@ -60,6 +60,21 @@
       <div class="body"><b class="star">★</b><strong id="questPopText"></strong><p id="questPopMeta"></p></div></div>
   </div>
 
+  <!-- Finale (R3): the goal is reached. A quest-complete window over the game: the run in three cells, then every
+       milestone lines up like an achievement list. Filled and timed by runtime.js (data.finale_at). -->
+  <section class="slot-game" id="finale" aria-live="polite">
+    <div class="win finale-card"><div class="titlebar"><span><i class="title-icon"></i>SYSTEM<small>목표 달성</small></span><span class="ctrl"><i></i><i class="x"></i></span></div>
+      <div class="body">
+        <p class="finale-banner"><span class="spark">✦</span>QUEST CLEAR<span class="spark">✦</span></p>
+        <h2 data-finale="game"></h2>
+        <p class="finale-goal" data-finale="goal"></p>
+        <dl class="finale-stats"><div><dt>회차</dt><dd data-finale="run"></dd></div><div><dt>업적</dt><dd data-finale="count"></dd></div><div><dt>최고 기록</dt><dd data-finale="best"></dd></div></dl>
+        <p class="finale-sub">ACHIEVEMENTS<small>모은 업적</small></p>
+        <ol class="finale-list"></ol>
+      </div>
+    </div>
+  </section>
+
   <!-- Level up: a few seconds after the progress count goes up. -->
   <!-- New record: the same strip when the best record text changes. -->
   <div class="slot-game" id="eventZone"><div class="levelup"><span class="spark">✦</span>LEVEL UP!<span class="spark">✦</span></div><div class="levelup newbest"><span class="spark">★</span>NEW RECORD!<span class="spark">★</span></div></div>

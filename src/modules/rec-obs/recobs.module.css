@@ -156,3 +156,36 @@
   .setup { padding: 14px 16px; }
   .styles { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Goal mark (R3): quiet until the progress reaches the final goal, then it steps forward in the board's gold. */
+.clearMark { display: grid; gap: 6px; }
+.clearReady { padding: 12px; border-radius: 8px; background: #1f2330; color: #f1dfbc; }
+.clearReady p { margin: 0; font-size: 13px; line-height: 1.5; }
+.clearReady b { color: #ffd27a; }
+.fields .clearButton { justify-self: start; background: #ffd27a; border-color: #ffd27a; color: #1f2330; font-weight: 800; padding: 9px 18px; }
+
+/* Collection board of a cleared game: the dark board strip again, with the run as cells and the milestones as a list. */
+.collection { display: grid; gap: 10px; padding: 16px; border-radius: 14px; background: #1f2330; color: #f1dfbc; }
+.collectionKicker { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .18em; color: #ffd27a; }
+.collection h2 { margin: 0; font-size: 20px; line-height: 1.3; color: #fff7e6; word-break: keep-all; }
+.collectionGoal { margin: 0; font-size: 13px; line-height: 1.5; }
+.collectionGoal small { margin-left: 6px; color: #c9b896; }
+.collectionStats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.collectionStats div { min-width: 0; padding: 8px 10px; border: 1px solid #3a4054; border-radius: 4px; }
+.collectionStats dt { font-size: 11px; color: #c9b896; }
+.collectionStats dd { margin: 2px 0 0; font-size: 15px; font-weight: 700; color: #fff7e6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.collectionList { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; max-height: 220px; overflow: auto; }
+.collectionList li { display: flex; gap: 8px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid #3a4054; font-size: 13px; }
+.collectionList li::before { content: '★'; color: #ffd27a; }
+.collectionList span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.collectionList time { font-size: 12px; color: #c9b896; font-variant-numeric: tabular-nums; }
+.collectionActions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.collectionActions p { margin: 0; }
+.fields .collection .stick { background: #ffd27a; border-color: #ffd27a; color: #1f2330; }
+.fields .collection .linkButton { color: #ffd27a; }
+.setup .stick { background: #1f2330; border-color: #1f2330; color: #ffd27a; font-weight: 700; padding: 8px 16px; }
+.chapters { width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: 13px; line-height: 1.6; resize: vertical; }
+@media (max-width: 640px) {
+  .collectionStats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .collectionList { grid-template-columns: minmax(0, 1fr); }
+}

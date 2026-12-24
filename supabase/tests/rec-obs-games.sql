@@ -53,3 +53,32 @@ do $$ declare pulled jsonb; begin
   assert pulled->'overlay'->'milestones'->0->>'text' = '50층 수문장 격파', 'milestones must reach the device';
 end $$;
 reset role;
+
+-- 202612240003: the device reports when OBS went live; the owner marks a game cleared and plays the finale.
+set role anon;
+do $$ declare key text := (select k.key from rec_keys k); pulled jsonb; begin
+  assert public.rec_obs_report_live(key, now() - interval '42 minutes', true), 'a linked device reports going live';
+  pulled := public.rec_obs_pull(key);
+  assert (pulled->'overlay'->>'live_active')::boolean, 'live state reaches the device';
+  assert (pulled->'overlay'->>'live_since')::timestamptz < now() - interval '41 minutes', 'live start is kept';
+  assert public.rec_obs_report_live(key, null, false), 'stopping keeps the start';
+  assert (public.rec_obs_pull(key)->'overlay'->>'live_since') is not null, 'stop does not erase the start';
+  assert not public.rec_obs_report_live(key, now() + interval '1 hour', true), 'a start in the future is refused';
+  assert not public.rec_obs_report_live('recobs_unknown', now(), true), 'unknown key is refused';
+  begin
+    update public.rec_obs_overlays set live_active = false;
+    raise exception 'anonymous overlay write unexpectedly allowed';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','99999999-9999-4999-8999-999999999999',false);
+do $$ begin
+  update public.rec_obs_games set cleared_at = now() where game = '포켓몬';
+  update public.rec_obs_overlays set finale_at = now();
+  assert (select cleared_at is not null from public.rec_obs_games where game = '포켓몬'), 'a game can be cleared';
+  update public.rec_obs_games set cleared_at = null where game = '포켓몬';
+  assert (select cleared_at is null from public.rec_obs_games where game = '포켓몬'), 'and reopened';
+end $$;
+reset role;

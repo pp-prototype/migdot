@@ -264,3 +264,42 @@ for (const mode of ['wide', 'retro'] as const) {
     await expect(sprite).toBeHidden()
   })
 }
+
+for (const mode of ['wide', 'retro']) {
+  test(`plays the QUEST CLEAR finale once per mark, inside the game area (${mode})`, async ({ page }) => {
+    await page.goto(overlay(mode))
+    const m = (id: string, text: string) => ({ id, text, at: '2026-12-20T12:00:00Z' })
+    const base = { game: '마을 농장 이야기', goal: '첫 겨울 나기', run: '28', best: '호박 축제 금상', current: 28, total: 28, milestones: [m('a', '첫 수확'), m('b', '광산 20층')], milestoneCount: 9 }
+    // A finale marked long ago does not replay when OBS opens the source.
+    await show(page, { ...base, finale_at: '2026-12-01T00:00:00Z' })
+    await expect(page.locator('h1[data-field=game]')).toHaveText('마을 농장 이야기')
+    await expect(page.locator('#stage')).not.toHaveClass(/finale-on/)
+
+    await show(page, { ...base, finale_at: new Date().toISOString() })
+    await expect(page.locator('#stage')).toHaveClass(/finale-on/)
+    const finale = page.locator('#finale')
+    await expect(finale.locator('.finale-banner')).toContainText('QUEST CLEAR')
+    await expect(finale.locator('[data-finale=count]')).toHaveText('9')
+    await expect(finale.locator('[data-finale=run]')).toHaveText('28')
+    await expect(finale.locator('.finale-list li')).toHaveText([/첫 수확\s*12\/20/, /광산 20층/])
+    await page.waitForTimeout(2600)
+    const card = await finale.locator('.finale-card').boundingBox()
+    const [x, y, width, height] = PRESETS[mode as 'wide' | 'retro'].game
+    expect(card!.x).toBeGreaterThanOrEqual(x)
+    expect(card!.y).toBeGreaterThanOrEqual(y)
+    expect(card!.x + card!.width).toBeLessThanOrEqual(x + width)
+    expect(card!.y + card!.height).toBeLessThanOrEqual(y + height)
+    await expect(page.locator('#questLog')).toBeHidden()
+    if (mode === 'wide') await page.screenshot({ path: 'test-results/journal-finale.png' })
+  })
+}
+
+test('styles without their own finale get the plain one', async ({ page }) => {
+  for (const style of ['fancy', 'yokai']) {
+    await page.goto(`/_rec-obs/styles/${style}/overlay.html?embed&chat&mode=wide`)
+    await show(page, { game: '별의 탑', run: '3', milestones: [{ id: 'a', text: '첫 보스', at: '2026-12-20T12:00:00Z' }], finale_at: new Date().toISOString() })
+    await expect(page.locator('#stage')).toHaveClass(/finale-on/)
+    await expect(page.locator('#finale.finale-plain .finale-kicker')).toHaveText('QUEST CLEAR')
+    await expect(page.locator('#finale [data-finale=game]')).toHaveText('별의 탑')
+  }
+})

@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 
 import { useAuth } from '../../shared/auth/context'
 import { randomId } from '../../shared/lib/uuid'
 import {
-  boardOf, createDevice, milestoneLimit, deleteDevice, gamesMigration, limits, milestonesMigration, linkedDevice, listDevices, loadBoards, loadOverlay, loadSprites, nextNoteLimit, offeredStyles,
-  sameGame, sampleBoards, sampleOverlay, saveBoard, saveErrorMessage, saveOverlay, seenRecently, setupCommand, spriteBase, styles, toOverlayData,
-  type Board, type Device, type Milestone, type Overlay, type SavedBoard, type Sprite,
+  boardOf, chaptersOf, clearMigration, createDevice, milestoneLimit, deleteDevice, gamesMigration, limits, milestonesMigration, linkedDevice, listDevices, loadBoards, loadLive, loadOverlay,
+  loadSprites, nextNoteLimit, nothingMissing, offeredStyles, reachedTotal, sameGame, sampleBoards, sampleOverlay, saveBoard, saveErrorMessage, saveOverlay, seenRecently, setupCommand,
+  spriteBase, styles, toOverlayData,
+  type Board, type Device, type Live, type Milestone, type Missing, type Overlay, type SavedBoard, type Sprite,
 } from './store'
 import s from './recobs.module.css'
 
@@ -13,12 +14,10 @@ export default function RecObsPage() {
   return <RecObs key={user?.id ?? 'preview'} owner={user?.id} preview={status === 'preview'} />
 }
 
-/** Which R3 migration the database still lacks, if any. */
-type Missing = { games: boolean; milestones: boolean }
-type Loaded = { overlay: Overlay; boards: SavedBoard[]; missing: Missing }
+type Loaded = { overlay: Overlay; boards: SavedBoard[]; missing: Missing; live: Live | null }
 
 function RecObs({ owner, preview }: { owner?: string; preview: boolean }) {
-  const [loaded, setLoaded] = useState<Loaded | null>(preview ? { overlay: sampleOverlay, boards: sampleBoards, missing: { games: false, milestones: false } } : null)
+  const [loaded, setLoaded] = useState<Loaded | null>(preview ? { overlay: sampleOverlay, boards: sampleBoards, missing: nothingMissing, live: null } : null)
   const [loadError, setLoadError] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
@@ -26,7 +25,11 @@ function RecObs({ owner, preview }: { owner?: string; preview: boolean }) {
     if (!owner) return
     let canceled = false
     Promise.all([loadOverlay(owner), loadBoards()])
-      .then(([{ overlay, milestones }, { boards, missing }]) => { if (!canceled) setLoaded({ overlay, boards, missing: { games: missing, milestones: !milestones } }) })
+      .then(([overlay, boards]) => {
+        if (canceled) return
+        setLoaded({ overlay: overlay.overlay, boards: boards.boards, live: overlay.live,
+          missing: { games: boards.missing.games, milestones: overlay.missing.milestones, clear: overlay.missing.clear || boards.missing.clear } })
+      })
       .catch(() => { if (!canceled) setLoadError(true) })
     return () => { canceled = true }
   }, [owner, attempt])
@@ -55,7 +58,10 @@ function Studio({ initial, owner }: { initial: Loaded; owner?: string }) {
   const [loadedAs, setLoadedAs] = useState<string | null>(() => initial.boards.find(board => sameGame(board.game, initial.overlay.game))?.game ?? null)
   const [overlay, setOverlay] = useState(initial.overlay)
   const [nextNote, setNextNote] = useState(() => initial.boards.find(board => sameGame(board.game, initial.overlay.game))?.nextNote ?? '')
+  // When this game's goal was marked reached; saved at once by the clear buttons, so it is not part of dirty.
+  const [clearedAt, setClearedAt] = useState(() => initial.boards.find(board => sameGame(board.game, initial.overlay.game))?.clearedAt ?? null)
   const [saved, setSaved] = useState({ overlay: initial.overlay, nextNote })
+  const live = useLive(owner, initial.live)
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [errorText, setErrorText] = useState('')
   const [adding, setAdding] = useState(false)
@@ -67,18 +73,23 @@ function Studio({ initial, owner }: { initial: Loaded; owner?: string }) {
   // The Launch line reads what was saved last time, not what is being typed now.
   const spoken = loadedAs ? findBoard(loadedAs) : null
 
-  async function commit(next: Overlay, note: string, previous: string | null) {
-    if (!owner) { setSaved({ overlay: next, nextNote: note }); return }
+  async function commit(next: Overlay, note: string, previous: string | null, cleared = clearedAt) {
+    const board = boardOf(next, note, cleared)
+    const remember = () => setBoards(list => [{ ...board, game: next.game.trim(), updatedAt: new Date().toISOString() },
+      ...list.filter(item => !sameGame(item.game, next.game) && !(previous && sameGame(item.game, previous)))])
+    if (!owner) {
+      setSaved({ overlay: next, nextNote: note })
+      if (next.game.trim()) { remember(); setLoadedAs(next.game.trim()) }
+      return
+    }
     setState('saving')
     try {
-      const withMilestones = await saveOverlay(owner, next)
-      const board = boardOf(next, note)
+      const lacking = await saveOverlay(owner, next)
       const kept = await saveBoard(owner, board, previous)
-      if (!kept || !withMilestones) setMissing(current => ({ games: current.games || !kept, milestones: current.milestones || !withMilestones }))
+      setMissing(current => ({ games: current.games || kept === 'missing', milestones: current.milestones || lacking.milestones, clear: current.clear || lacking.clear || kept === 'partial' }))
       setSaved({ overlay: next, nextNote: note })
-      if (kept && next.game.trim()) {
-        setBoards(list => [{ ...board, game: next.game.trim(), updatedAt: new Date().toISOString() },
-          ...list.filter(item => !sameGame(item.game, next.game) && !(previous && sameGame(item.game, previous)))])
+      if (kept !== 'missing' && next.game.trim()) {
+        remember()
         setLoadedAs(next.game.trim())
       }
       setState('saved')
@@ -102,9 +113,35 @@ function Studio({ initial, owner }: { initial: Loaded; owner?: string }) {
     const note = board?.nextNote ?? ''
     setOverlay(next)
     setNextNote(note)
+    setClearedAt(board?.clearedAt ?? null)
     setLoadedAs(board?.game ?? null)
     setAdding(false)
-    if (board || name.trim()) void commit(next, note, board?.game ?? null)
+    if (board || name.trim()) void commit(next, note, board?.game ?? null, board?.clearedAt ?? null)
+  }
+
+  /**
+   * The player marks the goal reached (card, item 7): a milestone for it, the finale on air, the board kept as a
+   * collection. Reaching the final number only suggests it; a game without numbers is marked the same way.
+   */
+  function clear() {
+    // The mark is a deliberate save: unsaved edits (the step that reached the goal) go with it.
+    const at = new Date().toISOString()
+    const text = `목표 달성${overlay.goal.trim() ? ' · ' + overlay.goal.trim() : ''}`.slice(0, milestoneLimit.text)
+    const next = { ...overlay, milestones: [...overlay.milestones, { id: randomId(), text, at }].slice(-milestoneLimit.count), finale_at: at }
+    setOverlay(next)
+    setClearedAt(at)
+    void commit(next, nextNote, loadedAs, at)
+  }
+  /** Shows the finale on air again, e.g. after the stream started late. */
+  function encore() {
+    const next = { ...overlay, finale_at: new Date().toISOString() }
+    setOverlay(next)
+    void commit(next, nextNote, loadedAs)
+  }
+  /** Keeps playing a cleared game (a new goal, a second run); the collection stays in its milestones. */
+  function reopen() {
+    setClearedAt(null)
+    void commit(overlay, nextNote, loadedAs, null)
   }
 
   /** Sticking a milestone puts it on air at once: the overlay pops it, then logs it in the corner (card, item 9). */
@@ -129,25 +166,27 @@ function Studio({ initial, owner }: { initial: Loaded; owner?: string }) {
       <Launch owner={owner} marker={marker} />
       <nav className={s.games} aria-label="게임">
         {boards.map(board => <button key={board.game} type="button" aria-pressed={sameGame(board.game, overlay.game)} onClick={() => sameGame(board.game, overlay.game) || pick(board)}>
-          <strong>{board.game}</strong><small>{board.run ? `회차 ${board.run}` : '회차 없음'}</small>
+          <strong>{board.game}</strong><small>{board.clearedAt ? <><span aria-hidden="true">★ </span>클리어</> : board.run ? `회차 ${board.run}` : '회차 없음'}</small>
         </button>)}
         {adding
           ? <NewGame taken={name => Boolean(findBoard(name))} onCancel={() => setAdding(false)} onAdd={name => pick(null, name)} />
           : <button type="button" className={s.addGame} onClick={() => setAdding(true)}>+ 새 게임</button>}
       </nav>
-      {(missing.games || missing.milestones) && <p role="alert" className={s.warn}>
-        {missing.games ? '게임별 기록판' : '마일스톤'}을 아직 저장할 수 없습니다. Supabase SQL Editor에서{' '}
-        {[missing.games && gamesMigration, missing.milestones && milestonesMigration].filter(Boolean).map((file, i) => <span key={String(file)}>{i > 0 && ', 그다음 '}<code>{file}</code></span>)}을
+      {(missing.games || missing.milestones || missing.clear) && <p role="alert" className={s.warn}>
+        {missing.games ? '게임별 기록판' : missing.milestones ? '마일스톤' : '목표 달성과 OBS 방송 시계'}을 아직 저장할 수 없습니다. Supabase SQL Editor에서{' '}
+        {[missing.games && gamesMigration, missing.milestones && milestonesMigration, missing.clear && clearMigration].filter(Boolean)
+          .map((file, i) => <span key={String(file)}>{i > 0 && ', 그다음 '}<code>{file}</code></span>)}을
         실행하세요. 나머지 방송 화면은 그대로 저장됩니다.</p>}
     </header>
 
     <form className={s.desk} onSubmit={submit}>
       <div className={s.stage}>
-        <Preview overlay={overlay} />
+        <Preview overlay={overlay} since={live?.active ? live.since : null} />
         <p className={s.hint}>방송 화면 미리보기입니다. 저장하면 방송 컴퓨터 서버가 몇 초 안에 가져갑니다.</p>
       </div>
 
       <section className={s.fields} aria-labelledby="rec-now">
+        {clearedAt && <Collection board={boardOf(overlay, nextNote, clearedAt)} disabled={state === 'saving' || !overlay.game.trim()} onEncore={encore} onReopen={reopen} />}
         <h2 id="rec-now">지금 고치는 칸</h2>
         <fieldset className={s.onAir}>
           <legend>방송 상태</legend>
@@ -162,6 +201,7 @@ function Studio({ initial, owner }: { initial: Loaded; owner?: string }) {
           <Stepper label="현재 진행" numeric value={overlay.current === null ? '' : String(overlay.current)} onChange={value => set('current', count(value))} />
           <label>최종 목표<input type="number" min={0} inputMode="numeric" value={overlay.total ?? ''} onChange={e => set('total', count(e.target.value))} /></label>
         </div>
+        {!clearedAt && overlay.game.trim() !== '' && <ClearMark reached={reachedTotal(overlay)} disabled={state === 'saving'} onClear={clear} />}
         <label>최고 기록 <small>숫자 또는 문장 · {limits.best}자</small><textarea rows={2} value={overlay.best} maxLength={limits.best} onChange={e => set('best', e.target.value)} /></label>
         <label>플레이 메모 <small>방송 화면에 나옵니다 · {overlay.notes.length}/{limits.notes}</small><textarea rows={2} value={overlay.notes} maxLength={limits.notes} onChange={e => set('notes', e.target.value)} /></label>
         <label className={s.nextNote}>다음 방송 메모 <small>방송 화면에 나오지 않고, 다음 Launch 때 맨 위에 보입니다 · {nextNote.length}/{nextNoteLimit}</small>
@@ -181,6 +221,8 @@ function Studio({ initial, owner }: { initial: Loaded; owner?: string }) {
           </p>
         </div>
       </section>
+
+      <Chapters boards={[boardOf(overlay), ...boards.filter(board => !sameGame(board.game, overlay.game))]} live={live} trial={!owner} />
 
       <details className={s.setup}>
         <summary>방송 꾸미기 <small>{styles.find(style => style.id === overlay.style)?.name} · {overlay.mode === 'retro' ? '4:3' : '16:9'}</small></summary>
@@ -210,6 +252,80 @@ function Studio({ initial, owner }: { initial: Loaded; owner?: string }) {
       <div className={s.setupBody}>{owner ? <Computers owner={owner} marker={marker} setMarker={setMarker} /> : <TrialComputer />}</div>
     </details>
   </>
+}
+
+/** Polls the broadcast clock the local server reports, so the chapters follow a stream started after the page opened. */
+function useLive(owner: string | undefined, initial: Live | null) {
+  const [live, setLive] = useState(initial)
+  useEffect(() => {
+    if (!owner) return
+    let canceled = false
+    const poll = () => loadLive(owner).then(next => { if (!canceled && next) setLive(next) }).catch(() => {})
+    const timer = setInterval(poll, 20_000)
+    return () => { canceled = true; clearInterval(timer) }
+  }, [owner])
+  return live
+}
+
+/** The goal mark. When the progress reaches the final goal it steps forward and says so (card, item 7). */
+function ClearMark({ reached, disabled, onClear }: { reached: boolean; disabled: boolean; onClear: () => void }) {
+  return <div className={reached ? `${s.clearMark} ${s.clearReady}` : s.clearMark}>
+    {reached && <p><b>최종 목표에 닿았습니다.</b> 목표 달성을 찍으면 방송 화면에 QUEST CLEAR 피날레가 뜹니다.</p>}
+    <button type="button" className={reached ? s.clearButton : s.linkButton} disabled={disabled} onClick={onClear}>
+      {reached ? '목표 달성 찍기' : '목표를 이뤘다면 달성 찍기'}
+    </button>
+  </div>
+}
+
+/** The collection board of a cleared game: the run in numbers and every milestone in order (card, item 9). */
+function Collection({ board, disabled, onEncore, onReopen }: { board: Board; disabled: boolean; onEncore: () => void; onReopen: () => void }) {
+  const first = board.milestones[0]?.at
+  const days = first && board.clearedAt ? Math.max(1, Math.round((Date.parse(board.clearedAt) - Date.parse(first)) / 86_400_000) + 1) : null
+  return <section className={s.collection} aria-labelledby="rec-clear">
+    <p className={s.collectionKicker}><span aria-hidden="true">✦ </span>QUEST CLEAR</p>
+    <h2 id="rec-clear">『{board.game}』 모음판</h2>
+    <p className={s.collectionGoal}>{board.goal || '목표를 이뤘습니다.'} <small>{board.clearedAt && dayLabel(board.clearedAt)} 달성</small></p>
+    <dl className={s.collectionStats}>
+      <div><dt>회차</dt><dd>{board.run || '—'}</dd></div>
+      <div><dt>마일스톤</dt><dd>{board.milestones.length}개</dd></div>
+      <div><dt>걸린 날</dt><dd>{days ? `${days}일` : '—'}</dd></div>
+      <div><dt>최고 기록</dt><dd>{board.best || '—'}</dd></div>
+    </dl>
+    {board.milestones.length > 0 && <ol className={s.collectionList} aria-label="모은 마일스톤">
+      {board.milestones.map(item => <li key={item.id}><span>{item.text}</span><time dateTime={item.at}>{dayLabel(item.at)}</time></li>)}
+    </ol>}
+    <div className={s.collectionActions}>
+      <button type="button" className={s.stick} disabled={disabled} onClick={onEncore}>피날레 다시 띄우기</button>
+      <button type="button" className={s.linkButton} disabled={disabled} onClick={onReopen}>이 게임 다시 열기</button>
+    </div>
+  </section>
+}
+
+function dayLabel(at: string) {
+  const date = new Date(at)
+  return Number.isNaN(date.getTime()) ? '' : `${date.getFullYear() === new Date().getFullYear() ? '' : `${date.getFullYear()}.`}${date.getMonth() + 1}/${date.getDate()}`
+}
+
+/** YouTube chapters for the broadcast OBS is running (or last ran): the start, then each milestone stuck since. */
+function Chapters({ boards, live, trial }: { boards: Pick<Board, 'game' | 'milestones'>[]; live: Live | null; trial: boolean }) {
+  const [copied, setCopied] = useState(false)
+  const since = live?.since ?? null
+  const chapters = since ? chaptersOf(boards, since) : null
+  return <details className={s.setup}>
+    <summary>유튜브 챕터 <small>{!since ? 'OBS 송출을 시작하면 만들어집니다' : live?.active ? `방송 중 · ${chapters!.count}개` : `지난 방송 · ${chapters!.count}개`}</small></summary>
+    <div className={s.setupBody}>
+      {!since || !chapters
+        ? <p className={s.hint}>{trial ? '체험 모드에서는 방송 시계가 없습니다.' : '방송 컴퓨터의 로컬 서버가 OBS 송출·녹화 시작을 알려 주면, 그때부터 붙인 마일스톤이 챕터가 됩니다. OBS WebSocket 비밀번호 저장은 문서의 \'방송 시계\'를 보세요.'}</p>
+        : <>
+          <textarea className={s.chapters} readOnly rows={Math.min(10, chapters.count + 1)} value={chapters.text} aria-label="유튜브 챕터" />
+          <div className={s.collectionActions}>
+            <button type="button" className={s.stick} onClick={() => { void navigator.clipboard?.writeText(chapters.text).then(() => setCopied(true)) }}>복사</button>
+            <p role="status" className={s.hint}>{copied ? '복사했습니다. 유튜브 영상 설명에 붙여 넣으세요.'
+              : chapters.count < 3 ? '유튜브는 챕터가 3개 이상일 때만 보여 줍니다. 마일스톤을 더 붙이면 늘어납니다.' : '방송이 끝난 뒤 영상 설명에 붙여 넣으면 됩니다.'}</p>
+          </div>
+        </>}
+    </div>
+  </details>
 }
 
 /** Write a milestone and stick it: one line, Enter or the button. The latest few are listed for undoing a slip. */
@@ -310,13 +426,15 @@ function SpritePicker({ value, onChange }: { value: string | null; onChange: (id
 }
 
 /** Renders the real overlay.html scaled down; values arrive by postMessage, not from a server. */
-function Preview({ overlay }: { overlay: Overlay }) {
+function Preview({ overlay, since }: { overlay: Overlay; since: string | null }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(0.3)
   const [loaded, setLoaded] = useState(0)
   // Fixed per visit so the preview timecode counts like a broadcast that started 1h 42m ago.
-  const [liveSince] = useState(() => new Date(Date.now() - (102 * 60 + 17) * 1000).toISOString())
+  // While OBS is live the preview counts from the real start the broadcast computer reported.
+  const [sample] = useState(() => new Date(Date.now() - (102 * 60 + 17) * 1000).toISOString())
+  const liveSince = since ?? sample
   const src = `/_rec-obs/styles/${overlay.style}/overlay.html?embed&chat&mode=${overlay.mode}`
 
   useEffect(() => {

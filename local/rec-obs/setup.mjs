@@ -1,5 +1,6 @@
 // One-time setup on the broadcast computer: saves the device key and registers the rec-obs:// link on Windows.
 // npm run rec-obs:setup -- --key <key> --url <supabase url> --publishable <publishable key>
+// npm run rec-obs:setup -- --obs-password <password> [--obs-port 4455]   (only saves the OBS WebSocket settings)
 // npm run rec-obs:setup -- --uninstall
 import { execFileSync } from 'node:child_process'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -50,7 +51,14 @@ async function install() {
   if (await response.json() === null) throw new Error('연결 키를 확인하지 못했습니다. 삭제되었거나 REC-OBS 권한이 없는 계정의 키입니다.')
 
   await mkdir(home, { recursive: true })
-  await writeFile(join(home, 'config.json'), JSON.stringify({ supabaseUrl, publishableKey, deviceKey }, null, 2), 'utf8')
+  // Reinstalling keeps a saved OBS password; --obs-password here sets it in the same step.
+  let previous = null
+  try { previous = JSON.parse(await readFile(join(home, 'config.json'), 'utf8')) } catch { /* first install */ }
+  const obs = {
+    obsPassword: typeof args['obs-password'] === 'string' ? args['obs-password'] : previous?.obsPassword ?? '',
+    obsPort: Number(args['obs-port'] ?? previous?.obsPort ?? 4455),
+  }
+  await writeFile(join(home, 'config.json'), JSON.stringify({ supabaseUrl, publishableKey, deviceKey, ...obs }, null, 2), 'utf8')
   console.log(`연결 키 확인 완료. 설정 저장: ${join(home, 'config.json')}`)
 
   if (process.platform !== 'win32') {
@@ -78,8 +86,26 @@ async function install() {
   console.log('처음 누를 때 브라우저가 "REC-OBS를 여시겠습니까?"라고 물으면 "항상 허용"을 체크하세요.')
 }
 
+/**
+ * Saves the OBS WebSocket password so the broadcast clock can follow OBS. It stays in this computer's config.json
+ * (never sent anywhere); the local server reads it at start.
+ */
+async function saveObs() {
+  const file = join(home, 'config.json')
+  let config
+  try { config = JSON.parse(await readFile(file, 'utf8')) } catch { config = null }
+  if (!config?.deviceKey && !args.key) throw new Error('먼저 MIG DOT에서 발급한 연결 키로 설치하세요. 그다음 --obs-password만 따로 저장할 수 있습니다.')
+  const port = Number(args['obs-port'] ?? config.obsPort ?? 4455)
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('--obs-port 값을 확인하세요.')
+  config.obsPassword = args['obs-password'] === true ? '' : String(args['obs-password'])
+  config.obsPort = port
+  await writeFile(file, JSON.stringify(config, null, 2), 'utf8')
+  console.log(`OBS WebSocket 설정을 저장했습니다 (포트 ${port}). 다음 Launch부터 OBS 송출·녹화 시작이 방송 시계의 0이 됩니다.`)
+}
+
 try {
   if (args.uninstall) await uninstall()
+  else if (args['obs-password'] !== undefined && !args.key) await saveObs()
   else await install()
 } catch (error) {
   console.error(`[실패] ${error.message}`)

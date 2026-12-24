@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
   DEFAULT_INTERVAL_SECONDS, DEFAULT_PORT, EMPTY_OVERLAY, STYLES, UsageMeter, VERSION, fromPlayRecData, headerBytes, homeDir, parseArgs, toOverlay,
 } from './core.mjs'
+import { OBS_DEFAULT_PORT, watchObs } from './obs-watch.mjs'
 
 const ASSETS = fileURLToPath(new URL('../../public/_rec-obs/', import.meta.url))
 const STUDIO = fileURLToPath(new URL('./studio/', import.meta.url))
@@ -41,7 +42,8 @@ function openBrowser(url) {
 
 /**
  * Starts the server. Options: port, intervalSeconds, home, demo (boolean), dataFile, config ({ supabaseUrl, publishableKey, deviceKey }),
- * style (demo only), log (function).
+ * style (demo only), log (function), obs ({ port, password } to follow OBS for the broadcast clock, or null),
+ * watchObs (replaces the OBS watcher in tests).
  */
 export async function startServer(options = {}) {
   const port = options.port ?? DEFAULT_PORT
@@ -53,7 +55,9 @@ export async function startServer(options = {}) {
   const cacheFile = join(home, 'last-overlay.json')
   const meter = new UsageMeter({ intervalSeconds })
   const usageFile = join(home, 'usage', `${meter.sessionId}.json`)
-  const liveSince = new Date().toISOString()
+  // serverSince changes only when this server restarts (the overlay reloads then to pick up new files).
+  // The broadcast clock (liveSince) starts here and moves to the moment OBS starts streaming or recording.
+  const serverSince = new Date().toISOString()
   // Demo mode can force a style so every style can be tried without the database.
   const demoStyle = demo && STYLES.includes(options.style) ? options.style : null
   const styled = data => demoStyle ? { ...data, style: demoStyle } : data
@@ -61,12 +65,34 @@ export async function startServer(options = {}) {
   const state = {
     mode: demo ? 'demo' : 'supabase', data: { ...EMPTY_OVERLAY }, source: 'default', updatedAt: null,
     lastPullAt: null, lastError: '', linked: demo ? null : true,
+    liveSince: serverSince, live: false, clock: 'server',
   }
   const cached = demo ? null : await readJson(cacheFile)
   if (cached?.data) Object.assign(state, { data: toOverlay(cached.row ?? null), source: 'cache', updatedAt: cached.updatedAt ?? null })
 
+  /** Tells MIG DOT when the broadcast started, for its clock and the YouTube chapters. Best effort. */
+  async function reportLive() {
+    if (demo || !config) return
+    const body = JSON.stringify({ device_key: config.deviceKey, since: state.live ? state.liveSince : null, active: state.live })
+    const headers = { apikey: config.publishableKey, 'content-type': 'application/json' }
+    const started = performance.now()
+    try {
+      const response = await fetch(`${config.supabaseUrl.replace(/\/$/, '')}/rest/v1/rpc/rec_obs_report_live`, { method: 'POST', headers, body, signal: AbortSignal.timeout(10000) })
+      const raw = Buffer.from(await response.arrayBuffer())
+      meter.record({ ok: response.ok, sentBytes: Buffer.byteLength(body), receivedBytes: raw.length, ms: performance.now() - started })
+    } catch { meter.record({ ok: false, sentBytes: Buffer.byteLength(body), ms: performance.now() - started }) }
+  }
+  const obsWatch = options.obs ? (options.watchObs ?? watchObs)({
+    ...options.obs, log,
+    onChange({ live, since }) {
+      state.live = live
+      if (live && since) Object.assign(state, { liveSince: since, clock: 'obs' })
+      void reportLive()
+    },
+  }) : null
+
   function status() {
-    return { app: 'rec-obs', version: VERSION, port, ...state, usage: meter.snapshot() }
+    return { app: 'rec-obs', version: VERSION, port, ...state, obs: obsWatch?.status() ?? 'off', usage: meter.snapshot() }
   }
 
   async function pullSupabase() {
@@ -144,7 +170,7 @@ export async function startServer(options = {}) {
     if (request.method !== 'GET' && request.method !== 'HEAD') return send(405, 'text/plain; charset=utf-8', 'Method not allowed')
     const path = new URL(request.url ?? '/', 'http://127.0.0.1').pathname
     try {
-      if (path === '/data') return send(200, TYPES['.json'], JSON.stringify({ ...state.data, liveSince }))
+      if (path === '/data') return send(200, TYPES['.json'], JSON.stringify({ ...state.data, liveSince: state.liveSince, serverSince }))
       if (path === '/status') return send(200, TYPES['.json'], JSON.stringify(status()))
       if (path === '/') return send(200, TYPES['.html'], statusPage(server.address().port))
       // /overlay and /chat.css follow the style chosen in MIG DOT; OBS keeps the same URLs.
@@ -159,7 +185,7 @@ export async function startServer(options = {}) {
   })
 
   await new Promise((resolve, reject) => {
-    server.once('error', reject)
+    server.once('error', error => { obsWatch?.stop(); reject(error) })
     server.listen(port, '127.0.0.1', () => { server.off('error', reject); resolve() })
   })
   const actualPort = server.address().port
@@ -183,6 +209,7 @@ export async function startServer(options = {}) {
       stopped = true
       clearTimeout(timer)
       clearInterval(usageTimer)
+      obsWatch?.stop()
       const snapshot = meter.snapshot()
       if (!demo) await writeJson(usageFile, snapshot).catch(() => {})
       server.closeAllConnections()
@@ -206,7 +233,7 @@ const bytes=b=>b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toF
 const row=(k,v,warn)=>'<dt>'+k+'</dt><dd'+(warn?' class="warn"':'')+'>'+String(v).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c])+'</dd>';
 async function tick(){try{const s=await (await fetch('/status',{cache:'no-store'})).json();
 const src={default:'기본값',cache:'마지막 저장 내용',supabase:'MIG DOT',demo:'체험 데이터'}[s.source];
-document.getElementById('state').innerHTML=row('모드',s.mode==='demo'?'체험 (Supabase 사용 안 함)':'MIG DOT 연결')+row('스타일',{journal:'Pixel Journal',tape:'Tape REC',mmo:'고전 MMO',lab:'관측 기록지',rts:'사이버 RTS',dot:'도트 해피니스',fancy:'팬시 유니버스',yokai:'월하 요괴담'}[s.data.style]||s.data.style)+row('표시 중',s.data.game||'(게임명 없음)')+row('내용 출처',src)+row('마지막 확인',s.lastPullAt?new Date(s.lastPullAt).toLocaleTimeString():'-')+(s.linked===false?row('연결','해제됨 · MIG DOT에서 다시 연결하세요',true):'')+(s.lastError?row('오류',s.lastError,true):'');
+document.getElementById('state').innerHTML=row('모드',s.mode==='demo'?'체험 (Supabase 사용 안 함)':'MIG DOT 연결')+row('스타일',{journal:'Pixel Journal',tape:'Tape REC',mmo:'고전 MMO',lab:'관측 기록지',rts:'사이버 RTS',dot:'도트 해피니스',fancy:'팬시 유니버스',yokai:'월하 요괴담'}[s.data.style]||s.data.style)+row('표시 중',s.data.game||'(게임명 없음)')+row('내용 출처',src)+row('방송 시계',s.clock==='obs'?(s.live?'OBS 송출·녹화를 시작한 때부터':'마지막 OBS 송출·녹화를 시작한 때부터'):'이 창을 켠 때부터'+({connected:' (OBS 연결됨 · 송출을 기다리는 중)','auth-failed':' (OBS 비밀번호가 틀림)',waiting:' (OBS를 기다리는 중)',connecting:' (OBS 연결 중)'}[s.obs]||''))+row('마지막 확인',s.lastPullAt?new Date(s.lastPullAt).toLocaleTimeString():'-')+(s.linked===false?row('연결','해제됨 · MIG DOT에서 다시 연결하세요',true):'')+(s.lastError?row('오류',s.lastError,true):'');
 if(s.mode==='demo'){document.getElementById('usage').innerHTML=row('측정','체험 모드는 Supabase를 쓰지 않아 측정하지 않습니다.');return}const u=s.usage;document.getElementById('usage').innerHTML=row('실행 시간',Math.floor(u.durationSeconds/60)+'분 '+u.durationSeconds%60+'초')+row('확인 간격',u.intervalSeconds+'초')+row('요청',u.requests+'건 (변경 '+u.changed+' · 그대로 '+u.unchanged+' · 실패 '+u.failures+')')+row('받음 / 보냄',bytes(u.receivedBytes)+' / '+bytes(u.sentBytes))+row('평균 응답',u.averageLatencyMs+' ms')}catch{}}
 const frame=document.querySelector('.frame');new ResizeObserver(([e])=>frame.firstChild.style.transform='scale('+e.contentRect.width/1920+')').observe(frame);
 tick();setInterval(tick,2000);
@@ -240,7 +267,11 @@ async function main() {
 
   let server
   try {
-    server = await startServer({ port, intervalSeconds, home, demo, config, style: typeof args.style === 'string' ? args.style : undefined, dataFile: typeof args.data === 'string' ? args.data : undefined })
+    // The broadcast clock follows OBS when a password is saved (or OBS needs none); --no-obs turns it off.
+    const obsPassword = typeof args['obs-password'] === 'string' ? args['obs-password'] : config?.obsPassword ?? ''
+    const obsPort = Number(args['obs-port'] ?? config?.obsPort ?? OBS_DEFAULT_PORT)
+    const obs = args['no-obs'] || (demo && !args.obs) ? null : { port: obsPort, password: obsPassword }
+    server = await startServer({ port, intervalSeconds, home, demo, config, obs, style: typeof args.style === 'string' ? args.style : undefined, dataFile: typeof args.data === 'string' ? args.data : undefined })
   } catch (error) {
     if (error.code === 'EADDRINUSE') {
       console.log(`포트 ${port}를 다른 프로그램이 쓰고 있습니다. 기존 PlayREC Studio(Python) 서버가 켜져 있다면 먼저 종료하세요.`)
