@@ -546,7 +546,7 @@ test('승인을 기다리는 계정도 앱을 둘러보고 신청할 수 있다'
   await page.goto('/')
   await page.getByRole('link', { name: '앱 둘러보고 신청하기' }).first().click()
   await expect(page).toHaveURL('/apps')
-  await page.getByRole('link', { name: '항적 소개' }).click()
+  await page.getByRole('link', { name: '1일 1극기 소개' }).click()
   await expect(page.getByText('계정 승인과 함께 확인됩니다.')).toBeVisible()
   await page.getByRole('button', { name: '이용 신청', exact: true }).click()
   await expect(page.getByText('이용 신청을 남겼어요')).toBeVisible()

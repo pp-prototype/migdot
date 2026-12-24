@@ -7,6 +7,8 @@ type Options = {
    * A caller whose storage takes JPEG passes true and gets a JPEG there instead of an error.
    */
   jpegFallback?: boolean
+  /** Smaller than the usual 1600px for photos only seen small. */
+  longEdge?: number
 }
 
 export const PHOTO_LONG_EDGE = 1600
@@ -27,7 +29,7 @@ const encode = (canvas: HTMLCanvasElement, type: string, quality: number) =>
  * Shrinks a picked photo to a WebP of at most 1600px on the long edge. Redrawing on a canvas also drops
  * EXIF, including where the photo was taken.
  */
-export async function preparePhoto(file: File, { jpegFallback = false }: Options = {}): Promise<PreparedPhoto> {
+export async function preparePhoto(file: File, { jpegFallback = false, longEdge = PHOTO_LONG_EDGE }: Options = {}): Promise<PreparedPhoto> {
   if (file.type && !ACCEPTED.includes(file.type)) throw new Error('JPG, PNG, WebP 사진만 올릴 수 있어요')
   if (file.size > MAX_INPUT) throw new Error('20MB보다 큰 사진은 올릴 수 없어요')
   let bitmap: ImageBitmap
@@ -36,7 +38,7 @@ export async function preparePhoto(file: File, { jpegFallback = false }: Options
   } catch {
     throw new Error('이 사진을 읽지 못했어요 · JPG나 PNG로 바꿔 올려 주세요')
   }
-  const size = fitWithin(bitmap.width, bitmap.height)
+  const size = fitWithin(bitmap.width, bitmap.height, longEdge)
   const canvas = document.createElement('canvas')
   canvas.width = size.width
   canvas.height = size.height

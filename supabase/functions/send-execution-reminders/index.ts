@@ -131,10 +131,18 @@ Deno.serve(async request => {
         stalls.set(key, [...(stalls.get(key) ?? []), { topic_id: row.topic_id, name: row.name, last_heading: row.last_heading, last_day: row.last_day }])
       }
     }
+    // 1일 1극기: the training record, read only for owners with one of its notices due.
+    const drills = new Map<string, unknown>()
+    const drillOwners = [...new Set(deliveries.filter(delivery => delivery.kind === 'drill-evening' || delivery.kind === 'drill-return').map(delivery => delivery.owner_id))]
+    if (drillOwners.length) {
+      const { data, error } = await db.rpc('drill_context', { owner_ids: drillOwners })
+      if (error) { console.error('Drill context failed', error.code); remindersFailed = true }
+      else for (const row of data as { owner_id: string; training: unknown }[]) drills.set(row.owner_id, row.training)
+    }
     await sendAll(deliveries.flatMap(delivery => {
       const row = contexts.get(`${delivery.day}:${delivery.owner_id}`)
       if (!row) return []
-      const context: PushContext = { modules: delivery.modules, openTasks: Number(row.open_tasks), routinesLeft: Number(row.routines_left), keeper: row.keeper, wallet: row.wallet, stalls: stalls.get(`${delivery.day}:${delivery.owner_id}`) }
+      const context: PushContext = { modules: delivery.modules, openTasks: Number(row.open_tasks), routinesLeft: Number(row.routines_left), keeper: row.keeper, wallet: row.wallet, stalls: stalls.get(`${delivery.day}:${delivery.owner_id}`), training: drills.get(delivery.owner_id) }
       const notice = noticeFor(delivery.kind, context, delivery.day)
       if (!notice) { results.skipped++; return [] }
       return [() => send(

@@ -32,7 +32,7 @@ MIG DOT은 하루, 돈과 몸, 배움, 나들이와 방송을 돕는 작은 앱�
 |---|---|---|
 | 목표를 오늘의 행동으로 | [골. 키퍼](../goal-keeper/goal-keeper.md) → [익스큐셔너](../execution-tracker/overview.md) → [Habit Ninja](../execution-tracker/overview.md#habit-ninja-루틴) | 점심 점검에서 정한 다음 행동을 익스큐셔너 과업으로 적고, 매일 하는 일은 Habit Ninja 루틴으로 돌립니다. |
 | 돈 새는 곳 막기 | [결심 출격 관제실](../resolve-launch/overview.md) + [메타 월렛](../meta-wallet/overview.md) | 사고 싶을 때 관제실 조건을 먼저 확인하고, 메타 월렛의 **사기 전에**로 오늘 생활비가 얼마 남는지 봅니다. |
-| 몸 돌보기 | [항적](../hangjeok/hangjeok.md) + [Habit Ninja](../execution-tracker/overview.md#habit-ninja-루틴) | 항적의 작은 약속 가운데 매일 하는 동작을 Habit Ninja 루틴으로도 두면 실천 날짜가 레벨로 쌓입니다. |
+| 일과 몸 함께 지키기 | [익스큐셔너](../execution-tracker/overview.md) + [1일 1극기](../hangjeok/hangjeok.md) | 낮에는 익스큐셔너에 출근해 마감을 봉인하고, 끼니와 운동은 1일 1극기의 보드에 적습니다. |
 | 배운 것 남기기 | [포스트잇 러너](../post-it-learner/overview.md) + [스틸라](../stilla/overview.md) | 공부한 내용은 포스트잇으로, 그중 외국어 표현은 스틸라에 담아 복습합니다. |
 | 게임 방송과 연구 | [REC-OBS](../rec-obs/overview.md) + 포스트잇 러너 + [exp=essay](../exp-essay/overview.md) | 방송 화면은 REC-OBS로 꾸미고, 방송 뒤 느낀 점을 포스트잇으로 남긴 다음 exp=essay에서 발견과 기획서로 정리합니다. |
 | 나들이 준비 | [갈피](../galpi/galpi.md) + [웨어 앤 아웃](../wear-and-out/overview.md) | 갈 곳을 갈피 코스로 묶고, 그날 날씨에 맞는 착장을 웨어 앤 아웃에서 골라 둡니다. |
@@ -46,7 +46,7 @@ MIG DOT은 하루, 돈과 몸, 배움, 나들이와 방송을 돕는 작은 앱�
 | [골. 키퍼](../goal-keeper/goal-keeper.md) | Objective 세 개를 지키고 평일 점심마다 하나씩 점검합니다. |
 | [결심 출격 관제실](../resolve-launch/overview.md) | 내가 정한 조건을 확인하고 출격을 승인하거나 보류합니다. |
 | [메타 월렛](../meta-wallet/overview.md) | 오늘 생활비를 확인하고 지출 일기와 돈 계획을 작성합니다. |
-| [항적](../hangjeok/hangjeok.md) | 작은 약속과 체중 흐름을 항해 일지에 적습니다. |
+| [1일 1극기](../hangjeok/hangjeok.md) | 2주 동안 재고 처방을 받아, 많이 먹은 날도 그날 안에 되찾습니다. |
 | [웨어 앤 아웃](../wear-and-out/overview.md) | 옷을 마네킹에 입혀 조합하고 오늘 착장을 남깁니다. |
 | [포스트잇 러너](../post-it-learner/overview.md) | 게임, 책, 공부를 하는 도중의 깨달음을 주제별 보드에 포스트잇으로 붙입니다. |
 | [스틸라](../stilla/overview.md) | 만나고 배운 단어를 모아 예문과 함께 복습합니다. |

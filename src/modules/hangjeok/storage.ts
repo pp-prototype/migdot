@@ -40,7 +40,7 @@ export async function saveWorkspace(owner: string, workspace: Workspace, previou
   throw error ?? new Error('저장이 완료되지 않았습니다.')
 }
 
-/* ---- 항해 사진: files in the private bucket, one folder per person ---- */
+/* ---- photos: files in the private bucket, one folder per person ---- */
 
 const bucket = 'hangjeok-photos'
 /** Signed URLs outlive a long session; the page signs again well before they expire. */

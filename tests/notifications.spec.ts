@@ -10,7 +10,7 @@ test.describe('메인 알림 설정 · 로컬 체험', () => {
     await page.getByRole('region', { name: '오늘', exact: true }).getByRole('link', { name: '알림 설정' }).click()
     await expect(page).toHaveURL('/notifications')
     await expect(page.getByRole('heading', { name: '알림', level: 1 })).toBeVisible()
-    await expect(page.getByRole('heading', { level: 3 })).toHaveText(['아침 오늘 요약', '골. 키퍼 점심 점검', '익스큐셔너 봉인 전 마감', '포스트잇 러너 멈춘 보드'])
+    await expect(page.getByRole('heading', { level: 3 })).toHaveText(['아침 오늘 요약', '골. 키퍼 점심 점검', '익스큐셔너 봉인 전 마감', '포스트잇 러너 멈춘 보드', '1일 1극기 저녁 바닥', '1일 1극기 복귀'])
     await expect(page.getByRole('combobox', { name: '익스큐셔너 봉인 전 마감 시' })).toHaveValue('17')
     await expect(page.getByRole('combobox', { name: '아침 오늘 요약 분' })).toHaveValue('00')
     await expect(page.getByRole('switch', { name: '골. 키퍼 점심 점검' })).toBeChecked()

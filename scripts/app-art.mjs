@@ -15,7 +15,6 @@ const icons = new URL('public/icons/', root)
 // The scenes are cut to the part that still reads at tab size; goal-keeper and wear-and-out keep clear of their black rounded corners.
 const crops = {
   'execution-tracker': { x: 0, y: 0, size: 1 }, // the whole 32px face
-  hangjeok: { x: 0.32, y: 0.1, size: 0.66 }, // the ship and the start of its wake
   galpi: { x: 0.15, y: 0.3, size: 0.65 }, // the map on the phone and the pointing hand
   'goal-keeper': { x: 0.35, y: 0.32, size: 0.6 }, // the notebook's check and the progress card
   'habit-ninja': { x: 0.2, y: 0.15, size: 0.6 }, // the ninja's eyes and offered hand
@@ -33,10 +32,9 @@ const pixelCrops = {
 }
 /** Colour under pictures with transparent parts, and around maskable icons; otherwise the picture's top-left pixel. */
 const backgrounds = { 'rec-obs': '#2b2e38', 'execution-tracker': '#17161a', 'mig-dot': '#26331d' }
-/** Pictures that live elsewhere: 항적's illustration predates this script, the executioner keeps its own pixel face,
+/** Pictures that live elsewhere: the executioner keeps its own pixel face,
  *  REC-OBS uses its PlayREC logo. exp-essay's pixel art is drawn by scripts/exp-essay-icon.mjs into art/icons/. */
 const sources = {
-  hangjeok: new URL('hangjeok_profile.png', icons),
   'execution-tracker': new URL('public/executioner/favicon.png', root),
   'rec-obs': new URL('public/_rec-obs/watermark.png', root),
 }

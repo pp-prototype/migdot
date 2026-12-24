@@ -4,13 +4,12 @@ import type { PhotoLibrary } from './usePhotoLibrary'
 
 export type HangjeokStore = {
   ws: Workspace
+  /** The day that turns at 4 a.m. */
   today: Day
   busy: boolean
-  /** Saves the whole logbook once; resolves false when the save did not happen (the error is shown by the page). */
-  save: (next: Workspace) => Promise<boolean>
-  /** Opens the 항로 복귀 sheet from anywhere in the app. */
-  openReturn: () => void
-  /** 항해 사진: viewable URLs, upload and removal. */
+  /** Applies a change and saves the logbook once. Resolves false when it did not happen; the page shows why. */
+  save: (make: (ws: Workspace) => Workspace) => Promise<boolean>
+  report: (message: string) => void
   photos: PhotoLibrary
 }
 
