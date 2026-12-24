@@ -1,32 +1,78 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
-  addDays, addReport, choose, confirmTransfer, dueDay, explain, missedWeeks, moneyNotice, needsReason, pendingPayday, playLeft, raiseOffer, transferOrder,
-  undoReport, verdictOf, withdraw, type Balances, type Program,
+  addDays, addReport, choose, confirmTransfer, dueDay, expected, explain, guideOf, missedWeeks, moneyNotice, mustType, needsReason, pendingPayday, playLeft, raiseOffer, requiredOf, sumOf, transferOrder,
+  undoReport, verdictOf, withdraw, type Account, type Balances, type Program, type Role,
 } from '../supabase/functions/_shared/money.ts'
+import { addItem, canDrop, dropAccount } from '../src/modules/meta-wallet/accounts'
 import { sampleProgram, sampleStages } from '../src/modules/meta-wallet/samples'
 import { walletView } from '../src/modules/meta-wallet/today'
 
 const DAY = '2026-11-02' // Monday
 const at = (day: string) => Date.parse(`${day}T20:00:00+09:00`)
-const opened = (patch: Partial<Program> = {}): Program => ({
-  version: 1, openedAt: DAY, names: { pay: '월급', save: '저축', live: '생활비', debt: '상환·모임' }, payday: 25, income: 2_700_000, reportDay: 1,
-  fixed: [{ id: 'rent', name: '월세', amount: 500_000, dom: 5 }], debts: [], essential: 100_000, play: null, goal: { save: 12_000_000, saveMonths: 12, debtMonths: 12 },
-  stage: 0, passes: [], choice: null, reports: [], transfers: [], withdrawals: [], raiseAsked: 0, ...patch,
-})
-const report = (p: Program, day: string, balances: Partial<Balances>, income = 0) =>
-  addReport(p, { id: day, at: at(day), day, income, balances: { pay: 0, save: 0, live: 0, debt: 0, ...balances } })
-/** Four measured weeks: 210,000 of living a week, rent paid on the 5th, salary on the 25th. */
+const account = (id: string, role: Role): Account => ({ id, role, name: id })
+const opened = (patch: Partial<Program> = {}): Program => {
+  const p: Program = {
+    version: 2, openedAt: DAY, accounts: [account('f', 'fixed'), account('l', 'live'), account('s', 'save')], salaryAccount: 'f', payday: 25, income: 2_700_000, reportDay: 1,
+    bills: [{ id: 'rent', name: '월세', amount: 500_000, dom: 5, account: 'f' }], debts: [], essential: 100_000, play: 0, split: { mode: 'guide', amounts: {} },
+    goal: { save: 12_000_000, saveMonths: 12, debtMonths: 12 }, stage: 0, passes: [], choice: null, reports: [], transfers: [], withdrawals: [], raiseAsked: 0, ...patch,
+  }
+  return { ...p, play: patch.play ?? guideOf(p).play }
+}
+const report = (p: Program, day: string, typed: Balances) => addReport(p, { id: day, at: at(day), day, typed })
+const pay = (p: Program, day: string, change = {}) => confirmTransfer(p, transferOrder(p, day, change), day, at(day), day)
+/**
+ * Four measured weeks: 210,000 of living a week, rent paid on the 5th, the first split carried out on the 25th:
+ * 162,000 a week for 30 days is 694,300 of living, 500,000 of rent, and 1,505,700 is saved.
+ */
 function measured(patch: Partial<Program> = {}): Program {
-  let p = report(opened(patch), DAY, { pay: 500_000, live: 3_000_000 })
-  p = report(p, '2026-11-09', { live: 2_790_000 })
-  p = report(p, '2026-11-16', { live: 2_580_000 })
-  p = report(p, '2026-11-23', { live: 2_370_000 })
-  return report(p, '2026-11-30', { pay: 2_700_000, live: 2_160_000 }, 2_700_000)
+  let p = report(opened(patch), DAY, { f: 500_000, l: 3_000_000, s: 0 })
+  p = report(p, '2026-11-09', { l: 2_790_000 })
+  p = report(p, '2026-11-16', { l: 2_580_000 })
+  p = pay(report(p, '2026-11-23', { l: 2_370_000 }), '2026-11-25')
+  const got = p.transfers[0].amounts
+  return report(p, '2026-11-30', { f: got.f, l: 2_160_000 + got.l, s: got.s })
 }
 const big = { goal: { save: 24_000_000, saveMonths: 12, debtMonths: 12 } }
 const chosen = (patch: Partial<Program> = {}) => choose(measured(patch), 'period', '2026-11-30', at('2026-11-30') + 1)
-/** Weeks after the choice; each number is what living held that Monday. */
-const weeks = (p: Program, lives: number[]) => lives.reduce((q, live, i) => report(q, addDays('2026-12-07', i * 7), { pay: 2_700_000, live }), p)
+/** Weeks after the choice; each number is what living held that Monday, 694,300 of the transfer aside. */
+const weeks = (p: Program, lives: number[]) => lives.reduce((q, l, i) => report(q, addDays('2026-12-07', i * 7), { l: l + 694_300 }), p)
+
+test.describe('첫날의 배분', () => {
+  const debt = { id: 'a', name: '대출', balance: 5_000_000, rate: 5, min: 310_000, dom: 1, account: 'd' }
+  test('월급, 고정비, 빚, 필수 생활비만으로 생활비와 저축을 바로 말한다', () => {
+    const p = opened({ bills: [{ id: 'b', name: '월세', amount: 700_000, dom: 5, account: 'f' }], accounts: [...opened().accounts, account('d', 'debt')], debts: [debt], essential: 125_000 })
+    expect(guideOf(p)).toEqual({ fixed: 700_000, club: 0, debt: 310_000, essential: 543_000, play: 62_000, live: 812_000, rest: 878_000, short: 0 })
+  })
+  test('모임 회비는 빚도 저축도 아니게 따로 뗀다', () => {
+    const p = addItem(opened(), 'club', { id: 'c', name: '계모임', amount: 50_000, dom: 3 })
+    expect(p.accounts.at(-1)).toMatchObject({ role: 'club', name: '모임' })
+    expect(guideOf(p)).toMatchObject({ fixed: 500_000, club: 50_000, debt: 0, rest: guideOf(opened()).rest - 50_000 })
+  })
+  test('놀 돈은 남는 돈의 절반을 넘지 않고, 월급이 모자라면 모자란 돈을 말한다', () => {
+    expect(guideOf(opened({ income: 1_034_000 }))).toMatchObject({ play: 11_000, short: 0 })
+    expect(guideOf(opened({ income: 900_000 }))).toMatchObject({ play: 0, rest: 0, short: 34_000 })
+  })
+  test('내 배분은 그대로 지시하고, 월급이 달라지면 저축에서 먼저 맞춘다', () => {
+    const own = { mode: 'own' as const, amounts: { f: 500_000, l: 900_000, s: 1_300_000 } }
+    const p = chosen()
+    expect(transferOrder(p, '2026-12-25', { split: own })).toMatchObject({ amounts: own.amounts, play: 103_000, cut: false, short: 0 })
+    expect(transferOrder(p, '2026-12-25', { split: own, income: 2_500_000 }).amounts).toEqual({ f: 500_000, l: 900_000, s: 1_100_000 })
+    expect(transferOrder(p, '2026-12-25', { split: own, income: 3_000_000 }).amounts.s).toBe(1_600_000)
+    expect(transferOrder(p, '2026-12-25', { split: own, income: 1_200_000 })).toMatchObject({ amounts: { f: 500_000, l: 700_000, s: 0 }, cut: true, short: 0 })
+    expect(pay(p, '2026-12-25', { split: own, income: 2_500_000 }).split).toEqual(own)
+    expect(requiredOf(p)).toEqual({ f: 500_000, l: 912_000 - 478_000, s: 0 })
+  })
+  test('통장을 더하고 빼도 고정비와 빚은 갈 곳이 있다', () => {
+    let p: Program = { ...opened(), accounts: [...opened().accounts, account('f2', 'fixed')] }
+    p = { ...p, bills: p.bills.map(b => ({ ...b, account: 'f2' })) }
+    expect(canDrop(p, p.accounts[0])).toBe(false) // The salary arrives there.
+    expect(canDrop(p, p.accounts[1])).toBe(false)
+    expect(canDrop(p, p.accounts[2])).toBe(false)
+    const dropped = dropAccount(p, 'f2', true)
+    expect(dropped.bills[0].account).toBe('f')
+    expect(dropped.accounts.find(a => a.id === 'f2')).toMatchObject({ closed: true })
+  })
+})
 
 test.describe('측정과 판정', () => {
   test('총액의 변화에서 월급과 고정비를 빼면 생활비가 남고, 꿈과의 차이를 셋으로 답한다', () => {
@@ -46,8 +92,24 @@ test.describe('측정과 판정', () => {
   })
   test('고정비보다 적게 남은 월급 통장은 1단계부터 시작한다', () => {
     const p = measured()
-    const leaked = { ...p, reports: p.reports.map((r, i) => (i ? r : { ...r, balances: { ...r.balances, pay: 300_000 } })) }
+    const leaked = { ...p, reports: p.reports.map((r, i) => (i ? r : { ...r, balances: { ...r.balances, f: 300_000 } })) }
     expect(choose(leaked, 'period', '2026-11-30', 1).stage).toBe(1)
+  })
+  test('측정하는 동안에는 넘겨도 깎거나 묻지 않고, 내 배분은 원하면 그대로 남는다', () => {
+    const p = measured()
+    expect(p.reports.every(r => r.over === 0 && !needsReason(r))).toBe(true)
+    expect(p.reports[1].planned.l).toBe(2_838_000) // 162,000 planned, 210,000 spent: printed, not judged.
+    const own = { mode: 'own' as const, amounts: { f: 500_000, l: 694_300, s: 1_505_700 } }
+    const mine = measured({ split: own, play: 62_000 })
+    expect(verdictOf(mine)).toMatchObject({ living: 912_000, advice: 'keep' })
+    expect(choose(mine, 'keep', '2026-11-30', 1)).toMatchObject({ split: own, essential: 100_000, stage: 2 })
+    expect(choose(mine, 'period', '2026-11-30', 1).split.mode).toBe('guide')
+  })
+  test('확인하지 않은 월급날도 지나면 들어온 돈으로 센다', () => {
+    let p = report(opened(), DAY, { f: 500_000, l: 3_000_000, s: 0 })
+    for (const [day, l] of [['2026-11-09', 2_790_000], ['2026-11-16', 2_580_000], ['2026-11-23', 2_370_000]] as const) p = report(p, day, { l })
+    p = report(p, '2026-11-30', { f: 2_700_000, l: 2_160_000, s: 0 })
+    expect(verdictOf(p).living).toBe(912_000)
   })
   test('남는 돈이 없으면 꿈을 미루고 놀 돈으로 적자를 막는다', () => {
     const v = verdictOf(measured({ income: 1_300_000 }))
@@ -66,23 +128,34 @@ test.describe('한 주의 보고', () => {
     p = explain(p, p.reports.at(-1)!.id, '친구 생일')
     expect(needsReason(p.reports.at(-1)!)).toBe(false)
     expect(playLeft(p)).toBe(60_000)
-    p = report(p, '2026-12-14', { pay: 2_700_000, live: 1_740_000 })
+    p = report(p, '2026-12-14', { l: 2_434_300 })
     expect(p.reports.at(-1)!.over).toBe(0)
     expect(playLeft(p)).toBe(110_000)
   })
   test('주 중간의 보고는 잔액만 새로 하고 판정하지 않는다', () => {
-    const p = report(weeks(chosen(), [1_950_000]), '2026-12-09', { pay: 2_700_000, live: 1_700_000 })
+    const p = report(weeks(chosen(), [1_950_000]), '2026-12-09', { l: 2_394_300 })
     expect(p.reports.at(-1)).toMatchObject({ closing: false, over: 0 })
     expect(playLeft(p)).toBe(0)
     expect(dueDay(p)).toBe('2026-12-14')
   })
-  test('신고 없이 줄어든 저축은 따로 묻고, 신고한 돈은 묻지 않는다', () => {
-    const start = report(chosen(), '2026-12-07', { pay: 2_700_000, save: 500_000, live: 1_950_000 })
-    const silent = report(start, '2026-12-14', { pay: 2_700_000, save: 200_000, live: 1_740_000 })
-    expect(silent.reports.at(-1)!.missing).toEqual([{ role: 'save', amount: 300_000 }])
-    const told = withdraw(start, { id: 'w', at: at('2026-12-08'), day: '2026-12-08', role: 'save', amount: 300_000, reason: '병원비' })
+  test('생활비만 찍으면 나머지는 계획대로 채우고, 확인한 통장과 구별한다', () => {
+    const p = weeks(chosen(), [1_950_000])
+    expect(p.reports.at(-1)).toMatchObject({ balances: { f: 0, l: 2_644_300, s: 1_505_700 }, checked: ['l'], full: false, missing: [] })
+    expect(mustType(p, '2026-12-14')).toEqual(['l'])
+    expect(mustType(pay(p, '2026-12-25'), '2026-12-28')).toEqual(['l', 'f', 's'])
+    expect(mustType(opened(), DAY)).toEqual(['l', 'f', 's'])
+    expect(mustType({ ...p, accounts: [...p.accounts, account('s2', 'save')] }, '2026-12-14')).toEqual(['l', 's2'])
+  })
+  test('신고 없이 줄어든 저축은 따로 묻고, 신고한 돈은 묻지 않고 그 통장에 다시 채운다', () => {
+    const start = weeks(chosen(), [1_950_000])
+    const silent = report(start, '2026-12-14', { l: 2_434_300, s: 1_205_700 })
+    expect(silent.reports.at(-1)!.missing).toEqual([{ account: 's', amount: 300_000 }])
+    const told = withdraw(start, { id: 'w', at: at('2026-12-08'), day: '2026-12-08', account: 's', amount: 300_000, reason: '병원비' })
     expect(told.withdrawals[0].refillOn).toBe('2026-12-25')
-    expect(report(told, '2026-12-14', { pay: 2_700_000, save: 200_000, live: 1_740_000 }).reports.at(-1)!.missing).toEqual([])
+    expect(expected(told, 's', '2026-12-14')).toBe(1_205_700)
+    expect(report(told, '2026-12-14', { l: 2_434_300, s: 1_205_700 }).reports.at(-1)!.missing).toEqual([])
+    const two = { ...told, accounts: [account('s0', 'save'), ...told.accounts] }
+    expect(transferOrder(two, '2026-12-25').amounts).toMatchObject({ s: 300_000, s0: 970_000 })
   })
   test('4주를 지키면 승인하고, 한 주를 넘기면 다시 세며, 오늘 보고를 고치면 승인도 되돌린다', () => {
     const kept = weeks(chosen(), [1_950_000, 1_740_000, 1_530_000, 1_320_000])
@@ -96,37 +169,45 @@ test.describe('한 주의 보고', () => {
     const p = weeks(chosen(), [1_950_000])
     expect(missedWeeks(p, '2026-12-20')).toBe(0)
     expect(missedWeeks(p, '2026-12-29')).toBe(2)
-    const back = report(p, '2026-12-28', { pay: 2_700_000, live: 1_320_000 })
+    const back = report(p, '2026-12-28', { l: 2_014_300 })
     expect(back.reports.at(-1)!.over).toBe(0)
     expect(missedWeeks(back, '2026-12-28')).toBe(0)
   })
 })
 
 test.describe('월급날의 이체', () => {
-  const debts = [{ id: 'low', name: '학자금', balance: 5_000_000, rate: 4, min: 100_000, dom: 10 }, { id: 'high', name: '카드론', balance: 3_000_000, rate: 14, min: 100_000, dom: 10 }]
+  const debts = [{ id: 'low', name: '학자금', balance: 5_000_000, rate: 4, min: 100_000, dom: 10, account: 'd' }, { id: 'high', name: '카드론', balance: 3_000_000, rate: 14, min: 100_000, dom: 10, account: 'd' }]
+  /** Nothing saved yet, two debts in one account. */
+  const owing = () => { const p = chosen(); return { ...p, accounts: [...p.accounts, account('d', 'debt')], debts, reports: p.reports.map(r => ({ ...r, balances: { ...r.balances, s: 0, d: 200_000 } })) } }
   test('고정비, 생활비, 저축 순서로 나누고 한 번만 지시한다', () => {
     const p = chosen()
     expect(pendingPayday(p, '2026-12-24')).toBeNull()
     expect(pendingPayday(p, '2026-12-27')).toBe('2026-12-25')
     const o = transferOrder(p, '2026-12-25')
-    expect(o).toMatchObject({ days: 31, amounts: { pay: 500_000, live: 930_000, debt: 0, save: 1_270_000 }, short: 0, cut: false })
+    expect(o).toMatchObject({ days: 31, amounts: { f: 500_000, l: 930_000, s: 1_270_000 }, short: 0, cut: false })
     expect(pendingPayday(confirmTransfer(p, o, 't', at('2026-12-25'), '2026-12-25'), '2026-12-27')).toBeNull()
   })
   test('작은 비상금을 먼저 채우고, 금리가 가장 높은 빚을 더 갚는다', () => {
-    const p = { ...chosen(), debts }
+    const p = owing()
     const o = transferOrder(p, '2026-12-25')
-    expect(o).toMatchObject({ amounts: { pay: 500_000, live: 930_000, debt: 850_000, save: 420_000 }, extraDebt: 650_000, saveFor: 'buffer' })
+    expect(o).toMatchObject({ amounts: { f: 500_000, l: 930_000, d: 850_000, s: 420_000 }, extraDebt: 650_000, saveFor: 'buffer' })
     const paid = confirmTransfer(p, o, 't', at('2026-12-25'), '2026-12-25')
     expect(paid.debts.map(d => d.balance)).toEqual([4_916_667, 2_285_000])
+    // The part on top left the account the same day.
+    expect(expected(paid, 'd', '2026-12-26')).toBe(200_000)
+    const own = { mode: 'own' as const, amounts: { f: 500_000, l: 900_000, d: 500_000, s: 800_000 } }
+    expect(transferOrder(p, '2026-12-25', { split: own })).toMatchObject({ amounts: own.amounts, paid: { high: 400_000, low: 100_000 }, extraDebt: 300_000 })
   })
   test('월급이 모자라면 놀 돈부터 줄이고, 그래도 모자라면 모자란 돈을 말한다', () => {
     expect(transferOrder(chosen(), '2026-12-25', { income: 1_000_000 })).toMatchObject({ play: 12_000, cut: true, short: 0 })
     expect(transferOrder(chosen(), '2026-12-25', { income: 700_000 })).toMatchObject({ play: 0, short: 242_900 })
   })
   test('어떤 월급이든 나눈 돈의 합은 들어온 돈과 모자란 돈의 합과 같다', () => {
-    for (const p of [chosen(), { ...chosen(), debts }, { ...chosen(), debts, stage: 5 as const }]) for (let income = 0; income <= 6_000_000; income += 370_000) {
+    const own = { mode: 'own' as const, amounts: { f: 500_000, l: 900_000, d: 500_000, s: 800_000 } }
+    const taken = withdraw(owing(), { id: 'w', at: at('2026-12-08'), day: '2026-12-08', account: 'f', amount: 90_000, reason: '수리' })
+    for (const p of [chosen(), owing(), { ...owing(), stage: 5 as const }, { ...owing(), split: own }, taken, { ...taken, split: own }]) for (let income = 0; income <= 6_000_000; income += 370_000) {
       const o = transferOrder(p, '2026-12-25', { income })
-      expect(Object.values(o.amounts).reduce((a, b) => a + b, 0), `${income}`).toBe(income + o.short)
+      expect(sumOf(o.amounts), `${income}`).toBe(income + o.short)
       expect(Math.min(...Object.values(o.amounts)), `${income}`).toBeGreaterThanOrEqual(0)
     }
   })
@@ -134,7 +215,7 @@ test.describe('월급날의 이체', () => {
     let p: Program = { ...chosen(), stage: 5 }
     for (const day of ['2026-12-25', '2027-01-25', '2027-02-25']) { expect(raiseOffer(p)).toBeNull(); p = confirmTransfer(p, transferOrder(p, day), day, at(day), day) }
     expect(raiseOffer(p)).toBeLessThan(110_000)
-    expect(raiseOffer({ ...p, raiseAsked: 3 })).toBeNull()
+    expect(raiseOffer({ ...p, raiseAsked: 4 })).toBeNull()
   })
 })
 
@@ -143,7 +224,7 @@ test('알림은 보고일과 월급날에만 오고, 세 주를 놓치면 마지
   const said = Array.from({ length: 60 }, (_, i) => addDays('2026-12-08', i)).map(day => [day, moneyNotice('wallet-report', p, day)?.title]).filter(([, title]) => title)
   expect(said).toEqual([['2026-12-14', '보고하는 날입니다'], ['2026-12-21', '1주 치 보고가 없습니다'], ['2026-12-28', '2주 치 보고가 없습니다'], ['2027-01-04', '더는 부르지 않습니다']])
   expect(moneyNotice('wallet-payday', p, '2026-12-24')).toBeNull()
-  expect(moneyNotice('wallet-payday', p, '2026-12-25')).toEqual({ title: '월급날입니다. 이체하세요', body: '생활비 930,000원, 상환·모임 0원, 저축 1,270,000원.' })
+  expect(moneyNotice('wallet-payday', p, '2026-12-25')).toEqual({ title: '월급날입니다. 이체하세요', body: 'l 930,000원, s 1,270,000원.' })
   expect(moneyNotice('wallet-payday', confirmTransfer(p, transferOrder(p, '2026-12-25'), 't', at('2026-12-25'), '2026-12-25'), '2026-12-25')).toBeNull()
   for (const kind of ['wallet-report', 'wallet-payday'] as const) expect(moneyNotice(kind, null, DAY)).toBeNull()
 })
@@ -165,45 +246,50 @@ test.describe('단말기 · 로컬 체험', () => {
   const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
   const stage = (page: Page, name: string) => page.getByRole('group', { name: '체험할 시점' }).getByRole('button', { name, exact: true }).click()
 
-  test('카드 네 장을 긁으면 명세서가 나오고, 4주를 지키면 승인된다', async ({ page }) => {
+  test('생활비를 긁고 나머지를 확인하면 명세서가 나오고, 4주를 지키면 승인된다', async ({ page }) => {
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
     await stage(page, '보고일, 승인 앞')
     await button(page, '보고하기').click()
     // Drag, the green key, the keyboard: three ways through the same groove.
-    const card = (await button(page, '월급 카드 긁기').boundingBox())!
+    // Living must be typed: a swipe without a number is not a report.
+    await button(page, '긁기').click()
+    await expect(page.getByText('생활비는 잔액을 찍어야 긁힙니다.')).toBeVisible()
+    await page.keyboard.type('452000')
+    const card = (await button(page, '생활비 카드 긁기').boundingBox())!
     await page.mouse.move(card.x + 20, card.y + 15)
     await page.mouse.down()
     await page.mouse.move(card.x + 120, card.y + 15, { steps: 4 })
     await page.mouse.up()
-    await expect(button(page, '월급 카드 긁기')).toBeVisible() // Let go halfway: nothing happens.
+    await expect(button(page, '생활비 카드 긁기')).toBeVisible() // Let go halfway: nothing happens.
     await page.mouse.move(card.x + 20, card.y + 15)
     await page.mouse.down()
     await page.mouse.move(card.x + 1200, card.y + 15, { steps: 6 })
     await page.mouse.up()
-    await button(page, '긁기').click()
-    await expect(button(page, '생활비 카드 긁기')).toBeVisible()
-    await page.keyboard.type('3750001')
+    // The others are confirmed at once; one that differs is typed on its own.
+    await expect(page.getByRole('heading', { name: '나머지는 계획대로입니까?' })).toBeVisible()
+    await page.getByRole('button', { name: /^전세 적금/ }).click()
+    await page.keyboard.type('3100001')
     await page.keyboard.press('Backspace')
-    await expect(page.locator('output')).toHaveText('375,000')
-    await button(page, '긁기').click()
-    await button(page, '상환·모임 카드 긁기').press('Enter')
+    await expect(page.locator('output')).toHaveText('310,000')
+    await button(page, '전세 적금 카드 긁기').press('Enter')
+    await button(page, '계획대로입니다').click()
     const paper = page.getByRole('region', { name: '단계 판정서' })
     await expect(paper).toContainText('승인')
     await expect(paper).toContainText('3단계 빚 정리')
     await button(page, '확인').click()
     await expect(page.getByRole('region', { name: '주간 명세서' })).toContainText('12월 24일')
     await button(page, '오늘 보고 고치기').click()
-    await expect(button(page, '월급 카드 긁기')).toBeVisible()
+    await expect(button(page, '생활비 카드 긁기')).toBeVisible()
     expect(errors).toEqual([])
   })
 
   test('넘긴 주는 이유를 보고해야 다음으로 간다', async ({ page }) => {
     await stage(page, '보고일, 승인 앞')
     await button(page, '보고하기').click()
-    for (let i = 0; i < 2; i++) await button(page, '긁기').click()
-    await page.keyboard.type('300000')
-    for (let i = 0; i < 2; i++) await button(page, '긁기').click()
+    await page.keyboard.type('376900')
+    await button(page, '긁기').click()
+    await button(page, '계획대로입니다').click()
     await expect(page.getByRole('heading', { name: '놀 돈을 75,000원 넘겼습니다.' })).toBeVisible()
     await expect(button(page, '지금 보고')).toHaveCount(0)
     await expect(button(page, '이유 보고')).toBeDisabled()
@@ -231,7 +317,7 @@ test.describe('단말기 · 로컬 체험', () => {
 
     await stage(page, '평소')
     await button(page, '인출 신고').click()
-    await button(page, '저축').click()
+    await page.getByRole('button', { name: /^비상금/ }).click()
     await page.keyboard.type('99999999')
     await expect(page.locator('output')).toHaveText('99,999') // Never more than the account holds.
     await button(page, '확인').click()
@@ -245,13 +331,61 @@ test.describe('단말기 · 로컬 체험', () => {
 
   test('설정은 놀 돈을 잠그고, 빚의 남은 금액은 고칠 수 있다', async ({ page }) => {
     await page.getByRole('link', { name: '설정', exact: true }).click()
-    await expect(page.getByText('놀 돈은 월급날에만 바꿉니다.')).toBeVisible()
+    await expect(page.getByText('놀 돈과 배분은 월급날에만 바꿉니다.')).toBeVisible()
     await page.getByRole('textbox', { name: '남은 금액 (원)' }).first().fill('7,000,000')
     await button(page, '학자금 남은 금액 고치기').click()
     await expect(page.getByRole('status')).toHaveText('학자금, 남은 금액을 고쳤습니다.')
     await button(page, '금').click()
     await page.getByRole('link', { name: '단말기' }).click()
     await expect(page.getByText(/금요일/)).toBeVisible()
+  })
+
+  test('개통하면 바로 배분표가 나오고, 내 배분을 그대로 쓸 수 있다', async ({ page }) => {
+    await stage(page, '개통 전')
+    await button(page, '개통하기').click()
+    const type = async (digits: string) => { await page.keyboard.type(digits); await button(page, '확인').click() }
+    const add = async (fields: Record<string, string>) => { for (const [label, value] of Object.entries(fields)) await page.getByLabel(label, { exact: true }).fill(value); await button(page, '더하기').click() }
+    await type('25')
+    await type('2700000')
+    await add({ 이름: '월세', '금액 (원)': '700,000', '나가는 날 (일)': '5' })
+    await button(page, '다 적었습니다').click()
+    await add({ 이름: '계모임', '회비 (원)': '50,000', '나가는 날 (일)': '3' })
+    await button(page, '다 적었습니다').click()
+    await add({ 이름: '카드론', '남은 금액 (원)': '3,000,000', '금리 (연 %)': '14', '한 달 납부액 (원)': '310,000', '나가는 날 (일)': '10' })
+    await button(page, '다 적었습니다').click()
+    await type('125000')
+    await expect(page.getByRole('heading', { name: '한 달 생활비 812,000원, 저축과 추가 상환 828,000원입니다.' })).toBeVisible()
+    await button(page, '내 배분 넣기').click()
+    await button(page, '통장 더하기').click()
+    await button(page, '확인').click()
+    await page.getByLabel(/^생활비 권장/).fill('500000')
+    await expect(page.getByText('312,000원이 남았습니다. 어느 통장에 넣습니까?')).toBeVisible()
+    await expect(button(page, '이 배분으로')).toBeDisabled()
+    await page.getByLabel(/^저축 2 권장/).fill('312000')
+    await expect(page.getByRole('region', { name: '배분표' })).toContainText('생활비: 필수 생활비보다 43,000원 모자랍니다.')
+    await button(page, '이 배분으로').click()
+    await type('50000000')
+    await type('36')
+    await type('12')
+    await expect(page.getByRole('region', { name: '배분표' })).toContainText('꿈이 요구하는 돈')
+    await button(page, '수').click()
+    for (let i = 0; i < 6; i++) { await page.keyboard.type('100000'); await button(page, '긁기').click() }
+    await expect(page.getByRole('heading', { name: '이번 주 놀 돈' })).toBeVisible()
+    await page.getByRole('link', { name: '설정', exact: true }).click()
+    await expect(page.getByRole('textbox', { name: '저축 2' })).toHaveValue('저축 2')
+  })
+
+  test('월급날에 내 배분으로 바꾸면 통장마다 그 금액을 지시한다', async ({ page }) => {
+    await stage(page, '월급날')
+    await button(page, '내 배분 넣기').click()
+    await page.getByLabel(/^생활비 권장/).fill('900000')
+    await page.getByLabel(/^전세 적금 권장/).fill('164000')
+    await button(page, '이 배분으로').click()
+    const order = page.getByRole('region', { name: '이체 지시서' })
+    await expect(order).toContainText('내 배분대로입니다.')
+    await expect(order).toContainText('164,000')
+    await button(page, '이체했습니다').click()
+    await expect(page.getByRole('region', { name: '이체 확인서' })).toContainText('900,000')
   })
 
   test('400px에서 모든 시점이 넘치지 않고 누를 곳이 충분히 크다', async ({ page }) => {

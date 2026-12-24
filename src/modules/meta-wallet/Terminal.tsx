@@ -78,7 +78,7 @@ function Keypad({ pad, busy }: { pad: KeypadView; busy: boolean }) {
   return <div className={s.keys} role="group" aria-label="숫자판">{keys.map(key => <button key={key} type="button" data-key={key} disabled={busy && key === 'enter'} onClick={() => press(key)}>{key === 'enter' ? pad.enter : key}</button>)}</div>
 }
 
-export type Action = { label: string; onClick: () => void; disabled?: boolean }
+export type Action = { label: string; onClick: () => void; disabled?: boolean; /** Not a green key even when it stands alone. */ quiet?: boolean }
 export type Screen = {
   /** The one thing to do now, in the trainer's words. */
   say: string
@@ -106,7 +106,7 @@ export default function Terminal({ screen, busy, padKey, paper, foot }: { screen
           {screen.sub && <p>{screen.sub}</p>}
         </div>
         {pad ? <Keypad key={padKey} pad={pad} busy={busy} />
-          : !!actions?.length && <div className={s.actions}>{actions.map(a => <button key={a.label} type="button" onClick={a.onClick} disabled={busy || a.disabled}>{a.label}</button>)}</div>}
+          : !!actions?.length && <div className={s.actions}>{actions.map(a => <button key={a.label} type="button" data-quiet={a.quiet} onClick={a.onClick} disabled={busy || a.disabled}>{a.label}</button>)}</div>}
       </div>
       <div className={s.mouth} />
     </div>

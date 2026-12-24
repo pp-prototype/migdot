@@ -91,7 +91,7 @@ async function mockAuth(page: Page, options: { signedIn?: boolean; role?: 'owner
   return Object.assign(control, { wallet: Object.assign(walletControl, { row: () => wallet, seed: (row: typeof wallet) => { wallet = row } }) })
 }
 
-/** Opens the terminal: every question, then the first report. Four balances go in last to first by the keypad. */
+/** Opens the terminal: every question, the split as it is, then the first report up to its last card. */
 async function openWallet(page: Page) {
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const type = async (digits: string) => { await page.keyboard.type(digits); await button('확인').click() }
@@ -105,13 +105,16 @@ async function openWallet(page: Page) {
   await expect(page.getByRole('region', { name: '개통 신청서' })).toContainText('월세')
   await button('다 적었습니다').click()
   await button('없습니다').click()
+  await button('없습니다').click()
   await type('120000')
+  await button('이대로').click()
+  await button('확인').click()
   await type('50000000')
   await type('36')
   await button('수').click()
-  await expect(button('월급 카드 긁기')).toBeVisible()
-  for (const balance of ['600000', '150000', '900000']) { await page.keyboard.type(balance); await button('긁기').click() }
-  await page.keyboard.type('30000')
+  await expect(button('생활비 카드 긁기')).toBeVisible()
+  for (const balance of ['900000', '600000']) { await page.keyboard.type(balance); await button('긁기').click() }
+  await page.keyboard.type('150000')
 }
 
 test('메타 월렛은 개통과 첫 보고를 서버에 저장하고 옛 기록은 건드리지 않는다', async ({ page }) => {
@@ -128,8 +131,10 @@ test('메타 월렛은 개통과 첫 보고를 서버에 저장하고 옛 기록
   await expect(page.getByText('옛 커피')).toHaveCount(0)
   await openWallet(page)
   await page.getByRole('button', { name: '긁기', exact: true }).click()
-  await expect(page.getByRole('heading', { name: '측정하는 4주입니다. 평소대로 쓰세요.' })).toBeVisible()
-  expect(control.wallet.row()!.workspace).toMatchObject({ ...old, program: { payday: 25, reportDay: 3, reports: [{ balances: { pay: 600000, save: 150000, live: 900000, debt: 30000 } }] } })
+  await expect(page.getByRole('heading', { name: '이번 주 놀 돈' })).toBeVisible()
+  expect(control.wallet.row()!.workspace).toMatchObject({ ...old, program: { payday: 25, reportDay: 3, version: 2, reports: [{ full: true }] } })
+  const { program } = control.wallet.row()!.workspace as { program: { accounts: { id: string; role: string }[]; reports: { balances: Record<string, number> }[] } }
+  expect(Object.fromEntries(program.accounts.map(a => [a.role, program.reports[0].balances[a.id]]))).toEqual({ live: 900000, fixed: 600000, save: 150000 })
   await page.reload()
   await expect(page.getByRole('region', { name: '주간 명세서' })).toContainText('900,000')
   control.moduleIds = []
@@ -148,7 +153,7 @@ test('메타 월렛은 저장에 실패하면 찍은 잔액을 두고, 다른 �
   await expect(page.getByRole('region', { name: '주간 명세서' })).toContainText('900,000')
   control.wallet.failSave = false
   await page.getByRole('button', { name: '다시 저장' }).click()
-  await expect(page.getByRole('heading', { name: '측정하는 4주입니다. 평소대로 쓰세요.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '이번 주 놀 돈' })).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
 
   await page.getByRole('link', { name: '설정', exact: true }).click()

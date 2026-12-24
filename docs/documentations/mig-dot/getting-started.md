@@ -45,7 +45,7 @@ MIG DOT은 하루, 돈과 몸, 배움, 나들이와 방송을 돕는 작은 앱�
 | [Habit Ninja](../execution-tracker/overview.md#habit-ninja-루틴) | 작은 루틴을 기록할 때마다 닌자가 달립니다. |
 | [골. 키퍼](../goal-keeper/goal-keeper.md) | Objective 세 개를 지키고 평일 점심마다 하나씩 점검합니다. |
 | [결심 출격 관제실](../resolve-launch/overview.md) | 내가 정한 조건을 확인하고 출격을 승인하거나 보류합니다. |
-| [메타 월렛](../meta-wallet/overview.md) | 한 주에 한 번 통장 네 개를 보고하고, 교관의 명세서와 이체 지시를 받습니다. |
+| [메타 월렛](../meta-wallet/overview.md) | 월급을 생활비와 저축으로 나눠 받고, 한 주에 한 번 보고해 교관의 명세서와 이체 지시를 받습니다. |
 | [1일 1극기](../hangjeok/hangjeok.md) | 2주 동안 재고 처방을 받아, 많이 먹은 날도 그날 안에 되찾습니다. |
 | [웨어 앤 아웃](../wear-and-out/overview.md) | 옷을 마네킹에 입혀 조합하고 오늘 착장을 남깁니다. |
 | [포스트잇 러너](../post-it-learner/overview.md) | 게임, 책, 공부를 하는 도중의 깨달음을 주제별 보드에 포스트잇으로 붙입니다. |

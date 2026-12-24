@@ -60,7 +60,7 @@ test.describe('알림 문구', () => {
   })
 
   test('메타 월렛은 보고일과 월급날에만, 새로 개통한 기록만 읽어 알린다', () => {
-    expect(noticeFor('wallet-report', context({ wallet: wallet('due') }), TODAY)).toEqual({ app: 'meta-wallet', title: '보고하는 날입니다', body: '통장 네 개의 잔액을 찍고 긁으세요.', path: '/meta-wallet', tag: `wallet-report-${TODAY}` })
+    expect(noticeFor('wallet-report', context({ wallet: wallet('due') }), TODAY)).toEqual({ app: 'meta-wallet', title: '보고하는 날입니다', body: '생활비 잔액을 찍고 긁으세요.', path: '/meta-wallet', tag: `wallet-report-${TODAY}` })
     expect(noticeFor('wallet-payday', context({ wallet: wallet('payday') }), TODAY)).toMatchObject({ title: '월급날입니다. 이체하세요', path: '/meta-wallet' })
     for (const kind of ['wallet-report', 'wallet-payday'] as const) {
       expect(noticeFor(kind, context({ wallet: wallet('rest') }), TODAY)).toBeNull()

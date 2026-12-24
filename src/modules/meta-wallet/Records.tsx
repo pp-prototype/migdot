@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { debtTotal, stageNames, type Program, type Report } from '../../../supabase/functions/_shared/money.ts'
+import { accountOf, debtTotal, savedIn, stageNames, type Program, type Report } from '../../../supabase/functions/_shared/money.ts'
 import { dateLabel, money } from './format'
 import { Line, Paper, Rule, Statement } from './Papers'
 import s from './terminal.module.css'
@@ -29,10 +29,10 @@ export default function Records({ p }: { p: Program }) {
   const last = reports[0]
   return <div className={s.sheet}><Paper label="기록">
     <h2>기록</h2><Rule />
-    <Chart p={p} role="save" name="모은 돈" now={last.balances.save} pick={r => r.balances.save} />
+    <Chart p={p} role="save" name="모은 돈" now={savedIn(p, last)} pick={r => savedIn(p, r)} />
     {last.debtLeft > 0 && <Chart p={p} role="debt" name="남은 빚" now={debtTotal(p)} pick={r => r.debtLeft} />}
     {p.passes.map(pass => <Line key={pass.stage} name={`${pass.stage}단계 ${stageNames[pass.stage]}`} value={pass.skipped ? '건너뜀' : `${dateLabel(pass.day)} 승인`} />)}
-    {p.withdrawals.length > 0 && <><Rule /><h3>인출 신고</h3>{[...p.withdrawals].reverse().map(w => <div key={w.id}><Line name={`${dateLabel(w.day)} ${p.names[w.role]}`} value={money(w.amount)} /><p className={s.note}>{w.reason}</p></div>)}</>}
+    {p.withdrawals.length > 0 && <><Rule /><h3>인출 신고</h3>{[...p.withdrawals].reverse().map(w => <div key={w.id}><Line name={`${dateLabel(w.day)} ${accountOf(p, w.account).name}`} value={money(w.amount)} /><p className={s.note}>{w.reason}</p></div>)}</>}
     {reports.slice(0, shown).map(r => <div key={r.id} className={s.past}><Statement p={p} r={r} latest={false} /></div>)}
     {reports.length > shown && <button type="button" className={s.plain} onClick={() => setShown(shown + 12)}>지난 명세서 더 보기</button>}
   </Paper></div>
