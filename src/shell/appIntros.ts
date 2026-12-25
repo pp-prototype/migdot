@@ -49,10 +49,10 @@ export const intros: Record<string, AppIntro> = {
   },
   'meta-wallet': {
     group: 'life',
-    tagline: '오늘 쓸 수 있는 생활비를 바로 알려 주는 개인 지갑과 돈 계획',
-    goodFor: ['월급날까지 하루에 얼마 써도 되는지 궁금할 때', '가계부는 매번 실패했지만 지출은 남기고 싶을 때', '카드값, 대출, 적금 일정을 한눈에 보고 싶을 때'],
-    steps: ['아끼는 이유, 잔액, 다음 월급일을 적습니다.', '갚을 돈과 모을 돈을 떼면 오늘 생활비가 계산됩니다.', '기억나는 지출을 한 줄씩 남기고 리포트로 흐름을 봅니다.'],
-    pairs: ['resolve-launch', 'goal-keeper'],
+    tagline: '생활비와 저축을 얼마로 할지 첫날 정해 주고, 매주 보고받아 고치는 돈 훈련 단말기',
+    goodFor: ['생활비가 고정비 통장까지 샐 때', '생활비와 저축을 얼마로 할지 모를 때', '가계부는 실패했지만 돈은 모으고 싶을 때'],
+    steps: ['월급, 고정비, 모임 회비, 빚, 필수 생활비에 답하면 배분표가 나옵니다. 쓰던 배분을 그대로 넣어도 됩니다.', '한 주에 한 번 생활비 잔액을 찍고, 나머지 통장은 계획대로인지 확인합니다.', '4주 뒤 판정에 맞춰 배분을 고치고, 월급날마다 지시대로 이체합니다.'],
+    pairs: ['goal-keeper', 'execution-tracker'],
     doc: '/docs/documentations/meta-wallet/overview.md',
   },
   hangjeok: {

@@ -1,12 +1,11 @@
 import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { runInNewContext } from 'node:vm'
-import { dueReviews, noticeFor, walletDaily, walletSpent, type PushContext } from '../supabase/functions/_shared/today-push.ts'
+import { dueReviews, noticeFor, type PushContext } from '../supabase/functions/_shared/today-push.ts'
 import { addDays, emptyWorkspace, type Goal, type Workspace as KeeperWorkspace } from '../src/modules/goal-keeper/model'
 import { todayReviews } from '../src/modules/goal-keeper/rules'
 import { sampleWorkspace } from '../src/modules/goal-keeper/samples'
-import { project, type Plan } from '../src/modules/meta-wallet/forecast'
-import { dayTotal, normalizeJournal } from '../src/modules/meta-wallet/journal'
+import { sampleProgram } from '../src/modules/meta-wallet/samples'
 
 const TODAY = '2026-12-14' // Monday
 const all = ['execution-tracker', 'goal-keeper', 'meta-wallet']
@@ -16,7 +15,7 @@ function goal(id: string, patch: Partial<Goal> = {}): Goal {
 }
 const keeper = (goals: Goal[], reviews: { goalId: string; at: string }[] = []): KeeperWorkspace =>
   ({ ...emptyWorkspace(), goals, reviews: reviews.map((review, index) => ({ id: `r${index}`, facts: [], moved: '', stillValid: '', decision: 'keep', reason: '', ...review })) })
-const plan = (patch: Partial<Plan>): Plan => ({ balance: 300_000, confirmed: '', horizon: '2026-12-24', events: [], ...patch })
+const wallet = (stage: Parameters<typeof sampleProgram>[1]) => ({ journal: {}, plan: {}, program: sampleProgram(TODAY, stage) })
 
 test.describe('알림 문구 · 앱 계산과 같은 결과', () => {
   test('골키퍼 점검 대상은 앱의 todayReviews와 같다', () => {
@@ -33,33 +32,6 @@ test.describe('알림 문구 · 앱 계산과 같은 결과', () => {
     for (const ws of cases) expect(dueReviews(ws, TODAY)).toEqual(todayReviews(ws, TODAY).map(({ id, title }) => ({ id, title })))
     // Never reviewed for 14+ days ranks first, then a skipped turn.
     expect(dueReviews(cases[1], TODAY).map(item => item.id)).toEqual(['stale', 'today', 'late'])
-  })
-
-  test('메타 월렛 생활비와 오늘 기록은 앱의 project·dayTotal과 같다', () => {
-    const plans = [
-      plan({}),
-      plan({ balance: null }),
-      plan({ horizon: '' }),
-      plan({ horizon: TODAY }),
-      plan({ events: [
-        { id: 'rent', date: '2026-12-10', title: '월세', category: '고정비', amount: 500_000 },
-        { id: 'pay', date: '2026-12-20', title: '월급', category: '수입', amount: 2_000_000 },
-        { id: 'card', date: '2026-12-20', title: '카드', category: '상환', amount: 400_000 },
-        { id: 'old', date: '2026-12-01', title: '지난 일', category: '여가', amount: 99_000 },
-        { id: 'paid', date: '2026-12-15', title: '낸 것', category: '고정비', amount: 50_000, settledOn: '2026-12-13' },
-      ] }),
-      plan({ balance: 100_000, events: [{ id: 'big', date: '2026-12-16', title: '큰 지출', category: '특수비', amount: 300_000 }] }),
-    ]
-    for (const item of plans) expect(walletDaily({ journal: {}, plan: item }, TODAY)).toBe(project(item, TODAY).daily)
-    const journal = {
-      [TODAY]: { items: [{ id: 'a', amount: 4_500, approximate: false, note: '커피' }, { id: 'b', amount: null, approximate: false, note: '기억 안 남' }, { id: 'c', amount: 12_000, approximate: true, note: '점심' }] },
-      '2026-12-13': { amount: 8_000, approximate: false, note: '예전 형식' },
-    }
-    for (const day of [TODAY, '2026-12-13']) {
-      const app = dayTotal(normalizeJournal(journal)[day])
-      expect(walletSpent({ journal, plan: plan({}) }, day)).toEqual({ count: app.counted, amount: app.amount })
-    }
-    expect(walletSpent({ journal: {}, plan: plan({}) }, TODAY)).toEqual({ count: 0, amount: 0 })
   })
 })
 
@@ -87,21 +59,19 @@ test.describe('알림 문구', () => {
     expect(noticeFor('goal-review', context({ keeper: { broken: true } }), TODAY)).toBeNull()
   })
 
-  test('저녁 기록은 오늘 기록과 남은 생활비를 함께 알린다', () => {
-    const wallet = (items: { amount: number | null }[], balance: number | null = 300_000) =>
-      ({ journal: items.length ? { [TODAY]: { items: items.map((item, index) => ({ id: `s${index}`, approximate: false, note: '', ...item })) } } : {}, plan: plan({ balance }) })
-    expect(noticeFor('wallet-evening', context({ wallet: wallet([]) }), TODAY)).toMatchObject({ app: 'meta-wallet', title: '메타 월렛 · 오늘 지출 기록', body: '아직 기록 전 · 30,000원 남았어요', path: '/meta-wallet?go=add' })
-    expect(noticeFor('wallet-evening', context({ wallet: wallet([{ amount: 12_000 }, { amount: 3_000 }]) }), TODAY)!.body).toBe('오늘 2건 기록 · 15,000원 남았어요')
-    expect(noticeFor('wallet-evening', context({ wallet: wallet([{ amount: 45_000 }]) }), TODAY)!.body).toBe('오늘 1건 기록 · 15,000원 넘었어요')
-    expect(noticeFor('wallet-evening', context({ wallet: wallet([], null) }), TODAY)!.body).toBe('오늘 쓴 돈을 기록해 두세요.')
-    expect(noticeFor('wallet-evening', context({ wallet: wallet([{ amount: 1_000 }], null) }), TODAY)).toBeNull()
-    expect(noticeFor('wallet-evening', context({ wallet: null }), TODAY)!.body).toBe('오늘 쓴 돈을 기록해 두세요.')
-    expect(noticeFor('wallet-evening', context({ wallet: wallet([]), modules: [] }), TODAY)).toBeNull()
+  test('메타 월렛은 보고일과 월급날에만, 새로 개통한 기록만 읽어 알린다', () => {
+    expect(noticeFor('wallet-report', context({ wallet: wallet('due') }), TODAY)).toEqual({ app: 'meta-wallet', title: '보고하는 날입니다', body: '생활비 잔액을 찍고 긁으세요.', path: '/meta-wallet', tag: `wallet-report-${TODAY}` })
+    expect(noticeFor('wallet-payday', context({ wallet: wallet('payday') }), TODAY)).toMatchObject({ title: '월급날입니다. 이체하세요', path: '/meta-wallet' })
+    for (const kind of ['wallet-report', 'wallet-payday'] as const) {
+      expect(noticeFor(kind, context({ wallet: wallet('rest') }), TODAY)).toBeNull()
+      expect(noticeFor(kind, context({ wallet: wallet(kind === 'wallet-report' ? 'due' : 'payday'), modules: [] }), TODAY)).toBeNull()
+      expect(noticeFor(kind, context({ wallet: { journal: {}, plan: { balance: 70_000 } } }), TODAY)).toBeNull()
+    }
   })
 
   test('아침 요약은 권한 있는 앱 중 오늘 할 것이 있는 것만 모은다', () => {
-    const full = context({ openTasks: 3, routinesLeft: 2, keeper: keeper([goal('a', { title: '건강' }), goal('b')]), wallet: { journal: {}, plan: plan({}) } })
-    expect(noticeFor('morning', full, TODAY)).toEqual({ app: 'mig-dot', title: 'MIG DOT · 오늘 할 일', body: '마감 3건 · 점검 ‘건강’ 외 1개 · 생활비 30,000원', path: '/', tag: `morning-${TODAY}` })
+    const full = context({ openTasks: 3, routinesLeft: 2, keeper: keeper([goal('a', { title: '건강' }), goal('b')]), wallet: wallet('rest') })
+    expect(noticeFor('morning', full, TODAY)).toEqual({ app: 'mig-dot', title: 'MIG DOT · 오늘 할 일', body: '마감 3건 · 점검 ‘건강’ 외 1개 · 놀 돈 80,000원', path: '/', tag: `morning-${TODAY}` })
     expect(noticeFor('morning', { ...full, modules: ['goal-keeper'] }, TODAY)!.body).toBe('점검 ‘건강’ 외 1개')
     expect(noticeFor('morning', context({ routinesLeft: 1 }), TODAY)).toBeNull()
     expect(noticeFor('morning', context(), TODAY)).toBeNull()

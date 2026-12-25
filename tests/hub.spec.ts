@@ -56,7 +56,7 @@ test('시작하기의 앱 안내에서 관련 문서로 이동한다', async ({ 
   await page.goto('/documentations?doc=%2Fdocs%2Fdocumentations%2Fmig-dot%2Fgetting-started.md')
   const article = page.locator('article.markdown')
   await article.getByRole('link', { name: '메타 월렛', exact: true }).first().click()
-  await expect(article.getByRole('heading', { name: '메타 월렛 생활비와 돈 계획 사용 안내' })).toBeVisible()
+  await expect(article.getByRole('heading', { name: '메타 월렛 사용 안내' })).toBeVisible()
   await article.getByRole('link', { name: '메타 월렛 개발·디자인 원칙', exact: true }).click()
   await expect(article.getByRole('heading', { name: '메타 월렛 개발·디자인 원칙', level: 1 })).toBeVisible()
   await expect(page.getByRole('button', { name: /개발 문서/ })).toHaveAttribute('aria-pressed', 'true')
@@ -134,7 +134,7 @@ test('앱은 전체 화면으로 열리고 금색 점 런처로 앱과 메인을
     await expect(links.first()).toBeVisible()
     // The home grid and the switcher list the same apps in the same order until the user edits the home.
     expect(await tiles.evaluateAll(items => items.map(item => item.getAttribute('href')))).toEqual(await links.evaluateAll(items => items.map(item => item.getAttribute('href'))))
-    await expect(sheet.getByRole('link', { name: '메타 월렛' })).toHaveCount(0)
+    await expect(sheet.getByRole('link', { name: '메타 월렛' })).toHaveCount(1)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
     await links.filter({ hasText: '포스트잇 러너' }).click()
     await expect(page).toHaveURL('/post-it-learner')

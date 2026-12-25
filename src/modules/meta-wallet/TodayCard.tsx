@@ -2,12 +2,17 @@ import { useState } from 'react'
 import { useAuth } from '../../shared/auth/context'
 import { TodayCardFrame } from '../../shared/today/TodayCard'
 import { frameState, useTodayData, type TodayCardProps } from '../../shared/today/today'
-import { currentSeoulDay } from './format'
-import { loadWallet, walletView } from './today'
+import { seoulToday } from './format'
+import { sampleProgram } from './samples'
+import { loadWallet } from './storage'
+import { walletView } from './today'
 
 export default function WalletTodayCard(props: TodayCardProps) {
-  const owner = useAuth().user?.id ?? ''
-  const [today] = useState(currentSeoulDay)
-  const result = useTodayData(() => loadWallet(owner))
-  return <TodayCardFrame {...props} state={frameState(result, w => walletView(w, today))} />
+  const auth = useAuth()
+  const preview = auth.status === 'preview'
+  const owner = auth.user?.id ?? ''
+  const [today] = useState(seoulToday)
+  // Wrapped: a wallet that was never opened is data too, not a load that is still running.
+  const result = useTodayData(() => (preview ? Promise.resolve({ program: sampleProgram(today, 'rest') }) : loadWallet(owner)))
+  return <TodayCardFrame {...props} preview={preview} state={frameState(result, ({ program }) => walletView(program, today))} />
 }
