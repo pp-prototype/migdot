@@ -9,6 +9,7 @@ import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { URL, fileURLToPath } from 'node:url'
 import { PGlite } from '@electric-sql/pglite'
+import { sampleAnswer, sampleWorkspace } from '../src/modules/stilla/samples.ts'
 
 const file = path => new URL(`../${path}`, import.meta.url)
 const OWNER = 'e8000000-0000-4000-8000-000000000001', MEMBER = 'e8000000-0000-4000-8000-000000000002'
@@ -17,7 +18,7 @@ for (const path of ['tests/bootstrap.sql', 'migrations/202611170001_common_auth_
 // Same body as in 202612130004_today_push.sql, without the push tables around it.
 const push = await readFile(file('supabase/migrations/202612130004_today_push.sql'), 'utf8')
 await db.exec(push.match(/create or replace function app_private\.user_can_access[\s\S]*?\$\$;/)[0])
-await db.exec(await readFile(file('supabase/migrations/202612260001_ai_gateway.sql'), 'utf8'))
+for (const name of ['202612260001_ai_gateway', '202611260002_stilla_workspace', '202612260002_stilla_penpal']) await db.exec(await readFile(file(`supabase/migrations/${name}.sql`), 'utf8'))
 await db.exec(`insert into auth.users(id, email) values ('${OWNER}', 'o@example.invalid'), ('${MEMBER}', 'm@example.invalid');
   insert into public.app_members(user_id, role) values ('${OWNER}', 'owner'), ('${MEMBER}', 'member');`)
 
@@ -42,7 +43,7 @@ const supabase = await listen(async (request, response) => {
       const values = keys.map(key => args[key] !== null && typeof args[key] === 'object' ? JSON.stringify(args[key]) : args[key])
       return (await tx.query(`select * from public.${name}(${keys.map((key, index) => `${key} => $${index + 1}`).join(', ')})`, values)).rows
     })
-    const scalar = !['claim_ai_queue', 'open_ai_queue'].includes(name)
+    const scalar = !['claim_ai_queue', 'open_ai_queue', 'stilla_due'].includes(name)
     json(response, 200, scalar ? rows[0][name] || null : rows)
   } catch (error) { json(response, 400, { code: error.code, message: error.message }) }
 })
@@ -66,7 +67,7 @@ const anthropic = await listen(async (request, response) => {
 const port = 20000 + process.pid % 20000
 const deno = spawn(process.env.DENO ?? 'deno', ['run', '--check', '--allow-net', '--allow-env', '--config', fileURLToPath(file('supabase/functions/ai-gateway/deno.json')), fileURLToPath(file('supabase/functions/ai-gateway/index.ts'))], {
   stdio: ['ignore', 'ignore', 'pipe'],
-  env: { ...process.env, DENO_SERVE_ADDRESS: `tcp:127.0.0.1:${port}`, SUPABASE_URL: supabase.url, SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service', ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_BASE_URL: anthropic.url, AI_CRON_SECRET: 'cron' },
+  env: { ...process.env, DENO_SERVE_ADDRESS: `tcp:127.0.0.1:${port}`, SUPABASE_URL: supabase.url, SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service', ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_BASE_URL: anthropic.url, AI_CRON_SECRET: 'cron', STILLA_PREPARE_HOUR: '0' },
 })
 let log = '', exited = false
 deno.stderr.on('data', part => { log += part })
@@ -140,6 +141,18 @@ try {
   assert.equal(row(ids[2]).reason, 'no-result')
   assert.equal(row(broken).reason, 'bad-request')
 
+  // 스틸라: whoever read their last postcard finds today's already written, once
+  await db.query('insert into public.stilla_workspaces(owner_id, revision, workspace) values ($1, gen_random_uuid(), $2)', [OWNER, JSON.stringify(sampleWorkspace('waiting', Date.now()))])
+  next = () => ({ id: 'batch2', processing_status: 'in_progress' })
+  assert.equal((await post(cron, {}))[1].sent, 1)
+  const [postcard] = seen.at(-1).body.requests
+  assert.ok(JSON.stringify(postcard.params.messages).includes('葉書') && JSON.stringify(postcard.params.system).includes('湊'), 'written from my words, by my friend')
+  batches.set('batch2', { status: 'ended', results: [{ custom_id: postcard.custom_id, result: { type: 'succeeded', message: message({ content: [{ type: 'text', text: JSON.stringify(await sampleAnswer('stilla-postcard')) }] }) } }] })
+  assert.deepEqual((await post(cron, {}))[1], { sent: 0, waiting: 0, done: 1, refused: 0, failed: 0, errors: 0 })
+  const taken = await globalThis.fetch(`${supabase.url}/rest/v1/rpc/take_stilla_postcard`, { method: 'POST', headers: as(OWNER), body: JSON.stringify({ target_day: new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10) }) }).then(response => response.json())
+  assert.deepEqual(taken, await sampleAnswer('stilla-postcard'))
+  assert.equal((await post(cron, {}))[1].sent, 0, 'one a day')
+
   // The budget stops calls before they leave
   const calls = seen.length
   await db.exec('update public.ai_limits set monthly_micros = 0')
@@ -150,7 +163,7 @@ try {
   assert.deepEqual(await post(as(OWNER), ask), [503, { error: 'off' }])
   assert.equal(seen.length, calls)
   assert.ok(!log.includes('재미있었어요') && !log.includes('test-key'), 'logs hold neither the text nor the key')
-  console.log('PASS: ai-gateway access, answers, real costs, failures, overnight batch and budget stops')
+  console.log('PASS: ai-gateway access, answers, real costs, failures, overnight batch, 스틸라 postcards written ahead and budget stops')
 } catch (error) {
   console.error('FAIL:', error.message, '\n--- function log ---\n', log)
   process.exitCode = 1

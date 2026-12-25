@@ -1,11 +1,9 @@
-import { field, textField, type Job } from './core.ts'
+import { defineJob, field, textField, type Job } from './core.ts'
+import { stillaJobs } from './stilla.ts'
 import { isVoiceId, voices, type VoiceId } from './voices.ts'
 
-/** Lets the checks stay typed inside a job while the registry holds jobs of every shape. */
-const job = <Input, Answer>(value: Job<Input, Answer>) => value as Job
-
 /** Speaks one line to a character, to judge the sheet and compare models. */
-const voiceCheck = job<{ voice: VoiceId; line: string }, { reply: string }>({
+const voiceCheck = defineJob<{ voice: VoiceId; line: string }, { reply: string }>({
   module: null,
   model: 'claude-opus-5-6',
   effort: 'low',
@@ -25,5 +23,5 @@ const voiceCheck = job<{ voice: VoiceId; line: string }, { reply: string }>({
   },
 })
 
-export const jobs: Record<string, Job> = { 'voice-check': voiceCheck }
+export const jobs: Record<string, Job> = { 'voice-check': voiceCheck, ...stillaJobs }
 export const findJob = (id: unknown) => typeof id === 'string' && Object.hasOwn(jobs, id) ? jobs[id] : null

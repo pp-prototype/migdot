@@ -52,6 +52,9 @@ export type Job<Input = unknown, Answer = unknown> = {
   check: (json: unknown) => Answer | null
 }
 
+/** Lets the checks stay typed inside a job while the registry holds jobs of every shape. */
+export const defineJob = <Input, Answer>(value: Job<Input, Answer>) => value as Job
+
 const list = (title: string, lines: string[] | undefined) => lines?.length ? `\n\n## ${title}\n${lines.map(line => `- ${line}`).join('\n')}` : ''
 
 /** The same sheet always gives the same text, or the prompt cache never hits. */

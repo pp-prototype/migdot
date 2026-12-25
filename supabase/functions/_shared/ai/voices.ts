@@ -1,7 +1,7 @@
 import type { Voice } from './core.ts'
 
-// Drafts taken from section 6 of each service card. R9, R10 and R11 settle them with the developer.
-// 스틸라's pen pal is missing on purpose: R9 designs that person for each user and passes the life in `facts`.
+// Drafts taken from section 6 of each service card. R10 and R11 settle theirs with the developer.
+// 스틸라's pen pal is not here: that person is designed for each user and spoken from their sheet (stilla.ts).
 export const voices = {
   'stilla-teacher': {
     who: '펜팔로 외국어를 배우는 사람을 돕는 선생님이다. 펜팔 친구와는 다른 사람이며, 편지를 대신 쓰지 않는다.',

@@ -64,8 +64,8 @@ group by 1, 2, 3 order by dollars desc;
 ## 남기는 것
 
 - `ai_calls`에는 누가, 어떤 일을, 얼마에 불렀는지만 남고 글은 남지 않는다. 로그에도 글과 키를 쓰지 않는다.
-- `ai_queue`에는 입력과 답이 남는다. 앱이 답을 자기 표로 옮긴 뒤 지우는 일은 앱의 몫이다(R9).
-- 보낸 글은 Anthropic에 전달된다. Opus 5.6은 30일 보관이 조건이다. **R9~R11은 화면에서 이 점을 알려야 한다.**
+- `ai_queue`에는 입력과 답이 남는다. 앱이 답을 자기 표로 옮긴 뒤 지우는 일은 앱의 몫이다(스틸라는 `take_stilla_postcard`가 지운다).
+- 보낸 글은 Anthropic에 전달된다. Opus 5.6은 30일 보관이 조건이다. **이 함수를 쓰는 앱은 화면에서 이 점을 알려야 한다**(스틸라는 첫 화면과 바닥글).
 
 ## 처음 켜기 (개발자)
 
@@ -74,7 +74,7 @@ group by 1, 2, 3 order by dollars desc;
 3. SQL Editor에서 `202612260001_ai_gateway.sql`을 한 번 실행한다. 다시 실행하면 이미 있다는 오류로 멈춘다.
 4. Supabase 대시보드 → Edge Functions → Secrets에 `ANTHROPIC_API_KEY`와 `AI_CRON_SECRET`(길고 무작위인 글자)을 넣는다.
 5. `npx supabase functions deploy ai-gateway`
-6. 미리 만들기를 쓰는 앱이 생기면(R9) Vault에 `ai_cron_secret`을 같은 값으로 넣고 `supabase/operations/schedule-ai-gateway.sql`을 실행한다.
+6. 미리 만들기를 쓰려면([스틸라 엽서](../stilla/penpal.md)) Vault에 `ai_cron_secret`을 같은 값으로 넣고 `supabase/operations/schedule-ai-gateway.sql`을 실행한다.
 
 ## 시험
 

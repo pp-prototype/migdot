@@ -8,7 +8,7 @@ test.describe('메인 오늘 보드 · 로컬 체험', () => {
     page.on('pageerror', error => errors.push(error.message))
     await page.goto('/')
     const board = page.getByRole('region', { name: '오늘', exact: true })
-    await expect(board.getByRole('article')).toHaveCount(4)
+    await expect(board.getByRole('article')).toHaveCount(5)
     await expect(board.getByRole('article', { name: '익스큐셔너' })).toContainText('아직 출근 전이다')
     await expect(board.getByRole('article', { name: '목표 설계실' })).toContainText('그리다 만 설계도: 단편 소설 초고 끝내기')
     // Habit Ninja is retired: no card on the board.
@@ -16,7 +16,8 @@ test.describe('메인 오늘 보드 · 로컬 체험', () => {
     await expect(board.getByRole('article', { name: '1일 1극기' })).toContainText('남은 오늘을 다시 짠다')
     await expect(board.getByRole('article', { name: '1일 1극기' })).not.toContainText('kg')
     await expect(board.getByRole('article', { name: '메타 월렛' })).toContainText('이번 주 놀 돈 80,000원')
-    await expect(board.getByText('미리보기')).toHaveCount(4)
+    await expect(board.getByRole('article', { name: '스틸라' })).toContainText('펜팔 친구를 만나 보세요')
+    await expect(board.getByText('미리보기')).toHaveCount(5)
     const apps = page.locator('.apps-section')
     await expect(apps.getByRole('link', { name: /포스트잇 러너/ })).toBeVisible()
     expect((await board.boundingBox())!.y).toBeLessThan((await apps.boundingBox())!.y)

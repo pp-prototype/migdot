@@ -7,12 +7,16 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.1
 import { timingSafeEqual } from 'node:crypto'
 import { billOf, buildParams, canFallBack, outcomeOf, worstCase, type Bill, type Reply } from '../_shared/ai/core.ts'
 import { findJob } from '../_shared/ai/jobs.ts'
+import { POSTCARD_JOB } from '../_shared/ai/stilla.ts'
+import { seoulDay, writingInput, type PenpalWorkspace } from '../_shared/penpal.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 const ANTHROPIC_API_KEY = Deno.env.get('ANTHROPIC_API_KEY')
 const AI_CRON_SECRET = Deno.env.get('AI_CRON_SECRET')
+/** The hour in Seoul from which today's postcards are written ahead. */
+const PREPARE_HOUR = Number(Deno.env.get('STILLA_PREPARE_HOUR') ?? 3)
 const MAX_BODY = 40_000
 
 const cors = {
@@ -120,6 +124,18 @@ async function collect(db: SupabaseClient, tally: Record<string, number>) {
   }
 }
 
+/** Before the morning: today's postcard for everyone who has read their last one. Whoever opens the app first gets one written on the spot. */
+async function prepare(db: SupabaseClient, now: number, tally: Record<string, number>) {
+  if (new Date(now + 9 * 3_600_000).getUTCHours() < PREPARE_HOUR) return
+  try {
+    const day = seoulDay(now)
+    for (const { owner_id, workspace } of await call<{ owner_id: string; workspace: PenpalWorkspace }[]>(db, 'stilla_due', { target_day: day })) {
+      const input = writingInput(workspace, now)
+      if (input) await call(db, 'queue_ai_job', { target_owner: owner_id, target_module: 'stilla', queue_job: POSTCARD_JOB, queue_input: input, target_day: day })
+    }
+  } catch (failure) { logFailure('Preparing postcards failed', failure); tally.errors++ }
+}
+
 async function send(db: SupabaseClient, tally: Record<string, number>) {
   const requests: { item: Queued; callId: string; params: ReturnType<typeof buildParams> }[] = []
   for (const item of await call<Queued[]>(db, 'claim_ai_queue')) {
@@ -157,6 +173,7 @@ Deno.serve(async request => {
     if (!fromScheduler(request)) return reply(401, { error: 'auth' })
     const tally = { sent: 0, waiting: 0, done: 0, refused: 0, failed: 0, errors: 0 }
     await collect(db, tally)
+    await prepare(db, Date.now(), tally)
     await send(db, tally)
     return reply(tally.errors ? 500 : 200, tally)
   } catch (failure) {
