@@ -281,16 +281,16 @@
 #stage.retro #notes{-webkit-line-clamp:3}
 /* 4:3's portrait window is wide and short: the notes take its left part and the damage number its right, beside the face. */
 #stage.retro .slip{right:auto;width:42%}
+#stage.retro .slot-log .sprite-side{left:auto;right:16px}
 #stage.retro .hit{left:auto;right:30px;top:14px;align-items:flex-end}
 #stage.retro #fxHead{left:160px;width:600px;height:36px}
 #stage.retro #hitNum{font-size:68px}
-#stage.retro .sprite{height:112px;width:calc(112px * var(--sprite-ratio,1));bottom:calc(100% - 10px)}
 #stage.retro .pause-card{width:580px;margin:0 0 24px 24px}
 #stage.retro .pause-card .pause-hint{position:static}
 #stage.retro .break-cutin{width:600px;height:72%}
 #stage.retro #charaHead{width:184px;height:70px}
 #stage.retro #charaFoot{left:1140px;top:1009px;width:127px;height:71px}
-#stage.retro #charaPeek{left:1540px;top:472px;width:310px;height:170px}
+#stage.retro #charaPeek{left:1540px;top:552px;width:310px;height:170px}
 #stage.retro.asset-chara-head #header{padding-left:190px}
 #stage.retro.asset-chara-foot .board{padding-right:140px}
 #stage.retro.asset-chara-peek #scene{margin-bottom:84px}

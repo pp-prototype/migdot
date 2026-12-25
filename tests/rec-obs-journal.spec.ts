@@ -213,11 +213,12 @@ for (const mode of ['wide', 'retro'] as const) {
   })
 }
 
-// The sprite: a small looping character perched on the bottom bar's top-left edge. data.sprite names one entry of the
+// The sprite: a small looping character perched on the bottom bar's top-left edge; in 4:3, where the game fills its slot,
+// it stands in the status window instead. data.sprite names one entry of the
 // shared catalog (public/_rec-obs/sprites/catalog.json); empty hides it. Frames and timing come from the catalog, so a
 // character with another frame count needs no CSS change. An unknown id or a strip that fails to load shows nothing.
 for (const mode of ['wide', 'retro'] as const) {
-  test(`shows the chosen catalog sprite on the bottom bar (${mode})`, async ({ page }) => {
+  test(`shows the chosen catalog sprite (${mode})`, async ({ page }) => {
     const png = await readFile('public/_rec-obs/styles/journal/assets/sticker-wizard.png')
     await page.route('**/_rec-obs/sprites/catalog.json', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({
       sprites: [
@@ -230,7 +231,7 @@ for (const mode of ['wide', 'retro'] as const) {
       ? route.fulfill({ status: 404, body: 'missing' })
       : route.fulfill({ contentType: 'image/png', body: png }))
     await page.goto(overlay(mode))
-    const sprite = page.locator('#sprite')
+    const sprite = page.locator(mode === 'wide' ? '#sprite' : '.sprite-side')
 
     await show(page, { game: 'PokeRogue', sprite: '' })
     await expect(sprite, 'hidden unless a sprite is chosen').toBeHidden()
@@ -241,11 +242,19 @@ for (const mode of ['wide', 'retro'] as const) {
     await expect(sprite.locator('i')).toHaveCSS('animation-timing-function', 'steps(4)')
     await expect(sprite.locator('i')).toHaveCSS('background-image', /sprites\/test-a\.png/)
     const box = (await sprite.boundingBox())!
-    const foot = (await page.locator('#footer').boundingBox())!
     expect(Math.abs(box.width / box.height - 120 / 150), 'keeps the frame shape').toBeLessThan(0.02)
-    expect(box.y + box.height, 'stands on the bar').toBeGreaterThan(foot.y)
-    expect(box.y + box.height, 'feet stay on the bar edge').toBeLessThan(foot.y + foot.height / 2)
-    expect(box.x, 'at the left end').toBeLessThan(foot.x + 40)
+    if (mode === 'wide') {
+      const foot = (await page.locator('#footer').boundingBox())!
+      expect(box.y + box.height, 'stands on the bar').toBeGreaterThan(foot.y)
+      expect(box.y + box.height, 'feet stay on the bar edge').toBeLessThan(foot.y + foot.height / 2)
+      expect(box.x, 'at the left end').toBeLessThan(foot.x + 40)
+    } else {
+      await expect(page.locator('#sprite'), 'never over the game').toBeHidden()
+      const log = (await page.locator('#log').boundingBox())!
+      expect(box.x >= log.x && box.y >= log.y && box.x + box.width <= log.x + log.width && box.y + box.height <= log.y + log.height, 'inside the status window').toBe(true)
+      const best = (await page.locator('#bestRow').boundingBox())!
+      expect(best.x + best.width, 'the best record keeps clear of it').toBeLessThanOrEqual(box.x)
+    }
 
     await show(page, { game: 'PokeRogue', sprite: 'test-b' })
     await expect(sprite.locator('i')).toHaveCSS('animation-timing-function', 'steps(2)')

@@ -12,7 +12,7 @@ html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:transpa
 #stage.retro{
   --gy:72px;--gw:1248px;--gh:936px;
   --hh:36px;--fy:1020px;--fh:36px;
-  --sx:1296px;--sw:600px;--lh:528px;--cy:576px;--ch:480px;
+  --sx:1296px;--sw:600px;--lh:608px;--cy:656px;--ch:400px;
 }
 .slot-game{position:absolute;left:var(--gx);top:var(--gy);width:var(--gw);height:var(--gh)}
 .slot-head{position:absolute;left:var(--gx);top:var(--hy);width:var(--gw);height:var(--hh)}
@@ -27,6 +27,11 @@ html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:transpa
 .chat-placeholder{display:none}
 #stage:not(.logo-on) [data-logo]{display:none!important}
 [hidden]{display:none!important}
+/* The chosen character stands on the bottom bar in 16:9. A 4:3 game fills its slot and keeps its own HUD in the corner
+   the character would cover, so there a second copy stands in the side column (each style picks the spot). */
+#stage.wide.sprite-on[data-state=playing] .sprite-side,
+#stage.retro.sprite-on[data-state=playing] #sprite{display:none}
+#stage.retro .slot-log .sprite-side{z-index:0;left:14px;bottom:4px;height:138px;width:calc(138px * var(--sprite-ratio,1))}
 /* A changed record has to show on air (R3): a clear pop and a warm glow that fades over about two seconds. */
 @keyframes rec-obs-bump{0%{transform:scale(1);filter:none}12%{transform:scale(1.35);filter:drop-shadow(0 0 10px rgba(255,214,90,.95)) brightness(1.35)}30%{transform:scale(.96)}45%{transform:scale(1.08)}100%{transform:scale(1);filter:none}}
 .bump{transform-origin:center;animation:rec-obs-bump 1.8s cubic-bezier(.2,.9,.3,1)}

@@ -283,8 +283,10 @@
 #stage.retro #stickerHead{left:2px;top:1px;width:89px;height:66px}
 #stage.retro #stickerFoot{left:1177px;top:1010px;width:85px;height:70px}
 #stage.retro #stickerCheer{left:1197px;top:1018px;width:67px;height:70px}
-#stage.retro #stickerPeek{top:466px}
-#stage.retro .sprite{height:112px;width:calc(112px * var(--sprite-ratio,1));bottom:calc(100% - 10px)}
+#stage.retro #stickerPeek{top:546px}
+/* The character stands in the status window like a character portrait; the best record keeps clear of it. */
+#stage.retro .slot-log .sprite-side{left:auto;right:16px;bottom:8px;height:160px;width:calc(160px * var(--sprite-ratio,1));border:0;padding:0}
+#stage.retro.sprite-on[data-state=playing] #log .body>:is(.slots,#bestRow){margin-right:calc(160px * var(--sprite-ratio,1) + 14px)}
 #stage.retro .pause-card{width:628px;margin:0 0 2px 4px}
 #stage.retro .break-cutin{width:600px;height:72%}
 #stage.retro .pause-card .pause-hint{position:static}

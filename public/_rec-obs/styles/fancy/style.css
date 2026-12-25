@@ -267,14 +267,13 @@
 #stage.retro #notes{-webkit-line-clamp:3}
 #stage.retro #stickerHead{left:2px;top:2px;width:161px;height:66px}
 #stage.retro #stickerFoot{left:1100px;top:1010px;width:172px;height:100px}
-#stage.retro #stickerPeek{left:1596px;top:489px;width:300px;height:154px}
+#stage.retro #stickerPeek{left:1596px;top:569px;width:300px;height:154px}
 #stage.retro.asset-sticker-laptop #scene{margin-bottom:70px}
 #stage.retro.asset-sticker-laptop .tab{top:-18px;height:34px;gap:8px;padding:0 18px 0 12px;font-size:22px}
 #stage.retro.asset-sticker-laptop .bubble{display:block;width:20px;height:15px}
 #stage.retro #fxHead{left:150px;width:600px;height:36px}
 #stage.retro #fxFoot{left:560px;top:1020px;width:540px;height:36px}
 #stage.retro #hitNum{font-size:60px}
-#stage.retro .sprite{height:112px;width:calc(112px * var(--sprite-ratio,1));bottom:calc(100% - 10px)}
 #stage.retro .pause-card{width:580px;margin:0 0 24px 24px}
 #stage.retro .pause-card .pause-hint{position:static}
 #stage.retro .break-cutin{width:600px;height:72%}

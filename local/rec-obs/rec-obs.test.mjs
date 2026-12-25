@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
 import { STYLES, UsageMeter, fromPlayRecData, parseArgs, toOverlay } from './core.mjs'
 import { startServer } from './server.mjs'
+import { LayoutSync, applyLayout } from './obs-layout.mjs'
 import { LiveClock, obsAuth, watchObs } from './obs-watch.mjs'
 import { createHash } from 'node:crypto'
 import { DRAWINGS, PALETTES, png } from './state-art.mjs'
@@ -389,5 +390,124 @@ describe('broadcast clock from OBS', () => {
       supabase.close()
       await rm(home, { recursive: true, force: true })
     }
+  })
+})
+
+/** An OBS with one live scene: a letterboxed game, the overlay, the chat, a webcam, and a scene without the overlay. */
+function sceneObs({ gameBox = {}, gameKind = 'window_capture', current = 'Live', fail } = {}) {
+  const calls = []
+  const item = (sceneItemId, sourceName, sceneItemTransform) => ({ sceneItemId, sourceName, sceneItemEnabled: true, sceneItemTransform: { boundsType: 'OBS_BOUNDS_NONE', boundsWidth: 0, boundsHeight: 0, cropTop: 0, ...sceneItemTransform } })
+  const scenes = {
+    Live: [
+      item(1, 'Game', { positionX: 210, positionY: 128, width: 1116, height: 837, cropTop: 31, ...gameBox }),
+      item(2, 'Cam', { positionX: 1200, positionY: 700, width: 300, height: 200 }),
+      item(3, 'Overlay', { positionX: 0, positionY: 0, width: 1920, height: 1080 }),
+      item(4, 'Chat', { positionX: 1558, positionY: 694, width: 316, height: 350 }),
+    ],
+    Second: [
+      item(6, 'Game', { positionX: 24, positionY: 128, width: 1488, height: 837 }),
+      item(7, 'Overlay 2', { positionX: 0, positionY: 0, width: 1920, height: 1080 }),
+    ],
+    Other: [item(5, 'Game', { positionX: 0, positionY: 0, width: 1920, height: 1080 })],
+  }
+  const answers = {
+    GetVideoSettings: () => ({ baseWidth: 1920, baseHeight: 1080 }),
+    GetInputList: () => ({ inputs: [['Game', gameKind], ['Cam', 'dshow_input'], ['Overlay', 'browser_source'], ['Overlay 2', 'browser_source'], ['Chat', 'browser_source']].map(([inputName, inputKind]) => ({ inputName, inputKind, unversionedInputKind: inputKind })) }),
+    GetInputSettings: ({ inputName }) => ({ inputSettings: inputName.startsWith('Overlay') ? { url: 'http://127.0.0.1:8765/overlay?mode=wide&chat' } : { url: 'https://www.youtube.com/live_chat?v=x', width: 316, height: 350 } }),
+    GetSceneList: () => ({ currentProgramSceneName: current, scenes: Object.keys(scenes).map(sceneName => ({ sceneName })) }),
+    GetSceneItemList: ({ sceneName }) => ({ sceneItems: scenes[sceneName] }),
+  }
+  const request = async (type, data) => {
+    if (answers[type]) return answers[type](data)
+    calls.push([type, data])
+    if (fail?.(type, data, calls)) throw new Error('refused')
+    return {}
+  }
+  return { request, calls }
+}
+
+describe('ratio change moves OBS', () => {
+  test('moves the game, chat and overlay of the scenes showing the overlay, and nothing else', async () => {
+    const { request, calls } = sceneObs()
+    assert.deepEqual(await applyLayout(request, 'retro', 8765), ['Live'])
+    const moved = calls.filter(([type]) => type === 'SetSceneItemTransform').map(([, data]) => data)
+    assert.deepEqual(moved.map(data => [data.sceneName, data.sceneItemId]), [['Live', 1], ['Live', 4]], 'not the webcam or the other scene')
+    const { positionX, positionY, boundsWidth, boundsHeight } = moved[0].sceneItemTransform
+    assert.deepEqual([positionX, positionY, boundsWidth, boundsHeight], PRESETS.retro.game)
+    assert.ok(!('cropTop' in moved[0].sceneItemTransform), 'a crop the player set stays')
+    const settings = calls.filter(([type]) => type === 'SetInputSettings').map(([, data]) => data)
+    assert.deepEqual(settings[0].inputSettings, { width: PRESETS.retro.chat[2], height: PRESETS.retro.chat[3] })
+    const url = new URL(settings[1].inputSettings.url)
+    assert.equal(url.searchParams.get('mode'), 'retro')
+    assert.ok(url.searchParams.has('chat'))
+  })
+
+  test('cuts the black bars out of a monitor capture in 4:3 and brings the full width back in 16:9', async () => {
+    const monitor = { positionX: 24, positionY: 128, width: 1488, height: 837, sourceWidth: 1920, sourceHeight: 1080, cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 }
+    const cropOf = async (gameBox, mode) => {
+      const { request, calls } = sceneObs({ gameKind: 'monitor_capture', gameBox })
+      await applyLayout(request, mode, 8765)
+      const { cropLeft, cropRight } = calls.find(([type, data]) => type === 'SetSceneItemTransform' && data.sceneItemId === 1)[1].sceneItemTransform
+      return [cropLeft, cropRight]
+    }
+    assert.deepEqual(await cropOf(monitor, 'retro'), [240, 240], '1440x1080 is left, which fills the 4:3 slot')
+    assert.deepEqual(await cropOf({ ...monitor, cropLeft: 238, cropRight: 241 }, 'retro'), [undefined, undefined], "the player's own crop stays")
+    assert.deepEqual(await cropOf({ ...monitor, cropLeft: 240, cropRight: 240 }, 'wide'), [0, 0])
+    assert.deepEqual(await cropOf({ ...monitor, sourceWidth: 800, sourceHeight: 600 }, 'retro'), [undefined, undefined], 'a 4:3 window needs none')
+  })
+
+  test('leaves a scene with its own overlay alone, and moves them all when none is on air', async () => {
+    assert.deepEqual(await applyLayout(sceneObs({ current: 'Second' }).request, 'retro', 8765), ['Second'])
+    assert.deepEqual(await applyLayout(sceneObs({ current: 'Other' }).request, 'retro', 8765), ['Live', 'Second'])
+  })
+
+  test('changes nothing when the game cannot be told apart, and puts back a half-done change', async () => {
+    const unsure = sceneObs({ gameBox: { positionX: 0, positionY: 0, width: 800, height: 600 } })
+    await assert.rejects(applyLayout(unsure.request, 'retro', 8765), /Live.*Studio/)
+    assert.equal(unsure.calls.length, 0)
+    await assert.rejects(applyLayout(sceneObs().request, 'retro', 9999), /오버레이 브라우저 소스/)
+
+    const broken = sceneObs({ fail: (type, data) => data.inputName === 'Overlay' })
+    await assert.rejects(applyLayout(broken.request, 'retro', 8765), /되돌렸습니다/)
+    const last = broken.calls.filter(([type, data]) => type === 'SetSceneItemTransform' && data.sceneItemId === 1).at(-1)[1].sceneItemTransform
+    assert.deepEqual([last.positionX, last.positionY, last.boundsType], [210, 128, 'OBS_BOUNDS_NONE'])
+    assert.ok(!('boundsWidth' in last), 'OBS refuses a zero bounds size')
+  })
+
+  test('waits for OBS, applies once, and leaves an unchanged ratio alone', async () => {
+    const { request, calls } = sceneObs()
+    let obs = 'waiting'
+    const kept = []
+    const sync = new LayoutSync({ port: () => 8765, request, obsStatus: () => obs, onHandled: mode => { kept.push(mode) } })
+    await sync.want('wide')
+    assert.equal(sync.state.status, 'idle')
+    await sync.want('retro')
+    assert.equal(sync.state.status, 'waiting')
+    assert.equal(calls.length, 0)
+    obs = 'connected'
+    await sync.connected()
+    assert.equal(sync.state.status, 'applied')
+    assert.deepEqual(kept, ['retro'])
+    const count = calls.length
+    await sync.want('retro')
+    await sync.connected()
+    assert.equal(calls.length, count, 'a layout moved by hand afterwards is not pulled back')
+    obs = 'auth-failed'
+    await sync.want('wide')
+    assert.equal(sync.state.status, 'failed')
+    assert.match(sync.state.message, /--obs-password/)
+  })
+
+  test('sends requests over the OBS connection it already keeps', async () => {
+    const obs = fakeObs()
+    const watcher = watchObs({ WebSocketImpl: obs.FakeSocket, retryMs: 1000 })
+    try {
+      await assert.rejects(watcher.request('GetVideoSettings'))
+      await until(() => watcher.status() === 'connected')
+      assert.ok(await watcher.request('GetVideoSettings'))
+      const lost = watcher.request('GetSceneList')
+      obs.sockets[0].close(1006)
+      await assert.rejects(lost, /끊겼습니다/)
+    } finally { watcher.stop() }
   })
 })

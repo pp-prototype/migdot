@@ -5,8 +5,8 @@ export const CANVAS = Object.freeze({ width: 1920, height: 1080 })
 export const PRESETS = Object.freeze({
   retro: {
     label: '4:3 RETRO',
-    game: [24, 72, 1248, 936], chat: [1318, 646, 556, 398],
-    log: [1296, 24, 600, 528], chatBox: [1296, 576, 600, 480], head: [24, 24, 1248, 36], foot: [24, 1020, 1248, 36],
+    game: [24, 72, 1248, 936], chat: [1318, 726, 556, 318],
+    log: [1296, 24, 600, 608], chatBox: [1296, 656, 600, 400], head: [24, 24, 1248, 36], foot: [24, 1020, 1248, 36],
   },
   wide: {
     label: '16:9 FHD',
