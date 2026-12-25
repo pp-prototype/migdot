@@ -54,24 +54,7 @@ export function encodeCover(image: ImageBitmap, crop: Crop | null) {
   return encodeJpeg(canvas, 98304)
 }
 
-export async function preparePhoto(file: File) {
-  const image = await decodeImage(file)
-  try {
-    const canvas = document.createElement('canvas')
-    const scale = Math.min(1, 960 / Math.max(image.width, image.height))
-    canvas.width = Math.max(1, Math.round(image.width * scale))
-    canvas.height = Math.max(1, Math.round(image.height * scale))
-    const width = image.width * scale
-    const height = image.height * scale
-    drawImage(canvas, image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height)
-    return encodeJpeg(canvas, 196608)
-  } finally {
-    image.close()
-  }
-}
-
-
-/** The first image file in a paste, such as a screen capture copied to the clipboard. */
-export function clipboardImage(data: DataTransfer | null) {
-  return Array.from(data?.files ?? []).find(file => imageTypes.includes(file.type)) ?? null
+/** The image files in a paste, such as a screen capture copied to the clipboard. */
+export function clipboardImages(data: DataTransfer | null) {
+  return Array.from(data?.files ?? []).filter(file => imageTypes.includes(file.type))
 }

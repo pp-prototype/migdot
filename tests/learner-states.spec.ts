@@ -33,15 +33,15 @@ test.describe('주제 상태 규칙', () => {
 
   test('책거리 리캡은 기간, 장수, 붙인 날 수, 첫 장과 마지막 장을 센다', () => {
     const notes = [
-      { id: 'c', created_at: '2026-12-10T05:00:00Z', photo_jpeg: '/9j/A' },
-      { id: 'a', created_at: '2026-12-01T05:00:00Z', photo_jpeg: null },
-      { id: 'b', created_at: '2026-12-01T09:00:00Z', photo_jpeg: null },
+      { id: 'c', created_at: '2026-12-10T05:00:00Z', registration_number: 3, photos: [{ url: 'one' }, { url: 'two' }] },
+      { id: 'a', created_at: '2026-12-01T05:00:00Z', registration_number: 1, photos: [] },
+      { id: 'b', created_at: '2026-12-01T09:00:00Z', registration_number: 2, photos: [] },
     ]
     const result = recap({ created_at: '2026-11-30T05:00:00Z', closed_at: '2026-12-12T05:00:00Z' }, notes)
     expect(result).toMatchObject({ spanDays: 13, count: 3, activeDays: 2 })
     expect(result.first?.id).toBe('a')
     expect(result.last?.id).toBe('c')
-    expect(result.photos.map(note => note.id)).toEqual(['c'])
+    expect(result.photos.map(photo => [photo.number, photo.url])).toEqual([[3, 'one'], [3, 'two']])
     expect(recap({ created_at: '2026-12-01T00:00:00Z' }, [notes[1]]).last).toBeNull()
   })
 })

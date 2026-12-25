@@ -89,7 +89,7 @@ export function sampleRecords(): { topics: TopicRecord[]; notes: NoteRecord[] } 
     notes: topics.flatMap((topic, topicIndex) => topic.notes.map(([daysAgo, title, body, tag], index) => ({
       id: `5b1e000${topicIndex + 1}-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
       version: 1, created_at: at(daysAgo), topic_id: topic.id, registration_number: index + 1,
-      title, body, tag: tag ?? '', photo_jpeg: null,
+      title, body, tag: tag ?? '', photos: [],
     }))),
   }
 }

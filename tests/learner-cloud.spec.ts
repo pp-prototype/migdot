@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test.use({ baseURL: 'http://127.0.0.1:5176', viewport: { width: 390, height: 844 } })
 
-type Row = Record<string, string | number> & { id: string; version: number }
+type Row = Record<string, string | number | string[] | null> & { id: string; version: number }
 
 test('개인 주제와 기록을 저장하고 응답 유실과 동시 수정을 복구한다', async ({ page }) => {
   const id = '22222222-2222-4222-8222-222222222222'
@@ -16,6 +16,10 @@ test('개인 주제와 기록을 저장하고 응답 유실과 동시 수정을 
   const topics: Row[] = []
   const notes: Row[] = []
   let loseResponse = false
+  const files = new Set<string>()
+  let uploads = 0
+  let failPatch = false
+  let jpegReads = 0
   await page.route('http://127.0.0.1:54329/**', async route => {
     const request = route.request()
     const url = new URL(request.url())
@@ -33,17 +37,40 @@ test('개인 주제와 기록을 저장하고 응답 유실과 동시 수정을 
       return reply({ user_id: id, approved: true, role: 'member', module_ids: ['post-it-learner'] })
     }
 
+    const storage = '/storage/v1/object/'
+    const photos = 'post-it-learner-photos'
+    if (url.pathname === `${storage}sign/${photos}`) {
+      return reply((request.postDataJSON() as { paths: string[] }).paths.map(path => files.has(path)
+        ? { path, error: null, signedURL: `/object/sign/${photos}/${path}?token=t` } : { path, error: 'Either the object does not exist', signedURL: null }))
+    }
+    if (url.pathname.startsWith(`${storage}sign/${photos}/`)) {
+      return route.fulfill({ headers, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') })
+    }
+    if (method === 'POST' && url.pathname.startsWith(`${storage}${photos}/`)) {
+      uploads++
+      files.add(url.pathname.slice(`${storage}${photos}/`.length))
+      return reply({ Key: url.pathname, Id: id })
+    }
+    if (method === 'DELETE' && url.pathname === `${storage}${photos}`) {
+      for (const path of (request.postDataJSON() as { prefixes: string[] }).prefixes) files.delete(path)
+      return reply([])
+    }
+
     const rows = url.pathname === '/rest/v1/learning_topics' ? topics
       : url.pathname === '/rest/v1/learning_notes' ? notes : null
     if (!rows) return reply({ code: 'unexpected_route' }, 404)
 
     const filters = [...url.searchParams.entries()].filter(([, value]) => value.startsWith('eq.'))
     const matching = rows.filter(row => filters.every(([key, value]) => String(row[key]) === value.slice(3)))
-    if (method === 'GET') return reply(matching)
+    if (method === 'GET') {
+      if (url.searchParams.get('select') === 'id,version,photo_jpeg') jpegReads++
+      if (url.searchParams.get('photo_jpeg') === 'not.is.null') return reply(matching.filter(row => row.photo_jpeg))
+      return reply(matching)
+    }
     if (method === 'POST') {
       const row = request.postDataJSON() as Row
       if (rows.some(item => item.id === row.id)) return reply({ code: '23505', message: 'Duplicate ID' }, 409)
-      rows.push({ ...row, ...(rows === notes ? { registration_number: 1 } : {}), version: 1, created_at: '2026-11-18T00:00:00Z' })
+      rows.push({ ...row, ...(rows === notes ? { registration_number: 1, photo_paths: row.photo_paths ?? [] } : {}), version: 1, created_at: '2026-11-18T00:00:00Z' })
       if (loseResponse) {
         loseResponse = false
         return reply({ code: 'unavailable' }, 503)
@@ -51,6 +78,7 @@ test('개인 주제와 기록을 저장하고 응답 유실과 동시 수정을 
       return route.fulfill({ headers, status: 201 })
     }
     if (method === 'PATCH') {
+      if (failPatch) return reply({ code: 'unavailable' }, 400)
       for (const row of matching) Object.assign(row, request.postDataJSON(), { version: row.version + 1 })
       return reply(matching.map(row => ({ id: row.id })))
     }
@@ -149,8 +177,8 @@ test('개인 주제와 기록을 저장하고 응답 유실과 동시 수정을 
   await editor.getByRole('button', { name: '닫기' }).click()
   await expect(editor.getByLabel('내용')).toHaveValue('키보드 포커스에 윤곽선을 표시한다.')
   await editor.getByLabel('태그 (선택)').fill('키보드')
-  await editor.getByLabel('사진 (선택)').setInputFiles({ name: 'note.png', mimeType: 'image/png', buffer: thumbnail })
-  await expect(editor.getByRole('img', { name: '등록할 사진 미리보기' })).toBeVisible()
+  await editor.getByLabel('사진 (선택, 4장까지)').setInputFiles(['one', 'two'].map(name => ({ name: `${name}.png`, mimeType: 'image/png', buffer: thumbnail })))
+  await expect(editor.getByRole('img', { name: /등록할 사진 \d 미리보기/ })).toHaveCount(2)
   loseResponse = true
   await editor.getByRole('button', { name: '저장', exact: true }).click()
   await expect(editor.getByRole('alert')).toContainText('입력을 유지했습니다')
@@ -159,6 +187,10 @@ test('개인 주제와 기록을 저장하고 응답 유실과 동시 수정을 
   await expect(editor).not.toBeVisible()
   await expect(page.getByRole('button', { name: /보이는 포커스/ })).toHaveCount(1)
   expect(notes).toHaveLength(1)
+  // The retry reused the two files already sent.
+  expect(uploads).toBe(2)
+  expect(notes[0].photo_paths).toEqual([...files])
+  expect([...files].every(path => new RegExp(`^${id}/[0-9a-f-]{36}\\.webp$`).test(path))).toBe(true)
   const board = page.getByRole('list', { name: '포스트잇 보드' })
   await expect(page.getByRole('button', { name: '새 포스트잇' })).toBeInViewport()
   for (const width of [320, 390, 1440]) {
@@ -208,9 +240,15 @@ test('개인 주제와 기록을 저장하고 응답 유실과 동시 수정을 
   await expect(noteCard).toBeFocused()
   await expect(noteCard).not.toHaveAttribute('aria-current', 'true')
   await noteCard.click()
-  await expect(page.getByRole('img', { name: '포스트잇 첨부 사진' })).toBeVisible()
+  await expect(page.getByRole('img', { name: /포스트잇 첨부 사진/ })).toHaveCount(2)
   await page.getByRole('button', { name: '포스트잇 수정' }).click()
   await editor.getByLabel('제목').fill('선명한 포커스')
+  // Remove the first photo here while another device adds a third.
+  await editor.getByRole('button', { name: '사진 1 제거' }).click()
+  const [removedPath, keptPath] = notes[0].photo_paths as string[]
+  const otherPath = `${id}/99999999-9999-4999-8999-999999999999.webp`
+  files.add(otherPath)
+  notes[0].photo_paths = [removedPath, keptPath, otherPath]
   notes[0].body = '다른 기기에서 저장한 내용'
   notes[0].version += 1
   await editor.getByRole('button', { name: '저장', exact: true }).click()
@@ -219,7 +257,38 @@ test('개인 주제와 기록을 저장하고 응답 유실과 동시 수정을 
   await editor.getByRole('button', { name: '내 입력을 유지하고 계속' }).click()
   await editor.getByRole('button', { name: '저장', exact: true }).click()
   await expect(page.getByRole('heading', { name: '선명한 포커스' })).toBeVisible()
-  await expect(page.getByRole('img', { name: '포스트잇 첨부 사진' })).toBeVisible()
+  await expect(page.getByRole('img', { name: /포스트잇 첨부 사진/ })).toHaveCount(2)
+  expect(notes[0].photo_paths).toEqual([keptPath, otherPath])
+  await expect.poll(() => [...files]).toEqual([keptPath, otherPath])
+
+  // A photo from before photos were files: still shown first, and read once rather than on every refresh.
+  notes[0].photo_jpeg = await page.evaluate(() => document.createElement('canvas').toDataURL('image/jpeg').split(',')[1])
+  const refresh = async () => {
+    const again = page.getByRole('button', { name: '새로고침' })
+    if (!await again.isVisible()) await page.getByRole('button', { name: '보드 관리', exact: true }).click()
+    const read = page.waitForResponse(response => response.url().includes('photo_paths') && response.request().method() === 'GET')
+    await again.click()
+    await read
+  }
+  await refresh()
+  await expect(page.getByRole('img', { name: '포스트잇 첨부 사진 1' })).toHaveAttribute('src', /^data:image\/jpeg/)
+  await expect(page.getByRole('img', { name: /포스트잇 첨부 사진/ })).toHaveCount(3)
+  await refresh()
+  await expect(page.getByRole('img', { name: /포스트잇 첨부 사진/ })).toHaveCount(3)
+  expect(jpegReads).toBe(1)
+
+  // Leaving after a failed save takes the uploaded file away again.
+  await page.getByRole('button', { name: '포스트잇 수정' }).click()
+  await editor.getByLabel('사진 (선택, 4장까지)').setInputFiles({ name: 'late.png', mimeType: 'image/png', buffer: thumbnail })
+  await expect(editor.getByRole('img', { name: '등록할 사진 4 미리보기' })).toBeVisible()
+  failPatch = true
+  await editor.getByRole('button', { name: '저장', exact: true }).click()
+  await expect(editor.getByRole('alert')).toContainText('입력을 유지했습니다')
+  expect(files.size).toBe(3)
+  failPatch = false
+  page.once('dialog', dialog => dialog.accept())
+  await editor.getByRole('button', { name: '닫기' }).click()
+  await expect.poll(() => [...files]).toEqual([keptPath, otherPath])
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.getByRole('link', { name: '주제 목록' }).click()
@@ -240,6 +309,7 @@ test('개인 주제와 기록을 저장하고 응답 유실과 동시 수정을 
   await page.getByRole('button', { name: '검색어 지우기' }).click()
   await expect(page.getByText(/아직 포스트잇이 없습니다/)).toBeVisible()
   expect(notes).toHaveLength(0)
+  await expect.poll(() => files.size).toBe(0)
   await page.getByRole('link', { name: '주제 목록' }).click()
   await expect(topicCard.getByRole('img', { name: '포스트잇 0장' })).toHaveText('0')
   await expect(topicCard).toContainText('아직 붙인 포스트잇이 없어요')
