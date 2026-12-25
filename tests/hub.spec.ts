@@ -84,7 +84,7 @@ test('문서는 사용 안내와 개발 문서로 나뉜다', async ({ page }) =
   await expect(sets.getByRole('button', { name: /개발 문서/ })).toHaveAttribute('aria-pressed', 'true')
   await sets.getByRole('button', { name: /사용 안내/ }).click()
   // Every user guide starts with its first five minutes.
-  for (const name of ['스틸라 단어장과 복습 사용 안내', '갈피 장소 모으기와 우리 갈피 사용 안내', '웨어 앤 아웃 옷장과 착장 기록 사용 안내']) {
+  for (const name of ['스틸라 펜팔 사용 안내', '갈피 장소 모으기와 우리 갈피 사용 안내', '웨어 앤 아웃 옷장과 착장 기록 사용 안내']) {
     await list.getByRole('button', { name, exact: true }).click()
     await expect(page.locator('article.markdown h2').first()).toHaveText('처음 5분')
   }

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../../shared/Icon'
 import { gradeCard, ratings, shuffledCardIds, type Card, type Grade, type Workspace } from './workspace'
 import styles from './stilla.module.css'
-import { Drops } from './Water'
 
 type Props = {
   workspace: Workspace
@@ -30,12 +29,12 @@ export default function Flashcards({ workspace, cards, due, busy, commit, onCapt
   if (session && current) {
     const position = session.cards.indexOf(current.id, session.cursor)
     return <FlipCard key={current.id} card={current} position={position + 1} total={session.cards.length} busy={busy}
-      rate={grade => commit(gradeCard(workspace, current.id, position, grade, 'flashSession'))} />
+      rate={grade => commit(gradeCard(workspace, current.id, position, grade))} />
   }
 
   const pool = (scope === 'due' ? due : cards).filter(card => kind === 'all' || card.kind === kind)
   return <section className={`${styles.panel} ${styles.review}`}>
-    <div className={styles.flashHeading}><h2>플래시카드</h2></div>
+    <h2>복습</h2>
     {Boolean(session?.cards.length) && <p className={styles.flashDone} role="status">{session?.cursor}장 공부를 마쳤어요.</p>}
     {cards.length ? <>
       <div className={styles.flashOptions}>
@@ -50,7 +49,7 @@ export default function Flashcards({ workspace, cards, due, busy, commit, onCapt
           <option>빈칸 채우기</option>
         </select></label>
       </div>
-      <p className={styles.muted} role="status">{pool.length ? `선택한 카드 ${pool.length}장 · 섞어서 출제해요` : '이 범위에 공부할 카드가 없어요.'}</p>
+      <p className={styles.quiet} role="status">{pool.length ? `선택한 카드 ${pool.length}장 · 섞어서 출제해요` : '이 범위에 공부할 카드가 없어요.'}</p>
       <button className={styles.primary} disabled={busy || !pool.length} onClick={() => void commit({
         ...workspace, flashSession: { cards: shuffledCardIds(pool, batchSize), cursor: 0 },
       })}>{pool.length ? `${Math.min(pool.length, batchSize)}장 공부하기` : '공부 시작'} <Icon name="arrow" /></button>
@@ -96,9 +95,9 @@ function FlipCard({ card, position, total, busy, rate }: {
       <span className={styles.flashSide}>{revealed ? '뒷면' : '앞면'}</span>
       <span id="stilla-flash-content" className={styles.flashContent} aria-live="polite">
         <span className={revealed ? styles.flashPrompt : styles.flashText}>{card.prompt}</span>
-        {revealed && <><strong className={styles.flashText}>{card.answer}</strong>{card.context && <span className={styles.muted}>{card.context}</span>}</>}
+        {revealed && <><strong className={styles.flashText}>{card.answer}</strong>{card.context && <span className={styles.quiet}>{card.context}</span>}</>}
       </span>
-      <span className={styles.muted}>{revealed ? '앞면 보기' : '누르거나 Space로 답 보기'}</span>
+      <span className={styles.quiet}>{revealed ? '앞면 보기' : '누르거나 Space로 답 보기'}</span>
     </button>
     {revealed && <div className={styles.flashGrades} role="group" aria-label="기억한 정도">
       {grades.map((grade, index) => <button key={grade} type="button" aria-keyshortcuts={String(index + 1)} disabled={busy}
@@ -106,6 +105,13 @@ function FlipCard({ card, position, total, busy, rate }: {
         <strong>{ratings[grade].label}</strong><span>{ratings[grade].interval}</span>
       </button>)}
     </div>}
-    {revealed && <p className={styles.muted}>숫자 1–4로도 기록할 수 있어요.</p>}
+    {revealed && <p className={styles.quiet}>숫자 1–4로도 기록할 수 있어요.</p>}
   </section>
+}
+
+/** Session progress as a row of ink drops: reviewed, current, still to come. */
+function Drops({ position, total, label }: { position: number; total: number; label: string }) {
+  return <div className={styles.drops} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={total} aria-valuenow={position - 1} aria-valuetext={`${total}장 중 ${position}번째`}>
+    {Array.from({ length: total }, (_, index) => <i key={index} data-state={index < position - 1 ? 'done' : index === position - 1 ? 'current' : undefined} />)}
+  </div>
 }

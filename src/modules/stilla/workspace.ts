@@ -1,6 +1,8 @@
+import type { Penpal, Source, StoredWord } from '../../../supabase/functions/_shared/penpal.ts'
 import { supabase } from '../../shared/lib/supabase'
+import { randomId } from '../../shared/lib/uuid'
 
-export type Word = { id: string; language: string; text: string; meaning: string; pronunciation?: string; notes?: string }
+export type Word = StoredWord
 export type Example = { id: string; text: string; translation: string; language?: string }
 export type Connection = { id: string; wordId: string; exampleId: string; gap: string; gapStart: number }
 export type Grade = 'again' | 'hard' | 'remembered' | 'easy'
@@ -17,8 +19,11 @@ export type Workspace = {
   examples: Example[]
   connections: Connection[]
   reviews: Review[]
+  /** The typed review was taken down in R9; the stored-record check still asks for the key. */
   session: Session | null
   flashSession?: Session | null
+  /** The friend, their mail and the teacher's plan: supabase/functions/_shared/penpal.ts */
+  penpal?: Penpal
 }
 export type Snapshot = { workspace: Workspace; revision: string | null }
 export const empty: Snapshot = {
@@ -63,29 +68,17 @@ export function shuffledCardIds(cards: Card[], limit: number) {
   return ids.slice(0, count)
 }
 
-const answerTerms = (value: string) => value.normalize('NFKC').toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []
-
-export function compareTranslation(input: string, reference: string) {
-  const terms = answerTerms(input)
-  const expected = answerTerms(reference)
-  const entered = new Set(terms)
-  return {
-    exact: expected.length > 0 && terms.join(' ') === expected.join(' '),
-    common: [...new Set(expected)].filter(term => entered.has(term)),
-  }
-}
-
 export function latestReviews(workspace: Workspace) {
   return new Map(workspace.reviews.map(review => [review.cardId, review]))
 }
 
-export function gradeCard(workspace: Workspace, cardId: string, position: number, grade: Grade, sessionKey: 'session' | 'flashSession' = 'session'): Workspace {
+export function gradeCard(workspace: Workspace, cardId: string, position: number, grade: Grade): Workspace {
   const at = Date.now()
-  const session = workspace[sessionKey]
+  const session = workspace.flashSession
   return {
     ...workspace,
     reviews: [...workspace.reviews, { cardId, grade, at, due: at + ratings[grade].delay }],
-    [sessionKey]: session ? { ...session, cursor: position + 1 } : null,
+    flashSession: session ? { ...session, cursor: position + 1 } : null,
   }
 }
 
@@ -149,7 +142,7 @@ export async function loadWorkspace(owner: string): Promise<Snapshot> {
 
 export async function saveWorkspace(owner: string, workspace: Workspace, previous: string | null): Promise<Snapshot> {
   if (!supabase) throw new Error('저장소에 연결할 수 없습니다.')
-  const revision = crypto.randomUUID()
+  const revision = randomId()
   const values = { revision, workspace }
   const write = previous
     ? supabase.from(table).update(values).eq('owner_id', owner).eq('revision', previous)
@@ -166,3 +159,12 @@ export async function saveWorkspace(owner: string, workspace: Workspace, previou
 export class WorkspaceConflict extends Error {
   constructor(readonly snapshot: Snapshot) { super('다른 곳에서 바뀐 기록을 불러왔습니다. 내용을 확인하고 다시 저장해 주세요.') }
 }
+
+/** 6과 48쪽 / 애니메이션 / empty when nothing was noted. */
+export const sourceLabel = (source?: Source) => [
+  [source?.lesson && `${source.lesson}과`, source?.page && `${source.page}쪽`].filter(Boolean).join(' '), source?.place,
+].filter(Boolean).join(', ')
+export const dayLabel = (day: string) => `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`
+const tags: [string, string][] = [['일본', 'ja'], ['영어', 'en'], ['중국', 'zh'], ['프랑스', 'fr'], ['독일', 'de'], ['스페인', 'es'], ['이탈리아', 'it'], ['러시아', 'ru']]
+/** The `lang` attribute, so that fonts and screen readers follow the letter's language. */
+export const langOf = (language: string) => tags.find(([name]) => language.includes(name))?.[1]

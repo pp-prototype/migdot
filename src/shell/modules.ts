@@ -19,7 +19,7 @@ export const modules: Module[] = [
   { access: 'restricted', kind: 'app', retired: true, id: 'habit-ninja', accessId: 'execution-tracker', title: 'Habit Ninja', description: '작은 루틴을 실천할 때마다 닌자와 함께 한 걸음 나아가세요.', path: '/habit-ninja', icon: 'target', favicon: '/icons/habit-ninja.svg', component: lazy(() => import('../modules/habit-ninja/HabitNinjaPage')), today: lazy(() => import('../modules/habit-ninja/TodayCard')) },
   { access: 'restricted', kind: 'app', id: 'meta-wallet', title: '메타 월렛', description: '월급을 생활비와 저축으로 나눠 주고, 한 주에 한 번 보고하면 교관이 차이를 짚고 다음 이체를 지시합니다.', path: '/meta-wallet', icon: 'wallet', favicon: '/icons/meta-wallet.svg', component: lazy(() => import('../modules/meta-wallet/WalletPage')), today: lazy(() => import('../modules/meta-wallet/TodayCard')) },
   { access: 'restricted', kind: 'app', retired: true, id: 'resolve-launch', title: '결심 출격 관제실', description: '내가 정한 조건을 확인하고 출격 여부를 결정하세요.', path: '/resolve-launch', icon: 'rocket', favicon: '/icons/resolve-launch.svg', component: lazy(() => import('../modules/resolve-launch/ResolveLaunchPage')) },
-  { access: 'restricted', kind: 'app', id: 'stilla', title: '스틸라', description: '내가 만난 말을 한 방울씩 담고, 문장과 함께 익혀보세요.', path: '/stilla', icon: 'stilla', favicon: '/icons/stilla.svg', component: lazy(() => import('../modules/stilla/StillaPage')) },
+  { access: 'restricted', kind: 'app', id: 'stilla', title: '스틸라', description: '먼 곳의 친구가 내가 배운 말로 엽서를 보냅니다.', path: '/stilla', icon: 'stilla', favicon: '/icons/stilla.svg', component: lazy(() => import('../modules/stilla/StillaPage')), today: lazy(() => import('../modules/stilla/TodayCard')) },
   { access: 'restricted', kind: 'app', id: 'exp-essay', title: 'exp=essay', description: '플레이 메모를 모아 게임을 분석하고 위키 기획서를 작성하세요.', path: '/exp-essay', icon: 'gamepad', favicon: '/icons/exp-essay.svg', component: lazy(() => import('../modules/exp-essay/EssayPage')) },
   { access: 'restricted', kind: 'app', id: 'wear-and-out', title: '웨어 앤 아웃', description: '내 옷을 조합하고 오늘 입은 착장을 기록하세요.', path: '/wear-and-out', icon: 'shirt', favicon: '/icons/wear-and-out.svg', component: lazy(() => import('../modules/wear-and-out/WearPage')) },
   { access: 'restricted', kind: 'app', id: 'goal-keeper', title: '목표 설계실', description: '질문에 답할수록 설계도가 그려집니다. 할 수 있는 계획만 확정하고, 기한이 지나면 결과를 판정하세요.', path: '/goal-keeper', icon: 'stairs', favicon: '/icons/goal-keeper.svg', component: lazy(() => import('../modules/goal-keeper/StudioPage')), today: lazy(() => import('../modules/goal-keeper/TodayCard')) },
@@ -37,7 +37,7 @@ export function availableApps(canAccess: (id: string) => boolean): AppShortcut[]
 }
 
 /** Today cards the user can open, in the board's order: what to do now first, money, habits and health after. */
-const todayOrder = ['execution-tracker', 'goal-keeper', 'meta-wallet', 'hangjeok']
+const todayOrder = ['execution-tracker', 'goal-keeper', 'meta-wallet', 'hangjeok', 'stilla']
 export function todayCards(canAccess: (id: string) => boolean) {
   return modules
     .filter((module): module is Module & { today: NonNullable<Module['today']> } => !!module.today && !module.retired && canAccess(module.accessId ?? module.id))

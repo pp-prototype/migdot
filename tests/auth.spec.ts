@@ -405,7 +405,7 @@ test('문서 권한이 없어도 앱 소개에서 사용 안내와 처음 5분�
   await page.getByRole('link', { name: '사용 안내 보기' }).click()
   await expect(page).toHaveURL('/apps/stilla/guide')
   const guide = page.locator('.guide-page .markdown')
-  await expect(guide.getByRole('heading', { name: '스틸라 단어장과 복습 사용 안내', level: 1 })).toBeVisible()
+  await expect(guide.getByRole('heading', { name: '스틸라 펜팔 사용 안내', level: 1 })).toBeVisible()
   await expect(guide.getByRole('heading', { name: '처음 5분' })).toBeVisible()
   await expect(page.getByRole('link', { name: '소개와 이용 신청' })).toHaveAttribute('href', '/apps/stilla')
   // A guide links to the other guides it mentions, without going through the 문서 page this account cannot open.
