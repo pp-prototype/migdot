@@ -1,260 +1,205 @@
-import { expect, test } from '@playwright/test'
-import { addDays, emptyWorkspace, isWorkspace, seoulToday, weekdayOf, type Measurement, type Workspace } from '../src/modules/hangjeok/model'
-import { dailyValues, directionOf, trendNote, trendOf, windowAverage } from '../src/modules/hangjeok/trend'
-import { addRule, archiveRule, practice, setLog, setMode } from '../src/modules/hangjeok/log'
-import { addPort, editPort, evaluatePort, noCriteria, reachPort } from '../src/modules/hangjeok/voyage'
-import { confirmReturn, dismissReturn, openReturn, planReturn, returnStats, triggerGuides } from '../src/modules/hangjeok/returns'
-import { nextReviewDay, reviewDue, saveReview, snapshotNotes, upcomingReview, weekSnapshot } from '../src/modules/hangjeok/review'
-import { addMeasurement, completeSetup, toggleRepresentative } from '../src/modules/hangjeok/records'
-import { hangjeokView } from '../src/modules/hangjeok/today'
-import { destinationProgress, seaStatus, setDestination } from '../src/modules/hangjeok/status'
-import { addPhotos, MAX_PHOTOS, photosOf, removePhoto, slidePhotos, stageOn, stampFor, stampLines, updatePhoto } from '../src/modules/hangjeok/photos'
+import { expect, test, type Page } from '@playwright/test'
+import { addDays, drillDay, drillTime, emptyWorkspace, isWorkspace, josa, type Workspace } from '../src/modules/hangjeok/model'
 import { readTakenAt } from '../src/modules/hangjeok/exif'
-import type { VoyagePhoto } from '../src/modules/hangjeok/model'
-import { applyPlan, arrivalSentence, chapters, healthySteps, healthyWeeks, latestCheck, openChapters, plannedFrom, readCheck, spreadTargets } from '../src/modules/hangjeok/plan'
-import { openApp } from './helpers/shell'
+import { sampleWorkspace } from '../src/modules/hangjeok/samples'
+import { actualPace, aimOf, milestonesOf, seriesOf } from '../src/modules/hangjeok/trend'
+import {
+  accept, checkDay, enlist, findings, firstPrescription, hangjeokView, judge, leftToday, measuring, nextStep, ordersOf, plan, recordMeal, recordMove, recordWeight, removeMeal, returnCall, speech, startHunger, endHunger, unplan,
+  type Amount, type Slot,
+} from '../src/modules/hangjeok/training'
+import { drillNotice } from '../supabase/functions/_shared/today-push'
 
-/* 2026-12-14 is a Monday. */
-const MON = '2026-12-14'
-const SUN = '2026-12-20'
-
-function m(day: string, weightKg: number, patch: Partial<Measurement> = {}): Measurement {
-  return { id: `${day}-${weightKg}`, day, time: '07:30', weightKg, source: 'scale', conditions: '', representative: false, ...patch }
+const DAY = '2026-12-24'
+const START = '2026-12-01'
+const at = (time: string) => Date.parse(`2026-12-24T${time}:00+09:00`)
+/** Enlisted on the 1st, prescribed a 10-minute walk on the 15th. */
+function trainee(patch: Parameters<typeof enlist>[1] | object = {}): Workspace {
+  const form = { signature: '홍길동', slots: ['breakfast', 'lunch', 'dinner'] as Slot[], habit: 'none' as const, noMove: false, medical: false, metric: 'weight' as const, target: null, ...patch }
+  const ws = enlist(emptyWorkspace(), form, START)
+  return accept(ws, firstPrescription(ws.training!, '2026-12-15'))
 }
-function ws(patch: Partial<Workspace> = {}): Workspace {
-  const base = emptyWorkspace()
-  return { ...base, settings: { ...base.settings, onboarded: true }, ...patch }
-}
-/** One weight a day for `count` days ending on `end`. */
-function series(end: string, values: number[]): Measurement[] {
-  return values.map((v, i) => m(addDays(end, i - values.length + 1), v))
-}
+const times = { breakfast: '08:00', lunch: '12:30', dinner: '19:00', snack: '15:00' }
+const eat = (ws: Workspace, slot: Slot | 'snack', amount: Amount, day = DAY, time = times[slot]) => recordMeal(ws, { day, time, slot, amount, photo: null })
+const walk = (ws: Workspace, minutes: number, day = DAY) => recordMove(ws, { day, kind: 'walk', minutes })
+const verdict = (ws: Workspace, day = DAY, today = DAY) => judge(ws.training!, day, today)
+const keepDay = (ws: Workspace, day: string) => walk(eat(eat(eat(ws, 'breakfast', 'none', day), 'lunch', 'normal', day), 'dinner', 'normal', day), 10, day)
 
-test.describe('항적 날짜와 형식', () => {
-  test('서울 자정과 요일을 계산한다', () => {
-    expect(seoulToday(Date.parse('2026-12-13T14:59:00Z'))).toBe('2026-12-13')
-    expect(seoulToday(Date.parse('2026-12-13T15:00:00Z'))).toBe(MON)
-    expect(weekdayOf(MON)).toBe(1)
-    expect(weekdayOf(SUN)).toBe(7)
-  })
-  test('워크스페이스 모양을 검사한다', () => {
-    expect(isWorkspace(emptyWorkspace())).toBe(true)
-    expect(isWorkspace({ version: 1, rules: [] })).toBe(false)
-  })
-})
-
-test.describe('항적도 추세', () => {
-  test('QA-06 측정 2일이면 7일 평균을 내지 않는다', () => {
-    const trend = trendOf(ws({ measurements: [m(MON, 101), m(addDays(MON, -2), 100)] }), MON)
-    expect(trend.current).toEqual({ avg: null, days: 2 })
-    expect(trend.delta).toBeNull()
-    expect(trendNote(trend)).toContain('판단을 미룹니다')
+test.describe('하루의 판정', () => {
+  test('하루는 새벽 4시에 바뀌고 자정 넘은 기록은 그날 순서대로 남는다', () => {
+    expect(drillDay(at('03:59'))).toBe('2026-12-23')
+    expect(drillDay(at('04:00'))).toBe(DAY)
+    expect(drillTime(at('01:10'))).toBe('25:10')
   })
 
-  test('측정일 3일부터 평균을 내고 빈 날은 채우지 않는다', () => {
-    const values = dailyValues([m(MON, 100), m(addDays(MON, -3), 101), m(addDays(MON, -6), 102)])
-    expect(windowAverage(values, MON)).toEqual({ avg: 101, days: 3 })
-    expect(windowAverage(values, addDays(MON, 1)).days).toBe(2)
+  test('끼니를 모두 적고 처방한 만큼 움직이면 완료다', () => {
+    let ws = eat(eat(trainee(), 'breakfast', 'none'), 'lunch', 'normal')
+    expect(leftToday(ws.training!, DAY)).toEqual(['저녁 기록', '걷기 10분'])
+    ws = walk(eat(ws, 'dinner', 'normal'), 5)
+    expect(verdict(ws)).toBe('open')
+    ws = walk(ws, 5)
+    expect(verdict(ws)).toBe('kept')
+    // Strength is written down but does not replace the prescribed cardio.
+    expect(verdict(recordMove(eat(eat(eat(trainee(), 'breakfast', 'small'), 'lunch', 'small'), 'dinner', 'small'), { day: DAY, kind: 'strength', minutes: 60 }))).toBe('open')
   })
 
-  test('QA-07 같은 날 중복 측정은 대표값만 반영하고 원본은 남긴다', () => {
-    const morning = m(MON, 100, { id: 'a', time: '07:00' })
-    const night = m(MON, 102, { id: 'b', time: '22:00' })
-    expect(dailyValues([morning, night]).get(MON)).toBe(102)
-    const chosen = toggleRepresentative(ws({ measurements: [morning, night] }), 'a')
-    expect(dailyValues(chosen.measurements).get(MON)).toBe(100)
-    expect(chosen.measurements).toHaveLength(2)
-    expect(dailyValues(toggleRepresentative(chosen, 'a').measurements).get(MON)).toBe(102)
+  test('점심이 많으면 남은 저녁, 간식, 걷기를 다시 쓰고, 따르면 조정 완료다', () => {
+    let ws = eat(eat(trainee(), 'breakfast', 'normal'), 'lunch', 'large')
+    const lines = Object.fromEntries(ordersOf(ws.training!, DAY).map(o => [o.key, o.rewrite]))
+    expect(lines).toEqual({ breakfast: null, lunch: null, dinner: '평소의 반, 단백질 먼저', snack: '없음. 배고프면 버튼부터', move: '걷기 20분' })
+    expect(speech(ws.training!, DAY).head).toBe('점심이 많았다. 남은 오늘을 다시 짠다.')
+    ws = walk(eat(ws, 'dinner', 'small'), 10)
+    expect(verdict(ws)).toBe('open')
+    ws = walk(ws, 10)
+    expect(verdict(ws)).toBe('adjusted')
+    expect(speech(ws.training!, DAY).head).toBe('오늘도 지켰다.')
   })
 
-  test('이전 7일도 3일 이상이어야 비교한다', () => {
-    const thisWeek = series(MON, [100, 100, 100])
-    expect(trendOf(ws({ measurements: thisWeek }), MON).delta).toBeNull()
-    const both = [...series(addDays(MON, -7), [101, 101, 101]), ...thisWeek]
-    expect(trendOf(ws({ measurements: both }), MON).delta).toBeCloseTo(-1)
+  test('조정은 벌충이 아니다: 끼니를 거르면 완료가 아니고, 걷기는 한 번만 늘고 30분을 넘지 않는다', () => {
+    const slip = eat(eat(trainee(), 'breakfast', 'large'), 'lunch', 'large')
+    expect(checkDay(slip.training!, DAY).moveGoal).toBe(20)
+    const heavy = accept(slip, { since: DAY, minutes: 25, mealStep: 1 })
+    expect(checkDay(heavy.training!, DAY).moveGoal).toBe(30)
+    let ws = walk(eat(slip, 'dinner', 'none'), 20)
+    expect(verdict(ws)).toBe('open')
+    expect(speech(ws.training!, DAY)).toMatchObject({ head: '거른 것은 조정이 아니다.', tail: '저녁은 적게라도 먹고 다시 적어라.' })
+    ws = eat(ws, 'dinner', 'small')
+    expect(verdict(ws)).toBe('adjusted')
+    for (const o of ordersOf(slip.training!, DAY)) expect(`${o.text}${o.rewrite}`).not.toMatch(/굶|거르기|kcal|태우/)
   })
 
-  test('QA-08 하루 늘어난 체중은 경고나 제한 없이 한 주 흐름으로만 본다', () => {
-    const measurements = [...series(addDays(MON, -7), [100, 100, 100]), ...series(MON, [100, 100, 100.1])]
-    const trend = trendOf(ws({ measurements }), MON)
-    expect(directionOf(trend.delta)).toBe('flat')
-    const up = trendOf(ws({ measurements: [...series(addDays(MON, -7), [100, 100, 100]), ...series(MON, [101, 101, 101])] }), MON)
-    expect(trendNote(up)).toContain('결론 내리지 않습니다')
-    expect(trendNote(up)).not.toMatch(/굶|줄이|더 운동|칼로리/)
+  test('조정을 어기고 남은 끼니가 없으면 놓친 날이고, 남은 끼니가 있으면 다시 짠다', () => {
+    let ws = eat(eat(trainee(), 'breakfast', 'large'), 'lunch', 'large')
+    expect(checkDay(ws.training!, DAY)).toMatchObject({ broken: false, adjustment: { rest: ['dinner'] } })
+    ws = walk(eat(ws, 'dinner', 'large'), 30)
+    expect(verdict(ws)).toBe('lost')
+    expect(speech(ws.training!, DAY).tail).toBe('벌충하지 마라. 내일 바닥이 복귀다.')
+    expect(verdict(ws, DAY, addDays(DAY, 1))).toBe('missed')
+    // A heavy dinner alone is the first slip: the walk still wins the day back.
+    expect(verdict(walk(eat(eat(eat(trainee(), 'breakfast', 'normal'), 'lunch', 'normal'), 'dinner', 'large'), 20))).toBe('adjusted')
   })
 
-  test('기준점이 없으면 첫 측정일 값을 기준으로 한다', () => {
-    const trend = trendOf(ws({ measurements: [m(addDays(MON, -20), 104), ...series(MON, [101, 101, 101])] }), MON)
-    expect(trend.baseline).toBe(104)
-    expect(trend.sinceBaseline).toBeCloseTo(-3)
-    expect(trend.lastDay).toBe(MON)
-  })
-})
-
-test.describe('오늘 일지와 실천율', () => {
-  function withRules() {
-    let w = ws()
-    w = addRule(w, '적정량 먹기', ['cruise', 'anchor', 'port'], addDays(MON, -10))
-    w = addRule(w, '예정된 운동', ['cruise'], addDays(MON, -10))
-    return { w, meal: w.rules[0].id, workout: w.rules[1].id }
-  }
-
-  test('QA-02 기록하지 않은 날은 실패가 아니라 미기록으로 센다', () => {
-    const { w } = withRules()
-    const p = practice(w, MON, MON)
-    expect(p).toMatchObject({ applicable: 2, recorded: 0, unlogged: 2, rate: null, recordRate: 0 })
+  test('간식은 한 번까지이고, 배고파 버튼에서 고른 것은 어긋난 것이 아니다', () => {
+    let ws = eat(eat(trainee(), 'lunch', 'normal'), 'snack', 'small')
+    expect(checkDay(ws.training!, DAY).adjustment).toBeNull()
+    ws = eat(ws, 'snack', 'small', DAY, '16:30')
+    expect(checkDay(ws.training!, DAY).adjustment!.rest).toEqual(['dinner'])
+    expect(checkDay(removeMeal(ws, ws.training!.meals.at(-1)!.id).training!, DAY).adjustment).toBeNull()
+    let hungry = startHunger(eat(trainee(), 'lunch', 'large'), DAY, at('16:00'))
+    expect(startHunger(hungry, DAY, at('16:01')).training!.hungers).toHaveLength(1)
+    hungry = endHunger(hungry, hungry.training!.hungers[0].id, 'snack', '두부')
+    expect(checkDay(hungry.training!, DAY).broken).toBe(false)
+    expect(hungry.training!.hungers[0]).toMatchObject({ outcome: 'snack', snack: '두부' })
   })
 
-  test('QA-03 정박일에는 운동이 분모에서 빠진다', () => {
-    const { w, meal } = withRules()
-    const anchored = setLog(setMode(w, MON, 'anchor'), meal, MON, 'completed')
-    expect(practice(anchored, MON, MON)).toMatchObject({ applicable: 1, recorded: 1, completed: 1, rate: 1 })
-  })
-
-  test('일부는 완료에 넣지 않고 해당 없음은 분모에서 뺀다', () => {
-    const { w, meal, workout } = withRules()
-    const logged = setLog(setLog(w, meal, MON, 'partial'), workout, MON, 'not_applicable')
-    expect(practice(logged, MON, MON)).toMatchObject({ applicable: 1, recorded: 1, partial: 1, completed: 0, rate: 0 })
-  })
-
-  test('하루 한 약속에 기록은 하나이고 지우면 미기록으로 돌아간다', () => {
-    const { w, meal } = withRules()
-    const twice = setLog(setLog(w, meal, MON, 'completed'), meal, MON, 'not_completed')
-    expect(twice.logs).toHaveLength(1)
-    expect(twice.logs[0].status).toBe('not_completed')
-    expect(setLog(twice, meal, MON, null).logs).toHaveLength(0)
-  })
-
-  test('보관한 약속은 보관 전 기록만 남기고 다시 분류하지 않는다', () => {
-    const { w, workout } = withRules()
-    const before = setLog(w, workout, addDays(MON, -1), 'completed')
-    const archived = archiveRule(before, workout, MON)
-    expect(practice(archived, addDays(MON, -1), addDays(MON, -1)).completed).toBe(1)
-    expect(practice(archived, MON, MON).applicable).toBe(1)
+  test('늦게 적은 점심도 저녁보다 앞선 끼니로 본다', () => {
+    const ws = eat(eat(trainee(), 'dinner', 'small'), 'lunch', 'large', DAY, '21:00')
+    expect(checkDay(ws.training!, DAY)).toMatchObject({ broken: false, adjustment: { rest: ['dinner'] } })
   })
 })
 
-test.describe('항로와 기항지', () => {
-  const criteria = { ...noCriteria(), avgMax: 99.9, holdWeeks: 1 }
-
-  test('데이터가 부족하면 도착을 확인할 수 없다', () => {
-    const w = addPort(ws({ measurements: series(MON, [99, 99]) }), { title: '첫 번째 변화', note: '', criteria }, addDays(MON, -30))
-    expect(evaluatePort(w, w.ports[0], MON).state).toBe('insufficient')
-    expect(() => reachPort(w, w.ports[0].id, MON)).toThrow()
+test.describe('복귀와 행사', () => {
+  test('신고한 날은 놓친 날이 아니고, 다음 날 바닥은 의무다', () => {
+    const next = addDays(DAY, 1)
+    let ws = plan(keepDay(trainee(), '2026-12-23'), DAY, '친구 결혼식', '2026-12-23')
+    ws = eat(eat(ws, 'lunch', 'large'), 'dinner', 'large')
+    expect(checkDay(ws.training!, DAY).adjustment).toBeNull()
+    expect(verdict(ws, DAY, next)).toBe('planned')
+    expect(returnCall(ws.training!, next)).toEqual({ from: 'planned', days: 1, title: '친구 결혼식' })
+    expect(speech(ws.training!, next).head).toBe('친구 결혼식, 끝났다. 오늘 복귀한다.')
+    expect(verdict(ws, next, addDays(next, 1))).toBe('missed')
   })
 
-  test('조건을 채워도 사용자가 확인해야 도착하고 두 번 확인해도 하나만 남는다', () => {
-    const w = addPort(ws({ measurements: series(MON, [99.5, 99.4, 99.2]) }), { title: '첫 번째 변화', note: '', criteria }, addDays(MON, -30))
-    expect(w.ports[0].status).toBe('sailing')
-    expect(evaluatePort(w, w.ports[0], MON).state).toBe('ready')
-    const reached = reachPort(w, w.ports[0].id, MON)
-    expect(reached.ports[0].status).toBe('reached')
-    expect(reachPort(reached, w.ports[0].id, MON).arrivals).toHaveLength(1)
-  })
-
-  test('QA-09 도착한 뒤 체중이 다시 늘어도 도착 기록은 남고 현재 상태는 따로 본다', () => {
-    const w = addPort(ws({ measurements: series(MON, [99.5, 99.4, 99.2]) }), { title: '첫 번째 변화', note: '', criteria }, addDays(MON, -30))
-    const reached = reachPort(w, w.ports[0].id, MON)
-    const later = { ...reached, measurements: [...reached.measurements, ...series(addDays(MON, 7), [101, 101, 101])] }
-    expect(later.arrivals).toHaveLength(1)
-    expect(later.ports[0].status).toBe('reached')
-    expect(evaluatePort(later, later.ports[0], addDays(MON, 7)).state).toBe('not_met')
-  })
-
-  test('QA-10 기항지를 고치면 이전 조건과 이력이 남는다', () => {
-    const w = addPort(ws(), { title: '이전 기록을 넘어서', note: '', criteria: { ...noCriteria(), avgMax: 97 } }, MON)
-    const edited = editPort(w, w.ports[0].id, { title: '이전 기록을 넘어서', note: '', criteria: { ...noCriteria(), avgMax: 98 } }, addDays(MON, 3))
-    expect(edited.ports[0].version).toBe(2)
-    expect(edited.ports[0].history).toEqual([{ at: addDays(MON, 3), title: '이전 기록을 넘어서', criteria: { ...noCriteria(), avgMax: 97 }, version: 1 }])
-    expect(edited.ports[0].criteria.avgMax).toBe(98)
-  })
-
-  test('기간 조건은 출항일부터 센다', () => {
-    const w = addPort(ws(), { title: '생활의 정착', note: '', criteria: { ...noCriteria(), minDays: 14 } }, MON)
-    expect(evaluatePort(w, w.ports[0], addDays(MON, 13)).state).toBe('not_met')
-    expect(evaluatePort(w, w.ports[0], addDays(MON, 14)).state).toBe('ready')
+  test('어긋난 뒤와 지난 날은 신고할 수 없고, 이어서 사흘까지만 된다', () => {
+    expect(() => plan(eat(trainee(), 'lunch', 'large'), DAY, '회식', DAY)).toThrow('이미 어긋난 뒤다')
+    expect(() => plan(trainee(), addDays(DAY, -1), '회식', DAY)).toThrow()
+    let ws = trainee()
+    for (const n of [1, 2, 4]) ws = plan(ws, addDays(DAY, n), '여행', DAY)
+    expect(() => plan(ws, addDays(DAY, 3), '여행', DAY)).toThrow('이어서 3일까지만')
+    expect(unplan(ws, addDays(DAY, 1), DAY).training!.planned).toHaveLength(2)
+    expect(unplan(ws, addDays(DAY, 1), addDays(DAY, 1)).training!.planned).toHaveLength(3)
   })
 })
 
-test.describe('항로 복귀', () => {
-  test('QA-04 과식 안내는 보상 행동을 요구하지 않는다', () => {
-    for (const guide of Object.values(triggerGuides)) expect(guide).not.toMatch(/굶으세요|더 운동하세요|칼로리를 줄|단식하/)
-    expect(triggerGuides.overate).toContain('다음 식사는 평소처럼')
+test.describe('측정, 처방, 다음 걸음', () => {
+  test('2주가 지나고 7일을 다 적어야 판정하고, 재는 동안은 많아도 조정하지 않는다', () => {
+    let ws = enlist(emptyWorkspace(), { signature: '홍길동', slots: ['lunch', 'dinner'], habit: 'strength', noMove: false, medical: false, metric: 'weight', target: null }, START)
+    for (let i = 0; i < 6; i++) ws = eat(eat(ws, 'lunch', 'normal', addDays(START, i)), 'dinner', 'large', addDays(START, i))
+    expect(checkDay(ws.training!, START)).toMatchObject({ phase: 'measure', adjustment: null, done: true })
+    expect(measuring(ws.training!, '2026-12-15')).toMatchObject({ day: 15, recorded: 6, ready: false })
+    ws = eat(eat(ws, 'lunch', 'normal', '2026-12-08'), 'dinner', 'normal', '2026-12-08')
+    expect(measuring(ws.training!, '2026-12-14').ready).toBe(false)
+    expect(measuring(ws.training!, '2026-12-15').ready).toBe(true)
+    expect(findings(ws.training!).head).toBe('저녁이 가장 자주 많다. 거기부터 잡는다.')
+    expect(firstPrescription(ws.training!, '2026-12-15')).toEqual({ since: '2026-12-15', minutes: 5, mealStep: 1 })
   })
 
-  test('QA-05 계획만 세운 복귀는 복귀율에 들어가지 않는다', () => {
-    const opened = openReturn(ws(), 'overate', MON)
-    const planned = planReturn(opened.ws, opened.id, '다음 식사를 평소처럼 먹기', MON)
-    expect(returnStats(planned, MON, MON)).toEqual({ events: 1, resumed: 0, unconfirmed: 1, rate: 0 })
-    const back = confirmReturn(planned, opened.id, addDays(MON, 1))
-    expect(back.returns[0]).toMatchObject({ status: 'resumed', resumedAt: addDays(MON, 1) })
-    expect(returnStats(back, MON, MON).rate).toBe(1)
+  test('운동이나 식사에 제한이 있으면 운동과 양과 도착일을 정하지 않는다', () => {
+    const ws = eat(trainee({ noMove: true, medical: true, target: 70 }), 'lunch', 'large')
+    expect(ordersOf(ws.training!, DAY).some(o => o.key === 'move')).toBe(false)
+    expect(ordersOf(ws.training!, DAY).find(o => o.key === 'dinner')!.rewrite).toBe('의료진 기준대로, 거르지 않기')
+    expect(aimOf(ws, DAY)).toBeNull()
   })
 
-  test('계획 없이 바로 복귀 확인을 할 수 없고, 접은 복귀는 집계에서 빠진다', () => {
-    const opened = openReturn(ws(), 'missed', MON)
-    expect(() => confirmReturn(opened.ws, opened.id, MON)).toThrow()
-    const dismissed = dismissReturn(opened.ws, opened.id)
-    expect(returnStats(dismissed, MON, MON).events).toBe(0)
-    expect(() => planReturn(dismissed, opened.id, '쉬기', MON)).toThrow()
-  })
-})
-
-test.describe('주간 항해 회의', () => {
-  test('항해 회의 요일을 찾는다', () => {
-    const w = ws()
-    expect(nextReviewDay(w, MON)).toBe(SUN)
-    expect(nextReviewDay(w, SUN)).toBe(SUN)
-    expect(reviewDue(w, SUN)).toBe(true)
-    expect(reviewDue(w, MON)).toBe(false)
-  })
-
-  test('기록이 부족한 주를 부정적으로 평가하지 않는다', () => {
-    const notes = snapshotNotes(weekSnapshot(ws(), SUN))
-    expect(notes.join(' ')).toContain('기록이 없는 주도 항해의 일부')
-    expect(notes.join(' ')).not.toMatch(/실패|부족합니다|나쁜/)
-  })
-
-  test('결정을 저장하고 유지 항해 전환은 단계를 바꾼다', () => {
-    const saved = saveReview(ws(), SUN, 'switch_keep', '', SUN)
-    expect(saved.settings.phase).toBe('keep')
-    expect(saved.reviews[0]).toMatchObject({ start: MON, end: SUN, decision: 'switch_keep' })
-    expect(reviewDue(saved, SUN)).toBe(false)
-    expect(upcomingReview(saved, SUN)).toBe(addDays(SUN, 7))
-    expect(() => saveReview(saved, SUN, 'keep', '', SUN)).toThrow()
+  test('14일 가운데 12일을 지키면 다음 걸음을 하나만 제안하고, 거절하면 2주 동안 묻지 않는다', () => {
+    let ws = trainee()
+    const today = '2026-12-29'
+    for (let d = '2026-12-15'; d < '2026-12-26'; d = addDays(d, 1)) ws = keepDay(ws, d)
+    expect(nextStep(ws.training!, today)).toBeNull()
+    ws = keepDay(ws, '2026-12-26')
+    expect(nextStep(ws.training!, today)).toEqual({ since: today, minutes: 10, mealStep: 2 })
+    expect(nextStep({ ...ws.training!, declinedAt: today }, addDays(today, 5))).toBeNull()
+    const raised = accept(ws, nextStep(ws.training!, today)!)
+    // Earlier days keep the prescription they had.
+    expect(judge(raised.training!, '2026-12-20', today)).toBe('kept')
   })
 })
 
-test.describe('출항 준비와 측정 기록', () => {
-  test('QA-01 행동 목표와 항해 회의 요일만으로 시작한다', () => {
-    const w = completeSetup(emptyWorkspace(), { purpose: '', rules: [{ title: '적정량 먹기', modes: ['cruise'] }, { title: ' ', modes: ['cruise'] }], reviewDay: 7, firstPort: '', constraints: '', weightVisible: true }, MON)
-    expect(w.settings.onboarded).toBe(true)
-    expect(w.rules).toHaveLength(1)
-    expect(w.ports).toHaveLength(0)
-    expect(() => completeSetup(emptyWorkspace(), { purpose: '', rules: [], reviewDay: 7, firstPort: '', constraints: '', weightVisible: true }, MON)).toThrow()
+test.describe('지표와 도착 예정일', () => {
+  const weights = (ws: Workspace, from: string, values: number[]) => values.reduce((w, kg, i) => recordWeight(w, addDays(from, i), '07:00', kg), ws)
+  test('도착일은 복귀하지 않은 날과 행사만큼 밀리고, 하루 체중에는 움직이지 않는다', () => {
+    let ws = weights(trainee({ target: 78 }), '2026-12-13', [80, 80, 80])
+    for (let d = '2026-12-15'; d < DAY; d = addDays(d, 1)) if (d !== '2026-12-18') ws = keepDay(ws, d)
+    const aim = aimOf(ws, DAY)!
+    expect(aim).toMatchObject({ from: 80, planned: addDays('2026-12-15', 28), missed: 1, events: 0, arrival: addDays('2026-12-15', 29) })
+    expect(aimOf(recordWeight(ws, DAY, '07:00', 82.5), DAY)!.arrival).toBe(aim.arrival)
   })
 
-  test('체중 범위를 벗어난 값은 저장하지 않는다', () => {
-    expect(() => addMeasurement(ws(), { day: MON, time: '07:00', weightKg: 9, source: 'manual', conditions: '' })).toThrow()
-    expect(addMeasurement(ws(), { day: MON, time: '07:00', weightKg: 99.94, source: 'manual', conditions: '' }).measurements[0].weightKg).toBe(99.9)
+  test('체중은 일주일에 사흘 이상 잰 평균으로만 보고, 지난 이정표는 다시 늘어도 남는다', () => {
+    expect(seriesOf(weights(trainee(), '2026-12-13', [80, 81]), 'weight')).toEqual([])
+    let ws = weights(trainee({ target: 78 }), '2026-12-13', [80, 80, 80, 79.6, 79.4, 79.2, 79, 78.8])
+    const reached = milestonesOf(ws, aimOf(ws, DAY)!)[0].reached
+    expect(reached).not.toBeNull()
+    ws = weights(ws, '2026-12-21', [81, 82, 82])
+    expect(milestonesOf(ws, aimOf(ws, DAY)!)[0].reached).toBe(reached)
+    expect(actualPace(ws, 'weight', DAY)).toBeNull()
   })
-})
 
-test.describe('오늘 보드 카드', () => {
-  test('QA-13 카드에 체중 수치를 올리지 않는다', () => {
-    let w = addRule(ws({ measurements: series(MON, [100, 100, 100]) }), '적정량 먹기', ['cruise'], MON)
-    w = setLog(w, w.rules[0].id, MON, 'completed')
-    const view = hangjeokView(w, MON)
-    expect(view.headline).toBe('오늘 일지 1 / 1 기록')
-    expect(JSON.stringify(view)).not.toMatch(/kg/)
-    expect(hangjeokView(w, SUN).headline).toContain('항해 회의')
-    expect(hangjeokView(emptyWorkspace(), MON).action?.label).toBe('출항 준비')
+  test('조사를 받침에 맞춘다', () => {
+    expect([josa('허리둘레', '을', '를'), josa('체중', '을', '를')]).toEqual(['허리둘레를', '체중을'])
   })
 })
 
-function photo(id: string, takenAt: string, patch: Partial<VoyagePhoto> = {}): VoyagePhoto {
-  return { id, path: `owner/${id}.webp`, takenAt, takenTime: null, width: 1600, height: 1200, note: '', onSlide: true, addedAt: takenAt, ...patch }
-}
+test.describe('빠져나갈 때만 부르는 알림', () => {
+  const call = (ws: Workspace, kind: 'drill-evening' | 'drill-return', day = DAY) => drillNotice(kind, ws.training, day)
+  test('저녁에는 바닥이 남은 날만, 아침에는 복귀하는 날만 부른다', () => {
+    const steady = keepDay(trainee(), '2026-12-23')
+    expect(call(steady, 'drill-return')).toBeNull()
+    expect(call(eat(eat(steady, 'breakfast', 'none'), 'lunch', 'normal'), 'drill-evening')).toMatchObject({ app: 'hangjeok', body: '저녁 기록, 걷기 10분. 이것만 하면 오늘은 완료다.', path: '/hangjeok' })
+    expect(call(keepDay(steady, DAY), 'drill-evening')).toBeNull()
+    const event = plan(keepDay(trainee(), '2026-12-22'), '2026-12-23', '회식', '2026-12-22')
+    expect(call(event, 'drill-return')!.body).toContain('회식, 끝났다.')
+    expect(call(plan(steady, DAY, '회식', DAY), 'drill-evening')).toBeNull()
+    expect(drillNotice('drill-evening', undefined, DAY)).toBeNull()
+  })
+
+  test('사흘 내리 놓치면 마지막으로 알리고 멈춘다', () => {
+    const ws = keepDay(trainee(), '2026-12-20')
+    expect(call(ws, 'drill-return', '2026-12-22')!.title).toBe('오늘 복귀한다')
+    expect(call(ws, 'drill-return', DAY)!.title).toBe('더는 부르지 않는다')
+    expect(call(ws, 'drill-evening', DAY)).toBeNull()
+    expect(call(ws, 'drill-return', '2026-12-25')).toBeNull()
+  })
+})
 
 /** A minimal JPEG whose EXIF holds DateTime in IFD0 and, optionally, DateTimeOriginal in the Exif IFD. */
 function jpegWithExif(dateTime: string, original: string | null, little = false) {
@@ -276,467 +221,180 @@ function jpegWithExif(dateTime: string, original: string | null, little = false)
   return new Uint8Array(bytes).buffer
 }
 
-test.describe('항해 사진과 도장', () => {
-  const sailing = () => {
-    let w = addRule(ws(), '적정량 먹기', ['cruise', 'anchor', 'port'], '2026-06-01')
-    w = addPort(w, { title: '생활의 정착', note: '', criteria: noCriteria() }, '2026-06-01')
-    w = addPort(w, { title: '첫 번째 변화', note: '', criteria: noCriteria() }, '2026-06-01')
-    return w
-  }
-
-  test('도장은 출항일부터 항해 일수를 세고 출항 전 사진은 출항 전으로 찍는다', () => {
-    const w = sailing()
-    expect(stampFor(w, '2026-06-01').voyageDay).toBe(1)
-    expect(stampLines(stampFor(w, '2026-12-31')).headline).toBe('항해 214일째')
-    expect(stampLines(stampFor(w, '2026-12-31')).mark).toBe('D+214')
-    expect(stampFor(w, '2026-05-30').voyageDay).toBeNull()
-    expect(stampLines(stampFor(w, '2026-05-30')).headline).toBe('출항 전')
-  })
-
-  test('도장의 단계는 그날 향하던 기항지이고, 체중은 들어가지 않는다', () => {
-    let w = sailing()
-    w = { ...w, measurements: series('2026-07-01', [100, 99, 98]), settings: { ...w.settings, weightVisible: true } }
-    w = reachPort(w, w.ports[0].id, '2026-07-01')
-    expect(stageOn(w, '2026-06-20')).toEqual({ kind: 'sailing', portNo: 1, title: '생활의 정착' })
-    expect(stampLines(stampFor(w, '2026-07-02')).stage).toBe('제2기항지 · 첫 번째 변화')
-    expect(JSON.stringify(stampLines(stampFor(w, '2026-07-02')))).not.toMatch(/kg|\b(100|99|98)\b/)
-    w = reachPort(w, w.ports[1].id, '2026-08-01')
-    expect(stampLines(stampFor(w, '2026-08-05')).stage).toBe('제2기항지 도착 · 첫 번째 변화')
-    expect(stampLines(stampFor(setMode(w, '2026-08-05', 'port'), '2026-08-05')).date).toBe('2026.08.05 · 기항')
-  })
-
-  test('기항지가 없으면 목적지 이름이나 항해 중으로 찍는다', () => {
-    const w = addRule(ws(), '적정량 먹기', ['cruise'], MON)
-    expect(stageOn(w, MON)).toEqual({ kind: 'open', title: '항해 중' })
-    expect(stageOn(setDestination(w, { title: '가벼운 생활', targetKg: null, note: '' }), MON).title).toBe('가벼운 생활')
-  })
-
-  test('사진은 촬영일 순으로 보이고 슬라이드에서 뺀 사진은 슬라이드에만 안 나온다', () => {
-    let w = addPhotos(ws(), [photo('b', '2026-12-10'), photo('a', '2026-11-01'), photo('c', '2026-12-10', { takenTime: '09:00' })])
-    expect(photosOf(w).map(p => p.id)).toEqual(['a', 'b', 'c'])
-    w = updatePhoto(w, 'a', { onSlide: false, note: '  처음   입은 바지  ' })
-    expect(slidePhotos(w).map(p => p.id)).toEqual(['b', 'c'])
-    expect(photosOf(w)[0].note).toBe('처음 입은 바지')
-    w = updatePhoto(w, 'c', { takenAt: '2026-10-01' })
-    expect(photosOf(w)[0]).toMatchObject({ id: 'c', takenTime: null })
-    expect(removePhoto(w, 'b').photos?.map(p => p.id)).toEqual(['a', 'c'])
-  })
-
-  test('사진 정보가 없던 일지도 읽고, 정해 둔 장수를 넘기지 않는다', () => {
-    expect(isWorkspace(emptyWorkspace())).toBe(true)
-    expect(photosOf(emptyWorkspace())).toEqual([])
-    const full = { ...ws(), photos: Array.from({ length: MAX_PHOTOS }, (_, i) => photo(`p${i}`, MON)) }
-    expect(() => addPhotos(full, [photo('x', MON)])).toThrow('300장')
-  })
-
-  test('JPEG EXIF에서 촬영 시각만 읽는다', () => {
-    expect(readTakenAt(jpegWithExif('2026:12:01 08:00:00', '2026:11:30 21:45:10'))).toEqual({ day: '2026-11-30', time: '21:45' })
-    expect(readTakenAt(jpegWithExif('2026:12:01 08:00:00', null, true))).toEqual({ day: '2026-12-01', time: '08:00' })
-    expect(readTakenAt(jpegWithExif('0000:00:00 00:00:00', null))).toBeNull()
-    expect(readTakenAt(new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer)).toBeNull()
-    expect(readTakenAt(new Uint8Array([0xff, 0xd8, 0xff]).buffer)).toBeNull()
-  })
+test('JPEG EXIF에서 촬영 시각만 읽는다', () => {
+  expect(readTakenAt(jpegWithExif('2026:12:01 08:00:00', '2026:11:30 21:45:10'))).toEqual({ day: '2026-11-30', time: '21:45' })
+  expect(readTakenAt(jpegWithExif('2026:12:01 08:00:00', null, true))).toEqual({ day: '2026-12-01', time: '08:00' })
+  expect(readTakenAt(jpegWithExif('0000:00:00 00:00:00', null))).toBeNull()
+  expect(readTakenAt(new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer)).toBeNull()
+  expect(readTakenAt(new Uint8Array([0xff, 0xd8, 0xff]).buffer)).toBeNull()
 })
 
-test.describe('항적 화면 · 로컬 체험', () => {
-  test('선교에서 오늘 일지를 쓰고 정박일에는 운동이 빠진다', async ({ page }, testInfo) => {
+const picture = (page: Page) => page.evaluate(() => {
+  const canvas = document.createElement('canvas')
+  canvas.width = 2400; canvas.height = 1600
+  canvas.getContext('2d')!.fillRect(0, 0, 800, 800)
+  return canvas.toDataURL('image/png').split(',')[1]
+}).then(data => ({ name: 'meal.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') }))
+const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+
+test.describe('1일 1극기 화면 · 로컬 체험', () => {
+  test('많이 먹은 점심 뒤 다시 짠 하루를 마치면 조정 완료가 된다', async ({ page }, testInfo) => {
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
-    await page.goto('/')
-    await openApp(page, '항적')
-    await expect(page).toHaveURL('/hangjeok')
-    await expect(page.getByRole('region', { name: '지금 기항지' })).toContainText('첫 번째 변화')
-    const dashboard = page.getByRole('region', { name: '항해 대시보드' })
-    await expect(dashboard.getByRole('group', { name: '목표' })).toContainText('가벼워진 일상')
-    await expect(dashboard.getByRole('group', { name: '항해 상태' })).toContainText('항로 복귀 중')
-    await expect(dashboard.getByRole('list', { name: '기항지 3곳 중 1곳 도착' })).toBeVisible()
-    await expect(page.getByText('항적(航跡)은 배가 지나간 뒤')).toBeVisible()
-    await page.screenshot({ path: testInfo.outputPath('bridge-desktop.png'), fullPage: true })
-
-    const entries = page.getByRole('list', { name: '오늘의 약속' })
-    await entries.getByRole('group', { name: '좋아하는 메인 메뉴 즐기기 기록' }).getByRole('button', { name: /일부/ }).click()
-    await expect(entries.getByRole('group', { name: '좋아하는 메인 메뉴 즐기기 기록' }).getByRole('button', { name: /일부/ })).toHaveAttribute('aria-pressed', 'true')
-    await expect(entries.getByRole('group', { name: '예정된 운동 하기 기록' })).toBeVisible()
-    await page.getByRole('radio', { name: '정박' }).check({ force: true })
-    await expect(entries.getByRole('group', { name: '예정된 운동 하기 기록' })).toHaveCount(0)
-    await expect(entries).toContainText('정박일에는 해당 없음')
-
     await page.setViewportSize({ width: 400, height: 860 })
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await page.screenshot({ path: testInfo.outputPath('bridge-mobile.png'), fullPage: true })
+    await page.goto('/hangjeok')
+    await expect(page.getByRole('heading', { name: '점심이 많았다. 남은 오늘을 다시 짠다.' })).toBeVisible()
+    const dinner = page.getByRole('button', { name: '저녁 적기', exact: true })
+    const box = (await dinner.boundingBox())!
+    expect(box.y + box.height).toBeLessThan(860 - 76)
+    await dinner.click()
+    await page.getByLabel('저녁 사진').setInputFiles(await picture(page))
+    await expect(page.getByRole('img', { name: '고른 사진' })).toBeVisible()
+    await page.getByRole('button', { name: '적음', exact: true }).click()
+    await page.getByRole('button', { name: '걷기 적기' }).click()
+    await page.getByRole('button', { name: '20분', exact: true }).click()
+    await expect(page.getByRole('heading', { name: '오늘도 지켰다.' })).toBeVisible()
+    await expect(page.getByText('조정 완료', { exact: true })).toBeVisible()
+    expect(await fits(page)).toBe(true)
+    await page.screenshot({ path: testInfo.outputPath('won-mobile.png'), fullPage: true })
+    await page.getByRole('link', { name: '기록', exact: true }).click()
+    await expect(page.getByRole('img', { name: /저녁$/ })).toHaveAttribute('src', /^blob:/)
+    await expect(page.getByRole('list', { name: '이정표' })).toContainText('통과')
+    expect(await fits(page)).toBe(true)
     expect(errors).toEqual([])
   })
 
-  test('항해 사진을 올리면 도장이 찍히고 선교 슬라이드에서 차례로 보인다', async ({ page }, testInfo) => {
-    const errors: string[] = []
-    page.on('pageerror', error => errors.push(error.message))
+  test('네 가지에 답하고 서명하면 입소하고, 측정이 끝난 날 처방을 받는다', async ({ page }) => {
     await page.goto('/hangjeok')
-    const reel = page.getByRole('region', { name: '항해 사진' })
-    await expect(reel).toContainText('아직 항해 사진이 없습니다')
-    await reel.getByRole('link', { name: '첫 사진 올리기' }).click()
-    await expect(page).toHaveURL('/hangjeok/photos')
+    await page.getByRole('button', { name: '입소 전' }).click()
+    await page.getByRole('button', { name: '아침', exact: true }).click()
+    await page.getByRole('button', { name: '이대로 적는다' }).click()
+    await page.getByRole('button', { name: '근력만' }).click()
+    await page.getByRole('button', { name: '없다', exact: true }).click()
+    await page.getByLabel('목표 kg', { exact: false }).fill('50')
+    await page.getByRole('button', { name: '이대로 적는다' }).click()
+    await expect(page.getByRole('alert')).toContainText('의료진과 먼저 정하라')
+    await page.getByLabel('목표 kg', { exact: false }).fill('78')
+    await page.getByRole('button', { name: '이대로 적는다' }).click()
+    await page.getByLabel('이름').fill('홍길동')
+    await page.getByRole('button', { name: '서명하고 입소' }).click()
+    await expect(page.getByRole('status').filter({ hasText: '홍길동' })).toBeVisible()
+    await expect(page.getByText('측정 1일째')).toBeVisible()
+    await expect(page.getByRole('list', { name: '오늘 처방' }).getByRole('listitem')).toHaveCount(4)
+    await page.getByRole('button', { name: '판정하는 날' }).click()
+    await expect(page.getByRole('heading', { name: /저녁이 가장 자주 많다/ })).toBeVisible()
+    await page.getByRole('button', { name: '처방을 받는다' }).click()
+    await expect(page.getByRole('list', { name: '오늘 처방' })).toContainText('걷기 10분')
+  })
 
-    // Two plain pictures drawn in the browser stand in for camera photos.
-    const pictures = await page.evaluate(() => ['#d9825a', '#5f8f4e'].map(colour => {
-      const canvas = document.createElement('canvas')
-      canvas.width = 1200
-      canvas.height = 800
-      const g = canvas.getContext('2d')!
-      g.fillStyle = colour
-      g.fillRect(0, 0, 1200, 800)
-      return canvas.toDataURL('image/png').split(',')[1]
-    }))
-    await page.getByLabel('항해 사진 고르기').setInputFiles(pictures.map((data, i) => ({ name: `voyage-${i}.png`, mimeType: 'image/png', buffer: Buffer.from(data, 'base64') })))
-    await expect(page.getByText('2장 · 슬라이드 2장')).toBeVisible()
-    const cards = page.getByRole('list', { name: '올린 항해 사진' }).getByRole('listitem')
-    await expect(cards.first()).toContainText('항해 21일째')
-    await expect(cards.first()).toContainText('제2기항지 · 첫 번째 변화')
-    await expect(cards.first()).not.toContainText('kg')
-    await expect(cards.first().getByRole('img')).toHaveAttribute('src', /^blob:/)
+  test('배고파를 누르면 10분을 기다린 뒤에 정해 둔 간식을 고른다', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-24T16:00:00+09:00') })
+    await page.goto('/hangjeok')
+    await page.getByRole('button', { name: '배고파', exact: true }).click()
+    await expect(page.getByRole('heading', { name: '물 한 잔. 그리고 10분.' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '아직 배고프다' })).toHaveCount(0)
+    await page.clock.runFor(10 * 60_000 + 1000)
+    await page.getByRole('button', { name: '아직 배고프다' }).click()
+    await page.getByRole('button', { name: '두부' }).click()
+    await expect(page.getByRole('button', { name: '배고파', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '점심이 많았다. 남은 오늘을 다시 짠다.' })).toBeVisible()
+  })
 
-    await cards.first().getByLabel('한 줄 메모 (선택)').fill('처음으로 끝까지 오른 언덕')
-    await cards.first().getByLabel('한 줄 메모 (선택)').press('Enter')
-    await cards.nth(1).getByLabel('선교 슬라이드에 띄우기').uncheck()
-    await expect(page.getByText('2장 · 슬라이드 1장')).toBeVisible()
-    await page.screenshot({ path: testInfo.outputPath('photos-desktop.png'), fullPage: true })
-
-    await page.getByRole('link', { name: '선교' }).click()
-    await expect(reel).toContainText('항해 21일째')
-    await expect(reel).toContainText('처음으로 끝까지 오른 언덕')
-    await expect(reel.getByRole('button', { name: '다음 사진' })).toHaveCount(0)
-
-    await page.getByRole('link', { name: '항해 사진', exact: true }).click()
-    await cards.nth(1).getByLabel('선교 슬라이드에 띄우기').check()
-    await page.getByRole('link', { name: '선교' }).click()
-    await reel.getByRole('button', { name: '슬라이드 멈춤' }).click()
-    await expect(reel.getByRole('button', { name: '슬라이드 재생' })).toHaveAttribute('aria-pressed', 'true')
-    await reel.getByRole('button', { name: '다음 사진' }).click()
-    await expect(reel.getByRole('figure', { name: '2장 중 2번째' })).toBeVisible()
-    await page.screenshot({ path: testInfo.outputPath('reel-desktop.png') })
-
-    await page.setViewportSize({ width: 400, height: 860 })
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await page.screenshot({ path: testInfo.outputPath('reel-mobile.png') })
-
-    await page.getByRole('link', { name: '항해 사진', exact: true }).click()
-    await cards.first().getByRole('button', { name: '사진 지우기' }).click()
-    await cards.first().getByRole('group', { name: /지우기 확인/ }).getByRole('button', { name: '지우기' }).click()
-    await expect(page.getByText('1장 · 슬라이드 1장')).toBeVisible()
-    expect(errors).toEqual([])
+  test('몸 수치를 숨기면 기록에서 kg이 사라지고, 행사를 신고할 수 있다', async ({ page }) => {
+    await page.goto('/hangjeok/setup')
+    await page.getByLabel('몸 수치 숨기기').check()
+    await page.getByRole('button', { name: '신고하기' }).click()
+    await page.getByLabel('무슨 일').fill('회식')
+    await page.getByRole('button', { name: '신고', exact: true }).click()
+    await expect(page.getByRole('listitem').filter({ hasText: '회식' })).toBeVisible()
+    await page.getByRole('link', { name: '기록', exact: true }).click()
+    await expect(page.getByRole('img', { name: '체중 7일 평균의 흐름' })).toBeVisible()
+    expect(await page.locator('main').innerText()).not.toMatch(/\d+\.\dkg/)
   })
 
   test('WebP를 만들지 못하는 브라우저(Safari, 아이폰)에서는 JPEG로 줄여 올린다', async ({ page }) => {
-    // Safari's canvas ignores 'image/webp' and hands back a PNG; this makes Chrome do the same.
     await page.addInitScript(() => {
       const toBlob = HTMLCanvasElement.prototype.toBlob
-      HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
-        return toBlob.call(this, callback, type === 'image/webp' ? 'image/png' : type, quality)
-      }
+      HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) { return toBlob.call(this, callback, type === 'image/webp' ? 'image/png' : type, quality) }
     })
-    const errors: string[] = []
-    page.on('pageerror', error => errors.push(error.message))
-    await page.goto('/hangjeok/photos')
-    const picture = await page.evaluate(() => {
-      const canvas = document.createElement('canvas')
-      canvas.width = 2400
-      canvas.height = 1600
-      canvas.getContext('2d')!.fillRect(0, 0, 800, 800)
-      return canvas.toDataURL('image/png').split(',')[1]
-    })
-    await page.getByLabel('항해 사진 고르기').setInputFiles({ name: 'iphone.png', mimeType: 'image/png', buffer: Buffer.from(picture, 'base64') })
-    await expect(page.getByText('1장 · 슬라이드 1장')).toBeVisible()
-    await expect(page.getByText('사진을 줄이지 못했어요')).toHaveCount(0)
-    const img = page.getByRole('list', { name: '올린 항해 사진' }).getByRole('img').first()
-    const shrunk = await img.evaluate(async (el: HTMLImageElement) => {
-      const blob = await (await fetch(el.src)).blob()
-      const bitmap = await createImageBitmap(blob)
-      // The see-through part sits on white, not black.
-      const canvas = new OffscreenCanvas(1, 1)
-      const g = canvas.getContext('2d')!
-      g.drawImage(bitmap, -1500, -1000)
-      return { type: blob.type, width: bitmap.width, height: bitmap.height, corner: Array.from(g.getImageData(0, 0, 1, 1).data) }
-    })
-    expect(shrunk).toEqual({ type: 'image/jpeg', width: 1600, height: 1067, corner: [255, 255, 255, 255] })
-    expect(errors).toEqual([])
-  })
-
-  test('QA-04 항로 복귀는 보상 행동 없이 다음 행동을 고르고, 돌아온 것은 따로 확인한다', async ({ page }, testInfo) => {
-    await page.goto('/hangjeok')
-    await page.getByRole('button', { name: '항로 복귀' }).first().click()
-    const dialog = page.getByRole('dialog', { name: '항로 복귀' })
-    await dialog.getByText('계획보다 많이 먹었어요').click()
-    await expect(dialog).toContainText('다음 식사는 평소처럼')
-    await expect(dialog).not.toContainText(/굶으세요|칼로리를 줄|단식/)
-    await expect(dialog).toContainText('가벼운 몸으로')
-    await page.screenshot({ path: testInfo.outputPath('return-sheet.png') })
-    await dialog.getByRole('button', { name: '이 행동으로 돌아가기' }).click()
-    await expect(dialog).toHaveCount(0)
-    const back = page.getByRole('region', { name: '돌아가는 중' })
-    await expect(back.getByRole('listitem')).toHaveCount(2)
-    await back.getByRole('listitem').first().getByRole('button', { name: '돌아왔어요' }).click()
-    await expect(back.getByRole('listitem')).toHaveCount(1)
-    await back.getByRole('button', { name: '돌아왔어요' }).click()
-    await expect(page.getByRole('group', { name: '항해 상태' })).toContainText('순항 중')
-  })
-
-  test('항로·항적도·측정 기록·항해 회의를 오간다', async ({ page }, testInfo) => {
-    await page.goto('/hangjeok/voyage')
-    await expect(page.getByRole('region', { name: '도착 기록' })).toContainText('생활의 정착')
-    await expect(page.getByRole('button', { name: '도착 확인' }).first()).toBeDisabled()
-    await page.screenshot({ path: testInfo.outputPath('voyage.png'), fullPage: true })
-
-    await page.getByRole('link', { name: '항적도' }).click()
-    await expect(page.getByRole('img', { name: /항적도/ })).toBeVisible()
-    await page.getByRole('button', { name: '표 펼치기' }).click()
-    await expect(page.getByRole('table')).toContainText('100.7kg')
-    await page.screenshot({ path: testInfo.outputPath('chart.png'), fullPage: true })
-
-    await page.getByRole('link', { name: '측정 기록' }).click()
-    await page.getByRole('textbox', { name: '체중 kg' }).fill('100.4')
-    await page.getByRole('button', { name: '측정 저장' }).click()
-    await expect(page.getByRole('list', { name: '측정 기록' })).toContainText('100.4kg')
-    await expect(page.getByRole('list', { name: '측정 기록' })).toContainText('이날 대표값')
-
-    await page.getByRole('link', { name: '항해 회의' }).click()
-    const decide = page.getByRole('button', { name: '오늘 미리 회의하기' })
-    const keep = page.getByText('유지 항해로 전환')
-    await decide.or(keep).first().waitFor()
-    if (await decide.isVisible()) await decide.click()
-    await keep.click()
-    await page.getByRole('button', { name: '회의 기록 저장' }).click()
-    await expect(page.getByRole('region', { name: '지난 항해 회의' })).toContainText('유지 항해로 전환')
-    await page.screenshot({ path: testInfo.outputPath('review.png'), fullPage: true })
-    await page.getByRole('link', { name: '항로', exact: true }).click()
-    await expect(page.getByRole('radio', { name: '유지 항해' })).toBeChecked()
-  })
-
-  test('대시보드 맨 위 목표에서 항로를 단계별로 설계하고 지속 가능성을 점검한다', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1440, height: 1000 })
-    await page.goto('/hangjeok')
-    const goal = page.getByRole('group', { name: '목표' })
-    await expect(goal).toContainText('가벼워진 일상')
-    await expect(goal.getByRole('list', { name: '기항지 3곳 중 1곳 도착' })).toBeVisible()
-    await expect(goal).toContainText('살펴볼 곳 1곳')
-
-    await goal.getByRole('button', { name: '항로 설계 고치기' }).click()
-    const plan = page.getByRole('form', { name: '항로 설계' })
-    await plan.getByLabel('목적지', { exact: true }).fill('계단을 가볍게 오르는 일상')
-    await plan.getByLabel(/목표 체중/).fill('92')
-    await plan.getByRole('button', { name: '다음' }).click()
-
-    await expect(plan).toContainText('이미 항로에 있는 기항지 · 생활의 정착 → 첫 번째 변화 → 이전 기록을 넘어서')
-    await plan.getByRole('checkbox', { name: /가벼워진 일상/ }).check()
-    await plan.getByRole('button', { name: '다음' }).click()
-    await expect(plan.getByRole('alert')).toContainText('평균 체중 조건')
-    await expect(plan.getByText('숫자를 무엇으로 적을지 모르겠다면')).toBeVisible()
-    await expect(plan).toContainText('일주일에 0.5~1kg')
-    await expect(plan).toContainText('도착 기준 체중을 적어 주세요')
-    await plan.getByRole('button', { name: '건강한 속도로 채우기' }).click()
-    await expect(plan.getByLabel('가벼워진 일상 도착 기준 체중')).toHaveValue('98')
-    await expect(plan).toContainText('최근 7일 평균 체중이 98.0kg 이하가 되면 도착을 확인할 수 있어요')
-    await expect(plan).toContainText(/지금보다 2\.9kg 가벼운 곳 · 건강한 속도\(주 0\.5~1kg\)로 약 3~6주 거리/)
-    await page.screenshot({ path: testInfo.outputPath('pace.png'), fullPage: true })
-    await plan.getByRole('button', { name: '지금 평균에서 목적지까지 똑같이 나눠 채우기' }).click()
-    await expect(plan.getByLabel('가벼워진 일상 도착 기준 체중')).toHaveValue('92')
-    await plan.getByRole('button', { name: '다음' }).click()
-
-    await plan.getByRole('radiogroup', { name: /배고픔을 참으며/ }).getByText('네').click()
-    await expect(plan.getByText('살펴볼 곳 2곳')).toBeVisible()
-    await expect(plan).not.toContainText(/굶|보상 운동/)
-    await page.screenshot({ path: testInfo.outputPath('planner.png'), fullPage: true })
-    await plan.getByRole('button', { name: '다음' }).click()
-    await expect(plan).toContainText('가벼워진 일상 — 7일 평균 92.0kg 이하')
-    await plan.getByRole('button', { name: '항로 저장' }).click()
-
-    await expect(plan).toHaveCount(0)
-    await expect(goal).toContainText('계단을 가볍게 오르는 일상')
-    await expect(goal.getByRole('list', { name: '기항지 4곳 중 1곳 도착' })).toBeVisible()
-    await expect(goal).toContainText('살펴볼 곳 2곳')
-    await page.screenshot({ path: testInfo.outputPath('goal.png') })
-  })
-
-  test('출항 전에는 할 일과 출항 후 열릴 대시보드를 먼저 보여 준다', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1440, height: 1000 })
-    await page.goto('/hangjeok')
-    await page.getByRole('button', { name: '출항 전부터 체험하기' }).click()
-    const guide = page.getByRole('region', { name: '출항 준비 안내' })
-    await expect(guide).toContainText('약속을 고르고 출항하면 항해 대시보드가 열려요')
-    await expect(guide.getByRole('group', { name: '출항 후 열리는 칸' })).toContainText('이번 주 약속')
-    await page.screenshot({ path: testInfo.outputPath('departure-desktop.png') })
-
-    const bar = page.getByRole('group', { name: '출항 준비 상태' })
-    await expect(bar).toContainText('약속 4개')
-    await expect(bar).toContainText('항해 회의 일요일')
-    for (const box of await page.getByRole('region', { name: '작은 약속 고르기' }).getByRole('checkbox').all()) await box.uncheck()
-    await expect(bar).toContainText('약속을 하나 이상 골라 주세요')
-    await expect(bar.getByRole('button', { name: '출항하고 대시보드 열기' })).toBeDisabled()
-    await page.getByRole('checkbox', { name: '밥은 부담 없는 적정량으로 먹기' }).check()
-    await bar.getByRole('button', { name: '출항하고 대시보드 열기' }).click()
-
-    await expect(guide).toHaveCount(0)
-    await expect(page.getByRole('group', { name: '목표' })).toContainText('아직 목표가 없어요')
-    await expect(page.getByRole('button', { name: '목표 만들기' })).toBeVisible()
-
-    await page.setViewportSize({ width: 400, height: 860 })
-    await page.reload()
-    await page.getByRole('button', { name: '출항 전부터 체험하기' }).click()
-    await expect(page.getByRole('region', { name: '출항 준비 안내' })).toBeVisible()
-    await page.screenshot({ path: testInfo.outputPath('departure-mobile.png') })
-  })
-
-  test('지속 가능성은 대시보드에서 바로 다시 점검할 수 있다', async ({ page }) => {
-    await page.goto('/hangjeok')
-    await page.getByRole('button', { name: '다시 점검' }).click()
-    const plan = page.getByRole('form', { name: '항로 설계' })
-    await expect(plan.getByRole('group', { name: '이 항로, 오래 갈 수 있을까요' })).toBeVisible()
-    await plan.getByRole('radiogroup', { name: /진료 중인 질환/ }).getByText('아니요').click()
-    await expect(plan.getByText('이어 갈 수 있는 항로')).toBeVisible()
-    await plan.getByRole('button', { name: '다음' }).click()
-    await plan.getByRole('button', { name: '항로 저장' }).click()
-    await expect(page.getByRole('group', { name: '목표' })).toContainText('이어 갈 수 있는 항로')
-  })
-
-  test('QA-13 체중 수치를 숨기면 선교와 항적도에서 kg이 사라진다', async ({ page }) => {
-    await page.goto('/hangjeok/settings')
-    await page.getByLabel(/체중 수치 숨기기/).check()
-    await page.getByRole('link', { name: '선교' }).click()
-    await expect(page.getByRole('region', { name: '최근 항적' })).not.toContainText('kg')
-    await expect(page.getByRole('region', { name: '지금 기항지' })).not.toContainText('99.9')
-    await expect(page.getByRole('region', { name: '지금 기항지' })).toContainText('기항지 범위 안')
-    await expect(page.getByRole('region', { name: '항해 대시보드' })).not.toContainText('kg')
-    await page.getByRole('button', { name: '항로 설계 고치기' }).click()
-    await page.getByRole('button', { name: '다음' }).click()
-    await page.getByRole('checkbox', { name: /가벼워진 일상/ }).check()
-    await expect(page.getByRole('button', { name: '지금 평균에서 목적지까지 똑같이 나눠 채우기' })).toBeVisible()
-    await expect(page.getByRole('form', { name: '항로 설계' })).toContainText('도착 기준 체중을 적어 주세요')
-    await expect(page.getByRole('form', { name: '항로 설계' })).not.toContainText('지금 7일 평균')
-    await page.getByRole('link', { name: '항적도', exact: true }).click()
-    await page.getByRole('button', { name: '표 펼치기' }).click()
-    await expect(page.getByRole('table')).toHaveCount(0)
+    await page.goto('/hangjeok/records')
+    await page.getByLabel('사진 더하기').setInputFiles(await picture(page))
+    const img = page.getByRole('img', { name: /사진$/ })
+    await expect(img).toBeVisible()
+    const made = await img.evaluate(async (el: HTMLImageElement) => { const blob = await (await fetch(el.src)).blob(); const b = await createImageBitmap(blob); return { type: blob.type, width: b.width, height: b.height } })
+    expect(made).toEqual({ type: 'image/jpeg', width: 1600, height: 1067 })
+    await page.getByRole('button', { name: '지우기', exact: true }).click()
+    await page.getByRole('button', { name: '정말 지우기' }).click()
+    await expect(img).toHaveCount(0)
   })
 })
 
-test.describe('항해 상태와 목적지', () => {
-  function logged(statuses: ('completed' | 'not_completed')[]) {
-    let w = addRule(ws(), '적정량 먹기', ['cruise', 'anchor', 'port'], addDays(MON, -10))
-    statuses.forEach((s, i) => { w = setLog(w, w.rules[0].id, addDays(MON, -i), s) })
-    return w
+test('카드에는 체중을 올리지 않고, 예시는 단계마다 읽을 수 있는 모양이다', () => {
+  for (const stage of ['before', 'measure', 'verdict', 'train'] as const) {
+    const ws = sampleWorkspace(DAY, stage)
+    expect(isWorkspace(ws)).toBe(true)
+    expect(JSON.stringify(hangjeokView(ws, DAY))).not.toContain('kg')
   }
-
-  test('기록이 3개 미만이면 판단을 미룬다', () => {
-    expect(seaStatus(logged(['completed', 'completed']), MON).state).toBe('waiting')
-  })
-
-  test('기록한 약속의 60% 이상을 지키면 순항, 아니면 비난 없이 물결로 본다', () => {
-    expect(seaStatus(logged(['completed', 'completed', 'not_completed']), MON)).toMatchObject({ state: 'cruising', title: '순항 중' })
-    const choppy = seaStatus(logged(['completed', 'not_completed', 'not_completed']), MON)
-    expect(choppy.state).toBe('choppy')
-    expect(choppy.detail).not.toMatch(/실패|부족/)
-  })
-
-  test('체중이 늘어도 항해 상태는 바뀌지 않는다', () => {
-    const base = logged(['completed', 'completed', 'completed'])
-    const heavier = { ...base, measurements: [...series(addDays(MON, -7), [100, 100, 100]), ...series(MON, [102, 102, 102])] }
-    expect(seaStatus(heavier, MON).state).toBe('cruising')
-  })
-
-  test('복귀 중인 일이 있으면 항로 복귀 중으로 보인다', () => {
-    const opened = openReturn(logged(['completed', 'completed', 'completed']), 'tired', MON)
-    const planned = planReturn(opened.ws, opened.id, '제때 한 끼 챙겨 먹기', MON)
-    expect(seaStatus(planned, MON)).toMatchObject({ state: 'returning', detail: '제때 한 끼 챙겨 먹기' })
-  })
-
-  test('목적지는 이름이 있어야 하고 기준점에서 목표까지의 진행을 계산한다', () => {
-    expect(() => setDestination(ws(), { title: ' ', targetKg: null, note: '' })).toThrow()
-    const w = setDestination(ws({ settings: { ...ws().settings, baselineKg: 104 }, measurements: series(MON, [100, 100, 100]) }), { title: '가벼워진 일상', targetKg: 90, note: '' })
-    expect(w.settings.destination?.title).toBe('가벼워진 일상')
-    expect(destinationProgress(w, MON)).toBeCloseTo(4 / 14)
-    expect(destinationProgress(setDestination(w, { title: '가벼워진 일상', targetKg: null, note: '' }), MON)).toBeNull()
-  })
+  expect(hangjeokView(sampleWorkspace(DAY, 'verdict'), DAY).action.label).toBe('판정 듣기')
 })
 
-test.describe('항로 설계와 지속 가능성 문진', () => {
-  const base = { destination: { title: '가벼워진 일상', targetKg: 90, note: '' }, purpose: '', phase: 'cut' as const, answers: {} }
+const uid = '22222222-2222-4222-8222-222222222222'
+test.describe('1일 1극기 · 클라우드', () => {
+  test.use({ baseURL: 'http://127.0.0.1:5176' })
+  test('항적의 체중, 사진, 목표를 이어받아 입소하고 옛 기록은 그대로 남긴다', async ({ page }) => {
+    const today = drillDay(Date.now())
+    const legacy = {
+      ...emptyWorkspace(), rules: [{ id: 'r', title: '밥 적정량' }], logs: [{ ruleId: 'r', day: '2026-12-20', status: 'completed' }], ports: [{ id: 'p', title: '첫 변화' }],
+      settings: { onboarded: true, reviewDay: 7, weightVisible: true, showDailyPoints: true, phase: 'cut', baselineKg: 90, constraints: '', destination: { title: '가벼운 일상', targetKg: 80, note: '' } },
+      measurements: [1, 2, 3].map(back => ({ id: `m${back}`, day: addDays(today, -back), time: '07:00', weightKg: 88, source: 'scale', conditions: '', representative: false })),
+      photos: [{ id: 'ph', path: `${uid}/old.webp`, takenAt: '2026-12-18', takenTime: null, width: 10, height: 10, note: '', onSlide: true, addedAt: '2026-12-18' }],
+    }
+    const store = { row: { revision: 'r0', workspace: legacy as unknown as Workspace }, fail: false }
+    const user = { id: uid, email: 'tester@example.invalid', aud: 'authenticated', role: 'authenticated', created_at: '2026-11-17T00:00:00Z', app_metadata: { provider: 'google' }, user_metadata: {} }
+    const token = `${btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))}.${btoa(JSON.stringify({ sub: uid, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 }))}.test-signature`
+    await page.addInitScript(value => localStorage.setItem('migdot-127-0-0-1-54329-auth', JSON.stringify(value)), { access_token: token, refresh_token: 'test-refresh', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user })
+    await page.route('http://127.0.0.1:54329/**', async route => {
+      const req = route.request(); const url = new URL(req.url()); const path = url.pathname
+      const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS', 'content-type': 'application/json' }
+      const json = (data: unknown, status = 200) => route.fulfill({ status, headers, body: JSON.stringify(data) })
+      if (req.method() === 'OPTIONS') return json({})
+      if (path.endsWith('/user')) return json(user)
+      if (path.endsWith('/get_app_access')) return json({ user_id: uid, approved: true, role: 'owner', module_ids: ['hangjeok'] })
+      if (path === '/rest/v1/hangjeok_workspaces') {
+        if (req.method() === 'PATCH') {
+          if (store.fail) return json({ message: 'Broken' }, 500)
+          if (url.searchParams.get('revision') !== `eq.${store.row.revision}`) return json([])
+          store.row = req.postDataJSON()
+        }
+        return json([store.row])
+      }
+      if (path.includes('/object/sign/')) return json([])
+      return json({ code: 'unexpected' }, 400)
+    })
+    await page.goto('/hangjeok')
+    await page.getByRole('button', { name: '이대로 적는다' }).click()
+    await page.getByRole('button', { name: '안 한다', exact: true }).click()
+    await page.getByRole('button', { name: '없다', exact: true }).click()
+    await expect(page.getByLabel('목표 kg', { exact: false })).toHaveValue('80')
+    await page.getByRole('button', { name: '이대로 적는다' }).click()
+    await page.getByLabel('이름').fill('홍길동')
+    await page.getByRole('button', { name: '서명하고 입소' }).click()
+    await expect(page.getByText('측정 1일째')).toBeVisible()
+    const saved = store.row.workspace
+    expect(saved.training).toMatchObject({ enlistedAt: today, goal: { metric: 'weight', target: 80 } })
+    for (const key of ['rules', 'logs', 'ports', 'settings', 'measurements', 'photos'] as const) expect(saved[key]).toEqual((legacy as unknown as Workspace)[key])
 
-  test('이미 있는 기항지는 다시 고르지 않는다', () => {
-    const w = addPort(ws(), { title: '생활의 정착', note: '', criteria: { ...noCriteria(), minDays: 14 } }, MON)
-    expect(openChapters(w).map(c => c.key)).not.toContain('settle')
-    expect(openChapters(w)).toHaveLength(chapters.length - 1)
-  })
-
-  test('체중 단계는 사용자가 요청할 때만 현재 평균에서 목적지까지 고르게 나눈다', () => {
-    const picked = ['settle', 'first', 'beyond', 'light'].map(k => plannedFrom(chapters.find(c => c.key === k)!))
-    expect(picked.every(p => p.avgMin === null && p.avgMax === null)).toBe(true)
-    const spread = spreadTargets(101, 92, picked)
-    expect(spread[0]).toMatchObject({ avgMin: null, avgMax: null, minDays: 14 })
-    expect(spread[1].avgMax).toBe(98)
-    expect(spread[2]).toMatchObject({ avgMin: 94, avgMax: 96, holdWeeks: 4 })
-    expect(spread[3].avgMax).toBe(92)
-  })
-
-  test('계획을 한 번에 저장하고 기존 기항지와 도착 기록은 건드리지 않는다', () => {
-    let w = addPort(ws({ measurements: series(MON, [100, 100, 100]) }), { title: '생활의 정착', note: '', criteria: { ...noCriteria(), minDays: 1 } }, addDays(MON, -3))
-    w = reachPort(w, w.ports[0].id, MON)
-    const ports = spreadTargets(100, 90, ['settle', 'first', 'life'].map(k => plannedFrom(chapters.find(c => c.key === k)!)))
-    const next = applyPlan(w, { ...base, purpose: '아이와 오래 뛰어놀기', ports, answers: { rest: 'no' } }, MON)
-    expect(next.ports.map(p => p.title)).toEqual(['생활의 정착', '첫 번째 변화', '새로운 생활'])
-    expect(next.ports[0].status).toBe('reached')
-    expect(next.arrivals).toHaveLength(1)
-    expect(next.ports[1].criteria).toMatchObject({ avgMin: null, avgMax: 95 })
-    expect(next.purpose.content).toBe('아이와 오래 뛰어놀기')
-    expect(next.settings.destination?.targetKg).toBe(90)
-    expect(next.sustain).toEqual([{ day: MON, answers: { rest: 'no' } }])
-  })
-
-  test('체중 조건이 빈 체중 단계는 저장하지 않고, 정착 단계만으로는 시작할 수 있다', () => {
-    const first = plannedFrom(chapters.find(c => c.key === 'first')!)
-    expect(() => applyPlan(ws(), { ...base, ports: [first] }, MON)).toThrow(/평균 체중 조건/)
-    const settle = plannedFrom(chapters[0])
-    expect(applyPlan(ws(), { ...base, destination: { ...base.destination, targetKg: null }, ports: [settle] }, MON).ports).toHaveLength(1)
-  })
-
-  test('문진은 점수 없이 고쳐 볼 곳만 제안하고 잘 모르겠음은 걱정으로 보지 않는다', () => {
-    expect(readCheck(null).state).toBe('unanswered')
-    expect(readCheck({ day: MON, answers: { meals: 'yes', rest: 'unsure', rush: 'no' } })).toMatchObject({ state: 'steady', tips: [] })
-    const adjust = readCheck({ day: MON, answers: { hunger: 'yes', enjoy: 'no' } })
-    expect(adjust).toMatchObject({ state: 'adjust', title: '살펴볼 곳 2곳' })
-    expect(adjust.tips.join(' ')).not.toMatch(/굶|보상|칼로리|더 운동/)
-  })
-
-  test('같은 날 다시 점검하면 그날 답만 바뀌고 이전 날 점검은 남는다', () => {
-    const first = applyPlan(ws(), { ...base, destination: { ...base.destination, targetKg: null }, ports: [], answers: { meals: 'no' } }, addDays(MON, -7))
-    const again = applyPlan(first, { ...base, destination: { ...base.destination, targetKg: null }, ports: [], answers: { meals: 'yes' } }, MON)
-    const twice = applyPlan(again, { ...base, destination: { ...base.destination, targetKg: null }, ports: [], answers: { meals: 'unsure' } }, MON)
-    expect(twice.sustain?.map(c => c.answers.meals)).toEqual(['no', 'unsure'])
-    expect(latestCheck(twice)?.day).toBe(MON)
-    expect(isWorkspace(twice)).toBe(true)
-  })
-})
-
-test.describe('건강한 속도 안내', () => {
-  const pick = (...keys: string[]) => keys.map(k => plannedFrom(chapters.find(c => c.key === k)!))
-
-  test('주 0.5~1kg 속도로 걸리는 주 수를 알려 주고 늘어나는 쪽은 계산하지 않는다', () => {
-    expect(healthyWeeks(100, 97)).toEqual({ min: 3, max: 6 })
-    expect(healthyWeeks(100, 100)).toBeNull()
-    expect(healthyWeeks(95, 97)).toBeNull()
-  })
-
-  test('모를 때는 한 단계에 체중의 약 3%씩, 목적지보다 가볍게는 채우지 않는다', () => {
-    const steps = healthySteps(100, 92, pick('settle', 'first', 'beyond', 'light', 'life'))
-    expect(steps[0]).toMatchObject({ avgMin: null, avgMax: null })
-    expect(steps[1].avgMax).toBe(97)
-    expect(steps[2]).toMatchObject({ avgMin: 93, avgMax: 95 })
-    expect(steps[3].avgMax).toBe(92)
-    expect(steps[4]).toMatchObject({ avgMin: 91, avgMax: 93 })
-    expect(healthySteps(100, null, pick('first', 'new')).map(p => p.avgMax)).toEqual([97, 94])
-  })
-
-  test('도착 조건을 한 문장으로 풀고 체중을 숨기면 수치를 쓰지 않는다', () => {
-    const [first, beyond] = healthySteps(100, null, pick('first', 'beyond'))
-    expect(arrivalSentence(first, true)).toBe('최근 7일 평균 체중이 97.0kg 이하가 되면 도착을 확인할 수 있어요')
-    expect(arrivalSentence(beyond, true)).toBe('최근 7일 평균 체중이 93.0kg에서 95.0kg 사이에 4주 동안 머물면 도착을 확인할 수 있어요')
-    expect(arrivalSentence(beyond, false)).not.toContain('kg')
-    expect(arrivalSentence(plannedFrom(chapters[0]), true)).toContain('14일')
+    // A failed save says so and leaves the board as it was.
+    store.fail = true
+    const lunch = page.getByRole('list', { name: '오늘 처방' }).getByRole('button', { name: /점심/ })
+    await lunch.click()
+    await page.getByRole('button', { name: '보통', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('저장하지 못했다')
+    await expect(lunch).toContainText('적기')
+    store.fail = false
+    await page.getByRole('button', { name: '보통', exact: true }).click()
+    await expect(lunch).toContainText('보통')
+    await page.reload()
+    await expect(page.getByRole('list', { name: '오늘 처방' })).toContainText('보통')
   })
 })

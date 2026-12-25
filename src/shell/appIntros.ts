@@ -57,10 +57,10 @@ export const intros: Record<string, AppIntro> = {
   },
   hangjeok: {
     group: 'life',
-    tagline: '작은 약속과 체중 흐름을 항해 일지에 적고, 흔들려도 항로로 돌아오는 건강관리',
-    goodFor: ['다이어트를 몇 번 놓쳐도 다시 시작하고 싶을 때', '하루 체중보다 주간 흐름을 보고 싶을 때', '먹고 움직인 약속을 가볍게 지키고 싶을 때'],
-    steps: ['매일 지킬 작은 약속과 항해 회의 요일을 정합니다.', '오늘 일지에 약속과 체중, 사진을 남깁니다.', '항해 회의에서 7일 흐름을 보고 다음 항로를 고칩니다.'],
-    pairs: ['habit-ninja', 'meta-wallet'],
+    tagline: '2주 동안 재고 처방을 받아, 어긋난 날도 그날 안에 되찾는 식사와 운동 훈련',
+    goodFor: ['많이 먹은 날 그대로 놓아 버리게 될 때', '무엇부터 해야 할지 정해 주는 사람이 필요할 때', '회식이나 여행 뒤에 돌아오기 어려울 때'],
+    steps: ['네 가지에 답하고 이름을 적어 입소합니다.', '2주 동안 끼니마다 사진과 양을 남기면 교관이 처방합니다.', '많이 먹으면 교관이 남은 하루를 다시 짜 줍니다. 그대로 마치면 완료입니다.'],
+    pairs: ['execution-tracker', 'meta-wallet'],
     doc: '/docs/documentations/hangjeok/hangjeok.md',
   },
   'wear-and-out': {

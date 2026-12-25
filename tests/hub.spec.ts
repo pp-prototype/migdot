@@ -189,7 +189,7 @@ test('홈에 둘 앱을 고르면 이 기기에 남고, 고르지 않은 앱도 
 test('앱 타일과 탭은 그림 아이콘을 쓰고, 자체 파비콘이 있는 앱은 그것을 지킨다', async ({ page }) => {
   await page.goto('/')
   const tiles = page.locator('.apps-section .app-grid')
-  const art = tiles.getByRole('link', { name: '항적' }).locator('img.app-art')
+  const art = tiles.getByRole('link', { name: '1일 1극기' }).locator('img.app-art')
   await expect(art).toHaveAttribute('src', '/icons/hangjeok-128.png')
   await expect.poll(() => art.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(128)
   for (const [name, id] of [['익스큐셔너 · 실행 트래커', 'execution-tracker'], ['exp=essay', 'exp-essay'], ['REC-OBS', 'rec-obs']]) {

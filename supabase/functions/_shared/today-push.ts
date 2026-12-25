@@ -1,12 +1,13 @@
 /*
  * Builds the "today" push notifications from what the sender read for one user.
- * No imports: the Edge Function (Deno) and the Playwright tests (Node) both load this file.
+ * Imports only drill.ts beside it: the Edge Function (Deno) and the Playwright tests (Node) both load this file.
  * Goal Keeper's due reviews and Meta Wallet's daily money repeat the app's own rules
  * (goal-keeper/rules.ts todayReviews, meta-wallet/forecast.ts project); tests/today-push.spec.ts
  * runs both on the same data, so a change on one side fails there.
  */
+import { judge, leftToday, missedRun, readTraining, returnCall } from './drill.ts'
 
-export const pushKinds = ['morning', 'goal-review', 'tasks', 'wallet-evening', 'routines', 'postit-stall'] as const
+export const pushKinds = ['morning', 'goal-review', 'tasks', 'wallet-evening', 'routines', 'postit-stall', 'drill-evening', 'drill-return'] as const
 export type PushKind = typeof pushKinds[number]
 
 /** Apps whose data the notices read; the claim says which of them the user may open. */
@@ -23,6 +24,8 @@ export type PushContext = {
   wallet: unknown
   /** Post-it Learner topics that stalled and were not told yet, claimed by claim_learning_stalls (only for 'postit-stall'). */
   stalls?: Stall[]
+  /** The hangjeok logbook's training record, from drill_context (only for the 'drill-' kinds). */
+  training?: unknown
 }
 
 /** A topic with no post-it for 14+ Seoul days. last_heading is '' when the board has no post-it. */
@@ -144,6 +147,29 @@ export function shiftNotice(call: ShiftCall): Notice {
   return { ...base, title: '마지막 통보', body: `${away} 더는 부르지 않는다. 돌아오면 거기서부터 잇는다.`, tag }
 }
 
+/**
+ * 1일 1극기 calls only when the day is slipping: an evening with the floor still open, the morning after a missed or planned day.
+ * After three missed days in a row it stops calling (docs/meetings/2026-12-24-hangjeok-r5.md).
+ */
+export const DRILL_CALLS = 3
+export function drillNotice(kind: 'drill-evening' | 'drill-return', training: unknown, today: string): Notice | null {
+  const t = readTraining({ training })
+  if (!t || judge(t, today, today) !== 'open') return null
+  const run = missedRun(t, today)
+  const left = leftToday(t, today).join(', ')
+  if (!left) return null
+  const base = { app: 'hangjeok', path: '/hangjeok', tag: `${kind}-${today}` }
+  if (kind === 'drill-evening') {
+    if (run >= DRILL_CALLS || t.planned.some(p => p.day === today)) return null
+    return { ...base, title: '아직 오늘이다', body: `${left}. 이것만 하면 오늘은 완료다.` }
+  }
+  const back = returnCall(t, today)
+  if (!back || run > DRILL_CALLS) return null
+  if (back.from === 'planned') return { ...base, title: '오늘 복귀한다', body: `${clip(back.title)}, 끝났다. 오늘 바닥은 ${left}.` }
+  if (run === DRILL_CALLS) return { ...base, title: '더는 부르지 않는다', body: `돌아오면 그날부터다. 바닥은 그대로다: ${left}.` }
+  return { ...base, title: '오늘 복귀한다', body: `벌충은 없다. 오늘 바닥만 한다: ${left}.` }
+}
+
 /** The notice for one kind, or null when there is nothing to say. */
 export function noticeFor(kind: PushKind, context: PushContext, today: string): Notice | null {
   const can = (module: PushModule) => context.modules.includes(module)
@@ -154,6 +180,7 @@ export function noticeFor(kind: PushKind, context: PushContext, today: string): 
   }
   // Habit Ninja is retired (docs/meetings/2026-12-23-retire-habit-ninja-resolve-launch.md): its routine notice stays silent.
   if (kind === 'routines') return null
+  if (kind === 'drill-evening' || kind === 'drill-return') return drillNotice(kind, context.training, today)
   if (kind === 'goal-review') {
     const due = can('goal-keeper') ? dueReviews(context.keeper, today) : []
     if (!due.length) return null

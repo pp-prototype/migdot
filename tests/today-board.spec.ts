@@ -14,8 +14,8 @@ test.describe('메인 오늘 보드 · 로컬 체험', () => {
     await expect(board.getByRole('article', { name: '골. 키퍼' })).toContainText('오늘 할 일 적은 프로젝트')
     // Habit Ninja is retired: no card on the board.
     await expect(board.getByRole('article', { name: 'Habit Ninja' })).toHaveCount(0)
-    await expect(board.getByRole('article', { name: '항적' })).toContainText('오늘 일지')
-    await expect(board.getByRole('article', { name: '항적' })).not.toContainText('kg')
+    await expect(board.getByRole('article', { name: '1일 1극기' })).toContainText('남은 오늘을 다시 짠다')
+    await expect(board.getByRole('article', { name: '1일 1극기' })).not.toContainText('kg')
     await expect(board.getByRole('article', { name: '메타 월렛' })).toHaveCount(0)
     await expect(board.getByText('미리보기')).toHaveCount(3)
     const apps = page.locator('.apps-section')

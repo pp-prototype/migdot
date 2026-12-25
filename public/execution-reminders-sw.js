@@ -26,7 +26,7 @@ function overrunNotice(data) {
 }
 
 /* Main-page notices (claim_push_batch): the sender writes the text; the worker picks the icon and checks the path. */
-const noticeApps = ['mig-dot', 'execution-tracker', 'habit-ninja', 'goal-keeper', 'meta-wallet', 'post-it-learner']
+const noticeApps = ['mig-dot', 'execution-tracker', 'habit-ninja', 'goal-keeper', 'meta-wallet', 'post-it-learner', 'hangjeok']
 const iconOf = app => app === 'mig-dot' ? '/pwa-icon-192.png' : app === 'execution-tracker' ? '/executioner/icon-192.png' : `/icons/${app}-192.png`
 const badgeOf = app => `/icons/${app}-badge.png`
 const text = (value, max) => typeof value === 'string' && value.length > 0 && value.length <= max
