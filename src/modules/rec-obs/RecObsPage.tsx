@@ -157,6 +157,16 @@ function Studio({ initial, owner }: { initial: Loaded; owner?: string }) {
     void commit(next, nextNote, loadedAs)
   }
 
+  /**
+   * The ratio goes on air at once, and the broadcast computer moves the OBS sources with it. Unlike a milestone it is
+   * no record: edits still being typed stay unsaved.
+   */
+  function reshape(mode: Overlay['mode']) {
+    if (mode === overlay.mode && mode === saved.overlay.mode) return
+    setOverlay(current => ({ ...current, mode }))
+    void commit({ ...saved.overlay, mode }, saved.nextNote, loadedAs)
+  }
+
   return <>
     <header className={s.board}>
       <div className={s.boardHead}>
@@ -183,6 +193,7 @@ function Studio({ initial, owner }: { initial: Loaded; owner?: string }) {
       <div className={s.stage}>
         <Preview overlay={overlay} since={live?.active ? live.since : null} />
         <p className={s.hint}>방송 화면 미리보기입니다. 저장하면 방송 컴퓨터 서버가 몇 초 안에 가져갑니다.</p>
+        <Ratio value={overlay.mode} disabled={state === 'saving'} onPick={reshape} />
       </div>
 
       <section className={s.fields} aria-labelledby="rec-now">
@@ -225,7 +236,7 @@ function Studio({ initial, owner }: { initial: Loaded; owner?: string }) {
       <Chapters boards={[boardOf(overlay), ...boards.filter(board => !sameGame(board.game, overlay.game))]} live={live} trial={!owner} />
 
       <details className={s.setup}>
-        <summary>방송 꾸미기 <small>{styles.find(style => style.id === overlay.style)?.name} · {overlay.mode === 'retro' ? '4:3' : '16:9'}</small></summary>
+        <summary>방송 꾸미기 <small>{styles.find(style => style.id === overlay.style)?.name}</small></summary>
         <div className={s.setupBody}>
           <fieldset className={s.styles}>
             <legend>오버레이 스타일</legend>
@@ -236,8 +247,6 @@ function Studio({ initial, owner }: { initial: Loaded; owner?: string }) {
           </fieldset>
           <p className={s.hint}>스타일은 OBS 주소를 바꾸지 않고 몇 초 안에 바뀝니다. 채팅 글자색은 방송 컴퓨터의 Studio에서 자동 배치를 한 번 더 적용하면 맞춰집니다.</p>
           <div className={s.row}>
-            <label>화면 비율<select value={overlay.mode} onChange={e => set('mode', e.target.value as Overlay['mode'])}>
-              <option value="wide">16:9 FHD</option><option value="retro">4:3 Retro</option></select></label>
             <label>로고<select value={overlay.logo ? 'on' : 'off'} onChange={e => set('logo', e.target.value === 'on')}>
               <option value="on">표시</option><option value="off">숨김</option></select></label>
           </div>
@@ -252,6 +261,28 @@ function Studio({ initial, owner }: { initial: Loaded; owner?: string }) {
       <div className={s.setupBody}>{owner ? <Computers owner={owner} marker={marker} setMarker={setMarker} /> : <TrialComputer />}</div>
     </details>
   </>
+}
+
+/** The shape of the game on air. Picking one saves it at once and moves the OBS sources on the broadcast computer. */
+function Ratio({ value, disabled, onPick }: { value: Overlay['mode']; disabled: boolean; onPick: (mode: Overlay['mode']) => void }) {
+  return <div className={s.ratio}>
+    <div role="group" aria-label="게임 화면 비율" className={s.ratioPick}>
+      <span aria-hidden="true">게임 화면 비율</span>
+      {([['wide', '16:9', '요즘 게임'], ['retro', '4:3', '옛날 게임']] as const).map(([mode, ratio, name]) =>
+        <button key={mode} type="button" aria-pressed={value === mode} disabled={disabled} onClick={() => onPick(mode)}>
+          <i className={mode === 'wide' ? s.shapeWide : s.shapeRetro} aria-hidden="true" /><b>{ratio}</b> {name}
+        </button>)}
+    </div>
+    <p className={s.hint}>누르면 바로 저장되고, 몇 초 안에 OBS의 게임·오버레이·채팅 자리도 함께 바뀝니다.</p>
+    <details className={s.ratioHelp}>
+      <summary>OBS가 바뀌지 않나요?</summary>
+      <ol className={s.steps}>
+        <li>방송 컴퓨터에서 Launch한 창이 켜져 있어야 합니다.</li>
+        <li>OBS의 도구 → WebSocket 서버 설정에서 서버를 켜고, 비밀번호를 한 번 저장한 뒤 다시 Launch하세요. <code>npm run rec-obs:setup -- --obs-password 비밀번호</code></li>
+        <li>그래도 그대로면 방송 컴퓨터에서 <a href="http://127.0.0.1:8765/" target="_blank" rel="noreferrer">로컬 서버 상태</a>를 열어 'OBS 배치' 줄의 이유를 확인하세요.</li>
+      </ol>
+    </details>
+  </div>
 }
 
 /** Polls the broadcast clock the local server reports, so the chapters follow a stream started after the page opened. */

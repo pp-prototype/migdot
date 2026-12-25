@@ -88,12 +88,12 @@ test('Studio connects to OBS, applies the 4:3 layout, and undoes it', async ({ p
     { inputName: 'Overlay', propertyName: 'refreshnocache' }, { inputName: 'Chat', propertyName: 'refreshnocache' }])
   const settings = requests.filter(r => r.requestType === 'SetInputSettings')
   expect(settings[0].requestData).toMatchObject({ inputName: 'Overlay', inputSettings: { url: `${base}/overlay?mode=retro&chat`, width: 1920, height: 1080 } })
-  expect(settings[1].requestData).toMatchObject({ inputName: 'Chat', inputSettings: { width: 556, height: 398 } })
+  expect(settings[1].requestData).toMatchObject({ inputName: 'Chat', inputSettings: { width: 556, height: 318 } })
   expect(String((settings[1].requestData.inputSettings as { css: string }).css)).toContain('yt-live-chat')
   const transforms = requests.filter(r => r.requestType === 'SetSceneItemTransform').map(r => r.requestData)
   expect(transforms[0]).toMatchObject({ sceneItemId: 1, sceneItemTransform: { positionX: 24, positionY: 72, boundsWidth: 1248, boundsHeight: 936, cropTop: 0 } })
   expect(transforms[1]).toMatchObject({ sceneItemId: 2, sceneItemTransform: { positionX: 0, positionY: 0, boundsWidth: 1920, boundsHeight: 1080 } })
-  expect(transforms[2]).toMatchObject({ sceneItemId: 3, sceneItemTransform: { positionX: 1318, positionY: 646, boundsWidth: 556, boundsHeight: 398 } })
+  expect(transforms[2]).toMatchObject({ sceneItemId: 3, sceneItemTransform: { positionX: 1318, positionY: 726, boundsWidth: 556, boundsHeight: 318 } })
   expect(requests.some(r => r.requestType === 'SetCurrentProgramScene')).toBe(false)
 
   const before = requests.length

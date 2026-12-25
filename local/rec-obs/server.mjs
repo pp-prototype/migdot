@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
   DEFAULT_INTERVAL_SECONDS, DEFAULT_PORT, EMPTY_OVERLAY, STYLES, UsageMeter, VERSION, fromPlayRecData, headerBytes, homeDir, parseArgs, toOverlay,
 } from './core.mjs'
+import { LAYOUT_VERSION, LayoutSync } from './obs-layout.mjs'
 import { OBS_DEFAULT_PORT, watchObs } from './obs-watch.mjs'
 
 const ASSETS = fileURLToPath(new URL('../../public/_rec-obs/', import.meta.url))
@@ -52,6 +53,7 @@ export async function startServer(options = {}) {
   const log = options.log ?? (line => console.log(line))
   const demo = Boolean(options.demo)
   const config = options.config
+  const layoutFile = join(home, 'layout.json')
   const cacheFile = join(home, 'last-overlay.json')
   const meter = new UsageMeter({ intervalSeconds })
   const usageFile = join(home, 'usage', `${meter.sessionId}.json`)
@@ -82,8 +84,20 @@ export async function startServer(options = {}) {
       meter.record({ ok: response.ok, sentBytes: Buffer.byteLength(body), receivedBytes: raw.length, ms: performance.now() - started })
     } catch { meter.record({ ok: false, sentBytes: Buffer.byteLength(body), ms: performance.now() - started }) }
   }
+  // The ratio OBS was last moved to outlives this window, so a change made while it was closed is still applied.
+  // An older version number means that move was made with older rules: it is done once more.
+  const lastLayout = demo ? null : await readJson(layoutFile)
+  const lastMode = lastLayout?.mode === 'retro' && lastLayout.version === LAYOUT_VERSION ? 'retro' : 'wide'
+  const layout = new LayoutSync({
+    handled: lastMode, log,
+    port: () => server.address().port,
+    obsStatus: () => obsWatch?.status() ?? 'off',
+    request: (type, data) => obsWatch.request(type, data),
+    onHandled: mode => demo ? undefined : writeJson(layoutFile, { mode, version: LAYOUT_VERSION }).catch(() => {}),
+  })
   const obsWatch = options.obs ? (options.watchObs ?? watchObs)({
     ...options.obs, log,
+    onConnected() { void layout.connected() },
     onChange({ live, since }) {
       state.live = live
       if (live && since) Object.assign(state, { liveSince: since, clock: 'obs' })
@@ -92,7 +106,7 @@ export async function startServer(options = {}) {
   }) : null
 
   function status() {
-    return { app: 'rec-obs', version: VERSION, port, ...state, obs: obsWatch?.status() ?? 'off', usage: meter.snapshot() }
+    return { app: 'rec-obs', version: VERSION, port, ...state, obs: obsWatch?.status() ?? 'off', layout: layout.state, usage: meter.snapshot() }
   }
 
   async function pullSupabase() {
@@ -194,6 +208,8 @@ export async function startServer(options = {}) {
   const pull = demo ? pullDemo : pullSupabase
   async function loop() {
     await pull()
+    // Only a ratio that came from MIG DOT (or the trial file) moves OBS, never the built-in default.
+    if (state.source === 'supabase' || state.source === 'demo') void layout.want(state.data.mode)
     if (!stopped) timer = setTimeout(loop, intervalSeconds * 1000)
   }
   // Usage is kept in a file for npm run rec-obs:usage; the CMD window stays quiet about it (R3).
@@ -223,7 +239,7 @@ function statusPage(port) {
   return `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>REC-OBS 로컬 서버</title>
 <style>body{margin:0;background:#1f2330;color:#f1dfbc;font:15px/1.6 'Malgun Gothic',sans-serif}main{max-width:860px;margin:auto;padding:28px}h1{margin:0 0 4px;font-size:24px}h2{font-size:16px;margin:0 0 10px;color:#85b8a3}section{background:#2a3142;border:2px solid #5b3925;padding:18px 20px;margin-top:16px}dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 18px;margin:0}dt{color:#bc8951}dd{margin:0;overflow-wrap:anywhere}code{background:#15171f;padding:2px 6px}a{color:#85b8a3}.warn{color:#f45140}.cta{display:inline-block;margin-top:12px;background:#427f73;color:#fff;font-weight:700;padding:10px 18px;text-decoration:none}.frame{position:relative;overflow:hidden;aspect-ratio:16/9;background:#15171f}.frame iframe{position:absolute;inset:0 auto auto 0;width:1920px;height:1080px;border:0;transform-origin:0 0;pointer-events:none}</style>
 <main><h1>REC-OBS 로컬 서버</h1><p>이 창의 CMD를 닫으면 서버가 종료됩니다. OBS 브라우저 소스는 아래 주소를 그대로 사용합니다.</p>
-<section><h2>OBS 자동 배치</h2><p>OBS WebSocket으로 게임·오버레이·채팅 소스의 위치와 크기를 한 번에 맞춥니다. 레이아웃을 바꿀 때만 쓰면 됩니다.</p><a class="cta" href="/studio">Studio 열기 (OBS WebSocket 연결)</a></section>
+<section><h2>OBS 자동 배치</h2><p>OBS WebSocket으로 게임·오버레이·채팅 소스의 위치와 크기를 한 번에 맞춥니다. 처음 한 번만 쓰면 되고, 그다음 화면 비율은 MIG DOT에서 바꾸면 OBS도 따라옵니다.</p><a class="cta" href="/studio">Studio 열기 (OBS WebSocket 연결)</a></section>
 <section><h2>OBS 브라우저 소스 (1920 × 1080)</h2><dl><dt>16:9</dt><dd><code>http://127.0.0.1:${port}/overlay?mode=wide&amp;chat</code></dd><dt>4:3</dt><dd><code>http://127.0.0.1:${port}/overlay?mode=retro&amp;chat</code></dd><dt>채팅 CSS</dt><dd><a href="/chat.css">/chat.css</a></dd></dl></section>
 <section><h2>상태</h2><dl id="state"></dl></section>
 <section><h2>Supabase 사용량 (이번 실행)</h2><dl id="usage"></dl><p>받은·보낸 바이트는 HTTP 본문과 헤더 기준의 근사치입니다. 세션 기록은 실행 중 1분마다, 종료 시 한 번 저장됩니다.</p></section>
@@ -233,7 +249,7 @@ const bytes=b=>b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toF
 const row=(k,v,warn)=>'<dt>'+k+'</dt><dd'+(warn?' class="warn"':'')+'>'+String(v).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c])+'</dd>';
 async function tick(){try{const s=await (await fetch('/status',{cache:'no-store'})).json();
 const src={default:'기본값',cache:'마지막 저장 내용',supabase:'MIG DOT',demo:'체험 데이터'}[s.source];
-document.getElementById('state').innerHTML=row('모드',s.mode==='demo'?'체험 (Supabase 사용 안 함)':'MIG DOT 연결')+row('스타일',{journal:'Pixel Journal',tape:'Tape REC',mmo:'고전 MMO',lab:'관측 기록지',rts:'사이버 RTS',dot:'도트 해피니스',fancy:'팬시 유니버스',yokai:'월하 요괴담'}[s.data.style]||s.data.style)+row('표시 중',s.data.game||'(게임명 없음)')+row('내용 출처',src)+row('방송 시계',s.clock==='obs'?(s.live?'OBS 송출·녹화를 시작한 때부터':'마지막 OBS 송출·녹화를 시작한 때부터'):'이 창을 켠 때부터'+({connected:' (OBS 연결됨 · 송출을 기다리는 중)','auth-failed':' (OBS 비밀번호가 틀림)',waiting:' (OBS를 기다리는 중)',connecting:' (OBS 연결 중)'}[s.obs]||''))+row('마지막 확인',s.lastPullAt?new Date(s.lastPullAt).toLocaleTimeString():'-')+(s.linked===false?row('연결','해제됨 · MIG DOT에서 다시 연결하세요',true):'')+(s.lastError?row('오류',s.lastError,true):'');
+document.getElementById('state').innerHTML=row('모드',s.mode==='demo'?'체험 (Supabase 사용 안 함)':'MIG DOT 연결')+row('스타일',{journal:'Pixel Journal',tape:'Tape REC',mmo:'고전 MMO',lab:'관측 기록지',rts:'사이버 RTS',dot:'도트 해피니스',fancy:'팬시 유니버스',yokai:'월하 요괴담'}[s.data.style]||s.data.style)+row('표시 중',s.data.game||'(게임명 없음)')+row('내용 출처',src)+row('방송 시계',s.clock==='obs'?(s.live?'OBS 송출·녹화를 시작한 때부터':'마지막 OBS 송출·녹화를 시작한 때부터'):'이 창을 켠 때부터'+({connected:' (OBS 연결됨 · 송출을 기다리는 중)','auth-failed':' (OBS 비밀번호가 틀림)',waiting:' (OBS를 기다리는 중)',connecting:' (OBS 연결 중)'}[s.obs]||''))+(s.layout.status==='idle'?'':row('OBS 배치',{applied:'바꿈 · ',waiting:'',failed:'바꾸지 못함 · '}[s.layout.status]+s.layout.message,s.layout.status==='failed'))+row('마지막 확인',s.lastPullAt?new Date(s.lastPullAt).toLocaleTimeString():'-')+(s.linked===false?row('연결','해제됨 · MIG DOT에서 다시 연결하세요',true):'')+(s.lastError?row('오류',s.lastError,true):'');
 if(s.mode==='demo'){document.getElementById('usage').innerHTML=row('측정','체험 모드는 Supabase를 쓰지 않아 측정하지 않습니다.');return}const u=s.usage;document.getElementById('usage').innerHTML=row('실행 시간',Math.floor(u.durationSeconds/60)+'분 '+u.durationSeconds%60+'초')+row('확인 간격',u.intervalSeconds+'초')+row('요청',u.requests+'건 (변경 '+u.changed+' · 그대로 '+u.unchanged+' · 실패 '+u.failures+')')+row('받음 / 보냄',bytes(u.receivedBytes)+' / '+bytes(u.sentBytes))+row('평균 응답',u.averageLatencyMs+' ms')}catch{}}
 const frame=document.querySelector('.frame');new ResizeObserver(([e])=>frame.firstChild.style.transform='scale('+e.contentRect.width/1920+')').observe(frame);
 tick();setInterval(tick,2000);

@@ -48,16 +48,33 @@ export class LiveClock {
 
 /**
  * Connects to OBS and keeps reconnecting (OBS may start after this server). Options: port, password,
- * onChange({ live, since }), log(line), WebSocketImpl, retryMs. A wrong password stops the attempts.
- * Returns { stop(), status() } where status is 'connecting' | 'connected' | 'waiting' | 'auth-failed' | 'stopped'.
+ * onChange({ live, since }), onConnected(), log(line), WebSocketImpl, retryMs. A wrong password stops the attempts.
+ * Returns { stop(), status(), request(type, data) } where status is 'connecting' | 'connected' | 'waiting' | 'auth-failed' | 'stopped'.
  */
-export function watchObs({ port = OBS_DEFAULT_PORT, password = '', onChange = () => {}, log = () => {}, WebSocketImpl = globalThis.WebSocket, retryMs = 10_000, now = () => Date.now() } = {}) {
+export function watchObs({ port = OBS_DEFAULT_PORT, password = '', onChange = () => {}, onConnected = () => {}, log = () => {}, WebSocketImpl = globalThis.WebSocket, retryMs = 10_000, now = () => Date.now() } = {}) {
   const clock = new LiveClock()
+  const pending = new Map()
+  let requests = 0
   let socket = null, timer = null, state = 'connecting', stopped = false, everConnected = false
   // The first known state is always reported, even "not live": the window may have been closed mid-broadcast last time,
   // and MIG DOT would keep showing that broadcast as running.
   let reported = false
   const changed = () => { reported = true; onChange({ live: clock.live, since: clock.since }) }
+
+  /** Sends one request to the connected OBS; resolves with its response data. */
+  function request(requestType, requestData = {}) {
+    return new Promise((resolve, reject) => {
+      if (state !== 'connected' || !socket) return reject(new Error('OBS에 연결되어 있지 않습니다.'))
+      const requestId = `request-${++requests}`
+      const timeout = setTimeout(() => { pending.delete(requestId); reject(new Error(`${requestType} 응답이 없습니다.`)) }, 6000)
+      pending.set(requestId, { resolve, reject, timeout })
+      socket.send(JSON.stringify({ op: 6, d: { requestType, requestId, requestData } }))
+    })
+  }
+  function dropPending() {
+    for (const { reject, timeout } of pending.values()) { clearTimeout(timeout); reject(new Error('OBS 연결이 끊겼습니다.')) }
+    pending.clear()
+  }
 
   function schedule() {
     if (stopped || state === 'auth-failed') return
@@ -87,6 +104,13 @@ export function watchObs({ port = OBS_DEFAULT_PORT, password = '', onChange = ()
         everConnected = true
         send(6, { requestType: 'GetStreamStatus', requestId: 'stream' })
         send(6, { requestType: 'GetRecordStatus', requestId: 'record' })
+        onConnected()
+      } else if (op === 7 && pending.has(d.requestId)) {
+        const { resolve, reject, timeout } = pending.get(d.requestId)
+        pending.delete(d.requestId)
+        clearTimeout(timeout)
+        if (d.requestStatus?.result) resolve(d.responseData ?? {})
+        else reject(new Error(`${d.requestType}: ${d.requestStatus?.comment || d.requestStatus?.code}`))
       } else if (op === 7 && (d.requestId === 'stream' || d.requestId === 'record')) {
         waiting.delete(d.requestId)
         const data = d.requestStatus?.result ? d.responseData ?? {} : null
@@ -105,6 +129,7 @@ export function watchObs({ port = OBS_DEFAULT_PORT, password = '', onChange = ()
     sock.onclose = event => {
       if (socket !== sock) return
       socket = null
+      dropPending()
       if (event?.code === 4009) {
         state = 'auth-failed'
         if (clock.reset() || !reported) changed()
@@ -121,10 +146,12 @@ export function watchObs({ port = OBS_DEFAULT_PORT, password = '', onChange = ()
   return {
     status: () => state,
     clock,
+    request,
     stop() {
       stopped = true
       state = 'stopped'
       clearTimeout(timer)
+      dropPending()
       try { socket?.close() } catch { /* already closed */ }
       socket = null
     },

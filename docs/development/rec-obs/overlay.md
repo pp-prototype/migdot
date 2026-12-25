@@ -14,6 +14,19 @@
 
 `local/rec-obs/obs-watch.mjs`가 OBS WebSocket v5에 연결해(`Outputs` 이벤트 구독, 처음 연결 때 `GetStreamStatus`·`GetRecordStatus`) `LiveClock`으로 시작 시각을 정한다. 송출이나 녹화 중 먼저 시작한 쪽이 시작, 둘 다 멈춰야 끝, OBS 연결이 끊기면 끝. 실패하면 10초마다 다시 붙고, 비밀번호가 틀리면(4009) 멈춘다. `/data`는 `liveSince`(방송 시계)와 `serverSince`(서버 재시작 표시)를 따로 보낸다. 런타임은 `serverSince`가 바뀔 때만 다시 불러오므로, 새 방송이 시작돼도 오버레이가 새로 고쳐지지 않는다.
 
+## 비율 전환 (로컬 서버)
+
+`local/rec-obs/obs-layout.mjs`. `LayoutSync`는 가져온 `mode`가 마지막으로 OBS에 적용한 값(`%APPDATA%\rec-obs\layout.json`, 없으면 `wide`)과 다를 때만 `applyLayout`을 부른다. OBS 연결은 방송 시계의 `watchObs` 하나를 같이 쓴다(`request`, `onConnected`).
+
+- 먼저 모든 장면을 읽어 계획을 세우고, 소스를 알아볼 수 없으면 아무것도 바꾸지 않는다. 중간에 OBS가 거절하면 앞 단계를 되돌린다.
+- 게임: 두 프리셋의 게임 칸 안에서 폭이나 높이를 채우는 비브라우저 소스 전부. 없으면 켜진 캡처 소스가 하나일 때만. 채팅: 채팅 칸의 브라우저 소스, 없으면 주소에 `chat`이 든 하나.
+- 대상 장면: 송출 중인 장면의 오버레이 소스를 쓰는 장면. 송출 중인 장면에 오버레이가 없으면 오버레이가 있는 장면 전부.
+- 크롭: 캡처 소스가 4:3보다 넓으면 `retro`에서 좌우만 잘라 4:3으로 만들고(`sideCrop`), `wide`에서 푼다. 그 밖의 크롭은 보내지 않는다(창 제목을 잘라 둔 값 유지).
+- 4:3 배치 규칙을 바꾸면 `LAYOUT_VERSION`을 올린다. 이미 4:3인 컴퓨터도 다음 Launch 때 한 번 다시 적용된다. Studio의 자동 배치는 전처럼 크롭을 지운다.
+- `/status`의 `layout`은 `{ status: idle|waiting|applied|failed, message }`. MIG DOT로는 보내지 않는다.
+
+4:3 프리셋(2026-12-26): 기록판 608px, 채팅 패널 400px. 캐릭터는 `#sprite`(하단 바) 대신 오른쪽 칸의 `.sprite-side`에 그린다. 새 스타일에 캐릭터를 넣으면 두 자리를 모두 둔다.
+
 ## 피날레 (QUEST CLEAR)
 
 `runtime.js`가 `finale_at`이 바뀔 때마다 `#stage.finale-on`을 24초 붙이고 `#finale`을 채운다(`[data-finale=game|goal|run|count|best]`, `.finale-list`에 최근 8개). `count`는 로컬 서버가 붙이는 `milestoneCount`(방송으로 나가는 20개가 아닌 전체 수). 처음 불러올 때는 90초 안에 찍힌 피날레만 튼다. 스타일이 `#finale`을 직접 그리지 않으면 런타임이 기본판(`.finale-plain`, `base.css`의 `--finale-*` 변수)을 붙인다. Journal은 상태창과 같은 창 문법(SYSTEM 창, 금색 QUEST CLEAR 배너, 칸 세 개, ACHIEVEMENTS 목록)으로 그리고, 피날레 동안 QUEST LOG와 LEVEL UP 띠를 숨긴다. 게임 칸 안에 들어간다(16:9·4:3 테스트).

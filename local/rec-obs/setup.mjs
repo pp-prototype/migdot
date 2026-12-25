@@ -27,7 +27,7 @@ async function uninstall() {
   if (process.platform === 'win32') {
     try { execFileSync('reg', ['delete', regKey, '/f'], { stdio: 'ignore' }) } catch { /* not registered */ }
   }
-  for (const file of ['config.json', 'launch.cmd', 'rec-obs.reg', 'last-overlay.json']) await rm(join(home, file), { force: true })
+  for (const file of ['config.json', 'launch.cmd', 'rec-obs.reg', 'last-overlay.json', 'layout.json']) await rm(join(home, file), { force: true })
   console.log(`REC-OBS 연결과 rec-obs:// 등록을 해제했습니다. 사용량 기록은 남겨 둡니다: ${join(home, 'usage')}`)
   console.log('MIG DOT REC-OBS 화면의 연결된 컴퓨터 목록에서도 이 컴퓨터를 삭제하세요.')
 }

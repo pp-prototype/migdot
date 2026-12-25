@@ -271,7 +271,7 @@ test.describe('REC-OBS with an account', () => {
     await expect(preview.locator('.state-screen')).toBeVisible()
     await expect(preview.locator('.pause-card strong')).toHaveText('잠시 쉬는 중')
 
-    await page.getByLabel('화면 비율').selectOption('retro')
+    await page.getByRole('button', { name: /4:3/ }).click()
     await expect(preview.locator('#stage')).toHaveClass(/retro/)
 
     // The top bar badge follows the state and flashes when it changes; AFK swaps the dialogue.
@@ -287,10 +287,26 @@ test.describe('REC-OBS with an account', () => {
     const sprites = page.getByRole('group', { name: '캐릭터 애니메이션' })
     await expect(sprites.getByRole('radio', { name: '없음' })).toBeChecked()
     await sprites.getByRole('radio', { name: /비파 소녀/ }).check()
-    await expect(preview.locator('#sprite')).toBeVisible()
+    await expect(preview.locator('.sprite-side')).toBeVisible()
     await save(page)
     await expect(page.getByText('저장했습니다.')).toBeVisible()
     expect(state.saves.at(-1)).toMatchObject({ style: 'journal', mode: 'retro', broadcast: 'PLAYING', sprite: 'pipa-girl' })
+  })
+
+  test('the ratio is one press under the preview: saved at once, without the edits still being typed', async ({ page }) => {
+    const state: State = { overlay: onAir({ game: 'PokeRogue' }), devices: [], saves: [], games: [] }
+    await mockSupabase(page, state)
+    await page.goto('/rec-obs')
+    const group = page.getByRole('group', { name: '게임 화면 비율' })
+    await expect(group.getByRole('button', { name: /16:9/ })).toHaveAttribute('aria-pressed', 'true')
+    await page.getByLabel('회차', { exact: true }).fill('99')
+    await group.getByRole('button', { name: /4:3/ }).click()
+    await expect.poll(() => state.saves.at(-1)).toMatchObject({ mode: 'retro', game: 'PokeRogue' })
+    expect(state.saves.at(-1)!.run).not.toBe('99')
+    await expect(group.getByRole('button', { name: /4:3/ })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.frameLocator('iframe[title="오버레이 미리보기"]').locator('#stage')).toHaveClass(/retro/)
+    await expect(page.getByLabel('회차', { exact: true })).toHaveValue('99')
+    await expect(page.getByRole('button', { name: '저장', exact: true })).toBeEnabled()
   })
 
   test('still loads before the sprite migration and explains the failed save', async ({ page }) => {
