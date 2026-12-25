@@ -5,7 +5,7 @@ const paths: Record<string, string> = {
   wallet: 'M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-2M3 8h16a2 2 0 0 1 2 2v6h-6a4 4 0 0 1 0-8m1 4h.01',
   note: 'M4 4h16v10l-6 6H4ZM14 20v-6h6M8 9h8M8 13h4',
   target: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 12h.01',
-  goal: 'M3 20V6h18v14M6 9h12v11M3 6l3 3M21 6l-3 3M2 20h20',
+  stairs: 'M3 20v-4h4.5v-4H12V8h4.5V4H21M2 20h20',
   bookmark: 'M6 3h12v18l-6-4.5L6 21ZM10 8h4',
   grip: 'M6 9h12M6 15h12',
   checklist: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8 12l3 3 5-6',

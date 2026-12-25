@@ -12,11 +12,10 @@ const art = new URL('art/icons/', root)
 const icons = new URL('public/icons/', root)
 
 /** Crops for pictures whose subject is not centred: the square's left and top edge and side, as parts of the picture. */
-// The scenes are cut to the part that still reads at tab size; goal-keeper and wear-and-out keep clear of their black rounded corners.
+// The scenes are cut to the part that still reads at tab size; wear-and-out keeps clear of its black rounded corners.
 const crops = {
   'execution-tracker': { x: 0, y: 0, size: 1 }, // the whole 32px face
   galpi: { x: 0.15, y: 0.3, size: 0.65 }, // the map on the phone and the pointing hand
-  'goal-keeper': { x: 0.35, y: 0.32, size: 0.6 }, // the notebook's check and the progress card
   'habit-ninja': { x: 0.2, y: 0.15, size: 0.6 }, // the ninja's eyes and offered hand
   'meta-wallet': { x: 0.08, y: 0.1, size: 0.82 }, // the locked bag and coins
   'post-it-learner': { x: 0.24, y: 0.2, size: 0.6 }, // the note being pinned

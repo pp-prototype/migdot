@@ -1,13 +1,12 @@
 /*
  * Builds the "today" push notifications from what the sender read for one user.
- * Imports only drill.ts and money.ts beside it: the Edge Function (Deno) and the Playwright tests (Node) both load this file.
- * Goal Keeper's due reviews repeat the app's own rules (goal-keeper/rules.ts todayReviews); tests/today-push.spec.ts
- * runs both on the same data, so a change on one side fails there.
+ * Imports only drill.ts, money.ts and plan.ts beside it: the Edge Function (Deno) and the Playwright tests (Node) both load this file.
  */
 import { judge, leftToday, missedRun, readTraining, returnCall } from './drill.ts'
 import { money, moneyNotice, playLeft, readProgram } from './money.ts'
+import { readDesigns, verdictNotice } from './plan.ts'
 
-export const pushKinds = ['morning', 'goal-review', 'tasks', 'wallet-report', 'wallet-payday', 'routines', 'postit-stall', 'drill-evening', 'drill-return'] as const
+export const pushKinds = ['morning', 'goal-verdict', 'tasks', 'wallet-report', 'wallet-payday', 'routines', 'postit-stall', 'drill-evening', 'drill-return'] as const
 export type PushKind = typeof pushKinds[number]
 
 /** Apps whose data the notices read; the claim says which of them the user may open. */
@@ -34,44 +33,9 @@ export type Stall = { topic_id: string; name: string; last_heading: string; last
 /** What the service worker shows. `app` picks the icon; `path` is where a tap opens. */
 export type Notice = { app: string; title: string; body: string; path: string; tag: string }
 
-type Goal = { id: string; title: string; state: string; reviewDay: number | null; activatedAt: string | null; start: string }
-type Review = { goalId: string; at: string }
-
 const DAY_MS = 86_400_000
 const toMs = (day: string) => Date.parse(`${day}T00:00:00Z`)
-const addDays = (day: string, n: number) => new Date(toMs(day) + n * DAY_MS).toISOString().slice(0, 10)
-const weekdayOf = (day: string) => ((new Date(toMs(day)).getUTCDay() + 6) % 7) + 1
-const record = (value: unknown): Record<string, unknown> | null => (value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null)
-const list = <T>(value: unknown): T[] => (Array.isArray(value) ? value as T[] : [])
-/** 을/를 after a word, by its last Hangul syllable's final consonant. */
-const objectParticle = (word: string) => {
-  const code = word.charCodeAt(word.length - 1) - 0xac00
-  return code >= 0 && code <= 11171 && code % 28 !== 0 ? '을' : '를'
-}
 const clip = (text: string, size = 40) => (text.length > size ? `${text.slice(0, size - 1)}…` : text)
-
-/** Active goals due for review today, most urgent first (goal-keeper/rules.ts todayReviews). */
-export function dueReviews(keeper: unknown, today: string): { id: string; title: string }[] {
-  const ws = record(keeper)
-  if (!ws) return []
-  const goals = list<Goal>(ws.goals)
-  const reviews = list<Review>(ws.reviews)
-  const lastScheduled = (goal: Goal) => (goal.reviewDay ? addDays(today, -((weekdayOf(today) - goal.reviewDay + 7) % 7)) : null)
-  const since = (goal: Goal) => {
-    const own = reviews.filter(review => review.goalId === goal.id).map(review => review.at).sort()
-    const from = own[own.length - 1] ?? goal.activatedAt ?? goal.start
-    return Math.round((toMs(today) - toMs(from)) / DAY_MS)
-  }
-  const due = goals.filter(goal => {
-    const scheduled = goal.state === 'active' ? lastScheduled(goal) : null
-    if (!scheduled || (goal.activatedAt && scheduled < goal.activatedAt)) return false
-    return !reviews.some(review => review.goalId === goal.id && review.at >= scheduled)
-  })
-  const rank = (goal: Goal) => (since(goal) >= 14 ? 0 : lastScheduled(goal)! < today ? 1 : 2)
-  return due
-    .sort((a, b) => rank(a) - rank(b) || lastScheduled(a)!.localeCompare(lastScheduled(b)!))
-    .map(goal => ({ id: goal.id, title: goal.title }))
-}
 
 /**
  * The quiet memo's line (service card, item 6): the last scene, no nudging.
@@ -147,15 +111,9 @@ export function noticeFor(kind: PushKind, context: PushContext, today: string): 
   // Habit Ninja is retired (docs/meetings/2026-12-23-retire-habit-ninja-resolve-launch.md): its routine notice stays silent.
   if (kind === 'routines') return null
   if (kind === 'drill-evening' || kind === 'drill-return') return drillNotice(kind, context.training, today)
-  if (kind === 'goal-review') {
-    const due = can('goal-keeper') ? dueReviews(context.keeper, today) : []
-    if (!due.length) return null
-    const title = clip(due[0].title)
-    return {
-      app: 'goal-keeper', title: '골. 키퍼 · 오늘 점검',
-      body: `‘${title}’${objectParticle(title)} 점검할 차례예요.${due.length > 1 ? ` 점검할 Objective가 ${due.length - 1}개 더 있어요.` : ''}`,
-      path: `/goal-keeper/review/${encodeURIComponent(due[0].id)}`, tag,
-    }
+  if (kind === 'goal-verdict') {
+    const said = can('goal-keeper') ? verdictNotice(readDesigns(context.keeper), today) : null
+    return said && { app: 'goal-keeper', ...said, tag }
   }
   if (kind === 'wallet-report' || kind === 'wallet-payday') {
     const said = can('meta-wallet') ? moneyNotice(kind, readProgram(context.wallet), today) : null
@@ -169,8 +127,6 @@ export function noticeFor(kind: PushKind, context: PushContext, today: string): 
   // Morning: one line per app with something for today.
   const parts: string[] = []
   if (can('execution-tracker') && context.openTasks > 0) parts.push(`마감 ${context.openTasks}건`)
-  const due = can('goal-keeper') ? dueReviews(context.keeper, today) : []
-  if (due.length) parts.push(`점검 ‘${clip(due[0].title, 20)}’${due.length > 1 ? ` 외 ${due.length - 1}개` : ''}`)
   const program = can('meta-wallet') ? readProgram(context.wallet) : null
   if (program?.choice) parts.push(`놀 돈 ${money(playLeft(program))}`)
   if (!parts.length) return null

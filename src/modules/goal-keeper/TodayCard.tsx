@@ -2,16 +2,16 @@ import { useState } from 'react'
 import { useAuth } from '../../shared/auth/context'
 import { TodayCardFrame } from '../../shared/today/TodayCard'
 import { frameState, useTodayData, type TodayCardProps } from '../../shared/today/today'
-import { currentSeoulDay } from './model'
-import { sampleWorkspace } from './samples'
-import { loadWorkspace } from './storage'
-import { keeperView } from './today'
+import { seoulToday } from './format'
+import { sampleDesigns } from './samples'
+import { loadStudio } from './storage'
+import { studioView } from './today'
 
-export default function KeeperTodayCard(props: TodayCardProps) {
+export default function StudioTodayCard(props: TodayCardProps) {
   const auth = useAuth()
   const preview = auth.status === 'preview'
   const owner = auth.user?.id ?? ''
-  const [today] = useState(currentSeoulDay)
-  const result = useTodayData(() => (preview ? Promise.resolve(sampleWorkspace(today)) : loadWorkspace(owner).then(snapshot => snapshot.workspace)))
-  return <TodayCardFrame {...props} preview={preview} state={frameState(result, ws => keeperView(ws, today))} />
+  const [today] = useState(seoulToday)
+  const result = useTodayData(() => (preview ? Promise.resolve(sampleDesigns(today, 'desk')) : loadStudio(owner).then(snapshot => snapshot.designs)))
+  return <TodayCardFrame {...props} preview={preview} state={frameState(result, designs => studioView(designs, today))} />
 }

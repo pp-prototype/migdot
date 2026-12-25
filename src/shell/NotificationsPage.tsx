@@ -9,8 +9,8 @@ import {
 
 /** The daily notices (the Habit Ninja routine notice is retired). Defaults repeat app_private.push_kinds() in 202612240006_meta_wallet_report_push.sql. */
 const notices: { kind: PushKind; module: string | null; icon: string; title: string; when: string; at: string }[] = [
-  { kind: 'morning', module: null, icon: '/icons/mig-dot-128.png', title: '아침 오늘 요약', when: '남은 과업, 점검할 Objective, 남은 놀 돈을 한 번에', at: '08:00' },
-  { kind: 'goal-review', module: 'goal-keeper', icon: '/icons/goal-keeper-128.png', title: '골. 키퍼 점심 점검', when: '오늘 점검할 Objective가 있을 때', at: '12:00' },
+  { kind: 'morning', module: null, icon: '/icons/mig-dot-128.png', title: '아침 오늘 요약', when: '남은 과업, 남은 놀 돈을 한 번에', at: '08:00' },
+  { kind: 'goal-verdict', module: 'goal-keeper', icon: '/icons/goal-keeper-128.png', title: '목표 설계실 판정', when: '설계도의 기한이 끝난 다음 날, 설계도마다 한 번', at: '19:00' },
   { kind: 'tasks', module: 'execution-tracker', icon: '/executioner/icon-192.png', title: '익스큐셔너 봉인 전 마감', when: '출근한 날, 봉인하지 않은 마감이 남아 있을 때', at: '17:00' },
   { kind: 'wallet-report', module: 'meta-wallet', icon: '/icons/meta-wallet-128.png', title: '메타 월렛 주간 보고', when: '보고하는 요일에 아직 보고하지 않았을 때', at: '12:30' },
   { kind: 'wallet-payday', module: 'meta-wallet', icon: '/icons/meta-wallet-128.png', title: '메타 월렛 월급날', when: '월급날 아침, 통장별로 이체할 금액', at: '09:00' },

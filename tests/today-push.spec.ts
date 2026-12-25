@@ -1,39 +1,16 @@
 import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { runInNewContext } from 'node:vm'
-import { dueReviews, noticeFor, type PushContext } from '../supabase/functions/_shared/today-push.ts'
-import { addDays, emptyWorkspace, type Goal, type Workspace as KeeperWorkspace } from '../src/modules/goal-keeper/model'
-import { todayReviews } from '../src/modules/goal-keeper/rules'
-import { sampleWorkspace } from '../src/modules/goal-keeper/samples'
+import { noticeFor, type PushContext } from '../supabase/functions/_shared/today-push.ts'
+import { addDays, type Design } from '../supabase/functions/_shared/plan.ts'
 import { sampleProgram } from '../src/modules/meta-wallet/samples'
 
 const TODAY = '2026-12-14' // Monday
 const all = ['execution-tracker', 'goal-keeper', 'meta-wallet']
 const context = (patch: Partial<PushContext> = {}): PushContext => ({ modules: all, openTasks: 0, routinesLeft: 0, keeper: null, wallet: null, ...patch })
-function goal(id: string, patch: Partial<Goal> = {}): Goal {
-  return { id, areaId: null, title: `목표 ${id}`, why: '', start: '2026-11-01', end: null, state: 'active', reviewDay: 1, activatedAt: '2026-11-01', overLimitReason: null, directions: [], closed: null, ...patch }
-}
-const keeper = (goals: Goal[], reviews: { goalId: string; at: string }[] = []): KeeperWorkspace =>
-  ({ ...emptyWorkspace(), goals, reviews: reviews.map((review, index) => ({ id: `r${index}`, facts: [], moved: '', stillValid: '', decision: 'keep', reason: '', ...review })) })
+const design = (id: string, patch: Partial<Design> = {}): Design => ({ id, createdAt: '2026-11-01', title: `목표 ${id}`, confirmedAt: '2026-11-01', due: addDays(TODAY, -1), ...patch })
+const keeper = (...designs: Design[]) => ({ version: 1, goals: [], studio: { designs } })
 const wallet = (stage: Parameters<typeof sampleProgram>[1]) => ({ journal: {}, plan: {}, program: sampleProgram(TODAY, stage) })
-
-test.describe('알림 문구 · 앱 계산과 같은 결과', () => {
-  test('골키퍼 점검 대상은 앱의 todayReviews와 같다', () => {
-    for (let offset = -10; offset <= 14; offset++) {
-      const day = addDays(TODAY, offset)
-      const ws = sampleWorkspace(TODAY)
-      expect(dueReviews(ws, day), day).toEqual(todayReviews(ws, day).map(({ id, title }) => ({ id, title })))
-    }
-    const cases: KeeperWorkspace[] = [
-      keeper([goal('due'), goal('done'), goal('waiting', { state: 'waiting' }), goal('no-day', { reviewDay: null })], [{ goalId: 'done', at: TODAY }]),
-      keeper([goal('late', { reviewDay: 3 }), goal('stale', { reviewDay: 5, activatedAt: '2026-11-20' }), goal('today')], [{ goalId: 'late', at: '2026-12-01' }]),
-      keeper([goal('fresh', { activatedAt: TODAY, reviewDay: 5 })]),
-    ]
-    for (const ws of cases) expect(dueReviews(ws, TODAY)).toEqual(todayReviews(ws, TODAY).map(({ id, title }) => ({ id, title })))
-    // Never reviewed for 14+ days ranks first, then a skipped turn.
-    expect(dueReviews(cases[1], TODAY).map(item => item.id)).toEqual(['stale', 'today', 'late'])
-  })
-})
 
 test.describe('알림 문구', () => {
   test('마감과 루틴은 남은 것이 있을 때만, 권한이 있을 때만', () => {
@@ -45,18 +22,17 @@ test.describe('알림 문구', () => {
     expect(noticeFor('routines', context(), TODAY)).toBeNull()
   })
 
-  test('점심 점검은 가장 급한 Objective로 바로 연결한다', () => {
-    const ws = keeper([goal('a', { title: '건강' }), goal('b', { title: '첫 고객 열 명' })])
-    expect(noticeFor('goal-review', context({ keeper: ws }), TODAY)).toMatchObject({
-      app: 'goal-keeper', title: '골. 키퍼 · 오늘 점검', body: '‘건강’을 점검할 차례예요. 점검할 Objective가 1개 더 있어요.', path: '/goal-keeper/review/a',
-    })
-    expect(noticeFor('goal-review', context({ keeper: keeper([goal('a', { title: '출시' })]) }), TODAY)!.body).toBe('‘출시’를 점검할 차례예요.')
-    expect(noticeFor('goal-review', context({ keeper: keeper([goal('a', { title: '운동하기' })]) }), TODAY)!.body).toBe('‘운동하기’를 점검할 차례예요.')
-    expect(noticeFor('goal-review', context({ keeper: keeper([goal('a', { title: '책 한 권' })]) }), TODAY)!.body).toBe('‘책 한 권’을 점검할 차례예요.')
-    expect(noticeFor('goal-review', context({ keeper: ws, modules: ['execution-tracker'] }), TODAY)).toBeNull()
-    expect(noticeFor('goal-review', context({ keeper: keeper([goal('a', { reviewDay: 3, activatedAt: TODAY })]) }), TODAY)).toBeNull()
-    expect(noticeFor('goal-review', context({ keeper: null }), TODAY)).toBeNull()
-    expect(noticeFor('goal-review', context({ keeper: { broken: true } }), TODAY)).toBeNull()
+  test('설계도의 판정은 기한 다음 날 한 번만 묻는다', () => {
+    const say = (ws: unknown, day = TODAY, modules = all) => noticeFor('goal-verdict', context({ keeper: ws, modules }), day)
+    expect(say(keeper(design('a', { title: '단편 소설' })))).toEqual({ app: 'goal-keeper', title: '계획대로 됐습니까?', body: '‘단편 소설’의 기한이 어제 끝났습니다.', path: '/goal-keeper/a', tag: `goal-verdict-${TODAY}` })
+    expect(say(keeper(design('a'), design('b')))!.body).toContain('기한이 끝난 설계도가 1장 더 있습니다.')
+    // On the due day itself, two days later, once judged, or while still a draft: silence.
+    for (const day of [addDays(TODAY, -1), addDays(TODAY, 1)]) expect(say(keeper(design('a')), day)).toBeNull()
+    expect(say(keeper(design('a', { verdict: { result: 'done', why: '됐다', endedAt: TODAY, at: TODAY } })))).toBeNull()
+    expect(say(keeper(design('a', { confirmedAt: undefined })))).toBeNull()
+    expect(say(keeper(design('a')), TODAY, ['execution-tracker'])).toBeNull()
+    // Old 골. 키퍼 records and broken ones say nothing.
+    for (const ws of [null, { broken: true }, { version: 1, goals: [{ id: 'g', state: 'active' }] }]) expect(say(ws)).toBeNull()
   })
 
   test('메타 월렛은 보고일과 월급날에만, 새로 개통한 기록만 읽어 알린다', () => {
@@ -70,9 +46,10 @@ test.describe('알림 문구', () => {
   })
 
   test('아침 요약은 권한 있는 앱 중 오늘 할 것이 있는 것만 모은다', () => {
-    const full = context({ openTasks: 3, routinesLeft: 2, keeper: keeper([goal('a', { title: '건강' }), goal('b')]), wallet: wallet('rest') })
-    expect(noticeFor('morning', full, TODAY)).toEqual({ app: 'mig-dot', title: 'MIG DOT · 오늘 할 일', body: '마감 3건 · 점검 ‘건강’ 외 1개 · 놀 돈 80,000원', path: '/', tag: `morning-${TODAY}` })
-    expect(noticeFor('morning', { ...full, modules: ['goal-keeper'] }, TODAY)!.body).toBe('점검 ‘건강’ 외 1개')
+    const full = context({ openTasks: 3, routinesLeft: 2, keeper: keeper(design('a')), wallet: wallet('rest') })
+    expect(noticeFor('morning', full, TODAY)).toEqual({ app: 'mig-dot', title: 'MIG DOT · 오늘 할 일', body: '마감 3건 · 놀 돈 80,000원', path: '/', tag: `morning-${TODAY}` })
+    // The studio asks in its own notice, not in the morning summary.
+    expect(noticeFor('morning', { ...full, modules: ['goal-keeper'] }, TODAY)).toBeNull()
     expect(noticeFor('morning', context({ routinesLeft: 1 }), TODAY)).toBeNull()
     expect(noticeFor('morning', context(), TODAY)).toBeNull()
     expect(noticeFor('morning', { ...full, modules: [] }, TODAY)).toBeNull()
@@ -100,7 +77,7 @@ test.describe('알림 서비스 워커', () => {
     return { shown, opened, push: (data: unknown) => fire('push', { data: { json: () => data } }),
       click: (data: unknown) => fire('notificationclick', { notification: { data, close() {} } }) }
   }
-  const notice = { kind: 'notice', app: 'goal-keeper', title: '골. 키퍼 · 오늘 점검', body: '‘건강’을 점검할 차례예요.', path: '/goal-keeper/review/a', tag: 'goal-review-2026-12-14' }
+  const notice = { kind: 'notice', app: 'goal-keeper', title: '계획대로 됐습니까?', body: '‘건강’의 기한이 어제 끝났습니다.', path: '/goal-keeper/a', tag: 'goal-verdict-2026-12-14' }
 
   test('서버가 만든 문구를 앱 아이콘과 배지로 보여 주고 누르면 그 화면을 연다', async () => {
     const sw = await load()
@@ -111,7 +88,7 @@ test.describe('알림 서비스 워커', () => {
     await sw.push({ ...notice, app: 'execution-tracker', path: '/execution-tracker' })
     expect(sw.shown[2].options).toMatchObject({ icon: '/executioner/icon-192.png', badge: '/icons/execution-tracker-badge.png' })
     await sw.click(sw.shown[0].options.data)
-    expect(sw.opened).toEqual(['https://example.invalid/goal-keeper/review/a'])
+    expect(sw.opened).toEqual(['https://example.invalid/goal-keeper/a'])
   })
 
   test('멈춘 보드 알림을 보여 주고 누르면 그 보드를 연다', async () => {
