@@ -19,7 +19,9 @@
     "rec-obs:usage": "node local/rec-obs/usage.mjs",
     "rec-obs:art": "node local/rec-obs/state-art.mjs",
     "dots:picture": "node scripts/check-dot-picture.mjs",
-    "ui:audit": "node scripts/ui-audit.mjs"
+    "ui:audit": "node scripts/ui-audit.mjs",
+    "test:ai": "node scripts/test-ai-gateway.mjs",
+    "ai:compare": "node --env-file-if-exists=.env scripts/ai-compare.mjs"
   },
   "type": "module",
   "dependencies": {
@@ -33,6 +35,7 @@
     "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@electric-sql/pglite": "^0.5.16",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.1",

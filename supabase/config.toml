@@ -8,3 +8,7 @@ verify_jwt = true
 
 [functions.galpi-route]
 verify_jwt = true
+
+# Browsers and the scheduler share it; the function checks each caller itself.
+[functions.ai-gateway]
+verify_jwt = false
