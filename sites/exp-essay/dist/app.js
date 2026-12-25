@@ -297,7 +297,7 @@ function reviewTab(game,noteId){
     <div class="review-main">${note ? `<article class="postit" aria-label="포스트잇 #${note.number}">
         <p class="meta">#${note.number} · ${displayDate(note.date)}${note.tag ? " · # "+esc(note.tag) : ""}</p>
         <h2>${esc(note.title)}</h2><p class="postit-body">${esc(note.body)}</p>
-        ${note.photo ? `<img src="${note.photo}" alt="포스트잇 첨부 사진">` : ""}</article>
+        ${note.photos.map(url=>`<img src="${esc(url)}" alt="포스트잇 첨부 사진">`).join("")}</article>
       ${captureForm(note)}
       <section class="block"><div class="section-head"><h2>이 포스트잇에서 뽑은 발견</h2></div>
         ${cardList(cardsOf(game.id).filter(card=>card.source?.note===note.id),"아직 없습니다. 일기에서 기획 요소나 감정의 이유가 보이면 한 문장으로 뽑으세요.",{showSource:false})}</section>` :

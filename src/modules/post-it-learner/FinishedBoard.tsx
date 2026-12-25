@@ -1,7 +1,7 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { noteHeading, type NoteRecord, type TopicRecord } from './records'
 import { recap } from './topic-state'
-import { thumbnailUrl } from './thumbnail'
+import PhotoCount from './PhotoCount'
 import shell from './learner-shell.module.css'
 import styles from './finished.module.css'
 
@@ -55,7 +55,7 @@ export default function FinishedBoard({ topic, notes, arriving, selected, onOpen
           {summary.last && <figure><figcaption>끝 · {shortDate.format(new Date(summary.last.created_at))}</figcaption><p>{noteHeading(summary.last)}</p></figure>}
         </div>}
         {summary.photos.length > 1 && <ol className={styles.photos} aria-label="사진으로 이어 보기">
-          {summary.photos.map(note => <li key={note.id}><img src={thumbnailUrl(note.photo_jpeg!)} alt={`#${note.registration_number} 사진`} /></li>)}
+          {summary.photos.map(photo => <li key={photo.key}><img src={photo.url} loading="lazy" alt={`#${photo.number} 사진`} /></li>)}
         </ol>}
       </header>
       {summary.ordered.map((note, index) => <button
@@ -75,7 +75,7 @@ export default function FinishedBoard({ topic, notes, arriving, selected, onOpen
         onClick={event => onOpen(note.id, event.currentTarget)}
       >
         <span className={styles.number}>#{note.registration_number}</span>
-        {note.photo_jpeg && <img src={thumbnailUrl(note.photo_jpeg)} alt="" />}
+        {note.photos.length > 0 && <span className={styles.photo}><img src={note.photos[0].url} loading="lazy" alt="" /><PhotoCount count={note.photos.length} /></span>}
         <span className={styles.heading}>{noteHeading(note)}</span>
         <span className={styles.date}>{shortDate.format(new Date(note.created_at))}</span>
       </button>)}

@@ -40,7 +40,7 @@ export function agoLabel(at: string, now: string | number | Date = Date.now()) {
   return days <= 0 ? '오늘' : days === 1 ? '어제' : `${days}일 전`
 }
 
-type RecapNote = { id: string; created_at: string; photo_jpeg?: string | null }
+type RecapNote = { id: string; created_at: string; registration_number: number; photos: { url?: string }[] }
 
 /** What the 책거리 board says (service card, item 7): period, count, days with a post-it, first and last, photos. */
 export function recap<Note extends RecapNote>(topic: StatefulTopic & { closed_at?: string | null }, notes: Note[]) {
@@ -54,7 +54,7 @@ export function recap<Note extends RecapNote>(topic: StatefulTopic & { closed_at
     activeDays: new Set(ordered.map(note => seoulDay(note.created_at))).size,
     first: ordered[0] ?? null,
     last: ordered.length > 1 ? ordered.at(-1)! : null,
-    photos: ordered.filter(note => note.photo_jpeg),
+    photos: ordered.flatMap(note => note.photos.map((photo, index) => ({ key: `${note.id}:${index}`, url: photo.url, number: note.registration_number }))),
     ordered,
   }
 }

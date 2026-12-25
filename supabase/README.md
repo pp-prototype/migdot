@@ -146,7 +146,9 @@ select not exists(select 1 from pg_proc where proname = 'send_execution_task')
 
 ## 포스트잇 러너 개인 기록 적용
 
-공통 인증이 설정된 환경에 [학습 기록 마이그레이션](migrations/202611180001_learning_records.sql)을 적용합니다. 이 마이그레이션은 `learning_topics`와 `learning_notes`를 만들며 공통 인증 테이블의 모듈 등록을 재사용합니다. 이어 [주제 썸네일 마이그레이션](migrations/202611180002_learning_topic_thumbnails.sql)을 적용합니다. 이 파일은 기존 주제에 선택 썸네일 열을 추가합니다. 마지막으로 [포스트잇 사진 마이그레이션](migrations/202611180003_learning_note_photos.sql)을 적용합니다. 썸네일과 포스트잇 사진은 압축본을 각 레코드에 저장합니다.
+공통 인증이 설정된 환경에 [학습 기록 마이그레이션](migrations/202611180001_learning_records.sql)을 적용합니다. 이 마이그레이션은 `learning_topics`와 `learning_notes`를 만들며 공통 인증 테이블의 모듈 등록을 재사용합니다. 이어 [주제 썸네일 마이그레이션](migrations/202611180002_learning_topic_thumbnails.sql)을 적용합니다. 이 파일은 기존 주제에 선택 썸네일 열을 추가합니다. 마지막으로 [포스트잇 사진 마이그레이션](migrations/202611180003_learning_note_photos.sql)을 적용합니다. 썸네일과 예전 포스트잇 사진은 압축본을 각 레코드에 저장합니다.
+
+포스트잇 한 장에 사진을 4장까지 붙이려면 [포스트잇 사진 파일 마이그레이션](migrations/202612260003_learning_note_photo_files.sql)을 한 번 실행합니다. `learning_notes.photo_paths`와 비공개 버킷 `post-it-learner-photos`(장당 300KB, WebP·JPEG), 본인 폴더만 읽고 쓰는 정책을 만듭니다. 앱보다 먼저 적용해야 합니다. 적용 전에는 새 앱이 포스트잇을 불러오지 못합니다.
 
 로그인한 사용자가 포스트잇 러너 모듈 이용 권한을 가지고 있어야 조회와 저장이 가능합니다. 사용자마다 빈 목록으로 시작합니다. 다른 계정으로 주제 주소를 열어 개인 주제와 기록이 표시되지 않는지 확인합니다. 같은 기록을 두 창에 열고 편집한 뒤 두 번째 저장에서 충돌 안내가 표시되는지도 확인합니다.
 

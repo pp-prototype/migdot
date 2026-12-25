@@ -199,12 +199,32 @@ button.danger, .learner [role="alert"], .dialog [role="alert"] {
 .learner .note[data-tone="blue"] { background: #dfedf5; }
 
 .notePhoto {
+  position: relative;
   flex: 1;
   min-height: 0;
   width: 100%;
+}
+
+.notePhoto img {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   border: 3px solid #fffdf5;
   border-radius: 3px;
+}
+
+.photoCount {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 1px 7px;
+  border-radius: 3px;
+  background: #fffdf5;
+  color: var(--ink);
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 1.5;
 }
 
 .noteExcerpt {
@@ -299,6 +319,36 @@ button.danger, .learner [role="alert"], .dialog [role="alert"] {
 
 .thumbnailField img.photoPreview, .photoPreview {
   max-height: 200px;
+}
+
+.detailPhotos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.photoList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photoList li {
+  display: grid;
+  gap: 6px;
+}
+
+.photoList img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  background: var(--paper);
+  border-radius: 10px;
 }
 
 @media (max-width: 760px) {

@@ -27,8 +27,9 @@ test('포스트잇에서 발견을 뽑아 계정에 저장하고 충돌 시 변�
     if (pathname.endsWith('/learning_topics')) return json([{ id: 'topic-ds', name: '다크소울 방송 일기' }])
     if (pathname.endsWith('/learning_notes')) {
       expect(searchParams.get('topic_id')).toBe('eq.topic-ds')
-      return json([{ id: 'note-7', topic_id: 'topic-ds', registration_number: 7, title: '가고일 잡음', body: '12트 만에 잡았다', tag: '보스', created_at: '2026-11-30T14:00:00.000Z', photo_jpeg: null }])
+      return json([{ id: 'note-7', topic_id: 'topic-ds', registration_number: 7, title: '가고일 잡음', body: '12트 만에 잡았다', tag: '보스', created_at: '2026-11-30T14:00:00.000Z', photo_jpeg: '/9j/AQ==', photo_paths: [`${uid}/one.webp`] }])
     }
+    if (pathname.endsWith('/object/sign/post-it-learner-photos')) return json([{ path: `${uid}/one.webp`, error: null, signedURL: `/object/sign/post-it-learner-photos/${uid}/one.webp?token=t` }])
     if (!pathname.endsWith('/exp_essay_workspaces')) return json({ code: 'unexpected' }, 400)
     if (method === 'GET') {
       expect(searchParams.get('owner_id')).toBe('eq.' + uid)
@@ -56,6 +57,7 @@ test('포스트잇에서 발견을 뽑아 계정에 저장하고 충돌 시 변�
   await essay.getByLabel('이 게임의 방송 일기가 담긴 주제').selectOption('topic-ds')
   await essay.getByRole('button', { name: '연결' }).click()
   await expect(essay.getByRole('heading', { name: '가고일 잡음' })).toBeVisible()
+  await expect(essay.getByRole('img', { name: '포스트잇 첨부 사진', includeHidden: true })).toHaveCount(2)
   await essay.getByLabel('이 포스트잇에서 발견한 것 한 가지').fill('두 번째 가고일이 나오면 공략 정보의 가치가 생긴다.')
   await essay.getByText('가설', { exact: true }).click()
   await essay.getByLabel('기획서 장').selectOption('2')

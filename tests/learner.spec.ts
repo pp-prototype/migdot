@@ -188,7 +188,7 @@ test('캡처를 보드나 편집창에 붙여넣으면 포스트잇 사진이 �
   await pasteImage(page, 'window')
   await expect(editor).toBeVisible()
   await expect(editor.getByRole('heading', { name: '포스트잇 작성' })).toBeVisible()
-  await expect(editor.getByRole('img', { name: '등록할 사진 미리보기' })).toBeVisible()
+  await expect(editor.getByRole('img', { name: '등록할 사진 1 미리보기' })).toBeVisible()
   // The capture alone is a post-it; the words can come later.
   await editor.getByRole('button', { name: '저장', exact: true }).click()
   await expect(editor).not.toBeVisible()
@@ -202,15 +202,79 @@ test('캡처를 보드나 편집창에 붙여넣으면 포스트잇 사진이 �
   await expect(page.getByRole('region', { name: '포스트잇 상세' }).getByRole('heading', { name: '보스 전 회복' })).toBeVisible()
 
   await page.getByRole('button', { name: '새 포스트잇' }).click()
-  await expect(editor.getByRole('img', { name: '등록할 사진 미리보기' })).toHaveCount(0)
+  await expect(editor.getByRole('img', { name: '등록할 사진 1 미리보기' })).toHaveCount(0)
   await editor.getByLabel('내용').focus()
   await pasteImage(page, 'dialog textarea')
-  await expect(editor.getByRole('img', { name: '등록할 사진 미리보기' })).toBeVisible()
+  await expect(editor.getByRole('img', { name: '등록할 사진 1 미리보기' })).toBeVisible()
   await expect(editor.getByLabel('내용')).toHaveValue('')
-  await editor.getByRole('button', { name: '사진 제거' }).click()
+  await editor.getByRole('button', { name: '사진 1 제거' }).click()
   await editor.getByRole('button', { name: '저장', exact: true }).click()
   await expect(editor.getByRole('alert')).toHaveText('제목, 내용, 사진 중 하나는 있어야 합니다.')
   await editor.getByLabel('내용').fill('한 줄만 붙인다')
   await editor.getByRole('button', { name: '저장', exact: true }).click()
   await expect(page.getByRole('button', { name: '한 줄만 붙인다' })).toBeVisible()
+})
+
+/** A noisy picture, the hardest kind to compress. */
+async function noisyPng(page: import('@playwright/test').Page, width: number, height: number) {
+  const base64 = await page.evaluate(([w, h]) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const context = canvas.getContext('2d')!
+    const image = context.createImageData(w, h)
+    for (let i = 0; i < image.data.length; i += 4) {
+      image.data[i] = Math.random() * 256
+      image.data[i + 1] = Math.random() * 256
+      image.data[i + 2] = Math.random() * 256
+      image.data[i + 3] = 255
+    }
+    context.putImageData(image, 0, 0)
+    return canvas.toDataURL('image/png').split(',')[1]
+  }, [width, height])
+  return Buffer.from(base64, 'base64')
+}
+
+test('사진을 한 번에 여러 장 붙이고 네 장까지만 받는다', async ({ page }) => {
+  await page.goto('/post-it-learner/try')
+  await page.getByRole('button', { name: '새 주제' }).click()
+  const editor = page.getByRole('dialog')
+  await editor.getByLabel('이름').fill('연속 캡처')
+  await editor.getByRole('button', { name: '저장', exact: true }).click()
+  await page.getByRole('button', { name: '새 포스트잇' }).click()
+
+  // 2000 x 1700 of noise is over 10 MB as PNG, which used to be refused.
+  const big = await noisyPng(page, 2000, 1700)
+  expect(big.length).toBeGreaterThan(10 * 1024 * 1024)
+  const small = await noisyPng(page, 60, 40)
+  const file = (name: string, buffer: Buffer) => ({ name, mimeType: 'image/png', buffer })
+  const picker = editor.getByLabel('사진 (선택, 4장까지)')
+  await picker.setInputFiles([file('big.png', big), file('broken.png', Buffer.from('no image')), file('b.png', small)])
+  const previews = editor.getByRole('img', { name: /등록할 사진 \d 미리보기/ })
+  await expect(editor.getByRole('alert')).toContainText('broken.png')
+  await expect(previews).toHaveCount(2)
+  const stored = await previews.first().evaluate(async (image: HTMLImageElement) => {
+    await image.decode()
+    return { bytes: (await (await fetch(image.src)).blob()).size, edge: Math.max(image.naturalWidth, image.naturalHeight) }
+  })
+  expect(stored.bytes).toBeLessThanOrEqual(300 * 1024)
+  expect(stored.edge).toBeLessThanOrEqual(1280)
+
+  await picker.setInputFiles([file('c.png', small), file('d.png', small), file('e.png', small)])
+  await expect(editor.getByRole('alert')).toContainText('4장까지라 1장은 빼 두었습니다')
+  await expect(previews).toHaveCount(4)
+  await expect(picker).toBeDisabled()
+  await editor.getByRole('button', { name: '사진 4 제거' }).click()
+  await expect(picker).toBeEnabled()
+  await editor.getByRole('button', { name: '저장', exact: true }).click()
+
+  const card = page.getByRole('button', { name: '포스트잇 #1 캡처' })
+  await expect(card.getByText('+2')).toBeVisible()
+  await card.click()
+  const detail = page.getByRole('region', { name: '포스트잇 상세' })
+  await expect(detail.getByRole('img', { name: /첨부 사진/ })).toHaveCount(3)
+  for (const width of [400, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await noOverflow(page)).toBe(true)
+  }
 })

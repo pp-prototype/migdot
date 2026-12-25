@@ -11,7 +11,8 @@ import shell from './learner-shell.module.css'
 import { noteHeading, type LearningRecords, type NoteRecord, type TopicRecord } from './records'
 import type { TopicActivity } from './topic-summaries'
 import { agoLabel, topicState, type TopicState } from './topic-state'
-import { clipboardImage, thumbnailUrl } from './thumbnail'
+import PhotoCount from './PhotoCount'
+import { clipboardImages, thumbnailUrl } from './thumbnail'
 import { randomId } from '../../shared/lib/uuid'
 import defaultCover from './assets/design.svg'
 import styles from './cloud.module.css'
@@ -46,7 +47,7 @@ function LibraryView({ records, root, mode, topicId, invalid }: { records: Learn
   const [status, setStatus] = useState('')
   const [revision, setRevision] = useState(0)
   const [draft, setDraft] = useState<Draft | null>(null)
-  const [pasted, setPasted] = useState<{ draft: string; file: File } | null>(null)
+  const [pasted, setPasted] = useState<{ draft: string; files: File[] } | null>(null)
   const [closing, setClosing] = useState(false)
   const [arriving, setArriving] = useState(false)
   const detail = useRef<HTMLElement>(null)
@@ -109,11 +110,11 @@ function LibraryView({ records, root, mode, topicId, invalid }: { records: Learn
     if (!boardTopic || draft) return
     const topic = boardTopic
     function onPaste(event: ClipboardEvent) {
-      const file = clipboardImage(event.clipboardData)
-      if (!file || event.defaultPrevented) return
+      const files = clipboardImages(event.clipboardData)
+      if (!files.length || event.defaultPrevented) return
       event.preventDefault()
       const id = randomId()
-      setPasted({ draft: id, file })
+      setPasted({ draft: id, files })
       setDraft({ kind: 'note', id, topic })
     }
     window.addEventListener('paste', onPaste)
@@ -242,7 +243,10 @@ function LibraryView({ records, root, mode, topicId, invalid }: { records: Learn
                 <button className={styles.backToBoard} onClick={() => closeNote()}><Icon name="back" />목록으로</button>
               </div>
               {selected ? <>
-                {selected.photo_jpeg && <img className={styles.detailPhoto} src={thumbnailUrl(selected.photo_jpeg)} alt="포스트잇 첨부 사진" />}
+                {selected.photos.length > 0 && <div className={styles.detailPhotos}>
+                  {selected.photos.map((photo, index) => <img key={photo.path ?? 'row'} className={styles.detailPhoto} src={photo.url}
+                    alt={selected.photos.length > 1 ? `포스트잇 첨부 사진 ${index + 1}` : '포스트잇 첨부 사진'} />)}
+                </div>}
                 {selected.body && <p className={styles.body}>{selected.body}</p>}
                 <p className={styles.meta}>{selected.registration_number && <><span className={shell.noteNumber}>#{selected.registration_number}</span> · </>}{dateFormat.format(new Date(selected.created_at))}{selected.tag && ` · #${selected.tag}`}</p>
                 <button className={shell.detailAction} onClick={() => setDraft({ kind: 'note', id: selected.id, topic: selected.topic_id, record: selected })}><Icon name="edit" />{selected.title || selected.body ? '포스트잇 수정' : '글 쓰기'}</button>
@@ -272,9 +276,9 @@ function LibraryView({ records, root, mode, topicId, invalid }: { records: Learn
                     >
                       <span className={shell.pin} aria-hidden="true" />
                       {note.registration_number && <span className={`${shell.noteNumber} ${shell.noteCorner}`}>#{note.registration_number}</span>}
-                      {note.photo_jpeg && <img className={styles.notePhoto} src={thumbnailUrl(note.photo_jpeg)} alt="" />}
+                      {note.photos.length > 0 && <span className={styles.notePhoto}><img src={note.photos[0].url} loading="lazy" alt="" /><PhotoCount count={note.photos.length} /></span>}
                       {note.title && <strong>{note.title}</strong>}
-                      {!note.photo_jpeg && note.body && <span className={styles.noteExcerpt} aria-hidden="true">{note.body}</span>}
+                      {!note.photos.length && note.body && <span className={styles.noteExcerpt} aria-hidden="true">{note.body}</span>}
                       <span className={styles.meta}>{dateFormat.format(new Date(note.created_at))}{note.tag && ` · #${note.tag}`}</span>
                     </button>
                   </li>)}
@@ -322,6 +326,6 @@ function LibraryView({ records, root, mode, topicId, invalid }: { records: Learn
       setArriving(true)
       refresh()
     }} />}
-    {draft && <RecordEditor key={draft.id} draft={draft} pastedImage={pasted?.draft === draft.id ? pasted.file : undefined} records={records} cancel={() => setDraft(null)} done={finish} />}
+    {draft && <RecordEditor key={draft.id} draft={draft} pastedImages={pasted?.draft === draft.id ? pasted.files : undefined} records={records} cancel={() => setDraft(null)} done={finish} />}
   </div>
 }

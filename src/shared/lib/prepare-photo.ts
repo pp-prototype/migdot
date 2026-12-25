@@ -9,6 +9,8 @@ type Options = {
   jpegFallback?: boolean
   /** Smaller than the usual 1600px for photos only seen small. */
   longEdge?: number
+  /** A tighter size cap than 2 MB. A busy photo gets a lower quality, then fewer pixels, until it fits. */
+  maxBytes?: number
 }
 
 export const PHOTO_LONG_EDGE = 1600
@@ -29,7 +31,7 @@ const encode = (canvas: HTMLCanvasElement, type: string, quality: number) =>
  * Shrinks a picked photo to a WebP of at most 1600px on the long edge. Redrawing on a canvas also drops
  * EXIF, including where the photo was taken.
  */
-export async function preparePhoto(file: File, { jpegFallback = false, longEdge = PHOTO_LONG_EDGE }: Options = {}): Promise<PreparedPhoto> {
+export async function preparePhoto(file: File, { jpegFallback = false, longEdge = PHOTO_LONG_EDGE, maxBytes = MAX_OUTPUT }: Options = {}): Promise<PreparedPhoto> {
   if (file.type && !ACCEPTED.includes(file.type)) throw new Error('JPG, PNG, WebP 사진만 올릴 수 있어요')
   if (file.size > MAX_INPUT) throw new Error('20MB보다 큰 사진은 올릴 수 없어요')
   let bitmap: ImageBitmap
@@ -61,7 +63,15 @@ export async function preparePhoto(file: File, { jpegFallback = false, longEdge 
   for (const quality of [0.82, 0.7, 0.55]) {
     const blob = type === 'image/webp' && quality === 0.82 ? probe : await encode(canvas, type, quality)
     if (!blob || blob.type !== type) throw new Error('이 브라우저에서는 사진을 줄이지 못했어요')
-    if (blob.size <= MAX_OUTPUT) return { blob, type, ...size }
+    if (blob.size <= maxBytes) return { blob, type, ...size }
+  }
+  for (let scale = 0.8; scale > 0.3; scale *= 0.8) {
+    const smaller = document.createElement('canvas')
+    smaller.width = Math.max(1, Math.round(size.width * scale))
+    smaller.height = Math.max(1, Math.round(size.height * scale))
+    smaller.getContext('2d')!.drawImage(canvas, 0, 0, smaller.width, smaller.height)
+    const blob = await encode(smaller, type, 0.6)
+    if (blob?.type === type && blob.size <= maxBytes) return { blob, type, width: smaller.width, height: smaller.height }
   }
   throw new Error('사진이 너무 커요 · 다른 사진을 골라 주세요')
 }
