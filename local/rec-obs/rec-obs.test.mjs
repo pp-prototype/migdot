@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
 import { STYLES, UsageMeter, fromPlayRecData, parseArgs, toOverlay } from './core.mjs'
 import { startServer } from './server.mjs'
-import { LayoutSync, applyLayout } from './obs-layout.mjs'
-import { LiveClock, obsAuth, watchObs } from './obs-watch.mjs'
+import { LayoutSync, applyLayout, layoutDiffers } from './obs-layout.mjs'
+import { LiveClock, obsAuth, readObsPassword, watchObs } from './obs-watch.mjs'
 import { createHash } from 'node:crypto'
 import { DRAWINGS, PALETTES, png } from './state-art.mjs'
 import { CANVAS, PRESETS, overlaySettings, transform } from './studio/layout.mjs'
@@ -495,7 +495,49 @@ describe('ratio change moves OBS', () => {
     obs = 'auth-failed'
     await sync.want('wide')
     assert.equal(sync.state.status, 'failed')
-    assert.match(sync.state.message, /--obs-password/)
+    assert.match(sync.state.message, /자동으로 다시 연결/)
+  })
+
+  test('after a restart, moves OBS again only when the scene does not show the kept ratio', async () => {
+    const bars = { positionX: 24, positionY: 72, boundsType: 'OBS_BOUNDS_SCALE_INNER', boundsWidth: 1248, boundsHeight: 936, width: 1920, height: 1080, sourceWidth: 1920, sourceHeight: 1080, cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 }
+    const stale = sceneObs({ gameKind: 'monitor_capture', gameBox: bars })
+    assert.equal(await layoutDiffers(stale.request, 'retro', 8765), true)
+    assert.ok(stale.calls.every(([type]) => type.startsWith('Get')), 'looking changes nothing')
+    const make = (obs, extra) => new LayoutSync({ port: () => 8765, request: obs.request, obsStatus: () => 'connected', ...extra })
+    const again = make(stale, { handled: 'retro', verify: true })
+    await again.connected()
+    assert.equal(again.state.status, 'idle', 'waits for the ratio from MIG DOT')
+    await again.want('retro')
+    assert.equal(again.state.status, 'applied')
+
+    const done = sceneObs({ gameKind: 'monitor_capture', gameBox: { ...bars, cropLeft: 240, cropRight: 240 } })
+    const request = async (type, data) => {
+      const result = await done.request(type, data)
+      return type === 'GetInputSettings' && data.inputName === 'Overlay' ? { inputSettings: { ...result.inputSettings, url: 'http://127.0.0.1:8765/overlay?mode=retro' } } : result
+    }
+    const kept = make({ request }, { handled: 'retro', verify: true })
+    await kept.want('retro')
+    assert.equal(kept.state.status, 'idle')
+  })
+
+  test('reads the password OBS uses, falls back to the saved one, and reconnects when it changes', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'rec-obs-'))
+    try {
+      const file = join(dir, 'config.json')
+      assert.equal(await readObsPassword(file), null)
+      await writeFile(file, JSON.stringify({ server_password: 'fresh' }))
+      assert.equal(await readObsPassword(file), 'fresh')
+    } finally { await rm(dir, { recursive: true, force: true }) }
+    let list = ['old', 'secret']
+    const fallback = watchObs({ WebSocketImpl: fakeObs({ password: 'secret' }).FakeSocket, retryMs: 20, passwords: async () => list })
+    try { await until(() => fallback.status() === 'connected') } finally { fallback.stop() }
+    list = ['old']
+    const later = watchObs({ WebSocketImpl: fakeObs({ password: 'secret' }).FakeSocket, retryMs: 20, passwords: async () => list })
+    try {
+      await until(() => later.status() === 'auth-failed')
+      list = ['secret']
+      await until(() => later.status() === 'connected')
+    } finally { later.stop() }
   })
 
   test('sends requests over the OBS connection it already keeps', async () => {

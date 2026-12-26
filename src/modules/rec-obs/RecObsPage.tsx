@@ -278,7 +278,7 @@ function Ratio({ value, disabled, onPick }: { value: Overlay['mode']; disabled: 
       <summary>OBS가 바뀌지 않나요?</summary>
       <ol className={s.steps}>
         <li>방송 컴퓨터에서 Launch한 창이 켜져 있어야 합니다.</li>
-        <li>OBS의 도구 → WebSocket 서버 설정에서 서버를 켜고, 비밀번호를 한 번 저장한 뒤 다시 Launch하세요. <code>npm run rec-obs:setup -- --obs-password 비밀번호</code></li>
+        <li>OBS의 도구 → WebSocket 서버 설정에서 서버가 켜져 있어야 합니다. 비밀번호는 자동으로 읽으니 입력하지 않아도 됩니다.</li>
         <li>그래도 그대로면 방송 컴퓨터에서 <a href="http://127.0.0.1:8765/" target="_blank" rel="noreferrer">로컬 서버 상태</a>를 열어 'OBS 배치' 줄의 이유를 확인하세요.</li>
       </ol>
     </details>

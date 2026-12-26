@@ -1,6 +1,9 @@
 // REC-OBS local runtime: watches OBS through obs-websocket v5 so the broadcast clock starts when OBS goes live,
 // not when this server starts. Node 22 built-ins only (global WebSocket, node:crypto).
 import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 
 export const OBS_DEFAULT_PORT = 4455
 const OUTPUT_EVENTS = 1 << 6 // EventSubscription.Outputs: StreamStateChanged, RecordStateChanged
@@ -11,6 +14,21 @@ const sha = text => createHash('sha256').update(text).digest('base64')
 /** obs-websocket v5 authentication string. */
 export function obsAuth(password, salt, challenge) {
   return sha(sha(password + salt) + challenge)
+}
+
+/** Where OBS keeps its own WebSocket settings on this computer. */
+export function obsSettingsFile(env = process.env, platform = process.platform) {
+  const base = platform === 'win32' ? env.APPDATA ?? join(homedir(), 'AppData', 'Roaming')
+    : platform === 'darwin' ? join(homedir(), 'Library', 'Application Support') : join(homedir(), '.config')
+  return join(base, 'obs-studio', 'plugin_config', 'obs-websocket', 'config.json')
+}
+
+/** The password OBS uses now, so the player never types it; null when it cannot be read. It only answers OBS on 127.0.0.1. */
+export async function readObsPassword(file = obsSettingsFile()) {
+  try {
+    const { server_password: password } = JSON.parse((await readFile(file, 'utf8')).replace(/^\uFEFF/, ''))
+    return typeof password === 'string' ? password : null
+  } catch { return null }
 }
 
 /**
@@ -48,13 +66,15 @@ export class LiveClock {
 
 /**
  * Connects to OBS and keeps reconnecting (OBS may start after this server). Options: port, password,
- * onChange({ live, since }), onConnected(), log(line), WebSocketImpl, retryMs. A wrong password stops the attempts.
+ * passwords() (async, the passwords to try in order; replaces password), onChange({ live, since }), onConnected(),
+ * log(line), WebSocketImpl, retryMs. When every password is wrong it waits until passwords() returns something else.
  * Returns { stop(), status(), request(type, data) } where status is 'connecting' | 'connected' | 'waiting' | 'auth-failed' | 'stopped'.
  */
-export function watchObs({ port = OBS_DEFAULT_PORT, password = '', onChange = () => {}, onConnected = () => {}, log = () => {}, WebSocketImpl = globalThis.WebSocket, retryMs = 10_000, now = () => Date.now() } = {}) {
+export function watchObs({ port = OBS_DEFAULT_PORT, password = '', passwords = async () => [password], onChange = () => {}, onConnected = () => {}, log = () => {}, WebSocketImpl = globalThis.WebSocket, retryMs = 10_000, now = () => Date.now() } = {}) {
   const clock = new LiveClock()
   const pending = new Map()
   let requests = 0
+  let candidates = [], attempt = 0
   let socket = null, timer = null, state = 'connecting', stopped = false, everConnected = false
   // The first known state is always reported, even "not live": the window may have been closed mid-broadcast last time,
   // and MIG DOT would keep showing that broadcast as running.
@@ -77,14 +97,28 @@ export function watchObs({ port = OBS_DEFAULT_PORT, password = '', onChange = ()
   }
 
   function schedule() {
-    if (stopped || state === 'auth-failed') return
+    if (stopped) return
     state = 'waiting'
     timer = setTimeout(connect, retryMs)
   }
 
-  function connect() {
+  /** Every password was refused: asking OBS again only helps once they change. */
+  async function awaitPassword() {
+    const next = await passwords()
+    if (stopped) return
+    if (JSON.stringify(next) !== JSON.stringify(candidates)) void connect()
+    else timer = setTimeout(awaitPassword, retryMs)
+  }
+
+  async function connect() {
     if (stopped) return
     state = 'connecting'
+    candidates = await passwords()
+    attempt = 0
+    if (!stopped) open()
+  }
+
+  function open() {
     let sock
     try { sock = new WebSocketImpl(`ws://127.0.0.1:${port}`, 'obswebsocket.json') } catch { schedule(); return }
     socket = sock
@@ -96,7 +130,7 @@ export function watchObs({ port = OBS_DEFAULT_PORT, password = '', onChange = ()
       const { op, d = {} } = message
       if (op === 0) {
         const identify = { rpcVersion: 1, eventSubscriptions: OUTPUT_EVENTS }
-        if (d.authentication) identify.authentication = obsAuth(password, d.authentication.salt, d.authentication.challenge)
+        if (d.authentication) identify.authentication = obsAuth(candidates[attempt] ?? '', d.authentication.salt, d.authentication.challenge)
         send(1, identify)
       } else if (op === 2) {
         state = 'connected'
@@ -130,10 +164,12 @@ export function watchObs({ port = OBS_DEFAULT_PORT, password = '', onChange = ()
       if (socket !== sock) return
       socket = null
       dropPending()
-      if (event?.code === 4009) {
+      if (event?.code === 4009 && !stopped) {
+        if (++attempt < candidates.length) return open()
         state = 'auth-failed'
         if (clock.reset() || !reported) changed()
-        log('[OBS] 비밀번호가 맞지 않아 방송 시계는 이 창을 켠 시각부터 셉니다. 비밀번호 저장: npm run rec-obs:setup -- --obs-password <비밀번호>')
+        log('[OBS] 비밀번호가 맞지 않아 OBS와 연결하지 못했습니다. OBS의 도구 → WebSocket 서버 설정에서 비밀번호를 새로 만들고 적용하면 자동으로 다시 연결합니다.')
+        timer = setTimeout(awaitPassword, retryMs)
         return
       }
       if (clock.reset() || (!reported && !stopped)) changed()
@@ -142,7 +178,7 @@ export function watchObs({ port = OBS_DEFAULT_PORT, password = '', onChange = ()
     sock.onerror = () => {}
   }
 
-  connect()
+  void connect()
   return {
     status: () => state,
     clock,

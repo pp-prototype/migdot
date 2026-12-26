@@ -9,7 +9,7 @@ import {
   DEFAULT_INTERVAL_SECONDS, DEFAULT_PORT, EMPTY_OVERLAY, STYLES, UsageMeter, VERSION, fromPlayRecData, headerBytes, homeDir, parseArgs, toOverlay,
 } from './core.mjs'
 import { LAYOUT_VERSION, LayoutSync } from './obs-layout.mjs'
-import { OBS_DEFAULT_PORT, watchObs } from './obs-watch.mjs'
+import { OBS_DEFAULT_PORT, readObsPassword, watchObs } from './obs-watch.mjs'
 
 const ASSETS = fileURLToPath(new URL('../../public/_rec-obs/', import.meta.url))
 const STUDIO = fileURLToPath(new URL('./studio/', import.meta.url))
@@ -89,7 +89,7 @@ export async function startServer(options = {}) {
   const lastLayout = demo ? null : await readJson(layoutFile)
   const lastMode = lastLayout?.mode === 'retro' && lastLayout.version === LAYOUT_VERSION ? 'retro' : 'wide'
   const layout = new LayoutSync({
-    handled: lastMode, log,
+    handled: lastMode, verify: Boolean(lastLayout), log,
     port: () => server.address().port,
     obsStatus: () => obsWatch?.status() ?? 'off',
     request: (type, data) => obsWatch.request(type, data),
@@ -283,10 +283,12 @@ async function main() {
 
   let server
   try {
-    // The broadcast clock follows OBS when a password is saved (or OBS needs none); --no-obs turns it off.
-    const obsPassword = typeof args['obs-password'] === 'string' ? args['obs-password'] : config?.obsPassword ?? ''
+    // The broadcast clock follows OBS, whose password is read from its own settings; --no-obs turns it off.
+    // OBS's own settings come first: the saved password goes stale whenever OBS makes a new one.
+    const passwords = async () => typeof args['obs-password'] === 'string' ? [args['obs-password']]
+      : [...new Set([await readObsPassword(), config?.obsPassword ?? ''].filter(value => value !== null))]
     const obsPort = Number(args['obs-port'] ?? config?.obsPort ?? OBS_DEFAULT_PORT)
-    const obs = args['no-obs'] || (demo && !args.obs) ? null : { port: obsPort, password: obsPassword }
+    const obs = args['no-obs'] || (demo && !args.obs) ? null : { port: obsPort, passwords }
     server = await startServer({ port, intervalSeconds, home, demo, config, obs, style: typeof args.style === 'string' ? args.style : undefined, dataFile: typeof args.data === 'string' ? args.data : undefined })
   } catch (error) {
     if (error.code === 'EADDRINUSE') {

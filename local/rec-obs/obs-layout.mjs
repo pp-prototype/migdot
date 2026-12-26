@@ -130,13 +130,37 @@ export async function applyLayout(request, mode, port) {
 }
 
 /**
+ * True when the scene on air plainly does not show this ratio: its overlay page is on the other one, or the game sits in
+ * a layout slot with the black bars still in it. A game the player moved elsewhere by hand is not a mismatch. Changes nothing.
+ */
+export async function layoutDiffers(request, mode, port) {
+  const urls = new Map(), items = new Map()
+  let differs = false
+  await applyLayout(async (type, data) => {
+    if (type.startsWith('Get')) {
+      const result = await request(type, data)
+      if (type === 'GetInputSettings') urls.set(data.inputName, result.inputSettings?.url)
+      if (type === 'GetSceneItemList') for (const item of result.sceneItems) items.set(`${data.sceneName}/${item.sceneItemId}`, item)
+      return result
+    }
+    if (type === 'SetInputSettings' && data.inputSettings.url) {
+      if ((overlayUrl(urls.get(data.inputName), port).searchParams.get('mode') ?? 'wide') !== mode) differs = true
+    }
+    if (type === 'SetSceneItemTransform' && 'cropLeft' in data.sceneItemTransform && inSlot(items.get(`${data.sceneName}/${data.sceneItemId}`), 'game')) differs = true
+    return {}
+  }, mode, port)
+  return differs
+}
+
+/**
  * Keeps OBS on the ratio chosen in MIG DOT. Only a change of the ratio moves anything: a layout arranged by hand in OBS
  * survives restarts. handled is the ratio OBS was last moved to; before any move it is MIG DOT's default, 16:9, so only
- * a ratio the player picked starts one. want(mode) after each pull; connected() when OBS answers. A change made while OBS was closed waits.
+ * a ratio the player picked starts one. verify: handled comes from an earlier run, so look at OBS once before trusting it.
+ * want(mode) after each pull; connected() when OBS answers. A change made while OBS was closed waits.
  */
 export class LayoutSync {
-  constructor({ handled = 'wide', port, request, obsStatus, onHandled = () => {}, log = () => {} }) {
-    Object.assign(this, { handled, port, request, obsStatus, onHandled, log })
+  constructor({ handled = 'wide', verify = false, port, request, obsStatus, onHandled = () => {}, log = () => {} }) {
+    Object.assign(this, { handled, verify, port, request, obsStatus, onHandled, log })
     this.mode = handled
     this.busy = false
     this.failed = null
@@ -146,6 +170,7 @@ export class LayoutSync {
   want(mode) {
     if (mode !== this.mode) this.failed = null
     this.mode = mode
+    this.wanted = true
     return this.run()
   }
 
@@ -153,12 +178,22 @@ export class LayoutSync {
 
   async run() {
     if (this.busy) return
+    if (this.verify && this.wanted && this.obsStatus() === 'connected') {
+      this.verify = false
+      const mode = this.mode
+      if (mode === this.handled) {
+        this.busy = true
+        // A scene that cannot be read is left as it is, like before.
+        if (await layoutDiffers(this.request, mode, this.port()).catch(() => false)) this.handled = null
+        this.busy = false
+      }
+    }
     if (this.mode === this.handled) { if (this.state.status !== 'applied') this.state = { status: 'idle', message: '' }; return }
     if (this.failed === this.mode) return
     const obs = this.obsStatus()
     if (obs === 'off') return
     if (obs !== 'connected') {
-      const message = obs === 'auth-failed' ? 'OBS 비밀번호가 맞지 않습니다. npm run rec-obs:setup -- --obs-password <비밀번호> 로 저장하고 다시 Launch 하세요.'
+      const message = obs === 'auth-failed' ? 'OBS 비밀번호가 맞지 않습니다. OBS의 도구 → WebSocket 서버 설정에서 비밀번호를 새로 만들고 적용하면 자동으로 다시 연결합니다.'
         : 'OBS가 켜지면 배치를 바꿉니다.'
       if (this.state.message !== message) this.log(`[배치] ${RATIO[this.mode]}로 바꾸지 못했습니다. ${message}`)
       this.state = { status: obs === 'auth-failed' ? 'failed' : 'waiting', message }

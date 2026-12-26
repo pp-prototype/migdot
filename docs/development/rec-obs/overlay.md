@@ -16,7 +16,7 @@
 
 ## 비율 전환 (로컬 서버)
 
-`local/rec-obs/obs-layout.mjs`. `LayoutSync`는 가져온 `mode`가 마지막으로 OBS에 적용한 값(`%APPDATA%\rec-obs\layout.json`, 없으면 `wide`)과 다를 때만 `applyLayout`을 부른다. OBS 연결은 방송 시계의 `watchObs` 하나를 같이 쓴다(`request`, `onConnected`).
+`local/rec-obs/obs-layout.mjs`. `LayoutSync`는 가져온 `mode`가 마지막으로 OBS에 적용한 값(`%APPDATA%\rec-obs\layout.json`, 없으면 `wide`)과 다를 때만 `applyLayout`을 부른다. OBS 연결은 방송 시계의 `watchObs` 하나를 같이 쓴다(`request`, `onConnected`). 서버를 다시 켠 뒤 첫 연결에서는 기록만 믿지 않고 `layoutDiffers`로 송출 장면을 한 번 읽어, 오버레이 비율이 다르거나 게임 칸에 검은 띠가 남아 있으면 다시 옮긴다. 비밀번호는 `readObsPassword`가 OBS 설정 파일에서 읽고, 거절되면 `config.json`에 저장된 값을 쓴다.
 
 - 먼저 모든 장면을 읽어 계획을 세우고, 소스를 알아볼 수 없으면 아무것도 바꾸지 않는다. 중간에 OBS가 거절하면 앞 단계를 되돌린다.
 - 게임: 두 프리셋의 게임 칸 안에서 폭이나 높이를 채우는 비브라우저 소스 전부. 없으면 켜진 캡처 소스가 하나일 때만. 채팅: 채팅 칸의 브라우저 소스, 없으면 주소에 `chat`이 든 하나.
