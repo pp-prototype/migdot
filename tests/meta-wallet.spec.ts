@@ -377,7 +377,8 @@ test.describe('단말기 · 로컬 체험', () => {
     await page.mouse.down()
     await page.mouse.move(card.x + 1200, card.y + 15, { steps: 6 })
     await page.mouse.up()
-    // The others are confirmed at once; one that differs is typed on its own.
+    // Living money paid by card is asked once; then the others are confirmed at once, one that differs is typed on its own.
+    await page.getByRole('button', { name: '없습니다', exact: true }).click()
     await expect(page.getByRole('heading', { name: '나머지는 계획대로입니까?' })).toBeVisible()
     await page.getByRole('button', { name: /^전세 적금/ }).click()
     await page.keyboard.type('3100001')
@@ -400,6 +401,7 @@ test.describe('단말기 · 로컬 체험', () => {
     await button(page, '보고하기').click()
     await page.keyboard.type('376900')
     await button(page, '긁기').click()
+    await page.getByRole('button', { name: '없습니다', exact: true }).click()
     await button(page, '계획대로입니다').click()
     await expect(page.getByRole('heading', { name: '놀 돈을 75,000원 넘겼습니다.' })).toBeVisible()
     await expect(button(page, '지금 보고')).toHaveCount(0)
@@ -609,6 +611,7 @@ test.describe('단말기 · 효과음', () => {
     await page.keyboard.type('2000')
     await expect(page.locator('main output')).toHaveText('452,000')
     await page.getByRole('button', { name: '생활비 카드 긁기', exact: true }).press('Enter')
+    await page.getByRole('button', { name: '없습니다', exact: true }).click()
     await page.getByRole('button', { name: '계획대로입니다', exact: true }).click()
     await expect(page.getByRole('region', { name: '단계 판정서' })).toContainText('승인')
     await expect.poll(() => played(page)).toEqual(expect.arrayContaining(['scan_confirm.wav', 'receipt_print.wav', 'call_button.wav']))
@@ -635,7 +638,7 @@ test.describe('단말기 · 효과음', () => {
     expect(await swipes()).toEqual([])
     await page.keyboard.type('452000')
     await page.getByRole('button', { name: '생활비 카드 긁기', exact: true }).press('Enter')
-    await expect(page.getByRole('button', { name: '계획대로입니다', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '이번 주 카드로 쓴 생활비를 찍으세요.' })).toBeVisible()
     expect(await swipes()).toEqual(['scan_confirm.wav'])
   })
 
