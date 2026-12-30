@@ -37,7 +37,7 @@
 .card[data-role=debt] { background: var(--debt); }
 @keyframes deal { from { translate: 0 -36px; opacity: 0; } }
 .hint { position: absolute; z-index: -1; right: 0; bottom: 34px; font-size: 15px; }
-.body { position: relative; padding: 14px 8px 8px; border: solid; border-width: 14px 12px 16px 12px; border-image: url(/meta-wallet/shell.webp) 56 50 63 50 / 14px 12px 16px 12px stretch; background: #e2cdac; color: var(--ink); }
+.body { position: relative; padding: 14px 8px 8px; border: solid; border-width: 14px 12px 16px 12px; border-image: url(/meta-wallet/shell.webp) 56 50 63 50 / 14px 12px 16px 12px stretch; background: #e2cdac padding-box; color: var(--ink); }
 .panel { display: grid; gap: 12px; }
 .lcd { display: flex; flex-direction: column; gap: 6px; min-height: 148px; padding: 8px 12px; border: 6px solid; border-image: url(/meta-wallet/lcd.webp) 16 fill / 6px stretch; font-family: var(--print); color: #161a10; }
 .lcd h2 { font-size: 20px; font-weight: 700; line-height: 1.4; color: inherit; }
@@ -57,7 +57,7 @@
 .actions button { flex: 1 1 auto; min-width: 44px; min-height: 50px; padding: 8px 12px; font-size: 17px; }
 .actions button:first-child:not(:disabled, [data-quiet=true]) { border-image-source: url(/meta-wallet/keys/green-up.webp); color: #fff; }
 .actions button:first-child:not(:disabled, [data-quiet=true]):active { border-image-source: url(/meta-wallet/keys/green-down.webp); }
-.actions button:disabled { color: #4c4a43; filter: grayscale(1) opacity(.7); }
+.actions button:disabled { color: var(--ink); filter: grayscale(1) brightness(.9); }
 .actions:has(> :nth-child(7)) { display: grid; grid-template-columns: repeat(4, 1fr); }
 .actions:has(> :nth-child(7)) button:nth-child(n):not(:disabled) { border-image-source: url(/meta-wallet/keys/ivory-up.webp); color: var(--ink); }
 
