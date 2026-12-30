@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
   addDays, addReport, choose, confirmTransfer, dueDay, expected, explain, guideOf, missedWeeks, moneyNotice, mustType, needsReason, pendingPayday, playLeft, raiseOffer, requiredOf, sumOf, transferOrder,
-  undoReport, verdictOf, withdraw, type Account, type Balances, type Program, type Role,
+  undoReport, verdictOf, weeklyOf, withdraw, type Account, type Balances, type Program, type Role,
 } from '../supabase/functions/_shared/money.ts'
 import { addItem, canDrop, dropAccount } from '../src/modules/meta-wallet/accounts'
 import { sampleProgram, sampleStages } from '../src/modules/meta-wallet/samples'
@@ -43,6 +43,17 @@ test.describe('첫날의 배분', () => {
     const p = opened({ bills: [{ id: 'b', name: '월세', amount: 700_000, dom: 5, account: 'f' }], accounts: [...opened().accounts, account('d', 'debt')], debts: [debt], essential: 125_000 })
     expect(guideOf(p)).toEqual({ fixed: 700_000, club: 0, debt: 310_000, essential: 543_000, play: 62_000, live: 812_000, rest: 878_000, short: 0 })
   })
+  test('개통 때 적은 한 달 필수 생활비를 한 주 금액으로 바꿔도 한 달 금액은 그대로다', () => {
+    // 월급 210만, 고정비 48만, 모임비 13만, 대출 납부 30만, 한 달 생활비 80만: 39만이 남아야 한다.
+    const p = opened({
+      income: 2_100_000, essential: weeklyOf(800_000), accounts: [...opened().accounts, account('c', 'club'), account('d', 'debt')],
+      bills: [{ id: 'b', name: '고정비', amount: 480_000, dom: 5, account: 'f' }, { id: 'c', name: '모임', amount: 130_000, dom: 3, account: 'c' }],
+      debts: [{ ...debt, balance: 7_000_000, min: 300_000 }],
+    })
+    expect(guideOf(p)).toMatchObject({ essential: 800_000, short: 0 })
+    for (const monthly of [1000, 543_000, 800_000, 1_234_000, 99_999_000]) expect(guideOf(opened({ essential: weeklyOf(monthly) })).essential).toBe(monthly)
+  })
+
   test('모임 회비는 빚도 저축도 아니게 따로 뗀다', () => {
     const p = addItem(opened(), 'club', { id: 'c', name: '계모임', amount: 50_000, dom: 3 })
     expect(p.accounts.at(-1)).toMatchObject({ role: 'club', name: '모임' })
@@ -353,7 +364,9 @@ test.describe('단말기 · 로컬 체험', () => {
     await button(page, '다 적었습니다').click()
     await add({ 이름: '카드론', '남은 금액 (원)': '3,000,000', '금리 (연 %)': '14', '한 달 납부액 (원)': '310,000', '나가는 날 (일)': '10' })
     await button(page, '다 적었습니다').click()
-    await type('125000')
+    await expect(page.getByRole('heading', { name: '한 달에 꼭 써야 하는 생활비는 얼마입니까?' })).toBeVisible()
+    await type('543000')
+    await expect(page.getByRole('region', { name: '배분표' })).toBeVisible()
     await expect(page.getByRole('heading', { name: '한 달 생활비 812,000원, 저축과 추가 상환 828,000원입니다.' })).toBeVisible()
     await button(page, '내 배분 넣기').click()
     await button(page, '통장 더하기').click()
