@@ -48,6 +48,7 @@ export function Statement({ p, r, latest }: { p: Program; r: Report; latest: boo
       {r.over > 0 && <p>놀 돈 {money(r.over)} 초과.{latest && <><br />이번 주 놀 돈은 {money(Math.max(0, p.play - r.over))}입니다.</>}</p>}
       {r.missing.map(m => <p key={m.account}>{accountOf(p, m.account).name} 통장이 신고 없이 {money(m.amount)} 줄었습니다.</p>)}
     </div>}
+    {!!r.card && <Line name="카드로 쓴 생활비" value={money(r.card)} />}
     {r.reason && <Line name="이유" value={r.reason} />}
     {latest && p.choice && <>
       {(r.over > 0 || r.missing.length > 0) && <Rule />}

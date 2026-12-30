@@ -3,23 +3,25 @@ import {
   type Account, type Balances, type Program,
 } from '../../../supabase/functions/_shared/money.ts'
 
-export type SampleStage = 'closed' | 'measure' | 'verdict' | 'due' | 'payday' | 'rest'
+export type SampleStage = 'closed' | 'measure' | 'verdict' | 'due' | 'payday' | 'rest' | 'play'
 export const sampleStages: { id: SampleStage; label: string }[] = [
   { id: 'closed', label: '개통 전' }, { id: 'measure', label: '측정 중' }, { id: 'verdict', label: '측정 끝' },
-  { id: 'rest', label: '평소' }, { id: 'due', label: '보고일, 승인 앞' }, { id: 'payday', label: '월급날' },
+  { id: 'rest', label: '평소' }, { id: 'due', label: '보고일, 승인 앞' }, { id: 'payday', label: '월급날' }, { id: 'play', label: '놀 돈 통장' },
 ]
 
 /** Lives the program day by day through the real rules, so every sample is a state the app can reach. */
 export function sampleProgram(today: string, stage: SampleStage): Program | null {
   if (stage === 'closed') return null
-  const weeks = { measure: 2, verdict: 4, rest: 7, due: 8, payday: 6 }[stage]
+  // 'play' is 'due' with living split into food and a play account, and a few weeks partly paid by card.
+  const split = stage === 'play'
+  const weeks = { measure: 2, verdict: 4, rest: 7, due: 8, payday: 6, play: 8 }[stage]
   // 'rest' was reported yesterday; 'measure', 'due' and 'payday' stop just before today's step.
-  const lastDay = stage === 'verdict' ? today : stage === 'due' ? addDays(today, -7) : stage === 'payday' ? addDays(today, -3) : addDays(today, -1)
-  const openedAt = addDays(lastDay, -7 * (stage === 'due' ? weeks - 1 : weeks))
+  const lastDay = stage === 'verdict' ? today : stage === 'due' || split ? addDays(today, -7) : stage === 'payday' ? addDays(today, -3) : addDays(today, -1)
+  const openedAt = addDays(lastDay, -7 * (stage === 'due' || split ? weeks - 1 : weeks))
   const payday = Number(addDays(today, stage === 'payday' ? 0 : 9).slice(8))
   const dom = (n: number) => ((payday + n - 1) % 28) + 1
   const accounts: Account[] = [
-    { id: 'fixed', name: '월급', role: 'fixed' }, { id: 'live', name: '생활비', role: 'live' }, { id: 'save', name: '비상금', role: 'save' }, { id: 'house', name: '전세 적금', role: 'save' },
+    { id: 'fixed', name: '월급', role: 'fixed' }, { id: 'live', name: split ? '식비' : '생활비', role: 'live' }, ...(split ? [{ id: 'play', name: '데이트', role: 'play' as const }] : []), { id: 'save', name: '비상금', role: 'save' }, { id: 'house', name: '전세 적금', role: 'save' },
     { id: 'debt', name: '상환', role: 'debt' }, { id: 'club', name: '모임', role: 'club' },
   ]
   let p: Program = {
@@ -35,16 +37,19 @@ export function sampleProgram(today: string, stage: SampleStage): Program | null
   const before = addDays(nextPayday(p, openedAt), -1)
   const due = (id: string) => items.filter(i => i.account === id).reduce((sum, i) => sum + i.amount * datesOf(i.dom, openedAt, before).length, 0)
   // Living runs above the first day's split while measuring; the start balance carries it.
-  const b: Balances = { fixed: due('fixed') + 20_000, live: 35_000 * daysBetween(openedAt, before) + 420_000, save: 120_000, house: 300_000, debt: due('debt') + 80_000, club: due('club') + 30_000 }
+  const b: Balances = { fixed: due('fixed') + 20_000, live: 35_000 * daysBetween(openedAt, before) + 420_000, save: 120_000, house: 300_000, debt: due('debt') + 80_000, club: due('club') + 30_000, play: 0 }
   const at = (day: string, hour: number) => Date.parse(`${day}T${String(hour).padStart(2, '0')}:00:00+09:00`)
   let id = 0
   for (let day = openedAt; day <= lastDay; day = addDays(day, 1)) {
     const yesterday = addDays(day, -1)
     if (day > openedAt) {
       // The week before the last report ran 40,000 over, so 'rest' has something to say.
-      const over = stage === 'rest' && day > addDays(lastDay, -7) ? 40_000 / 7 : 0
+      const over = (stage === 'rest' || split) && day > addDays(lastDay, -7) ? 40_000 / 7 : 0
       const daily = !p.choice ? 35_000 : (p.essential + p.play - (p.reports.at(-1)?.over ?? 0)) / 7
-      b.live -= daily + over
+      // Play money leaves the play account while it holds any; the rest comes out of food.
+      const fun = split ? Math.min(b.play, Math.max(0, daily - p.essential / 7) + over) : 0
+      b.play -= fun
+      b.live -= daily + over - fun
       for (const item of items) if (datesOf(item.dom, yesterday, day).length) b[item.account] -= item.amount
       const pending = pendingPayday(p, day)
       if (pending && day < today) {
@@ -56,9 +61,10 @@ export function sampleProgram(today: string, stage: SampleStage): Program | null
     }
     if ((Date.parse(day) - Date.parse(openedAt)) % (7 * 86_400_000) === 0) {
       const typed = Object.fromEntries(mustType(p, day).map(a => [a, Math.max(0, Math.round(b[a] / 1000) * 1000)]))
-      p = addReport(p, { id: `s${id++}`, at: at(day, 20), day, typed })
+      const card = split && day > addDays(lastDay, -21) ? (day > addDays(lastDay, -7) ? 40_000 : 30_000) : 0
+      p = addReport(p, { id: `s${id++}`, at: at(day, 20), day, typed, ...(card && p.reports.length ? { card } : {}) })
       const last = p.reports.at(-1)!
-      if (needsReason(last)) p = explain(p, last.id, '친구 생일 저녁')
+      if (needsReason(last)) p = explain(p, last.id, split ? '영화 예매가 겹침' : '친구 생일 저녁')
       if (p.stage === 0 && p.reports.length === 5 && stage !== 'verdict') p = choose(p, 'period', day, at(day, 21))
     }
   }

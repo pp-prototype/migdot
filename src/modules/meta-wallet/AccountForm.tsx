@@ -4,7 +4,7 @@ import { randomId } from '../../shared/lib/uuid'
 import { canDrop, dropAccount, type Setup } from './accounts'
 import s from './terminal.module.css'
 
-const more: Role[] = ['save', 'fixed', 'debt', 'club']
+const roleChoices: Role[] = ['save', 'fixed', 'debt', 'club', 'play']
 
 /** Names, how many accounts there are, and which bill leaves which. `keep`: a dropped account stays in past reports. */
 export default function AccountForm({ value, onChange, keep = false }: { value: Setup; onChange: (next: Setup) => void; keep?: boolean }) {
@@ -13,6 +13,8 @@ export default function AccountForm({ value, onChange, keep = false }: { value: 
   const items = [...value.bills.map(b => ({ ...b, list: 'bills' as const })), ...value.debts.map(d => ({ ...d, list: 'debts' as const }))]
     .map(item => ({ ...item, choices: accountsOf(value, value.accounts.find(a => a.id === item.account)!.role) })).filter(item => item.choices.length > 1)
   const count = (r: Role) => accountsOf(value, r).length
+  // At most one play account: with it, the living account holds essentials only.
+  const more = roleChoices.filter(r => r !== 'play' || !count('play'))
   return <div className={s.item}>
     {open.map((a, i) => <div key={a.id} className={s.name}>
       <label className={s.ask}>{roleNames[a.role]}{count(a.role) > 1 && ` ${open.slice(0, i + 1).filter(x => x.role === a.role).length}`}<input value={a.name} maxLength={8} autoComplete="off" onChange={e => onChange({ ...value, accounts: value.accounts.map(x => (x.id === a.id ? { ...x, name: e.target.value } : x)) })} /></label>
@@ -20,7 +22,8 @@ export default function AccountForm({ value, onChange, keep = false }: { value: 
     </div>)}
     <div className={`${s.name} ${s.wide}`}>
       <label className={s.ask}>더할 통장의 역할<select className={s.pick} value={role} onChange={e => setRole(e.target.value as Role)}>{more.map(r => <option key={r} value={r}>{roleNames[r]}</option>)}</select></label>
-      <button type="button" className={s.plain} onClick={() => onChange({ ...value, accounts: [...value.accounts, { id: randomId(), role, name: `${roleNames[role]}${count(role) ? ` ${count(role) + 1}` : ''}` }] })}>통장 더하기</button>
+      <button type="button" className={s.plain} onClick={() => { onChange({ ...value, accounts: [...value.accounts, { id: randomId(), role, name: `${roleNames[role]}${count(role) ? ` ${count(role) + 1}` : ''}` }] }); if (role === 'play') setRole('save') }}>통장 더하기</button>
+      {role === 'play' && more.includes('play') && <p className={s.note}>놀 돈 통장을 두면 생활비 통장에는 필수만 넣습니다. 다음 월급날부터 나눠 지시합니다.</p>}
     </div>
     {items.map(item => <label key={item.id} className={s.ask}>{item.name}, 나가는 통장<select className={s.pick} value={item.account} onChange={e => {
       const account = e.target.value

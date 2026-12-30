@@ -340,7 +340,11 @@ test('체험 예시는 어느 날짜에 열어도 이름대로의 상태다', ()
   for (let i = 0; i < 400; i += 7) {
     const today = addDays('2026-12-24', i)
     const line = Object.fromEntries(sampleStages.map(({ id }) => [id, walletView(sampleProgram(today, id), today).action.label]))
-    expect(line, today).toEqual({ closed: '개통하기', measure: '단말기 보기', verdict: '판정서 보기', rest: '단말기 보기', due: '보고하기', payday: '지시서 보기' })
+    expect(line, today).toEqual({ closed: '개통하기', measure: '단말기 보기', verdict: '판정서 보기', rest: '단말기 보기', due: '보고하기', payday: '지시서 보기', play: '보고하기' })
+    const play = sampleProgram(today, 'play')!
+    expect(playId(play), today).toBe('play')
+    expect(play.reports.some(r => r.card), today).toBe(true)
+    expect(lastMonth(play, today), today).not.toBeNull()
   }
 })
 
@@ -524,6 +528,43 @@ test.describe('단말기 · 로컬 체험', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
     const small = await page.locator('header button, header nav a').evaluateAll(all => all.filter(e => e.getBoundingClientRect().height < 44).map(e => e.textContent))
     expect(small).toEqual([])
+  })
+
+  test('놀 돈 통장이 있으면 두 장을 긁고, 카드로 쓴 생활비를 한 줄 남긴다', async ({ page }) => {
+    await stage(page, '놀 돈 통장')
+    await button(page, '보고하기').click()
+    await page.keyboard.type('300000')
+    await button(page, '식비 카드 긁기').press('Enter')
+    await page.keyboard.type('150000')
+    await button(page, '데이트 카드 긁기').press('Enter')
+    await expect(page.getByRole('heading', { name: '이번 주 카드로 쓴 생활비를 찍으세요.' })).toBeVisible()
+    await page.keyboard.type('40000')
+    await button(page, '긁기').click()
+    await button(page, '계획대로입니다').click()
+    await expect(page.getByRole('region', { name: '주간 명세서' })).toContainText('카드로 쓴 생활비40,000원')
+  })
+  test('카드로 쓴 생활비가 없으면 한 번 눌러 넘긴다', async ({ page }) => {
+    await stage(page, '놀 돈 통장')
+    await button(page, '보고하기').click()
+    await page.keyboard.type('300000')
+    await button(page, '식비 카드 긁기').press('Enter')
+    await page.keyboard.type('150000')
+    await button(page, '데이트 카드 긁기').press('Enter')
+    await button(page, '없습니다').click()
+    await button(page, '계획대로입니다').click()
+    await expect(page.getByRole('region', { name: '주간 명세서' })).not.toContainText('카드로 쓴 생활비')
+  })
+  test('놀 돈 통장은 설정에서 더하고, 인출 신고 대상이 아니다', async ({ page }) => {
+    await page.getByRole('link', { name: '설정' }).click()
+    await expect(page.getByRole('combobox', { name: '더할 통장의 역할' }).locator('option', { hasText: '놀 돈' })).toHaveCount(1)
+    await page.getByRole('link', { name: '단말기' }).click()
+    await stage(page, '놀 돈 통장')
+    await page.getByRole('link', { name: '설정' }).click()
+    await expect(page.getByRole('combobox', { name: '더할 통장의 역할' }).locator('option', { hasText: '놀 돈' })).toHaveCount(0)
+    await page.getByRole('link', { name: '단말기' }).click()
+    await button(page, '인출 신고').click()
+    await expect(page.getByRole('heading', { name: '어느 통장에서 뺍니까?' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^데이트/ })).toHaveCount(0)
   })
 
   test('400px에서 모든 시점이 넘치지 않고 누를 곳이 충분히 크다', async ({ page }) => {
