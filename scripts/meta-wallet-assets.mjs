@@ -1,4 +1,4 @@
-/* global URL, console, document, Image, Buffer */
+/* global URL, console, document, Image, Buffer, process */
 // Cuts the Meta Wallet asset pack into 9-slice parts for the card terminal.
 // Run: node scripts/meta-wallet-assets.mjs <unzipped meta_wallet_asset_pack_v1 folder> [png-preview-folder]
 //   → public/meta-wallet/{shell,lcd,keybed}.webp, keys/{ivory,red,yellow,green}-{up,down}.webp, sfx/*.wav

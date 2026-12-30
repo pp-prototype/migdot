@@ -388,6 +388,18 @@ test.describe('단말기 · 로컬 체험', () => {
     await expect(page.getByRole('region', { name: '이체 확인서' })).toContainText('900,000')
   })
 
+  test('단말기 부품 이미지를 모든 시점에서 불러온다', async ({ page }) => {
+    const loaded = new Set<string>(), failed: string[] = []
+    page.on('response', r => { const u = new URL(r.url()); if (!u.pathname.startsWith('/meta-wallet/')) return; if (r.ok()) loaded.add(u.pathname); else failed.push(u.pathname) })
+    for (const { label } of sampleStages) await stage(page, label)
+    await stage(page, '보고일, 승인 앞')
+    await button(page, '보고하기').click()
+    await expect(page.getByRole('group', { name: '숫자판' })).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    expect(failed).toEqual([])
+    for (const part of ['shell', 'lcd', 'keybed', 'keys/ivory-up', 'keys/red-up', 'keys/yellow-up', 'keys/green-up']) expect([...loaded]).toContain(`/meta-wallet/${part}.webp`)
+  })
+
   test('400px에서 모든 시점이 넘치지 않고 누를 곳이 충분히 크다', async ({ page }) => {
     await page.setViewportSize({ width: 400, height: 860 })
     for (const { label } of sampleStages) {

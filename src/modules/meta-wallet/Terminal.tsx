@@ -97,7 +97,6 @@ export default function Terminal({ screen, busy, padKey, paper, foot }: { screen
   return <div className={s.unit}>
     <div className={s.track}>{card && <Card key={card.name + card.note} card={card} />}{card?.onSwipe && <span className={s.hint} aria-hidden="true">오른쪽으로 긁기</span>}</div>
     <div className={s.body}>
-      <div className={s.groove} />
       <div className={s.panel}>
         <div className={s.lcd} aria-live="polite">
           <h2>{screen.say}</h2>
@@ -108,7 +107,6 @@ export default function Terminal({ screen, busy, padKey, paper, foot }: { screen
         {pad ? <Keypad key={padKey} pad={pad} busy={busy} />
           : !!actions?.length && <div className={s.actions}>{actions.map(a => <button key={a.label} type="button" data-quiet={a.quiet} onClick={a.onClick} disabled={busy || a.disabled}>{a.label}</button>)}</div>}
       </div>
-      <div className={s.mouth} />
     </div>
     <div className={s.out}>{paper}</div>
     {foot}
