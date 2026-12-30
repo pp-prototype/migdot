@@ -2,13 +2,15 @@
 // Cuts the Meta Wallet asset pack into 9-slice parts for the card terminal.
 // Run: node scripts/meta-wallet-assets.mjs <unzipped meta_wallet_asset_pack_v1 folder> [png-preview-folder]
 //   → public/meta-wallet/{shell,lcd,keybed}.webp, keys/{ivory,red,yellow,green}-{up,down}.webp, sfx/*.wav
+// The four sounds are written at 0.35 of the pack's level (16-bit PCM samples scaled, rounded, clamped), so the
+// page needs no volume code: iOS ignores HTMLMediaElement.volume.
 // The pack itself stays out of the repo (art/ is not committed).
 //
 // Values for terminal.module.css (output image pixels):
 //   body fill colour   #e2cdac (centre of the plain beige frame)
 //   border-image-slice (top right bottom left): shell 56 50 63 50 · lcd 16 · keybed 12 · keycaps 24 24 34 24 (up and down)
 //   Output sizes: shell 1086×362, lcd 607×226, keybed 363×225, keycaps 160 wide (up 155-156, down 147-148 high).
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium } from '@playwright/test'
 
@@ -95,7 +97,25 @@ for (const [name, url] of Object.entries(result.files)) {
   writeFileSync(join(out, `${name}.webp`), Buffer.from(url.split(',')[1], 'base64'))
   console.log(`${name}.webp`)
 }
-for (const name of ['key_click', 'scan_confirm', 'receipt_print', 'call_button']) copyFileSync(join(packDir, 'assets/sfx', `${name}.wav`), join(out, 'sfx', `${name}.wav`))
+const SFX_GAIN = 0.35
+function scaleWav(buf) {
+  const wav = Buffer.from(buf)
+  if (wav.toString('ascii', 0, 4) !== 'RIFF' || wav.toString('ascii', 8, 12) !== 'WAVE') throw new Error('not a WAV file')
+  let at = 12, bits = 0
+  while (at + 8 <= wav.length) {
+    const id = wav.toString('ascii', at, at + 4), size = wav.readUInt32LE(at + 4)
+    if (id === 'fmt ') { if (wav.readUInt16LE(at + 8) !== 1) throw new Error('WAV is not PCM'); bits = wav.readUInt16LE(at + 22) }
+    if (id === 'data') {
+      if (bits !== 16) throw new Error('WAV is not 16-bit')
+      const end = Math.min(at + 8 + size, wav.length)
+      for (let i = at + 8; i + 2 <= end; i += 2) wav.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(wav.readInt16LE(i) * SFX_GAIN))), i)
+      return wav
+    }
+    at += 8 + size + (size & 1)
+  }
+  throw new Error('WAV has no data chunk')
+}
+for (const name of ['key_click', 'scan_confirm', 'receipt_print', 'call_button']) writeFileSync(join(out, 'sfx', `${name}.wav`), scaleWav(readFileSync(join(packDir, 'assets/sfx', `${name}.wav`))))
 console.log(`body fill ${result.fill}`)
 for (const [name, v] of Object.entries(slices)) console.log(`slice ${name}: ${v.join(' ')}`)
 

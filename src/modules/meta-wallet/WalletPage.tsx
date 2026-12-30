@@ -8,7 +8,7 @@ import Desk, { type Save } from './Desk'
 import { seoulToday } from './format'
 import Opening from './Opening'
 import Records from './Records'
-import { useSoundOn } from './sound'
+import { useSoundOn, warmSounds } from './sound'
 import { sampleProgram, sampleStages, type SampleStage } from './samples'
 import Setup from './Setup'
 import { loadWallet, saveWallet, WalletConflict, type Snapshot } from './storage'
@@ -28,6 +28,7 @@ function Counter({ owner }: { owner?: string }) {
   const [stage, setStage] = useState<SampleStage>('rest')
   const [snapshot, setSnapshot] = useState<Snapshot | null>(() => (owner ? null : sample(today, 'rest')))
   const [soundOn, toggleSound] = useSoundOn()
+  useEffect(warmSounds, [])
   const [attempt, setAttempt] = useState(0)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)

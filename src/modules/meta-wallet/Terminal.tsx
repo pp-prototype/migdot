@@ -28,7 +28,7 @@ export function Feed({ children, fresh = true, stamp }: { children: ReactNode; f
   return <div ref={ref} className={s.fed} data-fresh={first || undefined}>{children}</div>
 }
 
-export type CardView = { role: Role; name: string; note: string; onSwipe?: () => void }
+export type CardView = { role: Role; name: string; note: string; /** False when the desk refused the swipe. */ onSwipe?: () => boolean | void }
 
 /** Dragged along the groove; past two thirds counts. Enter on the card does the same. */
 function Card({ card }: { card: CardView }) {
@@ -41,7 +41,7 @@ function Card({ card }: { card: CardView }) {
     if (start.current === null) return
     start.current = null
     setHeld(false)
-    if (left > room() * .66) { navigator.vibrate?.(25); play('swipe'); card.onSwipe?.() }
+    if (left > room() * .66) { navigator.vibrate?.(25); if (card.onSwipe?.() !== false) play('swipe') }
     setLeft(0)
   }
   const move = (e: PointerEvent) => { if (start.current !== null) setLeft(Math.max(0, Math.min(room(), e.clientX - start.current))) }
@@ -49,7 +49,7 @@ function Card({ card }: { card: CardView }) {
     disabled={!card.onSwipe} aria-label={card.onSwipe ? `${card.name} 카드 긁기` : `${card.name} 카드`}
     onPointerDown={e => { if (!card.onSwipe) return; start.current = e.clientX; setHeld(true); e.currentTarget.setPointerCapture(e.pointerId) }}
     onPointerMove={move} onPointerUp={end} onPointerCancel={end}
-    onClick={e => { if (e.detail === 0) { play('swipe'); card.onSwipe?.() } }}><b>{card.name}</b><small>{card.note}</small></button>
+    onClick={e => { if (e.detail === 0) { if (card.onSwipe?.() !== false) play('swipe') } }}><b>{card.name}</b><small>{card.note}</small></button>
 }
 
 export type KeypadView = { value: number; onChange: (n: number) => void; onEnter: () => void; enter: string; onCancel: () => void; max?: number }

@@ -11,16 +11,32 @@ const listeners = new Set<() => void>()
 const audio: Partial<Record<Sound, HTMLAudioElement>> = {}
 let lastPrint = -Infinity
 
+type Session = { audioSession?: { type: string } }
+let session = false
+/** Safari 16.4+: ambient follows the silent switch and mixes with the user's music. */
+function ambient() {
+  if (session) return
+  session = true
+  try { const nav = navigator as Navigator & Session; if (nav.audioSession) nav.audioSession.type = 'ambient' } catch { /* not supported */ }
+}
+
+const elementOf = (sound: Sound) => (audio[sound] ??= new Audio(`/meta-wallet/sfx/${FILE[sound]}.wav`))
+
+/** Builds and starts loading the four elements, so the first tap does not wait for them. Safe to call again. */
+export function warmSounds() {
+  ambient()
+  for (const sound of Object.keys(FILE) as Sound[]) { const a = elementOf(sound); a.preload = 'auto'; a.load() }
+}
+
 export function play(sound: Sound) {
   if (!on) return
+  ambient()
   if (sound === 'print') {
     const now = performance.now()
     if (now - lastPrint < 500) return
     lastPrint = now
   }
-  const base = (audio[sound] ??= new Audio(`/meta-wallet/sfx/${FILE[sound]}.wav`))
-  const one = base.cloneNode() as HTMLAudioElement
-  one.volume = 0.35
+  const one = elementOf(sound).cloneNode() as HTMLAudioElement
   one.play().catch(() => {})
 }
 
