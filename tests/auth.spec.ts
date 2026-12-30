@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { safeReturnPath, parseAccess } from '../src/shared/auth/access'
 import { openSwitcher } from './helpers/shell'
 import { seoulDay } from '../supabase/functions/_shared/daily-dots.ts'
+import { sampleProgram } from '../src/modules/meta-wallet/samples'
 
 test.use({ baseURL: 'http://127.0.0.1:5176' })
 const userId = '22222222-2222-4222-8222-222222222222'
@@ -141,6 +142,20 @@ test('메타 월렛은 개통과 첫 보고를 서버에 저장하고 옛 기록
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page.getByRole('heading', { name: '이 공간의 이용 권한이 필요합니다.' })).toBeVisible()
   await expect(page.getByText('900,000')).toHaveCount(0)
+})
+
+test('메타 월렛은 결산 뒤에 남긴 한 줄을 서버에 저장한다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const control = await mockAuth(page, { moduleIds: ['meta-wallet'] })
+  const today = await page.evaluate(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(Date.now()))
+  control.wallet.seed({ revision: 'r1', workspace: { journal: {}, plan: {}, program: sampleProgram(today, 'payday') } })
+  await page.goto('/meta-wallet/records')
+  await page.getByLabel('이번 달 알게 된 것').fill('배달이 금요일에 몰린다')
+  await page.getByRole('button', { name: '남기기', exact: true }).click()
+  await expect(page.getByText('알게 된 것: 배달이 금요일에 몰린다')).toBeVisible()
+  expect((control.wallet.row()!.workspace as { program: { reviews: { note: string }[] } }).program.reviews).toMatchObject([{ note: '배달이 금요일에 몰린다' }])
+  await page.reload()
+  await expect(page.getByText('알게 된 것: 배달이 금요일에 몰린다')).toBeVisible()
 })
 
 test('메타 월렛은 저장에 실패하면 찍은 잔액을 두고, 다른 기기의 기록을 덮어쓰지 않는다', async ({ page }) => {

@@ -1,7 +1,11 @@
-import { useState } from 'react'
-import { accountOf, debtTotal, savedIn, stageNames, type Program, type Report } from '../../../supabase/functions/_shared/money.ts'
+import { useCallback, useState, type FormEvent } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { accountOf, addReview, crtLines, debtTotal, lastMonth, months, savedIn, stageNames, type Program, type Report } from '../../../supabase/functions/_shared/money.ts'
+import { Crt, Typed } from './Crt'
+import type { Save } from './Desk'
 import { dateLabel, money } from './format'
-import { Line, Paper, Rule, Statement } from './Papers'
+import { Line, Rule, Statement } from './Papers'
+import c from './crt.module.css'
 import s from './terminal.module.css'
 
 const W = 560, H = 110
@@ -22,18 +26,52 @@ function Chart({ p, role, name, now, pick }: { p: Program; role: 'save' | 'debt'
   </>
 }
 
-export default function Records({ p }: { p: Program }) {
+/** The line the month closes with. Written once; skipping leaves an empty line, so the month is not typed out again. */
+function Review({ p, payday, busy, save }: { p: Program; payday: string; busy: boolean; save: Save }) {
+  const [note, setNote] = useState('')
+  const written = (p.reviews ?? []).find(r => r.payday === payday)
+  if (written) return written.note ? <p className={c.said}>알게 된 것: {written.note}</p> : null
+  const send = (text: string) => void save(from => addReview(from, { payday, at: Date.now(), note: text }))
+  const submit = (e: FormEvent) => { e.preventDefault(); if (note.trim()) send(note.trim()) }
+  return <form className={c.ask} onSubmit={submit}>
+    <label>이번 달 알게 된 것 &gt;<input value={note} maxLength={60} autoComplete="off" onChange={e => setNote(e.target.value)} /></label>
+    <div className={c.keys}>
+      <button type="submit" className={c.key} disabled={busy || !note.trim()}>남기기</button>
+      <button type="button" className={c.key} disabled={busy} onClick={() => send('')}>적지 않기</button>
+    </div>
+  </form>
+}
+
+export default function Records({ p, today, busy, save }: { p: Program; today: string; busy: boolean; save: Save }) {
   const [shown, setShown] = useState(6)
-  if (!p.reports.length) return <div className={s.sheet}><Paper label="기록"><h2>기록</h2><Rule /><p>첫 보고를 하면 여기부터 이어집니다.</p></Paper></div>
+  const [typed, setTyped] = useState(false)
+  const onDone = useCallback(() => setTyped(true), [])
+  const fromPayday = (useLocation().state as { from?: string } | null)?.from === 'payday'
+  if (!p.reports.length) return <Crt><h2>기록</h2><p>첫 보고를 하면 여기부터 이어집니다.</p></Crt>
+  const month = lastMonth(p, today) ?? months(p).at(-1)!
+  // A month a payday closed is typed out the first time it is read.
+  const fresh = !!month.payday && !(p.reviews ?? []).some(r => r.payday === month.payday)
+  const earlier = months(p).filter(m => m.payday && m.payday !== month.payday).reverse()
   const reports = [...p.reports].reverse()
   const last = reports[0]
-  return <div className={s.sheet}><Paper label="기록">
-    <h2>기록</h2><Rule />
+  return <Crt>
+    <Typed key={month.payday ?? 'now'} lines={crtLines(p, month, today)} animate={fresh} onDone={onDone} />
+    {month.payday && (typed || !fresh) && <Review p={p} payday={month.payday} busy={busy} save={save} />}
+    {fromPayday && <Link className={c.back} to="/meta-wallet">월급날로</Link>}
+    {earlier.length > 0 && <details>
+      <summary>지난 결산</summary>
+      {earlier.map(m => <div key={m.payday}>
+        <Rule />
+        {crtLines(p, m, today).map((line, i) => <p key={i} className={line.startsWith('─') ? c.rule : undefined}>{line}</p>)}
+        {(p.reviews ?? []).find(r => r.payday === m.payday && r.note) && <p className={c.said}>알게 된 것: {p.reviews!.find(r => r.payday === m.payday)!.note}</p>}
+      </div>)}
+    </details>}
+    <h2>모은 돈과 빚</h2>
     <Chart p={p} role="save" name="모은 돈" now={savedIn(p, last)} pick={r => savedIn(p, r)} />
     {last.debtLeft > 0 && <Chart p={p} role="debt" name="남은 빚" now={debtTotal(p)} pick={r => r.debtLeft} />}
     {p.passes.map(pass => <Line key={pass.stage} name={`${pass.stage}단계 ${stageNames[pass.stage]}`} value={pass.skipped ? '건너뜀' : `${dateLabel(pass.day)} 승인`} />)}
     {p.withdrawals.length > 0 && <><Rule /><h3>인출 신고</h3>{[...p.withdrawals].reverse().map(w => <div key={w.id}><Line name={`${dateLabel(w.day)} ${accountOf(p, w.account).name}`} value={money(w.amount)} /><p className={s.note}>{w.reason}</p></div>)}</>}
     {reports.slice(0, shown).map(r => <div key={r.id} className={s.past}><Statement p={p} r={r} latest={false} /></div>)}
-    {reports.length > shown && <button type="button" className={s.plain} onClick={() => setShown(shown + 12)}>지난 명세서 더 보기</button>}
-  </Paper></div>
+    {reports.length > shown && <button type="button" className={c.key} onClick={() => setShown(shown + 12)}>지난 명세서 더 보기</button>}
+  </Crt>
 }

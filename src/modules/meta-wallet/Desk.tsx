@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { randomId } from '../../shared/lib/uuid'
 import {
   accountOf, addReport, liveId, choose, confirmTransfer, dailyMoney, daysBetween, dueDay, expected, explain, guideOf, lastClosing, lastReport, measureState, missedWeeks, monthlyOrder, mustType, needsReason,
@@ -39,6 +40,7 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
     return { kind: 'report', queue, step: 0, typed: {}, draft: prefill(from, queue[0], before), sent: false, before, card: from.reports.length ? null : 0 }
   }
   const [mode, setMode] = useState<Mode>(() => (begin ? startReport(p) : rest))
+  const navigate = useNavigate()
   const [reason, setReason] = useState('')
   // What was on the paper when the page opened does not print again.
   const [seen] = useState(() => `${p.reports.length}-${p.transfers.length}`)
@@ -174,6 +176,7 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
             { label: '월급 금액', onClick: () => setMode({ ...edit, field: 'income' }) },
             ...(own ? [{ label: '내 배분 고치기', onClick: () => setMode({ ...edit, field: 'split', own: edit.split.amounts }) }, { label: '교관 권장으로', onClick: () => setMode({ ...edit, split: { mode: 'guide', amounts: edit.split.amounts }, play: guideOf(p).play }) }]
               : [{ label: '놀 돈', onClick: () => setMode({ ...edit, field: 'play' }) }, { label: '내 배분 넣기', onClick: () => setMode({ ...edit, field: 'split', own: sumOf(edit.split.amounts) === p.income ? edit.split.amounts : monthlyOrder(p).amounts }) }]),
+            { label: '결산 보기', onClick: () => navigate('/meta-wallet/records', { state: { from: 'payday' } }) },
             { label: '아직 안 들어옴', onClick: () => setMode({ ...edit, later: true }) }] }
     return <Terminal busy={busy} screen={screen} padKey={field ?? ''} paper={<Paper label="이체 지시서"><Feed><OrderPaper p={p} o={o} /></Feed></Paper>} />
   }

@@ -106,7 +106,7 @@
 .figure { font-size: 44px; font-weight: 700; line-height: 1.2; text-align: right; letter-spacing: -.03em; white-space: nowrap; }
 .gauge { height: 20px; margin: 4px 0 10px; border: 2px solid var(--ink); }
 .gauge i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--ink) 0 4px, transparent 4px 6px); }
-.inverse { margin: 8px 0; padding: 10px 14px; background: var(--ink); color: #fff; font-size: 20px; font-weight: 700; line-height: 1.4; }
+.inverse { margin: 8px 0; padding: 10px 14px; background: var(--ink); color: var(--white); font-size: 20px; font-weight: 700; line-height: 1.4; }
 
 /* 승인: the one big moment. The paper stops, then the head prints the two letters slowly, line by line. */
 .approval { margin: 14px 0; padding: 14px 8px; border: 4px solid var(--ink); text-align: center; }

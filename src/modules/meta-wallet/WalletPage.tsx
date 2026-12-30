@@ -92,7 +92,7 @@ function Counter({ owner }: { owner?: string }) {
       : !p ? <Opening key={`${stage}${round}`} today={today} busy={busy} create={async program => { const made = await write(program); if (made) setOpened(true); return made }} />
         : <Routes>
           <Route index element={<Desk key={`${stage}${round}`} p={p} today={today} busy={busy} save={save} begin={opened || !started} />} />
-          <Route path="records" element={<Records p={p} />} />
+          <Route path="records" element={<Records p={p} today={today} busy={busy} save={save} />} />
           <Route path="setup" element={<Setup key={round} p={p} busy={busy} save={save} />} />
           <Route path="*" element={<div className={s.loading}><p>없는 화면입니다.</p><Link to="/meta-wallet">단말기로 이동</Link></div>} />
         </Routes>}

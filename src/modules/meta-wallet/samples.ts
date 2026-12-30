@@ -14,7 +14,7 @@ export function sampleProgram(today: string, stage: SampleStage): Program | null
   if (stage === 'closed') return null
   // 'play' is 'due' with living split into food and a play account, and a few weeks partly paid by card.
   const split = stage === 'play'
-  const weeks = { measure: 2, verdict: 4, rest: 7, due: 8, payday: 6, play: 8 }[stage]
+  const weeks = { measure: 2, verdict: 4, rest: 7, due: 8, payday: 6, play: 12 }[stage]
   // 'rest' was reported yesterday; 'measure', 'due' and 'payday' stop just before today's step.
   const lastDay = stage === 'verdict' ? today : stage === 'due' || split ? addDays(today, -7) : stage === 'payday' ? addDays(today, -3) : addDays(today, -1)
   const openedAt = addDays(lastDay, -7 * (stage === 'due' || split ? weeks - 1 : weeks))
@@ -44,7 +44,9 @@ export function sampleProgram(today: string, stage: SampleStage): Program | null
     const yesterday = addDays(day, -1)
     if (day > openedAt) {
       // The week before the last report ran 40,000 over, so 'rest' has something to say.
-      const over = (stage === 'rest' || split) && day > addDays(lastDay, -7) ? 40_000 / 7 : 0
+      // 'play' also went over once in the month a payday has closed, so its summary has something to say.
+      const late = day > addDays(lastDay, -7) || (split && day > addDays(lastDay, -35) && day <= addDays(lastDay, -28))
+      const over = (stage === 'rest' || split) && late ? 40_000 / 7 : 0
       const daily = !p.choice ? 35_000 : (p.essential + p.play - (p.reports.at(-1)?.over ?? 0)) / 7
       // Play money leaves the play account while it holds any; the rest comes out of food.
       const fun = split ? Math.min(b.play, Math.max(0, daily - p.essential / 7) + over) : 0
@@ -61,7 +63,7 @@ export function sampleProgram(today: string, stage: SampleStage): Program | null
     }
     if ((Date.parse(day) - Date.parse(openedAt)) % (7 * 86_400_000) === 0) {
       const typed = Object.fromEntries(mustType(p, day).map(a => [a, Math.max(0, Math.round(b[a] / 1000) * 1000)]))
-      const card = split && day > addDays(lastDay, -21) ? (day > addDays(lastDay, -7) ? 40_000 : 30_000) : 0
+      const card = split && day > addDays(lastDay, -35) ? (day > addDays(lastDay, -7) ? 40_000 : 30_000) : 0
       p = addReport(p, { id: `s${id++}`, at: at(day, 20), day, typed, ...(card && p.reports.length ? { card } : {}) })
       const last = p.reports.at(-1)!
       if (needsReason(last)) p = explain(p, last.id, split ? '영화 예매가 겹침' : '친구 생일 저녁')

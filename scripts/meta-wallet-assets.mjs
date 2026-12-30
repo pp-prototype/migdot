@@ -1,7 +1,8 @@
 /* global URL, console, document, Image, Buffer, process */
 // Cuts the Meta Wallet asset pack into 9-slice parts for the card terminal.
 // Run: node scripts/meta-wallet-assets.mjs <unzipped meta_wallet_asset_pack_v1 folder> [png-preview-folder]
-//   → public/meta-wallet/{shell,lcd,keybed}.webp, keys/{ivory,red,yellow,green}-{up,down}.webp, sfx/*.wav
+//   → public/meta-wallet/{shell,lcd,keybed,computer}.webp, keys/{ivory,red,yellow,green}-{up,down}.webp, sfx/*.wav
+// computer.webp is the CRT for the records: the whole body at 1086 wide; its screen is placed by the manifest's crt percent.
 // The four sounds are written at 0.35 of the pack's level (16-bit PCM samples scaled, rounded, clamped), so the
 // page needs no volume code: iOS ignores HTMLMediaElement.volume.
 // The pack itself stays out of the repo (art/ is not committed).
@@ -35,7 +36,7 @@ const slices = { shell: [56, 50, 63, 50], lcd: [16, 16, 16, 16], keybed: [12, 12
 
 const browser = await chromium.launch({ channel: 'chrome' })
 const page = await browser.newPage()
-const result = await page.evaluate(async ({ body, sheet, parts, bodyWidth, fillPatches, keyFrames, keyWidth }) => {
+const result = await page.evaluate(async ({ body, sheet, computer, parts, bodyWidth, fillPatches, keyFrames, keyWidth }) => {
   const load = async src => { const img = new Image(); img.src = src; await img.decode(); return img }
   const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c }
   const smooth = g => { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; return g }
@@ -46,6 +47,10 @@ const result = await page.evaluate(async ({ body, sheet, parts, bodyWidth, fillP
   const sh = canvasOf(bodyWidth, Math.round(bodyImg.height * bodyWidth / bodyImg.width))
   smooth(sh.getContext('2d')).drawImage(bodyImg, 0, 0, sh.width, sh.height)
   files.shell = webp(sh)
+  const computerImg = await load(computer)
+  const cm = canvasOf(bodyWidth, Math.round(computerImg.height * bodyWidth / computerImg.width))
+  smooth(cm.getContext('2d')).drawImage(computerImg, 0, 0, cm.width, cm.height)
+  files.computer = webp(cm)
   for (const [name, [x, y, w, h]] of Object.entries(parts)) {
     const c = canvasOf(Math.round(w / 2), Math.round(h / 2))
     smooth(c.getContext('2d')).drawImage(bodyImg, x, y, w, h, 0, 0, c.width, c.height)
@@ -87,7 +92,7 @@ const result = await page.evaluate(async ({ body, sheet, parts, bodyWidth, fillP
     files['keys/' + name] = webp(o)
   }
   return { files, fill }
-}, { body: readPng('assets/terminal_body.png'), sheet: readPng('assets/keycaps_sheet.png'), parts, bodyWidth: BODY_WIDTH, fillPatches, keyFrames, keyWidth: KEY_WIDTH })
+}, { body: readPng('assets/terminal_body.png'), sheet: readPng('assets/keycaps_sheet.png'), computer: readPng('assets/computer_body.png'), parts, bodyWidth: BODY_WIDTH, fillPatches, keyFrames, keyWidth: KEY_WIDTH })
 await browser.close()
 
 mkdirSync(join(out, 'keys'), { recursive: true })
@@ -115,7 +120,7 @@ function scaleWav(buf) {
   }
   throw new Error('WAV has no data chunk')
 }
-for (const name of ['key_click', 'scan_confirm', 'receipt_print', 'call_button']) writeFileSync(join(out, 'sfx', `${name}.wav`), scaleWav(readFileSync(join(packDir, 'assets/sfx', `${name}.wav`))))
+for (const name of ['key_click', 'scan_confirm', 'receipt_print', 'call_button', 'crt_boot']) writeFileSync(join(out, 'sfx', `${name}.wav`), scaleWav(readFileSync(join(packDir, 'assets/sfx', `${name}.wav`))))
 console.log(`body fill ${result.fill}`)
 for (const [name, v] of Object.entries(slices)) console.log(`slice ${name}: ${v.join(' ')}`)
 
