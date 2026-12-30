@@ -4,7 +4,7 @@ import { money } from './format'
 
 /** The part of a program that says which account does what. */
 export type Setup = Pick<Program, 'accounts' | 'salaryAccount' | 'bills' | 'debts'>
-export const defaultNames: Record<Role, string> = { fixed: '고정비', live: '생활비', save: '저축', debt: '상환', club: '모임' }
+export const defaultNames: Record<Role, string> = { fixed: '고정비', live: '생활비', play: '놀 돈', save: '저축', debt: '상환', club: '모임' }
 
 export function firstSetup(): Setup {
   const accounts = (['fixed', 'live', 'save'] as Role[]).map((role): Account => ({ id: randomId(), role, name: defaultNames[role] }))

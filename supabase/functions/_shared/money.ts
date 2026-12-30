@@ -4,9 +4,12 @@
  * Rules: docs/development/meta-wallet/design.md, chapter 2.
  */
 
-/** fixed: bills. live: essentials and play money. save: emergency fund and savings. debt: repayments. club: dues, neither debt nor savings. */
-export type Role = 'fixed' | 'live' | 'save' | 'debt' | 'club'
-/** One bank account, one job. There is one 'live' account, and as many of the others as needed. A closed one keeps its past. */
+/**
+ * fixed: bills. live: essentials, and play money too unless a 'play' account holds it. play: play money only.
+ * save: emergency fund and savings. debt: repayments. club: dues, neither debt nor savings.
+ */
+export type Role = 'fixed' | 'live' | 'play' | 'save' | 'debt' | 'club'
+/** One bank account, one job. There is one 'live' account, at most one 'play' account, and as many of the others as needed. A closed one keeps its past. */
 export type Account = { id: string; name: string; role: Role; closed?: boolean }
 /** By account id. */
 export type Balances = Record<string, number>
@@ -29,6 +32,8 @@ export type Report = {
   missing: { account: string; amount: number }[]
   reason: string
   debtLeft: number
+  /** Living money paid by credit card that week. Kept as a fact; the card bill is judged when it leaves an account. */
+  card?: number
 }
 /** `extras`: repaid on top at once, by account. */
 export type Transfer = { id: string; at: number; payday: string; income: number; amounts: Balances; extras: Balances; play: number }
@@ -65,8 +70,8 @@ export type Program = {
   raiseAsked: number
 }
 
-export const roles: Role[] = ['live', 'fixed', 'club', 'debt', 'save']
-export const roleNames: Record<Role, string> = { fixed: '고정비', live: '생활비', save: '저축', debt: '상환', club: '모임' }
+export const roles: Role[] = ['live', 'play', 'fixed', 'club', 'debt', 'save']
+export const roleNames: Record<Role, string> = { fixed: '고정비', live: '생활비', play: '놀 돈', save: '저축', debt: '상환', club: '모임' }
 export const stageNames: Record<Stage, string> = { 0: '측정', 1: '고정비 떼기', 2: '놀 돈', 3: '빚 정리', 4: '비상금', 5: '저축 올리기' }
 export const MONTH = 30.4
 export const MEASURE_DAYS = 28
@@ -110,6 +115,10 @@ export const openAccounts = (p: Pick<Program, 'accounts'>) => roles.flatMap(role
 export const accountsOf = (p: Pick<Program, 'accounts'>, role: Role) => p.accounts.filter(a => a.role === role && !a.closed)
 export const accountOf = (p: Pick<Program, 'accounts'>, id: string) => p.accounts.find(a => a.id === id)!
 export const liveId = (p: Pick<Program, 'accounts'>) => accountsOf(p, 'live')[0].id
+export const playId = (p: Pick<Program, 'accounts'>) => accountsOf(p, 'play')[0]?.id ?? null
+/** The accounts living money is spent from. Play money is judged on all of them together, so moving money between them is not going over. */
+export const spendIds = (p: Pick<Program, 'accounts'>) => { const play = playId(p); return play ? [liveId(p), play] : [liveId(p)] }
+const isSpend = (role: Role) => role === 'live' || role === 'play'
 const roleOf = (p: Pick<Program, 'accounts'>, id: string) => p.accounts.find(a => a.id === id)?.role
 export const billsOf = (p: Pick<Program, 'accounts' | 'bills'>, role: 'fixed' | 'club') => p.bills.filter(b => roleOf(p, b.account) === role)
 
@@ -238,15 +247,30 @@ export function expected(p: Program, id: string, today: string): number | null {
   return Math.max(0, seen.balances[id] + inflow(p, id, seen.at) - taken(p, id, seen.at) - dueSum(costs(p, id), seen.day, today))
 }
 /** What each account should hold today. Bills may leave a day late, so a dated account is only asked for what is still to be paid. */
+/** What the living accounts together should hold today: the number play money is judged on. */
+function pooledPlanned(p: Program, today: string): number | null {
+  const last = lastClosing(p)
+  if (!last || !(liveId(p) in last.balances)) return null
+  const days = daysBetween(last.day, today)
+  const allowed = (p.essential + p.play) * days / 7 - (p.play - playNow(p)) * Math.min(1, days / 7)
+  return Math.max(0, Math.round((total(spendIds(p).map(id => (last.balances[id] ?? 0) + inflow(p, id, last.at))) - allowed) / 100) * 100)
+}
+/** True once a payday has split living money and a closing report has seen both accounts since. */
+function splitSince(p: Program, last: Report | null): boolean {
+  const play = playId(p)
+  const first = play ? p.transfers.find(t => (t.amounts[play] ?? 0) > 0) : undefined
+  return !!(play && last && first && first.at < last.at && play in last.balances)
+}
 export function plannedBalances(p: Program, today: string): Planned {
   const last = lastClosing(p)
   const until = addDays(nextPayday(p, today), -1)
+  const split = splitSince(p, last)
   return Object.fromEntries(openAccounts(p).map(a => {
-    if (a.role === 'live') {
-      if (!last || !(a.id in last.balances)) return [a.id, null]
-      const days = daysBetween(last.day, today)
-      const allowed = (p.essential + p.play) * days / 7 - (p.play - playNow(p)) * Math.min(1, days / 7)
-      return [a.id, Math.max(0, Math.round((last.balances[a.id] + inflow(p, a.id, last.at) - allowed) / 100) * 100)]
+    if (isSpend(a.role)) {
+      if (!split) return [a.id, a.role === 'live' ? pooledPlanned(p, today) : null]
+      const days = daysBetween(last!.day, today)
+      const allowed = a.role === 'live' ? p.essential * days / 7 : p.play * days / 7 - (p.play - playNow(p)) * Math.min(1, days / 7)
+      return [a.id, Math.max(0, Math.round((last!.balances[a.id] + inflow(p, a.id, last!.at) - allowed) / 100) * 100)]
     }
     const e = expected(p, a.id, today)
     return [a.id, e === null || a.role === 'save' ? e : Math.min(e, dueSum(costs(p, a.id), today, until))]
@@ -257,21 +281,19 @@ export function mustType(p: Program, today: string): string[] {
   const last = lastReport(p)
   const fullAt = [...p.reports].reverse().find(r => r.full)?.at ?? 0
   const all = !last || (p.transfers.at(-1)?.at ?? 0) > fullAt || (p.stage === 0 && daysBetween(p.reports[0].day, today) >= MEASURE_DAYS)
-  return openAccounts(p).filter(a => all || a.role === 'live' || !(a.id in last.balances)).map(a => a.id)
+  return openAccounts(p).filter(a => all || isSpend(a.role) || !(a.id in last.balances)).map(a => a.id)
 }
 /** Play money left this week, by the balances last seen. */
 export function playLeft(p: Program): number {
   const last = lastClosing(p), seen = lastReport(p)
   if (!last || !seen) return 0
-  const id = liveId(p)
-  const spent = last.balances[id] + total(p.transfers.filter(t => t.at > last.at && t.at < seen.at).map(t => t.amounts[id] ?? 0)) - seen.balances[id]
+  const spent = total(spendIds(p).map(id => (last.balances[id] ?? 0) + total(p.transfers.filter(t => t.at > last.at && t.at < seen.at).map(t => t.amounts[id] ?? 0)) - (seen.balances[id] ?? 0)))
   return Math.max(0, Math.round((playNow(p) - Math.max(0, spent - p.essential * Math.min(7, daysBetween(last.day, seen.day)) / 7)) / 100) * 100)
 }
 export function dailyMoney(p: Program, today: string) {
   const seen = lastReport(p)
   const days = daysBetween(today, nextPayday(p, today))
-  const id = liveId(p)
-  const live = seen ? seen.balances[id] + inflow(p, id, seen.at) : 0
+  const live = seen ? total(spendIds(p).map(id => (seen.balances[id] ?? 0) + inflow(p, id, seen.at))) : 0
   return { days, amount: down(live / days, 100) }
 }
 
@@ -289,21 +311,22 @@ export function savingSpeed(p: Program): number {
 /* ---- reports ---- */
 
 /** `typed`: the balances really looked at; the rest is taken as planned. */
-export type ReportInput = { id: string; at: number; day: string; typed: Balances }
+export type ReportInput = { id: string; at: number; day: string; typed: Balances; card?: number }
 export function addReport(p: Program, input: ReportInput): Program {
-  const { typed, ...entry } = input
+  const { typed, card, ...entry } = input
   const planned = plannedBalances(p, input.day)
+  const pooled = pooledPlanned(p, input.day)
   const open = openAccounts(p)
   const balances = Object.fromEntries(open.map(a => [a.id, typed[a.id] ?? expected(p, a.id, input.day) ?? 0]))
   const closing = !p.reports.length || input.day >= dueDay(p)
-  const live = liveId(p)
   // Four measured weeks are not judged: whoever is punished while measuring does not live as usual.
-  const over = closing && p.choice ? Math.max(0, (planned[live] ?? 0) - balances[live]) : 0
-  const missing = p.choice ? open.filter(a => a.role !== 'live').map(a => ({ account: a.id, amount: (planned[a.id] ?? 0) - balances[a.id] })) : []
+  const over = closing && p.choice ? Math.max(0, (pooled ?? 0) - total(spendIds(p).map(id => balances[id]))) : 0
+  const missing = p.choice ? open.filter(a => !isSpend(a.role)).map(a => ({ account: a.id, amount: (planned[a.id] ?? 0) - balances[a.id] })) : []
   // Coins and interest are not worth a question.
   const report: Report = {
     ...entry, closing, planned, balances, checked: open.filter(a => a.id in typed).map(a => a.id), full: open.every(a => a.id in typed),
     over: over < 1000 ? 0 : over, missing: missing.filter(m => m.amount >= 1000), reason: '', debtLeft: debtTotal(p),
+    ...(card ? { card } : {}),
   }
   return advance({ ...p, reports: [...p.reports, report] }, input.day, input.at)
 }
@@ -343,7 +366,7 @@ export function guideOf(p: Pick<Program, 'accounts' | 'bills' | 'debts' | 'incom
 }
 /** What each account needs in a month before anything is left to choose. */
 export const requiredOf = (p: Program): Balances => Object.fromEntries(openAccounts(p).map(a => [a.id,
-  a.role === 'live' ? Math.round(p.essential * MONTH / 7 / 1000) * 1000 : a.role === 'save' ? 0 : total(costs(p, a.id).map(c => c.cost))]))
+  a.role === 'live' ? Math.round(p.essential * MONTH / 7 / 1000) * 1000 : a.role === 'save' || a.role === 'play' ? 0 : total(costs(p, a.id).map(c => c.cost))]))
 
 export type Order = {
   payday: string; income: number; days: number; split: Split; amounts: Balances; play: number
@@ -363,10 +386,10 @@ function allot(p: Program, payday: string, days: number, change: Change): Order 
   const since = p.transfers.at(-1)?.at ?? 0
   const open = openAccounts(p)
   const saves = accountsOf(p, 'save')
-  const back: Balances = Object.fromEntries(open.map(a => [a.id, a.role === 'live' ? 0 : taken(p, a.id, since)]))
+  const back: Balances = Object.fromEntries(open.map(a => [a.id, isSpend(a.role) ? 0 : taken(p, a.id, since)]))
   const unit = payday ? 100 : 1000
   const living = (play: number) => Math.round((p.essential + play) * days / 7 / unit) * unit
-  const live = liveId(p)
+  const live = liveId(p), playAt = playId(p)
   const debts = debtOrder(p)
   const amounts: Balances = Object.fromEntries(open.map(a => [a.id, 0]))
   const paid: Balances = {}
@@ -383,11 +406,13 @@ function allot(p: Program, payday: string, days: number, change: Change): Order 
     const give = (id: string, floor: number) => { const n = Math.min(gap, Math.max(0, amounts[id] - floor)); amounts[id] -= n; gap -= n }
     for (const a of [...saves].reverse()) give(a.id, 0)
     for (const a of accountsOf(p, 'debt')) give(a.id, total(costs(p, a.id).map(c => c.cost)) + back[a.id])
-    const before = amounts[live]
+    const living0 = () => amounts[live] + (playAt ? amounts[playAt] : 0)
+    const before = living0()
+    if (playAt) give(playAt, 0)
     give(live, living(0))
-    cut = amounts[live] < before
+    cut = living0() < before
     short = gap
-    play = Math.max(0, down(amounts[live] * 7 / days - p.essential, 1000))
+    play = Math.max(0, down(living0() * 7 / days - p.essential, 1000))
     for (const a of accountsOf(p, 'debt')) {
       let pool = amounts[a.id] - back[a.id]
       const mine = debts.filter(d => d.account === a.id)
@@ -418,6 +443,7 @@ function allot(p: Program, payday: string, days: number, change: Change): Order 
     for (const b of p.bills) amounts[b.account] += b.amount
     for (const d of debts) amounts[d.account] += paid[d.id]
     amounts[live] = living(play)
+    if (playAt) { const essentials = Math.round(p.essential * days / 7 / unit) * unit; amounts[playAt] = amounts[live] - essentials; amounts[live] = essentials }
     // What was taken goes back where it was; the rest gathers in the first savings account.
     for (const a of saves) { const n = Math.min(save, back[a.id]); amounts[a.id] += n; save -= n }
     amounts[saves[0].id] += save
