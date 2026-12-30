@@ -401,6 +401,35 @@ test.describe('단말기 · 로컬 체험', () => {
     await expect(page.getByRole('region', { name: '이체 확인서' })).toContainText('900,000')
   })
 
+  test('단말기 부품 이미지를 모든 시점에서 불러온다', async ({ page }) => {
+    const loaded = new Set<string>(), failed: string[] = []
+    // A missing file gets the SPA fallback (200 text/html), so the type has to match too.
+    const kind: Record<string, string> = { webp: 'image/', wav: 'audio/' }
+    page.on('response', r => {
+      const u = new URL(r.url()); if (!u.pathname.startsWith('/meta-wallet/')) return
+      const want = kind[u.pathname.split('.').pop()!]
+      if (r.ok() && (!want || (r.headers()['content-type'] ?? '').startsWith(want))) loaded.add(u.pathname); else failed.push(u.pathname)
+    })
+    for (const { label } of sampleStages) await stage(page, label)
+    await stage(page, '보고일, 승인 앞')
+    await button(page, '보고하기').click()
+    await expect(page.getByRole('group', { name: '숫자판' })).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    expect(failed).toEqual([])
+    for (const part of ['shell', 'lcd', 'keybed', 'keys/ivory-up', 'keys/red-up', 'keys/yellow-up', 'keys/green-up']) expect([...loaded]).toContain(`/meta-wallet/${part}.webp`)
+  })
+
+  test('320px에서 소리 버튼이 있어도 머리글이 한 줄이고 넘치지 않는다', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 })
+    await stage(page, '보고일, 승인 앞')
+    const header = page.locator('header').first()
+    await expect(header.getByRole('button', { name: '효과음', exact: true })).toBeVisible()
+    expect((await header.boundingBox())!.height).toBeLessThanOrEqual(49)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+    const small = await page.locator('header button, header nav a').evaluateAll(all => all.filter(e => e.getBoundingClientRect().height < 44).map(e => e.textContent))
+    expect(small).toEqual([])
+  })
+
   test('400px에서 모든 시점이 넘치지 않고 누를 곳이 충분히 크다', async ({ page }) => {
     await page.setViewportSize({ width: 400, height: 860 })
     for (const { label } of sampleStages) {
@@ -409,5 +438,73 @@ test.describe('단말기 · 로컬 체험', () => {
       const small = await page.locator('main button:visible, main nav a').evaluateAll(all => all.filter(e => e.getBoundingClientRect().height < 44).map(e => e.textContent))
       expect(small, label).toEqual([])
     }
+  })
+})
+
+test.describe('단말기 · 효과음', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { played: string[] }
+      w.played = []
+      HTMLMediaElement.prototype.play = function () { w.played.push(new URL(this.src).pathname.split('/').pop()!); return Promise.resolve() }
+    })
+    await page.clock.setFixedTime(new Date('2026-12-24T12:00:00+09:00'))
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/meta-wallet')
+  })
+  const played = (page: Page) => page.evaluate(() => (window as unknown as { played: string[] }).played)
+
+  test('숫자판, 긁기, 명세서, 승인에 소리가 나고 끄면 나지 않는다', async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.getByRole('group', { name: '체험할 시점' }).getByRole('button', { name: '보고일, 승인 앞', exact: true }).click()
+    await page.getByRole('button', { name: '보고하기', exact: true }).click()
+    const pad = page.getByRole('group', { name: '숫자판' })
+    await expect(pad).toBeVisible()
+    // Only what each step adds counts: the earlier 보고하기 click already played a key.
+    const since = async (mark: number) => (await played(page)).slice(mark)
+    let mark = (await played(page)).length
+    await page.keyboard.type('4')
+    expect(await since(mark)).toEqual(['key_click.wav'])
+    mark = (await played(page)).length
+    await pad.getByRole('button', { name: '5', exact: true }).click()
+    expect(await since(mark)).toEqual(['key_click.wav'])
+    await page.keyboard.type('2000')
+    await expect(page.locator('main output')).toHaveText('452,000')
+    await page.getByRole('button', { name: '생활비 카드 긁기', exact: true }).press('Enter')
+    await page.getByRole('button', { name: '계획대로입니다', exact: true }).click()
+    await expect(page.getByRole('region', { name: '단계 판정서' })).toContainText('승인')
+    await expect.poll(() => played(page)).toEqual(expect.arrayContaining(['scan_confirm.wav', 'receipt_print.wav', 'call_button.wav']))
+    const toggle = page.getByRole('button', { name: '효과음', exact: true })
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await toggle.click()
+    await page.evaluate(() => { (window as unknown as { played: string[] }).played = [] })
+    await page.getByRole('button', { name: '확인', exact: true }).click()
+    await page.getByRole('button', { name: '오늘 보고 고치기', exact: true }).click()
+    await expect(pad).toBeVisible()
+    await page.keyboard.type('1')
+    await expect(page.locator('main output')).toHaveText('1')
+    expect(await played(page)).toEqual([])
+    expect(errors).toEqual([])
+  })
+
+  test('거절된 긁기는 소리가 나지 않고, 받아들여진 긁기만 한 번 난다', async ({ page }) => {
+    await page.getByRole('group', { name: '체험할 시점' }).getByRole('button', { name: '보고일, 승인 앞', exact: true }).click()
+    await page.getByRole('button', { name: '보고하기', exact: true }).click()
+    await expect(page.getByRole('group', { name: '숫자판' })).toBeVisible()
+    const swipes = async () => (await played(page)).filter(f => f === 'scan_confirm.wav')
+    await page.getByRole('button', { name: '생활비 카드 긁기', exact: true }).press('Enter')
+    await expect(page.getByText('생활비는 잔액을 찍어야 긁힙니다.')).toBeVisible()
+    expect(await swipes()).toEqual([])
+    await page.keyboard.type('452000')
+    await page.getByRole('button', { name: '생활비 카드 긁기', exact: true }).press('Enter')
+    await expect(page.getByRole('button', { name: '계획대로입니다', exact: true })).toBeVisible()
+    expect(await swipes()).toEqual(['scan_confirm.wav'])
+  })
+
+  test('효과음을 끈 설정은 새로고침 뒤에도 남는다', async ({ page }) => {
+    await page.getByRole('button', { name: '효과음', exact: true }).click()
+    await page.reload()
+    await expect(page.getByRole('button', { name: '효과음', exact: true })).toHaveAttribute('aria-pressed', 'false')
   })
 })

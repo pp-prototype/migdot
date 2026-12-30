@@ -59,13 +59,15 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
       const entry = { id: randomId(), at: Date.now(), day: today, typed: all }
       await finish(await save(from => addReport(from, entry)), p.passes.length)
     }
-    const swipe = () => {
-      if (busy) return
-      if (draft === null) return setMode({ ...mode, asked: true })
+    /** True when the card went through; the terminal plays its sound only then. */
+    const swipe = (): boolean => {
+      if (busy) return false
+      if (draft === null) { setMode({ ...mode, asked: true }); return false }
       const all = { ...typed, [id]: draft }
       const next = queue[step + 1]
       if (next || others.length > 1) setMode({ ...mode, step: step + 1, typed: all, draft: next ? prefill(p, next, before) : 0 })
       else void submit(all)
+      return true
     }
     const cancel = () => (p.reports.length ? setMode(rest) : setMode(startReport(p)))
     const screen: Screen = sent
@@ -89,7 +91,7 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
 
   /* ---- the one big moment ---- */
   if (mode.kind === 'passed') return <Terminal busy={busy} screen={{ say: passReason(mode.pass.stage), sub: `${p.stage}단계로 갑니다.`, actions: [{ label: '확인', onClick: () => setMode(rest) }] }}
-    paper={<Paper ply="yellow" label="단계 판정서"><Feed key={mode.pass.at}><PassPaper p={p} pass={mode.pass} /></Feed></Paper>} />
+    paper={<Paper ply="yellow" label="단계 판정서"><Feed key={mode.pass.at} stamp><PassPaper p={p} pass={mode.pass} /></Feed></Paper>} />
 
   /* ---- taking money out of a locked account ---- */
   if (mode.kind === 'withdraw') {
