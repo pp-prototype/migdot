@@ -37,7 +37,9 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
   const prefill = (from: Program, id: string, before: Balances) => before[id] ?? (isSpending(accountOf(from, id).role) ? null : expected(from, id, today) ?? 0)
   const startReport = (from: Program, before: Balances = {}): Mode => {
     const queue = mustType(from, today)
-    return { kind: 'report', queue, step: 0, typed: {}, draft: prefill(from, queue[0], before), sent: false, before, card: from.reports.length ? null : 0 }
+    // Card money is asked once a week, on the report that closes it; the first report and reports between are not asked.
+    const closing = from.reports.length > 0 && today >= dueDay(from)
+    return { kind: 'report', queue, step: 0, typed: {}, draft: prefill(from, queue[0], before), sent: false, before, card: closing ? null : 0 }
   }
   const [mode, setMode] = useState<Mode>(() => (begin ? startReport(p) : rest))
   const navigate = useNavigate()

@@ -23,7 +23,7 @@ export default function AccountForm({ value, onChange, keep = false }: { value: 
     <div className={`${s.name} ${s.wide}`}>
       <label className={s.ask}>더할 통장의 역할<select className={s.pick} value={role} onChange={e => setRole(e.target.value as Role)}>{more.map(r => <option key={r} value={r}>{roleNames[r]}</option>)}</select></label>
       <button type="button" className={s.plain} onClick={() => { onChange({ ...value, accounts: [...value.accounts, { id: randomId(), role, name: `${roleNames[role]}${count(role) ? ` ${count(role) + 1}` : ''}` }] }); if (role === 'play') setRole('save') }}>통장 더하기</button>
-      {role === 'play' && more.includes('play') && <p className={s.note}>놀 돈 통장을 두면 생활비 통장에는 필수만 넣습니다. 다음 월급날부터 나눠 지시합니다.</p>}
+      {role === 'play' && more.includes('play') && <p className={s.note}>놀 돈 통장을 두면 생활비 통장에는 필수만 넣습니다. 다음 월급날부터 나눠 지시합니다. 내 배분을 쓰면 월급날 이체 지시서에서 놀 돈 통장 금액을 적으세요.</p>}
     </div>
     {items.map(item => <label key={item.id} className={s.ask}>{item.name}, 나가는 통장<select className={s.pick} value={item.account} onChange={e => {
       const account = e.target.value
