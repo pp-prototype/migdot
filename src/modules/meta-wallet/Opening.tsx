@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { clubTotal, debtTotal, fixedTotal, guideOf, monthlyOrder, sumOf, type Balances, type Program, type Role } from '../../../supabase/functions/_shared/money.ts'
+import { clubTotal, debtTotal, fixedTotal, guideOf, monthlyOrder, sumOf, weeklyOf, type Balances, type Program, type Role } from '../../../supabase/functions/_shared/money.ts'
 import AccountForm from './AccountForm'
 import { addItem, firstSetup, splitLeft, type Setup } from './accounts'
 import type { Save } from './Desk'
@@ -9,13 +9,14 @@ import { DreamLines, GuidePaper, Line, Paper, Rule, SplitPaper } from './Papers'
 import SplitForm from './SplitForm'
 import Terminal, { Feed, type Screen } from './Terminal'
 
-type Draft = Setup & { payday: number; income: number; essential: number; save: number; saveMonths: number; debtMonths: number }
+/** `livingMonth`: asked by the month, kept as the weekly `essential`. */
+type Draft = Setup & { payday: number; income: number; livingMonth: number; save: number; saveMonths: number; debtMonths: number }
 type Step = 'hello' | 'payday' | 'income' | 'fixed' | 'club' | 'debts' | 'essential' | 'guide' | 'accounts' | 'own' | 'save' | 'saveMonths' | 'debtMonths' | 'reportDay'
 
 /** Five questions about money, then the trainer's split at once. The dream and the first report come after it. */
 export default function Opening({ today, busy, create }: { today: string; busy: boolean; create: (p: Program) => ReturnType<Save> }) {
   const [step, setStep] = useState<Step>('hello')
-  const [d, setD] = useState<Draft>(() => ({ ...firstSetup(), payday: 0, income: 0, essential: 0, save: 0, saveMonths: 0, debtMonths: 0 }))
+  const [d, setD] = useState<Draft>(() => ({ ...firstSetup(), payday: 0, income: 0, livingMonth: 0, save: 0, saveMonths: 0, debtMonths: 0 }))
   /** null: the trainer's split as it is. */
   const [own, setOwn] = useState<Balances | null>(null)
   const [wrong, setWrong] = useState('')
@@ -23,9 +24,10 @@ export default function Opening({ today, busy, create }: { today: string; busy: 
   const go = (by: number) => { setWrong(''); setStep(steps[Math.max(0, steps.indexOf(step) + by)]) }
   const reached = (name: Step) => steps.indexOf(step) > steps.indexOf(name)
 
-  const { save, saveMonths, debtMonths, ...money0 } = d
+  const { save, saveMonths, debtMonths, livingMonth, ...money0 } = d
+  const essential = weeklyOf(livingMonth)
   const guided: Program = {
-    ...money0, version: 2, openedAt: today, reportDay: 1, play: guideOf(d).play, split: { mode: 'guide', amounts: {} }, goal: { save, saveMonths: saveMonths || 1, debtMonths: debtMonths || saveMonths || 1 },
+    ...money0, essential, version: 2, openedAt: today, reportDay: 1, play: guideOf({ ...d, essential }).play, split: { mode: 'guide', amounts: {} }, goal: { save, saveMonths: saveMonths || 1, debtMonths: debtMonths || saveMonths || 1 },
     stage: 0, passes: [], choice: null, reports: [], transfers: [], withdrawals: [], raiseAsked: 0,
   }
   const order = monthlyOrder(guided)
@@ -33,7 +35,7 @@ export default function Opening({ today, busy, create }: { today: string; busy: 
   const mine = own && Object.fromEntries(d.accounts.map(a => [a.id, own[a.id] ?? 0]))
   const p: Program = mine ? { ...guided, split: { mode: 'own', amounts: mine }, play: monthlyOrder(guided, { split: { mode: 'own', amounts: mine } }).play } : guided
 
-  const pad = (field: 'payday' | 'income' | 'essential' | 'save' | 'saveMonths' | 'debtMonths', say: string, sub: string, [min, max]: [number, number], unit: string): Screen => ({
+  const pad = (field: 'payday' | 'income' | 'livingMonth' | 'save' | 'saveMonths' | 'debtMonths', say: string, sub: string, [min, max]: [number, number], unit: string): Screen => ({
     say, sub: wrong || sub,
     pad: { value: d[field], max: 9_999_999_999, onChange: n => { setWrong(''); setD({ ...d, [field]: n }) }, enter: '확인', onCancel: () => go(-1),
       onEnter: () => (d[field] < min || d[field] > max ? setWrong(`${won(min)}에서 ${won(max)}${unit} 사이로 찍으세요.`) : go(1)) },
@@ -44,7 +46,7 @@ export default function Opening({ today, busy, create }: { today: string; busy: 
     say, sub, body: <ItemForm key={kind} kind={kind} add={item => setD(addItem(d, roleOf[kind], item))} />,
     actions: [{ label: (kind === 'debts' ? d.debts : billsIn(kind)).length ? '다 적었습니다' : '없습니다', onClick: () => go(1) }, { label: '이전', onClick: () => go(-1) }],
   })
-  const g = guideOf(d)
+  const g = guideOf({ ...d, essential })
   const back = { label: '이전', onClick: () => go(-1) }
   const screens: Record<Step, () => Screen> = {
     hello: () => ({ say: '생활비와 저축을 얼마로 해야 할지 모릅니까?', sub: '다섯 가지만 답하면 바로 나눠 드립니다. 그 뒤 한 주에 한 번 보고하면 실제 생활에 맞춰 고칩니다.', actions: [{ label: '개통하기', onClick: () => go(1) }] }),
@@ -53,7 +55,7 @@ export default function Opening({ today, busy, create }: { today: string; busy: 
     fixed: () => list('fixed', '매달 꼭 나가는 고정비는 무엇입니까?', '월세, 통신, 보험처럼 금액이 정해진 것만 적으세요.'),
     club: () => list('club', '매달 내는 모임 회비가 있습니까?', '빚과 따로 셉니다.'),
     debts: () => list('debts', '갚을 빚이 있습니까?', '카드값은 다달이 다 내면 빚이 아닙니다.'),
-    essential: () => pad('essential', '한 주에 꼭 써야 하는 생활비는 얼마입니까?', '밥과 교통비만. 놀 돈은 교관이 정합니다.', [1000, 99_999_999], '원'),
+    essential: () => pad('livingMonth', '한 달에 꼭 써야 하는 생활비는 얼마입니까?', '밥과 교통비만. 놀 돈은 교관이 정합니다.', [1000, 99_999_999], '원'),
     guide: () => ({
       say: g.short ? `월급이 매달 ${money(g.short)} 모자랍니다.` : `한 달 생활비 ${money(g.live)}, ${g.debt ? '저축과 추가 상환' : '저축'} ${money(g.rest)}입니다.`,
       sub: '이미 월급을 나누는 방식이 있으면 그 금액을 그대로 씁니다.',
@@ -70,7 +72,7 @@ export default function Opening({ today, busy, create }: { today: string; busy: 
   }
   const lines: [Step, string, string][] = [
     ['payday', '월급날', `매달 ${d.payday}일`], ['income', '월급', money(d.income)], ['fixed', '고정비', money(fixedTotal(guided))], ['club', '모임 회비', money(clubTotal(guided))],
-    ['debts', '빚', money(debtTotal(d))], ['essential', '한 주 필수 생활비', money(d.essential)],
+    ['debts', '빚', money(debtTotal(d))], ['essential', '한 달 필수 생활비', money(d.livingMonth)],
   ]
   const items = step === 'debts' ? d.debts.map(x => ({ id: x.id, name: `${x.name}, 연 ${x.rate}%`, amount: x.balance })) : step === 'fixed' || step === 'club' ? billsIn(step).map(b => ({ id: b.id, name: `${b.name}, ${b.dom}일`, amount: b.amount })) : []
   const drop = (id: string) => setD({ ...d, bills: d.bills.filter(b => b.id !== id), debts: d.debts.filter(x => x.id !== id) })

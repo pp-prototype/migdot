@@ -73,6 +73,8 @@ export const MEASURE_DAYS = 28
 export const HIGH_RATE = 10
 /** The guide's first play money: a tenth of the salary, to be corrected by measuring. */
 export const PLAY_SHARE = 0.1
+/** The weekly amount kept for a monthly one. Not rounded, so turning it back into a month gives the same thousands. */
+export const weeklyOf = (monthly: number) => Math.round(monthly * 7 / MONTH)
 
 const DAY_MS = 86_400_000
 const ms = (day: string) => Date.parse(`${day}T00:00:00Z`)
