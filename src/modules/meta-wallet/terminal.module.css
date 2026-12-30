@@ -4,7 +4,7 @@
 :global(.main-container):has(> .counter) { max-width: none; padding: 0; background: #0f5a54; }
 .counter {
   --desk: #0f5a54; --shell: #e3dfd3; --shade: #aaa595; --lcd: #c5d1a8; --ink: #1b1e1f; --white: #fcfcf9; --yellow: #f7e59a; --pink: #f6cfd0;
-  --fixed: #2458a6; --save: #1b1e1f; --live: #b1440e; --debt: #69408f; --club: #6b5a14; --cancel: #c2352a; --fix: #efbd2c; --ok: #1b7a45;
+  --fixed: #2458a6; --save: #1b1e1f; --live: #b1440e; --debt: #69408f; --club: #6b5a14; --play: #157a74; --cancel: #c2352a; --fix: #efbd2c; --ok: #1b7a45;
   --print: 'Nanum Gothic Coding', 'Pretendard Variable', monospace;
   max-width: 900px; margin-inline: auto; padding: 14px 12px 40px; color: #fff; color-scheme: light; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
 }
@@ -37,6 +37,7 @@
 .card[data-role=save] { background: var(--save); }
 .card[data-role=live] { background: var(--live); }
 .card[data-role=debt] { background: var(--debt); }
+.card[data-role=play] { background: var(--play); }
 @keyframes deal { from { translate: 0 -36px; opacity: 0; } }
 .hint { position: absolute; z-index: -1; right: 0; bottom: 34px; font-size: 15px; }
 .body { position: relative; padding: 14px 8px 8px; border: solid; border-width: 14px 12px 16px 12px; border-image: url(/meta-wallet/shell.webp) 56 50 63 50 / 14px 12px 16px 12px stretch; background: #e2cdac padding-box; color: var(--ink); }
@@ -74,6 +75,7 @@
 .list [data-role=fixed] i { background: var(--fixed); }
 .list [data-role=live] i { background: var(--live); }
 .list [data-role=debt] i { background: var(--debt); }
+.list [data-role=play] i { background: var(--play); }
 .list [data-role=club] i { background: var(--club); }
 .ask small { display: block; font-size: 15px; }
 .wide { grid-column: 1 / -1; }
@@ -104,7 +106,7 @@
 .figure { font-size: 44px; font-weight: 700; line-height: 1.2; text-align: right; letter-spacing: -.03em; white-space: nowrap; }
 .gauge { height: 20px; margin: 4px 0 10px; border: 2px solid var(--ink); }
 .gauge i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--ink) 0 4px, transparent 4px 6px); }
-.inverse { margin: 8px 0; padding: 10px 14px; background: var(--ink); color: #fff; font-size: 20px; font-weight: 700; line-height: 1.4; }
+.inverse { margin: 8px 0; padding: 10px 14px; background: var(--ink); color: var(--white); font-size: 20px; font-weight: 700; line-height: 1.4; }
 
 /* 승인: the one big moment. The paper stops, then the head prints the two letters slowly, line by line. */
 .approval { margin: 14px 0; padding: 14px 8px; border: 4px solid var(--ink); text-align: center; }

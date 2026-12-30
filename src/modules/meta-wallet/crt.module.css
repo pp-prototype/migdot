@@ -1,0 +1,43 @@
+/* The records on a CRT: docs/development/meta-wallet/design.md, chapter 3.
+   Dark teal glass and ivory phosphor, inside the R6 palette. The terminal's ink and paper colours are turned around
+   here, so statements and lines printed on paper read the same on the glass. */
+.crt {
+  --glass: #0b2a2a; --phosphor: #f1e6cc;
+  position: relative; max-width: 860px; margin: 14px auto 0; aspect-ratio: 1086 / 815;
+}
+.body { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; user-select: none; }
+.screen {
+  --ink: var(--phosphor); --white: var(--glass); --save: var(--phosphor); --debt: #e8b08a;
+  position: absolute; left: 24.86%; top: 14.09%; width: 50.07%; height: 50.64%;
+  overflow: auto; overscroll-behavior: contain; padding: 14px 16px 18px; border-radius: 10px;
+  background: var(--glass); color: var(--phosphor); font-family: var(--print); font-size: 15px; line-height: 1.55;
+  text-shadow: 0 0 6px rgb(241 230 204 / .35);
+  background-image: repeating-linear-gradient(0deg, transparent 0 2px, rgb(0 0 0 / .18) 2px 3px);
+  scrollbar-color: var(--phosphor) transparent;
+}
+.screen h2, .screen h3 { margin: 18px 0 6px; font-size: 17px; font-weight: 700; text-align: left; }
+.screen input { width: 100%; min-height: 44px; margin-top: 6px; padding: 6px 10px; border: 2px solid var(--phosphor); border-radius: 6px; background: transparent; color: inherit; font: inherit; }
+.screen details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.typed p { min-height: 1.55em; white-space: pre-wrap; }
+.typed[data-booting] { animation: boot 420ms ease-out both; transform-origin: center; }
+@keyframes boot { from { transform: scaleY(.004); filter: brightness(3); } to { transform: none; filter: none; } }
+.rule, .typed p.rule { overflow: hidden; white-space: nowrap; }
+.caret { animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.key { min-height: 44px; margin-top: 10px; padding: 8px 14px; border: 2px solid var(--phosphor); border-radius: 6px; background: none; color: inherit; font: inherit; font-weight: 700; }
+.key:hover:not(:disabled) { background: var(--phosphor); color: var(--glass); text-shadow: none; }
+.keys { display: flex; flex-wrap: wrap; gap: 8px; }
+.ask { display: block; margin-top: 14px; }
+.ask label { display: block; }
+.said { margin-top: 10px; font-weight: 700; }
+.back { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; color: inherit; }
+
+@media (max-width: 639px) {
+  .crt { aspect-ratio: auto; margin-top: 6px; }
+  .body { display: none; }
+  .screen { position: static; width: auto; height: auto; max-height: none; border-radius: 18px; padding: 18px 16px 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .typed[data-booting], .caret { animation: none; }
+}

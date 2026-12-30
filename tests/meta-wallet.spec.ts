@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
   addDays, addReport, choose, confirmTransfer, dueDay, expected, explain, guideOf, missedWeeks, moneyNotice, mustType, needsReason, pendingPayday, playLeft, raiseOffer, requiredOf, sumOf, transferOrder,
-  undoReport, verdictOf, weeklyOf, withdraw, type Account, type Balances, type Program, type Role,
+  addReview, crtLines, lastMonth, months, monthSummary, playId, spendIds, undoReport, verdictOf, weeklyOf, withdraw, type Account, type Balances, type Program, type Role,
 } from '../supabase/functions/_shared/money.ts'
 import { addItem, canDrop, dropAccount } from '../src/modules/meta-wallet/accounts'
 import { sampleProgram, sampleStages } from '../src/modules/meta-wallet/samples'
@@ -230,6 +230,122 @@ test.describe('월급날의 이체', () => {
   })
 })
 
+test.describe('놀 돈 통장', () => {
+  const withPlay = (p: Program): Program => ({ ...p, accounts: [...p.accounts, account('p', 'play')] })
+  test('놀 돈 통장이 있으면 월급날 지시를 필수와 놀 돈으로 나눈다', () => {
+    expect(transferOrder(withPlay(chosen()), '2026-12-25').amounts).toEqual({ f: 500_000, l: 442_900, p: 487_100, s: 1_270_000 })
+  })
+  test('두 통장 사이에서 옮긴 돈은 초과가 아니다', () => {
+    const q = pay(withPlay(chosen()), '2026-12-25')
+    const a = report(q, '2026-12-28', { l: 412_900, p: 457_100 }).reports.at(-1)!
+    const b = report(q, '2026-12-28', { l: 392_900, p: 477_100 }).reports.at(-1)!
+    expect(b.over).toBe(a.over)
+    expect(a.missing).toEqual([])
+    expect(b.missing).toEqual([])
+  })
+  test('월급날 전에 더한 놀 돈 통장은 판정을 바꾸지 않는다', () => {
+    const p = report(withPlay(chosen()), '2026-12-07', { l: 1_900_000 + 694_300, p: 0 })
+    expect(p.reports.at(-1)).toMatchObject({ over: 50_000, missing: [] })
+  })
+  test('측정 중에 놀 돈 통장을 더해도 생활비는 두 통장의 합으로 잰다', () => {
+    const plain = measured()
+    const split = measured({ accounts: [account('f', 'fixed'), account('l', 'live'), account('p', 'play'), account('s', 'save')] })
+    expect(split.transfers[0].amounts.p).toBeGreaterThan(0)
+    expect(verdictOf(split)).toEqual(verdictOf(plain))
+  })
+  test('놀 돈 통장도 매번 찍는다', () => {
+    const q = pay(withPlay(chosen()), '2026-12-25')
+    expect(mustType(q, '2026-12-28')).toEqual(['l', 'p', 'f', 's'])
+    const next = report(q, '2026-12-28', { l: 412_900, p: 457_100, f: 500_000, s: 2_775_700 })
+    expect(mustType(next, '2027-01-04')).toEqual(['l', 'p'])
+  })
+  test('뺀 놀 돈 통장은 판정에서 빠진다', () => {
+    const p = withPlay(chosen())
+    expect(playId(p)).toBe('p')
+    expect(spendIds(p)).toEqual(['l', 'p'])
+    const closed = { ...p, accounts: p.accounts.map(a => (a.id === 'p' ? { ...a, closed: true } : a)) }
+    expect(playId(closed)).toBeNull()
+    expect(spendIds(closed)).toEqual(['l'])
+    expect(transferOrder(closed, '2026-12-25').amounts).toEqual({ f: 500_000, l: 930_000, s: 1_270_000 })
+  })
+  test('카드로 쓴 생활비는 남기기만 한다', () => {
+    const q = pay(withPlay(chosen()), '2026-12-25')
+    const plain = report(q, '2026-12-28', { l: 412_900, p: 457_100 }).reports.at(-1)!
+    const card = addReport(q, { id: 'c', at: at('2026-12-28'), day: '2026-12-28', typed: { l: 412_900, p: 457_100 }, card: 40_000 }).reports.at(-1)!
+    expect(card.card).toBe(40_000)
+    expect(card.over).toBe(plain.over)
+  })
+})
+
+test.describe('월 결산', () => {
+  /** December: one week over with a reason, a withdrawal, a week paid partly by card, then the payday. */
+  const december = () => {
+    let p = explain(weeks(chosen(), [1_900_000]), '2026-12-07', '친구 생일')
+    p = withdraw(p, { id: 'w', at: at('2026-12-10'), day: '2026-12-10', account: 's', amount: 100_000, reason: '병원비' })
+    return addReport(p, { id: '2026-12-14', at: at('2026-12-14'), day: '2026-12-14', typed: { l: 1_740_000 + 694_300 }, card: 30_000 })
+  }
+  test('결산 기간은 월급날 이체로 나뉜다', () => {
+    expect(months(pay(december(), '2026-12-25')).map(m => m.payday)).toEqual(['2026-11-25', '2026-12-25', null])
+  })
+  test('한 달의 보고, 넘긴 주, 카드, 인출, 이유를 모은다', () => {
+    const p = pay(december(), '2026-12-25')
+    const m = monthSummary(p, months(p)[1], '2026-12-26')
+    expect(m).toMatchObject({ reports: 3, overWeeks: 1, keptWeeks: 1, over: 50_000, card: 30_000, judged: true,
+      reasons: [{ day: '2026-12-07', text: '친구 생일' }, { day: '2026-12-10', text: 's: 병원비' }] })
+    expect(m.withdrawals).toHaveLength(1)
+  })
+  test('측정 기간의 결산은 판정하지 않는다', () => {
+    const p = pay(december(), '2026-12-25')
+    expect(monthSummary(p, months(p)[0], '2026-12-26')).toMatchObject({ judged: false, overWeeks: 0, reports: 4 })
+  })
+  test('보고 없는 달의 결산', () => {
+    const p = pay(pay(december(), '2026-12-25'), '2027-01-25')
+    const m = months(p)[2]
+    expect(monthSummary(p, m, '2027-01-26').reports).toBe(0)
+    const lines = crtLines(p, m, '2027-01-26')
+    expect(lines).toContain('보고 0번 · 놓친 주 4')
+    expect(lines.every(line => line.trim() !== '')).toBe(true)
+  })
+  test('측정이 끝난 뒤 보고 없는 달은 측정 중이라고 하지 않는다', () => {
+    const p = pay(pay(december(), '2026-12-25'), '2027-01-25')
+    const lines = crtLines(p, months(p)[2], '2027-01-26')
+    expect(lines).toContain('놀 돈 지킨 주 0 · 넘긴 주 0')
+    expect(lines.some(line => line.startsWith('측정 중'))).toBe(false)
+  })
+  test('이체 전의 결산도 마지막 보고 뒤의 인출을 넣는다', () => {
+    const p = withdraw(december(), { id: 'w2', at: at('2026-12-20'), day: '2026-12-20', account: 's', amount: 50_000, reason: '안경' })
+    const before = monthSummary(p, lastMonth(p, '2026-12-26')!, '2026-12-26')
+    const after = pay(p, '2026-12-25')
+    expect(before.withdrawals.map(w => w.id)).toEqual(['w', 'w2'])
+    expect(before.reasons).toEqual(monthSummary(after, months(after)[1], '2026-12-26').reasons)
+  })
+  test('지난 결산은 그 달의 단계를 찍고, 계획이 없던 달의 모은 돈은 찍지 않는다', () => {
+    const p = pay(december(), '2026-12-25')
+    const first = crtLines(p, months(p)[0], '2027-03-01')
+    expect(first).toContain('0단계 측정')
+    expect(first.some(line => line.startsWith('이번 달 모은 돈'))).toBe(false)
+    expect(crtLines(p, months(p)[1], '2027-03-01')).toContain('2단계 놀 돈')
+  })
+  test('같은 월급날 review는 하나', () => {
+    const p = addReview(addReview(december(), { payday: '2026-12-25', at: 1, note: '금요일마다 넘긴다' }), { payday: '2026-12-25', at: 2, note: '다른 말' })
+    expect(p.reviews).toEqual([{ payday: '2026-12-25', at: 1, note: '금요일마다 넘긴다' }])
+  })
+  test('CRT 줄은 결산 순서대로', () => {
+    const p = pay(december(), '2026-12-25')
+    const lines = crtLines(p, months(p)[1], '2026-12-26')
+    expect(lines[0]).toBe('12월 25일 월급날 결산')
+    for (const line of ['보고 3번 · 놓친 주 0', '놀 돈 지킨 주 1 · 넘긴 주 1 (합 50,000원)', '카드로 쓴 생활비 30,000원', 's 통장에서 뺀 돈 100,000원', '12/7  친구 생일', '12/10  s: 병원비'])
+      expect(lines).toContain(line)
+    expect(lines.indexOf('12/7  친구 생일')).toBeLessThan(lines.indexOf('12/10  s: 병원비'))
+    const reviewed = addReview(p, { payday: '2026-12-25', at: 1, note: '금요일마다 넘긴다' })
+    expect(crtLines(reviewed, months(reviewed)[2], '2026-12-26')).toContain('지난달에 알게 된 것: 금요일마다 넘긴다')
+  })
+  test('지난 달 결산은 이체 전에도 본다', () => {
+    expect(lastMonth(december(), '2026-12-26')?.payday).toBe('2026-12-25')
+    expect(lastMonth(pay(december(), '2026-12-25'), '2026-12-26')?.payday).toBe('2026-12-25')
+  })
+})
+
 test('알림은 보고일과 월급날에만 오고, 세 주를 놓치면 마지막으로 한 번 부르고 멈춘다', () => {
   const p = weeks(chosen(), [1_950_000])
   const said = Array.from({ length: 60 }, (_, i) => addDays('2026-12-08', i)).map(day => [day, moneyNotice('wallet-report', p, day)?.title]).filter(([, title]) => title)
@@ -244,7 +360,11 @@ test('체험 예시는 어느 날짜에 열어도 이름대로의 상태다', ()
   for (let i = 0; i < 400; i += 7) {
     const today = addDays('2026-12-24', i)
     const line = Object.fromEntries(sampleStages.map(({ id }) => [id, walletView(sampleProgram(today, id), today).action.label]))
-    expect(line, today).toEqual({ closed: '개통하기', measure: '단말기 보기', verdict: '판정서 보기', rest: '단말기 보기', due: '보고하기', payday: '지시서 보기' })
+    expect(line, today).toEqual({ closed: '개통하기', measure: '단말기 보기', verdict: '판정서 보기', rest: '단말기 보기', due: '보고하기', payday: '지시서 보기', play: '보고하기' })
+    const play = sampleProgram(today, 'play')!
+    expect(playId(play), today).toBe('play')
+    expect(play.reports.some(r => r.card), today).toBe(true)
+    expect(lastMonth(play, today), today).not.toBeNull()
   }
 })
 
@@ -277,7 +397,8 @@ test.describe('단말기 · 로컬 체험', () => {
     await page.mouse.down()
     await page.mouse.move(card.x + 1200, card.y + 15, { steps: 6 })
     await page.mouse.up()
-    // The others are confirmed at once; one that differs is typed on its own.
+    // Living money paid by card is asked once; then the others are confirmed at once, one that differs is typed on its own.
+    await page.getByRole('button', { name: '없습니다', exact: true }).click()
     await expect(page.getByRole('heading', { name: '나머지는 계획대로입니까?' })).toBeVisible()
     await page.getByRole('button', { name: /^전세 적금/ }).click()
     await page.keyboard.type('3100001')
@@ -300,6 +421,7 @@ test.describe('단말기 · 로컬 체험', () => {
     await button(page, '보고하기').click()
     await page.keyboard.type('376900')
     await button(page, '긁기').click()
+    await page.getByRole('button', { name: '없습니다', exact: true }).click()
     await button(page, '계획대로입니다').click()
     await expect(page.getByRole('heading', { name: '놀 돈을 75,000원 넘겼습니다.' })).toBeVisible()
     await expect(button(page, '지금 보고')).toHaveCount(0)
@@ -416,7 +538,11 @@ test.describe('단말기 · 로컬 체험', () => {
     await expect(page.getByRole('group', { name: '숫자판' })).toBeVisible()
     await page.waitForLoadState('networkidle')
     expect(failed).toEqual([])
-    for (const part of ['shell', 'lcd', 'keybed', 'keys/ivory-up', 'keys/red-up', 'keys/yellow-up', 'keys/green-up']) expect([...loaded]).toContain(`/meta-wallet/${part}.webp`)
+    await page.getByRole('link', { name: '기록' }).click()
+    await expect(page.getByRole('region', { name: '기록' })).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    expect(failed).toEqual([])
+    for (const part of ['shell', 'lcd', 'keybed', 'keys/ivory-up', 'keys/red-up', 'keys/yellow-up', 'keys/green-up', 'computer']) expect([...loaded]).toContain(`/meta-wallet/${part}.webp`)
   })
 
   test('320px에서 소리 버튼이 있어도 머리글이 한 줄이고 넘치지 않는다', async ({ page }) => {
@@ -428,6 +554,92 @@ test.describe('단말기 · 로컬 체험', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
     const small = await page.locator('header button, header nav a').evaluateAll(all => all.filter(e => e.getBoundingClientRect().height < 44).map(e => e.textContent))
     expect(small).toEqual([])
+  })
+
+  test('놀 돈 통장이 있으면 두 장을 긁고, 카드로 쓴 생활비를 한 줄 남긴다', async ({ page }) => {
+    await stage(page, '놀 돈 통장')
+    await button(page, '보고하기').click()
+    await page.keyboard.type('300000')
+    await button(page, '식비 카드 긁기').press('Enter')
+    await page.keyboard.type('150000')
+    await button(page, '데이트 카드 긁기').press('Enter')
+    await expect(page.getByRole('heading', { name: '이번 주 카드로 쓴 생활비를 찍으세요.' })).toBeVisible()
+    await page.keyboard.type('40000')
+    await button(page, '긁기').click()
+    await button(page, '계획대로입니다').click()
+    await expect(page.getByRole('region', { name: '주간 명세서' })).toContainText('카드로 쓴 생활비40,000원')
+  })
+  test('카드로 쓴 생활비가 없으면 한 번 눌러 넘긴다', async ({ page }) => {
+    await stage(page, '놀 돈 통장')
+    await button(page, '보고하기').click()
+    await page.keyboard.type('300000')
+    await button(page, '식비 카드 긁기').press('Enter')
+    await page.keyboard.type('150000')
+    await button(page, '데이트 카드 긁기').press('Enter')
+    await button(page, '없습니다').click()
+    await button(page, '계획대로입니다').click()
+    await expect(page.getByRole('region', { name: '주간 명세서' })).not.toContainText('카드로 쓴 생활비')
+  })
+  test('주 중간의 보고는 카드로 쓴 생활비를 묻지 않는다', async ({ page }) => {
+    await stage(page, '평소')
+    await button(page, '지금 보고').click()
+    await page.keyboard.type('400000')
+    await button(page, '생활비 카드 긁기').press('Enter')
+    await expect(page.getByRole('heading', { name: '나머지는 계획대로입니까?' })).toBeVisible()
+  })
+  test('놀 돈 통장은 설정에서 더하고, 인출 신고 대상이 아니다', async ({ page }) => {
+    await page.getByRole('link', { name: '설정' }).click()
+    await expect(page.getByRole('combobox', { name: '더할 통장의 역할' }).locator('option', { hasText: '놀 돈' })).toHaveCount(1)
+    await page.getByRole('combobox', { name: '더할 통장의 역할' }).selectOption('놀 돈')
+    await expect(page.getByText('내 배분을 쓰면 월급날 이체 지시서에서 놀 돈 통장 금액을 적으세요.')).toBeVisible()
+    await page.getByRole('link', { name: '단말기' }).click()
+    await stage(page, '놀 돈 통장')
+    await page.getByRole('link', { name: '설정' }).click()
+    await expect(page.getByRole('combobox', { name: '더할 통장의 역할' }).locator('option', { hasText: '놀 돈' })).toHaveCount(0)
+    await page.getByRole('link', { name: '단말기' }).click()
+    await button(page, '인출 신고').click()
+    await expect(page.getByRole('heading', { name: '어느 통장에서 뺍니까?' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^데이트/ })).toHaveCount(0)
+  })
+
+  test('월급날에 결산을 보고 한 줄 남긴 뒤 이체로 돌아온다', async ({ page }) => {
+    await stage(page, '월급날')
+    await button(page, '결산 보기').click()
+    await expect(page).toHaveURL(/\/meta-wallet\/records$/)
+    const crt = page.getByRole('region', { name: '기록' })
+    await expect(crt).toContainText('월급날 결산')
+    await expect(crt).toContainText('보고')
+    await crt.getByLabel('이번 달 알게 된 것').fill('금요일마다 넘긴다')
+    await button(page, '남기기').click()
+    await expect(crt).toContainText('알게 된 것: 금요일마다 넘긴다')
+    await expect(crt.getByLabel('이번 달 알게 된 것')).toHaveCount(0)
+    await page.getByRole('link', { name: '월급날로' }).click()
+    await expect(button(page, '이체했습니다')).toBeVisible()
+    await page.getByRole('link', { name: '기록' }).click()
+    await expect(crt).toContainText('알게 된 것: 금요일마다 넘긴다')
+    await expect(crt.getByLabel('이번 달 알게 된 것')).toHaveCount(0)
+  })
+  test('새 결산은 처음 한 번만 찍히고 건너뛸 수 있다', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await stage(page, '놀 돈 통장')
+    await page.getByRole('link', { name: '기록' }).click()
+    const crt = page.getByRole('region', { name: '기록' })
+    await button(page, '건너뛰기').click()
+    await expect(crt.getByLabel('이번 달 알게 된 것')).toBeVisible()
+    await button(page, '적지 않기').click()
+    await expect(crt.getByLabel('이번 달 알게 된 것')).toHaveCount(0)
+    await page.getByRole('link', { name: '단말기' }).click()
+    await page.getByRole('link', { name: '기록' }).click()
+    await expect(crt).toContainText('월급날 결산')
+    await expect(button(page, '건너뛰기')).toHaveCount(0)
+  })
+  test('400px에서 기록은 CRT 화면만 보이고 넘치지 않는다', async ({ page }) => {
+    await page.setViewportSize({ width: 400, height: 860 })
+    await stage(page, '놀 돈 통장')
+    await page.getByRole('link', { name: '기록' }).click()
+    await expect(page.getByRole('region', { name: '기록' })).toContainText('월급날 결산')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(400)
+    await expect(page.locator('img[src$="computer.webp"]')).toBeHidden()
   })
 
   test('400px에서 모든 시점이 넘치지 않고 누를 곳이 충분히 크다', async ({ page }) => {
@@ -472,6 +684,7 @@ test.describe('단말기 · 효과음', () => {
     await page.keyboard.type('2000')
     await expect(page.locator('main output')).toHaveText('452,000')
     await page.getByRole('button', { name: '생활비 카드 긁기', exact: true }).press('Enter')
+    await page.getByRole('button', { name: '없습니다', exact: true }).click()
     await page.getByRole('button', { name: '계획대로입니다', exact: true }).click()
     await expect(page.getByRole('region', { name: '단계 판정서' })).toContainText('승인')
     await expect.poll(() => played(page)).toEqual(expect.arrayContaining(['scan_confirm.wav', 'receipt_print.wav', 'call_button.wav']))
@@ -498,7 +711,7 @@ test.describe('단말기 · 효과음', () => {
     expect(await swipes()).toEqual([])
     await page.keyboard.type('452000')
     await page.getByRole('button', { name: '생활비 카드 긁기', exact: true }).press('Enter')
-    await expect(page.getByRole('button', { name: '계획대로입니다', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '이번 주 카드로 쓴 생활비를 찍으세요.' })).toBeVisible()
     expect(await swipes()).toEqual(['scan_confirm.wav'])
   })
 

@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react'
 
-export type Sound = 'key' | 'swipe' | 'print' | 'pass'
+export type Sound = 'key' | 'swipe' | 'print' | 'pass' | 'boot'
 
-const FILE: Record<Sound, string> = { key: 'key_click', swipe: 'scan_confirm', print: 'receipt_print', pass: 'call_button' }
+const FILE: Record<Sound, string> = { key: 'key_click', swipe: 'scan_confirm', print: 'receipt_print', pass: 'call_button', boot: 'crt_boot' }
 const STORE = 'meta-wallet:sound'
 
 const read = () => { try { return localStorage.getItem(STORE) !== 'off' } catch { return true } }
@@ -22,7 +22,7 @@ function ambient() {
 
 const elementOf = (sound: Sound) => (audio[sound] ??= new Audio(`/meta-wallet/sfx/${FILE[sound]}.wav`))
 
-/** Builds and starts loading the four elements, so the first tap does not wait for them. Safe to call again. */
+/** Builds and starts loading the elements, so the first tap does not wait for them. Safe to call again. */
 export function warmSounds() {
   ambient()
   for (const sound of Object.keys(FILE) as Sound[]) { const a = elementOf(sound); a.preload = 'auto'; a.load() }
