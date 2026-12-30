@@ -1,7 +1,8 @@
 # 메타 월렛 단말기 에셋과 효과음 구현 계획
 
 - 작성일 2026-12-30 (Asia/Seoul)
-- 상태 진행 중. 사용자가 범위("단말기 + 효과음")와 진행 방식(단계별 서브에이전트)을 정함(2026-12-30)
+- 상태 완료(2026-12-30). 사용자가 범위("단말기 + 효과음")와 진행 방식(단계별 서브에이전트)을 정함(2026-12-30)
+- 결과: [개발 업데이트](../updates/2026-12-30-meta-wallet-terminal-assets.md) · [디자인](../development/meta-wallet/design.md) · [사용 안내](../documentations/meta-wallet/overview.md)
 - 앞선 작업: [R6 재설계](2026-12-24-meta-wallet-r6.md) · [디자인 2.0](../development/meta-wallet/design.md)
 - 에셋 원본: `art/meta-wallet/meta_wallet_asset_pack_v1.zip` (git에 올리지 않음)
 
