@@ -8,6 +8,7 @@ import Desk, { type Save } from './Desk'
 import { seoulToday } from './format'
 import Opening from './Opening'
 import Records from './Records'
+import { useSoundOn } from './sound'
 import { sampleProgram, sampleStages, type SampleStage } from './samples'
 import Setup from './Setup'
 import { loadWallet, saveWallet, WalletConflict, type Snapshot } from './storage'
@@ -26,6 +27,7 @@ function Counter({ owner }: { owner?: string }) {
   const [today, setToday] = useState(seoulToday)
   const [stage, setStage] = useState<SampleStage>('rest')
   const [snapshot, setSnapshot] = useState<Snapshot | null>(() => (owner ? null : sample(today, 'rest')))
+  const [soundOn, toggleSound] = useSoundOn()
   const [attempt, setAttempt] = useState(0)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -75,6 +77,12 @@ function Counter({ owner }: { owner?: string }) {
     <header className={s.top}>
       <h1>메타 월렛</h1>
       {started && <nav aria-label="메타 월렛 메뉴"><NavLink to="/meta-wallet" end>단말기</NavLink><NavLink to="/meta-wallet/records">기록</NavLink><NavLink to="/meta-wallet/setup">설정</NavLink></nav>}
+      <button type="button" className={s.sound} aria-label="효과음" aria-pressed={soundOn} onClick={toggleSound}>
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" />
+          {soundOn ? <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" /> : <path d="m16 9.5 5 5m0-5-5 5" />}
+        </svg>
+      </button>
     </header>
     {notice && <p className={s.notice} role="alert">{notice}</p>}
     {!snapshot ? <div className={s.loading}>{failed

@@ -410,3 +410,45 @@ test.describe('단말기 · 로컬 체험', () => {
     }
   })
 })
+
+test.describe('단말기 · 효과음', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { played: string[] }
+      w.played = []
+      HTMLMediaElement.prototype.play = function () { w.played.push(new URL(this.src).pathname.split('/').pop()!); return Promise.resolve() }
+    })
+    await page.clock.setFixedTime(new Date('2026-12-24T12:00:00+09:00'))
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/meta-wallet')
+  })
+  const played = (page: Page) => page.evaluate(() => (window as unknown as { played: string[] }).played)
+
+  test('숫자판, 긁기, 명세서, 승인에 소리가 나고 끄면 나지 않는다', async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.getByRole('group', { name: '체험할 시점' }).getByRole('button', { name: '보고일, 승인 앞', exact: true }).click()
+    await page.getByRole('button', { name: '보고하기', exact: true }).click()
+    await page.keyboard.type('452000')
+    expect(await played(page)).toContain('key_click.wav')
+    await page.getByRole('button', { name: '생활비 카드 긁기', exact: true }).press('Enter')
+    await page.getByRole('button', { name: '계획대로입니다', exact: true }).click()
+    await expect(page.getByRole('region', { name: '단계 판정서' })).toContainText('승인')
+    await expect.poll(() => played(page)).toEqual(expect.arrayContaining(['scan_confirm.wav', 'receipt_print.wav', 'call_button.wav']))
+    const toggle = page.getByRole('button', { name: '효과음', exact: true })
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await toggle.click()
+    await page.evaluate(() => { (window as unknown as { played: string[] }).played = [] })
+    await page.getByRole('button', { name: '확인', exact: true }).click()
+    await page.getByRole('button', { name: '오늘 보고 고치기', exact: true }).click()
+    await page.keyboard.type('1')
+    expect(await played(page)).toEqual([])
+    expect(errors).toEqual([])
+  })
+
+  test('효과음을 끈 설정은 새로고침 뒤에도 남는다', async ({ page }) => {
+    await page.getByRole('button', { name: '효과음', exact: true }).click()
+    await page.reload()
+    await expect(page.getByRole('button', { name: '효과음', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  })
+})

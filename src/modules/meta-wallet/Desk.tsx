@@ -89,7 +89,7 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
 
   /* ---- the one big moment ---- */
   if (mode.kind === 'passed') return <Terminal busy={busy} screen={{ say: passReason(mode.pass.stage), sub: `${p.stage}단계로 갑니다.`, actions: [{ label: '확인', onClick: () => setMode(rest) }] }}
-    paper={<Paper ply="yellow" label="단계 판정서"><Feed key={mode.pass.at}><PassPaper p={p} pass={mode.pass} /></Feed></Paper>} />
+    paper={<Paper ply="yellow" label="단계 판정서"><Feed key={mode.pass.at} stamp><PassPaper p={p} pass={mode.pass} /></Feed></Paper>} />
 
   /* ---- taking money out of a locked account ---- */
   if (mode.kind === 'withdraw') {

@@ -16,7 +16,8 @@
 
 .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
 .top h1 { font-size: 20px; font-weight: 700; color: #fff; }
-.top nav { display: flex; }
+.top nav { display: flex; margin-left: auto; }
+.sound { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
 .top nav a { min-height: 44px; padding: 10px; font-size: 17px; color: #fff; text-decoration: none; }
 .top nav a[aria-current=page] { font-weight: 700; box-shadow: inset 0 -3px #fff; }
 .notice { padding: 12px 14px !important; margin-top: 8px !important; background: var(--ink); font-size: 17px; border-radius: 6px; }
