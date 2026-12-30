@@ -68,7 +68,10 @@ export type Program = {
   withdrawals: Withdrawal[]
   /** Transfers made when the last raise was turned down or taken. */
   raiseAsked: number
+  /** One line written after reading a month's summary, by the payday that closed it. */
+  reviews?: Review[]
 }
+export type Review = { payday: string; at: number; note: string }
 
 export const roles: Role[] = ['live', 'play', 'fixed', 'club', 'debt', 'save']
 export const roleNames: Record<Role, string> = { fixed: '고정비', live: '생활비', play: '놀 돈', save: '저축', debt: '상환', club: '모임' }
@@ -523,6 +526,87 @@ export function stageProgress(p: Program, today: string): string {
     return gap > 0 ? `비상금 ${money(gap)} 남음` : `빚 ${money(debtTotal(p))} 남음`
   }
   return p.stage === 4 ? `${money(Math.max(0, emergencyGoal(p) - saved))} 남음` : '계속'
+}
+
+/* ---- the month, between paydays ---- */
+
+/** Reports with `from < at <= to`. `fromDay`: the payday (or first report) it starts on. `to` null: still running. */
+export type Month = { from: number; fromDay: string; to: number | null; payday: string | null }
+export function months(p: Program): Month[] {
+  const first = p.reports[0]
+  if (!first) return []
+  const list: Month[] = []
+  let from = first.at - 1, fromDay = first.day
+  for (const t of p.transfers) { list.push({ from, fromDay, to: t.at, payday: t.payday }); from = t.at; fromDay = t.payday }
+  return [...list, { from, fromDay, to: null, payday: null }]
+}
+/** The month the records open on: the one a payday has closed, even before its transfers are confirmed. */
+export function lastMonth(p: Program, today: string): Month | null {
+  const pending = pendingPayday(p, today)
+  const all = months(p)
+  if (pending && p.reports.length) return { ...all.at(-1)!, to: lastReport(p)!.at, payday: pending }
+  return all.filter(m => m.to !== null).at(-1) ?? null
+}
+export type Summary = {
+  reports: number; missedWeeks: number; keptWeeks: number; overWeeks: number; over: number; card: number
+  missing: { account: string; amount: number }[]; withdrawals: Withdrawal[]; reasons: { day: string; text: string }[]; saving: number; judged: boolean
+}
+const within = (m: Month, at: number) => at > m.from && (m.to === null || at <= m.to)
+/** Weeks whose report day passed inside the month and whose whole week went by without a report. */
+function missedIn(p: Program, fromDay: string, endDay: string): number {
+  const list = closings(p)
+  let n = 0
+  list.forEach((r, k) => {
+    const until = list[k + 1]?.day ?? endDay
+    for (let d = dueDay({ ...p, reports: [r] }); addDays(d, 7) <= until; d = addDays(d, 7)) if (d > fromDay && addDays(d, 7) <= endDay) n++
+  })
+  return n
+}
+export function monthSummary(p: Program, m: Month, today: string): Summary {
+  const reports = p.reports.filter(r => within(m, r.at))
+  const chosenAt = p.choice ? p.passes[0]?.at ?? Infinity : Infinity
+  const judged = reports.filter(r => r.closing && r.at > chosenAt)
+  const withdrawals = p.withdrawals.filter(w => within(m, w.at))
+  const missing: Balances = {}
+  for (const r of reports) for (const g of r.missing) missing[g.account] = (missing[g.account] ?? 0) + g.amount
+  const over = total(judged.map(r => r.over))
+  const start = p.transfers.find(t => t.at === m.from)
+  const reasons = [
+    ...reports.filter(r => r.reason).map(r => ({ day: r.day, at: r.at, text: r.reason })),
+    ...withdrawals.map(w => ({ day: w.day, at: w.at, text: `${accountOf(p, w.account).name}: ${w.reason}` })),
+  ].sort((a, b) => a.day.localeCompare(b.day) || a.at - b.at).map(({ day, text }) => ({ day, text }))
+  return {
+    reports: reports.length, missedWeeks: missedIn(p, m.fromDay, m.payday ?? today),
+    keptWeeks: judged.filter(r => !r.over).length, overWeeks: judged.filter(r => r.over).length, over,
+    card: total(reports.map(r => r.card ?? 0)), missing: Object.entries(missing).map(([account, amount]) => ({ account, amount })), withdrawals, reasons,
+    saving: savingOf(p, start ? start.amounts : monthlyOrder(p).amounts) - over - sumOf(missing) - total(withdrawals.map(w => w.amount)),
+    judged: judged.length > 0,
+  }
+}
+/** Writes once per payday: a later line for the same month is not taken. */
+export const addReview = (p: Program, review: Review): Program => ((p.reviews ?? []).some(r => r.payday === review.payday) ? p : { ...p, reviews: [...(p.reviews ?? []), review] })
+const dayMark = (day: string) => `${Number(day.slice(5, 7))}/${Number(day.slice(8))}`
+/** The month as the CRT prints it, line by line. The screen adds nothing but the typing. */
+export function crtLines(p: Program, m: Month, today: string): string[] {
+  const s = monthSummary(p, m, today)
+  const rule = '─'.repeat(26)
+  const before = (p.reviews ?? []).find(r => r.payday === m.fromDay && r.note)
+  const taken: Balances = {}
+  for (const g of s.missing) taken[g.account] = (taken[g.account] ?? 0) + g.amount
+  for (const w of s.withdrawals) taken[w.account] = (taken[w.account] ?? 0) + w.amount
+  return [
+    m.payday ? `${Number(m.payday.slice(5, 7))}월 ${Number(m.payday.slice(8))}일 월급날 결산` : '이번 달 지금까지',
+    rule,
+    ...(before ? [`지난달에 알게 된 것: ${before.note}`] : []),
+    `보고 ${s.reports}번 · 놓친 주 ${s.missedWeeks}`,
+    s.judged ? `놀 돈 지킨 주 ${s.keptWeeks} · 넘긴 주 ${s.overWeeks}${s.over ? ` (합 ${money(s.over)})` : ''}` : '측정 중: 넘겨도 세지 않습니다',
+    ...(s.card ? [`카드로 쓴 생활비 ${money(s.card)}`] : []),
+    ...Object.entries(taken).map(([id, amount]) => `${accountOf(p, id).name} 통장에서 뺀 돈 ${money(amount)}`),
+    ...(s.reasons.length ? [rule, ...s.reasons.map(r => `${dayMark(r.day)}  ${r.text}`)] : []),
+    rule,
+    `이번 달 모은 돈 ${money(s.saving)}`,
+    `${p.stage}단계 ${stageNames[p.stage]} · ${stageProgress(p, today)}`,
+  ]
 }
 
 export function readProgram(workspace: unknown): Program | null {

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
   addDays, addReport, choose, confirmTransfer, dueDay, expected, explain, guideOf, missedWeeks, moneyNotice, mustType, needsReason, pendingPayday, playLeft, raiseOffer, requiredOf, sumOf, transferOrder,
-  playId, spendIds, undoReport, verdictOf, weeklyOf, withdraw, type Account, type Balances, type Program, type Role,
+  addReview, crtLines, lastMonth, months, monthSummary, playId, spendIds, undoReport, verdictOf, weeklyOf, withdraw, type Account, type Balances, type Program, type Role,
 } from '../supabase/functions/_shared/money.ts'
 import { addItem, canDrop, dropAccount } from '../src/modules/meta-wallet/accounts'
 import { sampleProgram, sampleStages } from '../src/modules/meta-wallet/samples'
@@ -274,6 +274,55 @@ test.describe('놀 돈 통장', () => {
     const card = addReport(q, { id: 'c', at: at('2026-12-28'), day: '2026-12-28', typed: { l: 412_900, p: 457_100 }, card: 40_000 }).reports.at(-1)!
     expect(card.card).toBe(40_000)
     expect(card.over).toBe(plain.over)
+  })
+})
+
+test.describe('월 결산', () => {
+  /** December: one week over with a reason, a withdrawal, a week paid partly by card, then the payday. */
+  const december = () => {
+    let p = explain(weeks(chosen(), [1_900_000]), '2026-12-07', '친구 생일')
+    p = withdraw(p, { id: 'w', at: at('2026-12-10'), day: '2026-12-10', account: 's', amount: 100_000, reason: '병원비' })
+    return addReport(p, { id: '2026-12-14', at: at('2026-12-14'), day: '2026-12-14', typed: { l: 1_740_000 + 694_300 }, card: 30_000 })
+  }
+  test('결산 기간은 월급날 이체로 나뉜다', () => {
+    expect(months(pay(december(), '2026-12-25')).map(m => m.payday)).toEqual(['2026-11-25', '2026-12-25', null])
+  })
+  test('한 달의 보고, 넘긴 주, 카드, 인출, 이유를 모은다', () => {
+    const p = pay(december(), '2026-12-25')
+    const m = monthSummary(p, months(p)[1], '2026-12-26')
+    expect(m).toMatchObject({ reports: 3, overWeeks: 1, keptWeeks: 1, over: 50_000, card: 30_000, judged: true,
+      reasons: [{ day: '2026-12-07', text: '친구 생일' }, { day: '2026-12-10', text: 's: 병원비' }] })
+    expect(m.withdrawals).toHaveLength(1)
+  })
+  test('측정 기간의 결산은 판정하지 않는다', () => {
+    const p = pay(december(), '2026-12-25')
+    expect(monthSummary(p, months(p)[0], '2026-12-26')).toMatchObject({ judged: false, overWeeks: 0, reports: 4 })
+  })
+  test('보고 없는 달의 결산', () => {
+    const p = pay(pay(december(), '2026-12-25'), '2027-01-25')
+    const m = months(p)[2]
+    expect(monthSummary(p, m, '2027-01-26').reports).toBe(0)
+    const lines = crtLines(p, m, '2027-01-26')
+    expect(lines).toContain('보고 0번 · 놓친 주 4')
+    expect(lines.every(line => line.trim() !== '')).toBe(true)
+  })
+  test('같은 월급날 review는 하나', () => {
+    const p = addReview(addReview(december(), { payday: '2026-12-25', at: 1, note: '금요일마다 넘긴다' }), { payday: '2026-12-25', at: 2, note: '다른 말' })
+    expect(p.reviews).toEqual([{ payday: '2026-12-25', at: 1, note: '금요일마다 넘긴다' }])
+  })
+  test('CRT 줄은 결산 순서대로', () => {
+    const p = pay(december(), '2026-12-25')
+    const lines = crtLines(p, months(p)[1], '2026-12-26')
+    expect(lines[0]).toBe('12월 25일 월급날 결산')
+    for (const line of ['보고 3번 · 놓친 주 0', '놀 돈 지킨 주 1 · 넘긴 주 1 (합 50,000원)', '카드로 쓴 생활비 30,000원', 's 통장에서 뺀 돈 100,000원', '12/7  친구 생일', '12/10  s: 병원비'])
+      expect(lines).toContain(line)
+    expect(lines.indexOf('12/7  친구 생일')).toBeLessThan(lines.indexOf('12/10  s: 병원비'))
+    const reviewed = addReview(p, { payday: '2026-12-25', at: 1, note: '금요일마다 넘긴다' })
+    expect(crtLines(reviewed, months(reviewed)[2], '2026-12-26')).toContain('지난달에 알게 된 것: 금요일마다 넘긴다')
+  })
+  test('지난 달 결산은 이체 전에도 본다', () => {
+    expect(lastMonth(december(), '2026-12-26')?.payday).toBe('2026-12-25')
+    expect(lastMonth(pay(december(), '2026-12-25'), '2026-12-26')?.payday).toBe('2026-12-25')
   })
 })
 
