@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
-  addDays, addReport, choose, confirmTransfer, dueDay, expected, explain, guideOf, missedWeeks, moneyNotice, mustType, needsReason, pendingPayday, playLeft, raiseOffer, requiredOf, sumOf, transferOrder,
+  addDays, addReport, cardBillsDue, choose, confirmTransfer, dueDay, expected, explain, guideOf, missedWeeks, moneyNotice, mustType, needsReason, pendingPayday, playLeft, raiseOffer, requiredOf, sumOf, transferOrder,
   addReview, crtLines, envelopeId, envelopePace, essentialWeek, risenBy, lastMonth, months, monthSummary, playId, readProgram, spendIds, undoReport, verdictOf, withdraw, type Account, type Balances, type Program, type Role,
 } from '../supabase/functions/_shared/money.ts'
 import { addItem, canDrop, dropAccount } from '../src/modules/meta-wallet/accounts'
@@ -266,23 +266,24 @@ test.describe('월급날의 이체', () => {
   })
 })
 
+/**
+ * After the 12/25 payday: food l 400,000, date d 200,000, play p 300,000, and 70,000 of play money a week.
+ * The 12/21 closing report sees the envelopes empty and the transfer fills them, so 12/28 closes the week.
+ */
+function envelopes(): Program {
+  const chose = at('2026-11-30')
+  let p = opened({
+    accounts: [account('f', 'fixed'), account('l', 'food'), account('d', 'date'), account('p', 'play'), account('s', 'save')], play: 70_000,
+    choice: { kind: 'period', day: '2026-11-30' }, stage: 2, passes: [{ stage: 0, day: '2026-11-30', at: chose, skipped: false }],
+  })
+  p = report(p, '2026-12-21', { f: 500_000, l: 0, d: 0, p: 0, s: 1_000_000 })
+  const order = { ...transferOrder(p, '2026-12-25'), amounts: { f: 500_000, l: 400_000, d: 200_000, p: 300_000, s: 1_300_000 }, extras: {}, play: 70_000 }
+  return confirmTransfer(p, order, '2026-12-25', at('2026-12-25'), '2026-12-25')
+}
+const q = envelopes()
+
 test.describe('봉투의 한 주', () => {
   const withPlay = (p: Program): Program => ({ ...p, accounts: [...p.accounts, account('p', 'play')] })
-  /**
-   * After the 12/25 payday: food l 400,000, date d 200,000, play p 300,000, and 70,000 of play money a week.
-   * The 12/21 closing report sees the envelopes empty and the transfer fills them, so 12/28 closes the week.
-   */
-  function envelopes(): Program {
-    const chose = at('2026-11-30')
-    let p = opened({
-      accounts: [account('f', 'fixed'), account('l', 'food'), account('d', 'date'), account('p', 'play'), account('s', 'save')], play: 70_000,
-      choice: { kind: 'period', day: '2026-11-30' }, stage: 2, passes: [{ stage: 0, day: '2026-11-30', at: chose, skipped: false }],
-    })
-    p = report(p, '2026-12-21', { f: 500_000, l: 0, d: 0, p: 0, s: 1_000_000 })
-    const order = { ...transferOrder(p, '2026-12-25'), amounts: { f: 500_000, l: 400_000, d: 200_000, p: 300_000, s: 1_300_000 }, extras: {}, play: 70_000 }
-    return confirmTransfer(p, order, '2026-12-25', at('2026-12-25'), '2026-12-25')
-  }
-  const q = envelopes()
   test('봉투마다 줄어든 만큼이 쓴 돈이고, 놀 돈 통장만 판정한다', () => {
     const r = report(q, '2026-12-28', { l: 350_000, d: 180_000, p: 210_000 }).reports.at(-1)!
     expect(r.spent).toEqual({ food: 50_000, date: 20_000, play: 90_000 })
@@ -794,5 +795,40 @@ test.describe('단말기 · 효과음', () => {
     await page.getByRole('button', { name: '효과음', exact: true }).click()
     await page.reload()
     await expect(page.getByRole('button', { name: '효과음', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  })
+})
+
+test.describe('카드값', () => {
+  test('카드값은 빠져나간 통장의 쓴 돈에서 뺀다', () => {
+    const c = { ...q, cards: [{ id: 'k', name: '신용카드', account: 'l', dom: 27 }] }
+    const one = addReport(c, { id: 'a', at: at('2026-12-28'), day: '2026-12-28', typed: { l: 400_000, d: 200_000, p: 300_000 }, card: { food: 30_000, play: 12_000 } })
+    expect(cardBillsDue(one, '2027-01-28')).toEqual([{ card: c.cards[0], guess: 42_000 }])
+    const two = addReport(one, { id: 'b', at: at('2027-01-28'), day: '2027-01-28', typed: { l: 358_000, d: 200_000, p: 300_000 }, cardBills: [{ card: 'k', amount: 42_000 }] }).reports.at(-1)!
+    expect(two.spent!.food).toBe(0)
+  })
+  test('잠긴 통장에서 나간 카드값은 인출로 묻지 않는다', () => {
+    const c = { ...q, cards: [{ id: 'k', name: '신용카드', account: 'f', dom: 27 }] }
+    const r = addReport(c, { id: 'b', at: at('2026-12-28'), day: '2026-12-28', typed: { l: 400_000, d: 200_000, p: 300_000, f: 958_000, s: 2_300_000 }, cardBills: [{ card: 'k', amount: 42_000 }] }).reports.at(-1)!
+    expect(r.missing).toEqual([])
+    // f holds 1,000,000 and January's 500,000 rent is still to come: a 600,000 bill leaves 400,000, and only the bill's own absence may be forgiven.
+    const big = addReport(c, { id: 'g', at: at('2026-12-28'), day: '2026-12-28', typed: { l: 400_000, d: 200_000, p: 300_000, f: 400_000, s: 2_300_000 }, cardBills: [{ card: 'k', amount: 600_000 }] }).reports.at(-1)!
+    expect(big.missing).toEqual([])
+    expect(addReport(c, { id: 'h', at: at('2026-12-28'), day: '2026-12-28', typed: { l: 400_000, d: 200_000, p: 300_000, f: 400_000, s: 2_300_000 } }).reports.at(-1)!.missing).toEqual([{ account: 'f', amount: 100_000 }])
+  })
+  test('카드값으로 나간 만큼은 늘어난 돈을 따질 때도 뺀다', () => {
+    const c = { ...q, cards: [{ id: 'k', name: '신용카드', account: 'l', dom: 27 }] }
+    const bill = [{ card: 'k', amount: 42_000 }]
+    expect(risenBy(c, { l: 358_000 }, '2026-12-28', bill)).toEqual([])
+    expect(risenBy(c, { l: 358_000 }, '2026-12-28')).toEqual([])
+    expect(risenBy(c, { l: 400_000 }, '2026-12-28', bill)).toEqual([{ account: 'l', amount: 42_000 }])
+    expect(risenBy(c, { l: 460_000 }, '2026-12-28', [{ card: 'k', amount: 42_000 }])).toEqual([{ account: 'l', amount: 102_000 }])
+  })
+  test('카드가 없으면 카드값을 묻지 않는다', () => { expect(cardBillsDue(q, '2027-01-28')).toEqual([]) })
+  test('카드값을 이미 적었으면 다시 묻지 않는다', () => {
+    const c = { ...q, cards: [{ id: 'k', name: '신용카드', account: 'l', dom: 27 }] }
+    const one = addReport(c, { id: 'a', at: at('2026-12-28'), day: '2026-12-28', typed: { l: 400_000, d: 200_000, p: 300_000 } })
+    expect(cardBillsDue(one, '2026-12-30')).toEqual([])
+    const two = addReport(one, { id: 'b', at: at('2027-01-28'), day: '2027-01-28', typed: { l: 400_000, d: 200_000, p: 300_000 }, cardBills: [{ card: 'k', amount: 1 }] })
+    expect(cardBillsDue(two, '2027-01-29')).toEqual([])
   })
 })

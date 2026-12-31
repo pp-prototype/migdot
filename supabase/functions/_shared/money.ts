@@ -267,11 +267,26 @@ export const emergencyGoal = (p: Program) => Math.round((fixedTotal(p) + duesTot
 const inflow = (p: Program, id: string, since: number) => total(p.transfers.filter(t => t.at > since).map(t => (t.amounts[id] ?? 0) - (t.extras[id] ?? 0)))
 const taken = (p: Program, id: string, since: number) => total(p.withdrawals.filter(w => w.account === id && w.at > since).map(w => w.amount))
 
-/** What a locked account holds if nothing unplanned happened since it was last seen. */
-export function expected(p: Program, id: string, today: string): number | null {
+type CardBills = { card: string; amount: number }[]
+/** Card bills that left this account: a bill paid from a locked account is not a withdrawal nobody can explain. */
+const billedFrom = (p: Program, id: string, bills: CardBills) => total(bills.filter(b => p.cards.find(c => c.id === b.card)?.account === id).map(b => b.amount))
+/** What a locked account holds if nothing unplanned happened since it was last seen. `bills`: the card bills paid from it in the report being made. */
+export function expected(p: Program, id: string, today: string, bills: CardBills = []): number | null {
   const seen = lastReport(p)
   if (!seen || !(id in seen.balances)) return null
-  return Math.max(0, seen.balances[id] + inflow(p, id, seen.at) - taken(p, id, seen.at) - dueSum(costs(p, id), seen.day, today))
+  return Math.max(0, seen.balances[id] + inflow(p, id, seen.at) - taken(p, id, seen.at) - dueSum(costs(p, id), seen.day, today) - billedFrom(p, id, bills))
+}
+/** Cards whose payment day passed since the last report and whose bill has not been written down yet; `guess` is what the card spent, when there is only one card. */
+export function cardBillsDue(p: Program, today: string): { card: Card; guess: number }[] {
+  const seen = lastReport(p)
+  if (!seen) return []
+  return p.cards.flatMap(card => {
+    const day = datesOf(card.dom, seen.day, today).at(-1)
+    if (!day || p.reports.some(r => r.day > day && r.cardBills?.some(b => b.card === card.id))) return []
+    const before = datesOf(card.dom, addDays(day, -62), addDays(day, -1)).at(-1) ?? ''
+    const guess = p.cards.length === 1 ? total(p.reports.filter(r => r.day > before && r.day <= today).map(cardTotal)) : 0
+    return [{ card, guess }]
+  })
 }
 /** Without a play account (R6): what food and dates should hold today together, the essentials and play money taken off. */
 function pooledPlanned(p: Program, today: string): number | null {
@@ -291,11 +306,11 @@ function envelopePlanned(p: Program, a: Account, today: string): number | null {
   return Math.max(0, Math.round((last.balances[a.id] + inflow(p, a.id, last.at) - allowed) / 100) * 100)
 }
 /** What each account should hold today. Bills may leave a day late, so a dated account is only asked for what is still to be paid. */
-export function plannedBalances(p: Program, today: string): Planned {
+export function plannedBalances(p: Program, today: string, bills: CardBills = []): Planned {
   const until = addDays(nextPayday(p, today), -1)
   return Object.fromEntries(openAccounts(p).map(a => {
     if (isSpend(a.role)) return [a.id, playId(p) ? envelopePlanned(p, a, today) : a.id === spendIds(p)[0] ? pooledPlanned(p, today) : null]
-    const e = expected(p, a.id, today)
+    const e = expected(p, a.id, today, bills)
     return [a.id, e === null || a.role === 'save' ? e : Math.min(e, dueSum(costs(p, a.id), today, until))]
   }))
 }
@@ -363,10 +378,10 @@ export type ReportInput = {
   card?: Partial<Record<Envelope, number>>; moves?: Move[]; cardBills?: { card: string; amount: number }[]
 }
 /** Envelope accounts holding at least 1000원 more than the last report and the transfers since leave room for: the report asks where it came from. */
-export function risenBy(p: Program, typed: Balances, day: string): { account: string; amount: number }[] {
+export function risenBy(p: Program, typed: Balances, day: string, bills: CardBills = []): { account: string; amount: number }[] {
   return envelopes.flatMap(e => {
     const id = envelopeId(p, e)
-    const was = id !== null && id in typed ? expected(p, id, day) : null
+    const was = id !== null && id in typed ? expected(p, id, day, bills) : null
     return id !== null && was !== null && typed[id] - was >= 1000 ? [{ account: id, amount: typed[id] - was }] : []
   })
 }
@@ -378,7 +393,7 @@ function spentOf(p: Program, balances: Balances, input: ReportInput): Partial<Re
   const seen = lastReport(p)
   if (!seen) return undefined
   const moved = (id: string) => total((input.moves ?? []).map(m => (m.to === id ? m.amount : 0) - (m.from === id ? m.amount : 0)))
-  const billed = (id: string) => total((input.cardBills ?? []).filter(b => p.cards.find(c => c.id === b.card)?.account === id).map(b => b.amount))
+  const billed = (id: string) => billedFrom(p, id, input.cardBills ?? [])
   return Object.fromEntries(envelopes.flatMap(e => {
     const id = envelopeId(p, e)
     if (id === null || !(id in seen.balances)) return []
@@ -387,9 +402,9 @@ function spentOf(p: Program, balances: Balances, input: ReportInput): Partial<Re
 }
 export function addReport(p: Program, input: ReportInput): Program {
   const { typed, card, moves, cardBills, ...entry } = input
-  const planned = plannedBalances(p, input.day)
+  const planned = plannedBalances(p, input.day, cardBills)
   const open = openAccounts(p)
-  const balances = Object.fromEntries(open.map(a => [a.id, typed[a.id] ?? expected(p, a.id, input.day) ?? 0]))
+  const balances = Object.fromEntries(open.map(a => [a.id, typed[a.id] ?? expected(p, a.id, input.day, cardBills) ?? 0]))
   const closing = !p.reports.length || input.day >= dueDay(p)
   const spent = spentOf(p, balances, input)
   const last = lastClosing(p)
