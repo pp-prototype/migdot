@@ -16,12 +16,12 @@ import s from './terminal.module.css'
 
 export type Save = (make: (p: Program) => Program) => Promise<Program | null>
 /**
- * A report, asked in this order: the balances of `queue`, where money that rose in an envelope came from, the card bills
- * that left since the last report and, on the report that closes the week, what each envelope paid by card. `sent`: on its way, or failed.
+ * A report, asked in this order: the balances of `queue`, the card bills that left since the last report, where money
+ * that rose in an envelope came from (with those bills taken off) and, on the report that closes the week, what each envelope paid by card. `sent`: on its way, or failed.
  */
 type Reporting = {
   kind: 'report'; queue: string[]; step: number; typed: Balances; draft: number | null; asked?: boolean; sent: boolean; before: Balances
-  /** Worked out once the balances are in. */
+  /** Worked out once the balances and card bills are in. */
   rise: { account: string; amount: number }[] | null
   moves: Move[]
   /** In cardBillsDue order; a 0 answers the question and is dropped on saving. */
@@ -94,10 +94,11 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
     }
     /** Past the balances: the next question that applies, or the report is saved. */
     function go(m: Reporting) {
-      const rise = m.rise ?? risenBy(p, m.typed, today)
+      if (m.bills.length < dues.length) return setMode({ ...m, asked: false, draft: dues[m.bills.length].guess })
+      // A bill that left an envelope is taken off first, so money moved in to pay it shows as a rise.
+      const rise = m.rise ?? risenBy(p, m.typed, today, m.bills.filter(b => b.amount > 0))
       const next = { ...m, rise, asked: false }
       if (next.moves.length < rise.length) setMode({ ...next, draft: rise[next.moves.length].amount })
-      else if (next.bills.length < dues.length) setMode({ ...next, draft: dues[next.bills.length].guess })
       else if (next.ask.some(e => !(e in next.card))) setMode({ ...next, draft: 0 })
       else void submit(next)
     }
@@ -112,8 +113,8 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
       return true
     }
     const cancel = () => (p.reports.length ? setMode(rest) : setMode(startReport(p)))
-    const rise = !id && mode.rise ? mode.rise[mode.moves.length] : undefined
-    const due = !id && !rise ? dues[mode.bills.length] : undefined
+    const due = !id ? dues[mode.bills.length] : undefined
+    const rise = !id && !due && mode.rise ? mode.rise[mode.moves.length] : undefined
     const envelope = !id && !rise && !due ? mode.ask.find(e => !(e in mode.card)) : undefined
     const amountOf = (a: string) => typed[a] ?? expected(p, a, today) ?? 0
     // What rose was moved at least; more was moved when some of it was spent since.
