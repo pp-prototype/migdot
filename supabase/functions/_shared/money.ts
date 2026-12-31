@@ -609,6 +609,9 @@ export function confirmTransfer(p: Program, order: Order, id: string, at: number
   return advance({ ...p, debts, play, split: order.split, transfers: [...p.transfers, { id, at, payday, income, amounts, extras, play }] }, today, at)
 }
 
+/** Budgets changed on a payday, as the month's close offered: only the ones given change. */
+export const setBudgets = (p: Program, budgets: Partial<Program['budgets']>): Program => ({ ...p, budgets: { ...p.budgets, ...budgets } })
+
 /** After three paydays in the last stage: a tenth more savings, taken from play money. */
 export function raiseOffer(p: Program): number | null {
   if (p.stage !== 5 || p.split.mode === 'own' || p.transfers.slice(p.raiseAsked).filter(t => t.at > stageAt(p)).length < 3) return null
@@ -828,7 +831,7 @@ export function crtLines(p: Program, m: Month, today: string): string[] {
 }
 
 /**
- * One report as the CRT prints it: each envelope's pace, what was paid by card, card bills and moves, and play money that went over.
+ * One report as the CRT prints it: each envelope's pace, what was paid by card, card bills and moves, play money that went over and the reason given for it.
  * A closing report prints what was left of the week it closed.
  */
 export function weekLines(p: Program, r: Report, today: string): string[] {
@@ -851,6 +854,7 @@ export function weekLines(p: Program, r: Report, today: string): string[] {
     ...billLines(p, r.cardBills ?? []),
     ...(moves.length ? [RULE, ...moves] : []),
     ...(r.over ? [`놀 돈 ${money(r.over)} 넘김. 다음 주 놀 돈 ${money(playNow(upTo))}`] : []),
+    ...(r.reason ? [`이유: ${r.reason}`] : []),
   ]
 }
 

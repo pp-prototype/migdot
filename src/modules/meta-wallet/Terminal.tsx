@@ -97,7 +97,8 @@ export type Screen = {
   actions?: Action[]
 }
 
-export default function Terminal({ screen, busy, padKey, paper, foot }: { screen: Screen; busy: boolean; padKey?: string; paper: ReactNode; foot?: ReactNode }) {
+/** `wide`: the paper slot holds the CRT, which needs more room than a till roll. */
+export default function Terminal({ screen, busy, padKey, paper, foot, wide }: { screen: Screen; busy: boolean; padKey?: string; paper: ReactNode; foot?: ReactNode; wide?: boolean }) {
   const { card, pad, actions } = screen
   return <div className={s.unit}>
     <div className={s.track}>{card && <Card key={card.name + card.note} card={card} />}{card?.onSwipe && <span className={s.hint} aria-hidden="true">오른쪽으로 긁기</span>}</div>
@@ -113,7 +114,7 @@ export default function Terminal({ screen, busy, padKey, paper, foot }: { screen
           : !!actions?.length && <div className={s.actions}>{actions.map(a => <button key={a.label} type="button" data-quiet={a.quiet} onClick={() => { play('key'); a.onClick() }} disabled={busy || a.disabled}>{a.label}</button>)}</div>}
       </div>
     </div>
-    <div className={s.out}>{paper}</div>
+    <div className={s.out} data-wide={wide || undefined}>{paper}</div>
     {foot}
   </div>
 }

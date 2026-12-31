@@ -1,30 +1,46 @@
-import { useState, type FormEvent } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { randomId } from '../../shared/lib/uuid'
 import {
-  accountOf, addReport, envelopeId, envelopes, choose, confirmTransfer, dailyMoney, daysBetween, dueDay, expected, explain, guideOf, lastClosing, lastReport, measureState, missedWeeks, monthlyOrder, mustType, needsReason,
-  nextPayday, openAccounts, pendingPayday, playId, plannedBalances, playLeft, raiseOffer, sumOf, transferOrder, undoReport, verdictOf, withdraw,
-  type Balances, type ChoiceKind, type Pass, type Program, type Role, type Split,
+  accountOf, addReport, budgetOffers, cardBillsDue, envelopeId, envelopePace, envelopes, choose, confirmTransfer, daysBetween, dueDay, expected, explain, guideOf, lastReport, measureState, missedWeeks, monthlyOrder, mustType, needsReason,
+  nextPayday, openAccounts, pendingPayday, plannedBalances, playFormula, playLeft, playNow, raiseOffer, risenBy, roleNames, setBudgets, sumOf, transferOrder, undoReport, verdictOf, weekLines, withdraw,
+  type Balances, type ChoiceKind, type Envelope, type Move, type Pass, type Program, type ReportInput, type Role, type Split,
 } from '../../../supabase/functions/_shared/money.ts'
-import { dateLabel, money, passReason, weekdays, won } from './format'
-import { BalanceRow, DonePaper, OrderPaper, Paper, PassPaper, SplitPaper, Statement, StatementHead, VerdictPaper, WithdrawalPaper } from './Papers'
+import { Crt, Typed } from './Crt'
+import { dateLabel, money, object, passReason, weekdays, won } from './format'
+import { BalanceRow, DonePaper, OrderPaper, Paper, PassPaper, SplitPaper, StatementHead, VerdictPaper, WithdrawalPaper } from './Papers'
 import { splitLeft } from './accounts'
 import SplitForm from './SplitForm'
 import Terminal, { Feed, type Screen } from './Terminal'
 import s from './terminal.module.css'
 
 export type Save = (make: (p: Program) => Program) => Promise<Program | null>
+/**
+ * A report, asked in this order: the balances of `queue`, where money that rose in an envelope came from, the card bills
+ * that left since the last report and, on the report that closes the week, what each envelope paid by card. `sent`: on its way, or failed.
+ */
+type Reporting = {
+  kind: 'report'; queue: string[]; step: number; typed: Balances; draft: number | null; asked?: boolean; sent: boolean; before: Balances
+  /** Worked out once the balances are in. */
+  rise: { account: string; amount: number }[] | null
+  moves: Move[]
+  /** In cardBillsDue order; a 0 answers the question and is dropped on saving. */
+  bills: { card: string; amount: number }[]
+  /** Envelopes to ask for card money; empty between report days. */
+  ask: Envelope[]
+  card: Partial<Record<Envelope, number>>
+}
 type Mode =
   | { kind: 'rest' }
-  /** `queue`: cards to swipe; past its end the rest is confirmed at once. `sent`: on its way, or failed. */
-  /** `card`: living money paid by card this week; null until asked. */
-  | { kind: 'report'; queue: string[]; step: number; typed: Balances; draft: number | null; asked?: boolean; sent: boolean; before: Balances; card: number | null }
+  | Reporting
   | { kind: 'withdraw'; account: string | null; amount: number; typed: boolean }
-  | { kind: 'payday'; income: number; play: number; split: Split; field: 'income' | 'play' | 'split' | null; own: Balances; later?: boolean }
+  | { kind: 'payday'; income: number; play: number; split: Split; field: 'income' | 'play' | 'split' | 'food' | 'date' | null; own: Balances; budgets: Partial<Program['budgets']>; later?: boolean }
   | { kind: 'passed'; pass: Pass }
   | { kind: 'slip'; id: string }
 
 const rest: Mode = { kind: 'rest' }
+/** A new record's id and time, taken when it is saved. */
+const stamp = () => ({ id: randomId(), at: Date.now() })
 const isSpending = (role: Role) => (envelopes as Role[]).includes(role)
 
 /** Accounts as buttons on the display. */
@@ -39,15 +55,21 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
     const queue = mustType(from, today)
     // Card money is asked once a week, on the report that closes it; the first report and reports between are not asked.
     const closing = from.reports.length > 0 && today >= dueDay(from)
-    return { kind: 'report', queue, step: 0, typed: {}, draft: prefill(from, queue[0], before), sent: false, before, card: closing ? null : 0 }
+    const ask = closing ? (['food', 'date', 'play'] as const).filter(e => envelopeId(from, e)) : []
+    return { kind: 'report', queue, step: 0, typed: {}, draft: prefill(from, queue[0], before), sent: false, before, rise: null, moves: [], bills: [], ask, card: {} }
   }
   const [mode, setMode] = useState<Mode>(() => (begin ? startReport(p) : rest))
   const navigate = useNavigate()
   const [reason, setReason] = useState('')
   // What was on the paper when the page opened does not print again.
   const [seen] = useState(() => `${p.reports.length}-${p.transfers.length}`)
+  // A new report is typed out once; coming back to it after a pass or a reason shows it at once.
+  const [typedFor, setTypedFor] = useState<string | null>(null)
+  const onTyped = useCallback((id: string) => setTypedFor(id), [])
   const planned = plannedBalances(p, today)
   const last = lastReport(p)
+  /** The latest record is a report: the CRT stands where the paper comes out. */
+  const onCrt = !!last && !((p.transfers.at(-1)?.at ?? 0) > last.at)
 
   async function finish(next: Program | null, passes: number) {
     if (!next) return
@@ -55,15 +77,29 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
     setMode(pass ? { kind: 'passed', pass } : rest)
   }
 
-  /* ---- a report: the living card, then the others at once ---- */
+  /* ---- a report: the envelope cards, then only what applies ---- */
   if (mode.kind === 'report') {
-    const { queue, step, typed, draft, sent, before, card: cardSoFar } = mode
+    const { queue, step, typed, draft, sent, before } = mode
     const id = queue[step]
-    const others = openAccounts(p).map(a => a.id).filter(a => !(a in typed))
-    async function submit(all: Balances, card = cardSoFar ?? 0) {
-      setMode({ ...mode, step: queue.length, typed: all, card, sent: true } as Mode)
-      const entry = { id: randomId(), at: Date.now(), day: today, typed: all, ...(card ? { card: { food: card } } : {}) }
+    const dues = cardBillsDue(p, today)
+    async function submit(m: Reporting) {
+      setMode({ ...m, sent: true })
+      const bills = m.bills.filter(b => b.amount > 0)
+      const card = Object.fromEntries(Object.entries(m.card).filter(([, n]) => n))
+      const entry: ReportInput = {
+        ...stamp(), day: today, typed: m.typed,
+        ...(Object.keys(card).length ? { card } : {}), ...(m.moves.length ? { moves: m.moves } : {}), ...(bills.length ? { cardBills: bills } : {}),
+      }
       await finish(await save(from => addReport(from, entry)), p.passes.length)
+    }
+    /** Past the balances: the next question that applies, or the report is saved. */
+    function go(m: Reporting) {
+      const rise = m.rise ?? risenBy(p, m.typed, today)
+      const next = { ...m, rise, asked: false }
+      if (next.moves.length < rise.length) setMode({ ...next, draft: rise[next.moves.length].amount })
+      else if (next.bills.length < dues.length) setMode({ ...next, draft: dues[next.bills.length].guess })
+      else if (next.ask.some(e => !(e in next.card))) setMode({ ...next, draft: 0 })
+      else void submit(next)
     }
     /** True when the card went through; the terminal plays its sound only then. */
     const swipe = (): boolean => {
@@ -71,30 +107,49 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
       if (draft === null) { setMode({ ...mode, asked: true }); return false }
       const all = { ...typed, [id]: draft }
       const next = queue[step + 1]
-      if (next || others.length > 1 || mode.card === null) setMode({ ...mode, step: step + 1, typed: all, draft: next ? prefill(p, next, before) : 0 })
-      else void submit(all)
+      if (next) setMode({ ...mode, step: step + 1, typed: all, draft: prefill(p, next, before) })
+      else go({ ...mode, step: step + 1, typed: all })
       return true
     }
     const cancel = () => (p.reports.length ? setMode(rest) : setMode(startReport(p)))
+    const rise = !id && mode.rise ? mode.rise[mode.moves.length] : undefined
+    const due = !id && !rise ? dues[mode.bills.length] : undefined
+    const envelope = !id && !rise && !due ? mode.ask.find(e => !(e in mode.card)) : undefined
+    const amountOf = (a: string) => typed[a] ?? expected(p, a, today) ?? 0
+    // What rose was moved at least; more was moved when some of it was spent since.
+    const moved = (from: string | null) => go({ ...mode, moves: [...mode.moves, { from, to: rise!.account, amount: Math.max(draft ?? 0, rise!.amount) }] })
+    const paid = (n: number) => go({ ...mode, card: { ...mode.card, [envelope!]: n } })
     const screen: Screen = sent
-      ? { say: busy ? '명세서를 뽑습니다.' : '저장하지 못했습니다. 찍은 잔액은 그대로입니다.', actions: busy ? [] : [{ label: '다시 저장', onClick: () => void submit(typed) }, { label: '취소', onClick: cancel }] }
-      : !id && mode.card === null ? {
-          say: '이번 주 카드로 쓴 생활비를 찍으세요.', sub: '카드값이 나갈 때 잔액으로 판정합니다. 여기서는 남기기만 합니다.',
-          pad: { value: draft ?? 0, onChange: n => setMode({ ...mode, draft: n }), onEnter: () => (others.length ? setMode({ ...mode, card: draft ?? 0, draft: 0 }) : void submit(typed, draft ?? 0)), enter: '긁기', onCancel: cancel },
-          body: <button type="button" className={s.plain} onClick={() => (others.length ? setMode({ ...mode, card: 0, draft: 0 }) : void submit(typed, 0))}>없습니다</button>,
+      ? { say: busy ? '명세서를 뽑습니다.' : '저장하지 못했습니다. 찍은 잔액은 그대로입니다.', actions: busy ? [] : [{ label: '다시 저장', onClick: () => void submit(mode) }, { label: '취소', onClick: cancel }] }
+      : id ? {
+          say: `${accountOf(p, id).name} 잔액을 찍고 긁으세요.`,
+          sub: mode.asked ? '봉투 통장은 잔액을 찍어야 긁힙니다.' : planned[id] !== null ? `계획 ${won(planned[id])}` : '뱅크 앱에 보이는 금액 그대로 찍으세요.',
+          card: { role: accountOf(p, id).role, name: accountOf(p, id).name, note: queue.length > 1 ? `${step + 1}/${queue.length}` : '', onSwipe: swipe },
+          pad: { value: draft ?? 0, onChange: n => setMode({ ...mode, draft: n, asked: false }), onEnter: swipe, enter: '긁기', onCancel: cancel },
         }
-      : !id ? {
-          say: '나머지는 계획대로입니까?', sub: '다른 통장만 눌러서 찍으세요.',
-          body: <AccountList p={p} ids={others} amount={a => expected(p, a, today) ?? 0} onPick={a => setMode({ ...mode, queue: [...queue, a], draft: prefill(p, a, before) })} />,
-          actions: [{ label: '계획대로입니다', onClick: () => void submit(typed) }, { label: '취소', onClick: cancel }],
+      : rise ? {
+          say: `${accountOf(p, rise.account).name} 통장이 ${won(rise.amount)} 늘었습니다. 어느 통장에서 옮겼습니까?`,
+          sub: mode.asked ? '옮겨 온 통장을 누르세요. 옮긴 돈이 아니면 옮긴 돈 아님입니다.' : '옮긴 금액이 더 크면 숫자판으로 고치세요.',
+          body: <>
+            <AccountList p={p} ids={openAccounts(p).map(a => a.id).filter(a => a !== rise.account)} amount={amountOf} onPick={a => moved(a)} />
+            <button type="button" className={s.plain} onClick={() => moved(null)}>옮긴 돈 아님</button>
+          </>,
+          pad: { value: draft ?? 0, onChange: n => setMode({ ...mode, draft: n, asked: false }), onEnter: () => setMode({ ...mode, asked: true }), enter: '확인', onCancel: cancel },
         }
-        : {
-            say: `${accountOf(p, id).name} 잔액을 찍고 긁으세요.`,
-            sub: mode.asked ? '생활비는 잔액을 찍어야 긁힙니다.' : planned[id] !== null ? `계획 ${won(planned[id])}` : '뱅크 앱에 보이는 금액 그대로 찍으세요.',
-            card: { role: accountOf(p, id).role, name: accountOf(p, id).name, note: queue.length > 1 ? `${step + 1}/${queue.length}` : '', onSwipe: swipe },
-            pad: { value: draft ?? 0, onChange: n => setMode({ ...mode, draft: n, asked: false }), onEnter: swipe, enter: '긁기', onCancel: cancel },
-          }
-    return <Terminal screen={screen} busy={busy} padKey={`${step}`} paper={<Paper label="주간 명세서">
+      : due ? {
+          say: `${due.card.name}값이 얼마 나갔습니까?`,
+          sub: `${accountOf(p, due.card.account).name} 통장에서 나간 금액을 찍으세요.${due.guess ? ' 보고한 카드 금액을 미리 채웠습니다.' : ''}`,
+          pad: { value: draft ?? 0, onChange: n => setMode({ ...mode, draft: n }), onEnter: () => go({ ...mode, bills: [...mode.bills, { card: due.card.id, amount: draft ?? 0 }] }), enter: '확인', onCancel: cancel },
+        }
+      : {
+          say: `이번 주 카드로 쓴 ${object(roleNames[envelope!])} 찍으세요.`, sub: '카드로 쓴 만큼 그 봉투의 쓴 돈으로 셉니다. 카드값은 결제일 뒤 보고에서 묻습니다.',
+          pad: { value: draft ?? 0, onChange: n => setMode({ ...mode, draft: n }), onEnter: () => paid(draft ?? 0), enter: '확인', onCancel: cancel },
+          body: <div className={s.choices}>
+            <button type="button" className={s.plain} onClick={() => paid(0)}>없습니다</button>
+            {mode.ask.length > 1 && envelope === mode.ask[0] && <button type="button" className={s.plain} onClick={() => void submit({ ...mode, card: {} })}>카드 안 썼습니다</button>}
+          </div>,
+        }
+    return <Terminal screen={screen} busy={busy} padKey={`${step}-${mode.moves.length}-${mode.bills.length}-${Object.keys(mode.card).length}`} paper={<Paper label="주간 명세서">
       <Feed><StatementHead p={p} day={today} /></Feed>
       {Object.keys(typed).map(a => <Feed key={a}><BalanceRow p={p} id={a} amount={typed[a]} against={planned[a]} /></Feed>)}
     </Paper>} />
@@ -119,12 +174,12 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
     }
     const card = account ? { role: accountOf(p, account).role, name, note: '잠김' } : undefined
     const screen: Screen = !account
-      ? { say: '어느 통장에서 뺍니까?', sub: playId(p) ? '생활비와 놀 돈은 신고하지 않습니다.' : '생활비는 신고하지 않습니다.', body: <AccountList p={p} ids={openAccounts(p).filter(a => !isSpending(a.role)).map(a => a.id)} amount={a => expected(p, a, today) ?? 0} onPick={a => setMode({ ...mode, account: a })} />, actions: [{ label: '취소', onClick: cancel, quiet: true }] }
+      ? { say: '어느 통장에서 뺍니까?', sub: '봉투 통장은 신고하지 않습니다.', body: <AccountList p={p} ids={openAccounts(p).filter(a => !isSpending(a.role)).map(a => a.id)} amount={a => expected(p, a, today) ?? 0} onPick={a => setMode({ ...mode, account: a })} />, actions: [{ label: '취소', onClick: cancel, quiet: true }] }
       : !mode.typed ? { say: `${name} 통장에서 뺄 금액을 찍으세요.`, sub: `계획 잔액 ${won(held)}`, card, pad: { value: amount, max: held, onChange: n => setMode({ ...mode, amount: n }), onEnter: () => { if (amount > 0) setMode({ ...mode, typed: true }) }, enter: '확인', onCancel: cancel } }
         : { say: `${money(amount)}을 왜 뺍니까?`, card, body: <form id="reason-form" onSubmit={e => void send(e)}><label className={s.ask}>사유<input value={reason} maxLength={60} autoComplete="off" onChange={e => setReason(e.target.value)} /></label></form>,
             sub: `${dateLabel(nextPayday(p, today))} 월급에서 다시 채웁니다.`,
             actions: [{ label: '신고하기', onClick: () => document.querySelector<HTMLFormElement>('#reason-form')?.requestSubmit(), disabled: !reason.trim() }, { label: '취소', onClick: cancel }] }
-    return <Terminal screen={screen} busy={busy} padKey="withdraw" paper={<Latest p={p} fresh={false} />} />
+    return <Terminal screen={screen} busy={busy} padKey="withdraw" wide={onCrt} paper={<Latest p={p} today={today} fresh={false} onTyped={onTyped} />} />
   }
   if (mode.kind === 'slip') {
     const slip = p.withdrawals.find(w => w.id === mode.id)
@@ -133,7 +188,7 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
   }
 
   const report = () => setMode(startReport(p))
-  const latest = <Latest p={p} fresh={`${p.reports.length}-${p.transfers.length}` !== seen} />
+  const latest = <Latest p={p} today={today} fresh={`${p.reports.length}-${p.transfers.length}` !== seen && typedFor !== last?.id} onTyped={onTyped} />
 
   /* ---- a difference asks for its reason first ---- */
   if (last && needsReason(last)) {
@@ -143,7 +198,7 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
       if (await save(from => explain(from, last.id, reason.trim()))) setReason('')
     }
     const gone = last.missing[0]
-    return <Terminal busy={busy} paper={latest} screen={{
+    return <Terminal busy={busy} paper={latest} wide={onCrt} screen={{
       say: last.over ? `놀 돈을 ${money(last.over)} 넘겼습니다.` : `${accountOf(p, gone.account).name} 통장이 ${money(gone.amount)} 줄었습니다.`,
       body: <form id="reason-form" onSubmit={e => void send(e)}><label className={s.ask}>어디에 썼는지 한 줄로 보고하세요.<input value={reason} maxLength={60} autoComplete="off" onChange={e => setReason(e.target.value)} /></label></form>,
       actions: [{ label: '이유 보고', onClick: () => document.querySelector<HTMLFormElement>('#reason-form')?.requestSubmit(), disabled: !reason.trim() }],
@@ -153,34 +208,48 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
   /* ---- payday: the transfers ---- */
   const payday = pendingPayday(p, today)
   if (payday && !(mode.kind === 'payday' && mode.later)) {
-    const edit = mode.kind === 'payday' ? mode : { kind: 'payday' as const, income: p.income, play: p.play, split: p.split, field: null, own: p.split.amounts }
-    const o = transferOrder(p, payday, edit)
+    const edit = mode.kind === 'payday' ? mode : { kind: 'payday' as const, income: p.income, play: p.play, split: p.split, field: null, own: p.split.amounts, budgets: {} }
+    // A budget changed here drives this payday's order and is saved with it.
+    const priced = setBudgets(p, edit.budgets)
+    const o = transferOrder(priced, payday, edit)
+    const offers = budgetOffers(p, today)
     const raise = raiseOffer(p)
     const asking = raise !== null && edit.split.mode === 'guide' && edit.play === p.play
-    const send = async () => { await finish(await save(from => ({ ...confirmTransfer(from, o, randomId(), Date.now(), today), ...(raise !== null && { raiseAsked: from.transfers.length + 1 }) })), p.passes.length) }
+    const send = async () => {
+      await finish(await save(from => {
+        const next = setBudgets(from, edit.budgets)
+        return { ...confirmTransfer(next, transferOrder(next, payday, edit), randomId(), Date.now(), today), ...(raise !== null && { raiseAsked: from.transfers.length + 1 }) }
+      }), p.passes.length)
+    }
     const back = () => setMode({ ...edit, field: null })
     const own = edit.split.mode === 'own'
     if (edit.field === 'split') {
-      const guide = monthlyOrder(p, { split: { mode: 'guide', amounts: {} }, play: own ? guideOf(p).play : p.play }).amounts
+      const guide = monthlyOrder(priced, { split: { mode: 'guide', amounts: {} }, play: own ? guideOf(priced).play : p.play }).amounts
       return <Terminal busy={busy} paper={<Paper ply="yellow" label="내 배분"><Feed><SplitPaper p={p} own={edit.own} guide={guide} /></Feed></Paper>} screen={{
         say: '통장마다 넣는 금액을 적으세요.', sub: splitLeft(p, edit.own), body: <SplitForm p={p} own={edit.own} guide={guide} onChange={next => setMode({ ...edit, own: next })} />,
         actions: [{ label: '이 배분으로', onClick: () => setMode({ ...edit, field: null, split: { mode: 'own', amounts: edit.own } }), disabled: sumOf(edit.own) !== p.income }, { label: '취소', onClick: back }],
       }} />
     }
     const field = edit.field
-    const screen: Screen = field
-      ? { say: field === 'income' ? '들어온 월급을 찍으세요.' : '한 주 놀 돈을 찍으세요.', sub: field === 'play' ? '다음 월급날까지 바꿀 수 없습니다.' : undefined,
+    const offer = offers.find(x => x.envelope === field)
+    const budgetSay = offers.map(x => `${roleNames[x.envelope]} 예산 ${won(priced.budgets[x.envelope])}, 석 달 평균 ${won(x.average)}입니다.`).join(' ')
+    const screen: Screen = field === 'food' || field === 'date'
+      ? { say: `한 달 ${object(`${roleNames[field]} 예산`)} 찍으세요.`, sub: offer ? `석 달 평균 ${won(offer.average)}. 이번 월급날부터 씁니다.` : undefined,
+          pad: { value: priced.budgets[field], onChange: n => setMode({ ...edit, budgets: { ...edit.budgets, [field]: n } }), onEnter: back, enter: '확인',
+            onCancel: () => setMode({ ...edit, budgets: { ...edit.budgets, [field]: undefined }, field: null }) } }
+      : field ? { say: field === 'income' ? '들어온 월급을 찍으세요.' : '한 주 놀 돈을 찍으세요.', sub: field === 'play' ? '다음 월급날까지 바꿀 수 없습니다.' : undefined,
           pad: { value: edit[field], onChange: n => setMode({ ...edit, [field]: n }), onEnter: back, enter: '확인', onCancel: () => setMode({ ...edit, [field]: p[field], field: null }) } }
-      : { say: asking ? `석 달을 지켰습니다. 놀 돈을 한 주 ${money(raise)}으로 줄이면 저축이 10% 오릅니다.` : '월급날입니다. 아래대로 이체하세요.',
-          sub: '이체를 마친 뒤 누르세요.',
+      : { say: asking ? `석 달을 지켰습니다. 놀 돈을 한 주 ${money(raise)}으로 줄이면 저축이 10% 오릅니다.` : offers.length ? `${budgetSay} 고치세요.` : '월급날입니다. 아래대로 이체하세요.',
+          sub: offers.length && !asking ? '고친 예산으로 아래 지시서가 바뀝니다. 이체를 마친 뒤 누르세요.' : '이체를 마친 뒤 누르세요.',
           actions: [{ label: '이체했습니다', onClick: () => void send() },
             ...(asking ? [{ label: '10% 올리기', onClick: () => setMode({ ...edit, play: raise }) }] : []),
+            ...offers.map(x => ({ label: `${roleNames[x.envelope]} 예산`, onClick: () => setMode({ ...edit, field: x.envelope }) })),
             { label: '월급 금액', onClick: () => setMode({ ...edit, field: 'income' }) },
-            ...(own ? [{ label: '내 배분 고치기', onClick: () => setMode({ ...edit, field: 'split', own: edit.split.amounts }) }, { label: '교관 권장으로', onClick: () => setMode({ ...edit, split: { mode: 'guide', amounts: edit.split.amounts }, play: guideOf(p).play }) }]
-              : [{ label: '놀 돈', onClick: () => setMode({ ...edit, field: 'play' }) }, { label: '내 배분 넣기', onClick: () => setMode({ ...edit, field: 'split', own: sumOf(edit.split.amounts) === p.income ? edit.split.amounts : monthlyOrder(p).amounts }) }]),
+            ...(own ? [{ label: '내 배분 고치기', onClick: () => setMode({ ...edit, field: 'split', own: edit.split.amounts }) }, { label: '교관 권장으로', onClick: () => setMode({ ...edit, split: { mode: 'guide', amounts: edit.split.amounts }, play: guideOf(priced).play }) }]
+              : [{ label: '놀 돈', onClick: () => setMode({ ...edit, field: 'play' }) }, { label: '내 배분 넣기', onClick: () => setMode({ ...edit, field: 'split', own: sumOf(edit.split.amounts) === p.income ? edit.split.amounts : monthlyOrder(priced).amounts }) }]),
             { label: '결산 보기', onClick: () => navigate('/meta-wallet/records', { state: { from: 'payday' } }) },
             { label: '아직 안 들어옴', onClick: () => setMode({ ...edit, later: true }) }] }
-    return <Terminal busy={busy} screen={screen} padKey={field ?? ''} paper={<Paper label="이체 지시서"><Feed><OrderPaper p={p} o={o} /></Feed></Paper>} />
+    return <Terminal busy={busy} screen={screen} padKey={field ?? ''} paper={<Paper label="이체 지시서"><Feed><OrderPaper p={priced} o={o} /></Feed></Paper>} />
   }
 
   /* ---- measured long enough: the verdict ---- */
@@ -205,15 +274,17 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
 
   /* ---- between reports ---- */
   const due = dueDay(p), missed = missedWeeks(p, today), overdue = today >= due
-  const daily = dailyMoney(p, today)
   const undo = undoReport(p, today)
   const measuring = p.stage === 0 ? measureState(p, today).left : null
-  const fun = playId(p)
-  const split = fun && last && fun in last.balances ? `${accountOf(p, fun).name} 통장 ${money(last.balances[fun])} · ${accountOf(p, envelopeId(p, 'food')!).name} 통장 ${money(last.balances[envelopeId(p, 'food')!])}. ` : ''
-  const spare = { say: '이번 주 놀 돈', amount: money(playLeft(p)), sub: split + (measuring !== null ? `측정 ${measuring}일 남음. 넘겨도 깎지 않습니다. 생활비는 하루 ${money(daily.amount)}.` : `월급날까지 ${daily.days}일. 생활비는 하루 ${money(daily.amount)}.`) }
+  const food = envelopePace(p, today).find(e => e.envelope === 'food')!
+  const spare = { say: '이번 주 놀 돈', amount: money(playLeft(p)), sub: <>
+    {`놀 돈 월 ${money(playFormula(p).play)}${p.split.mode === 'guide' ? ' = 남는 돈의 절반' : ''} · 이번 주 몫 ${money(playNow(p))}`}<br />
+    {measuring !== null ? `측정 ${measuring}일 남음. 넘겨도 깎지 않습니다. ` : `월급날까지 ${food.days}일. `}식비 하루 {money(food.daily)}.
+  </> }
+  const all = mustType(p, today).some(a => !isSpending(accountOf(p, a).role))
   const screen: Screen = missed ? { say: `${missed}주 치 보고가 없습니다. 지금 보고하세요.`, sub: '한 번의 보고로 이어집니다.' }
-    : overdue ? { say: due === today ? '보고하는 날입니다.' : `보고가 ${daysBetween(due, today)}일 늦었습니다.`, sub: mustType(p, today).length > 1 ? '이번에는 모든 통장을 찍습니다.' : '생활비 잔액을 찍고 긁으세요.' } : spare
-  return <Terminal busy={busy} paper={latest} screen={{
+    : overdue ? { say: due === today ? '보고하는 날입니다.' : `보고가 ${daysBetween(due, today)}일 늦었습니다.`, sub: all ? '이번에는 모든 통장을 찍습니다.' : '봉투 통장 잔액을 찍고 긁으세요.' } : spare
+  return <Terminal busy={busy} paper={latest} wide={onCrt} screen={{
     ...screen,
     actions: [{ label: overdue ? '보고하기' : '지금 보고', onClick: report }, ...(p.choice ? [{ label: '인출 신고', onClick: () => setMode({ kind: 'withdraw', account: null, amount: 0, typed: false }) }] : [])],
   }} foot={<p className={s.under}>
@@ -222,9 +293,11 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
   </p>} />
 }
 
-function Latest({ p, fresh }: { p: Program; fresh: boolean }) {
+/** The latest record: a transfer stays paper; a report is typed out on the CRT, the first time only. */
+function Latest({ p, today, fresh, onTyped }: { p: Program; today: string; fresh: boolean; onTyped: (id: string) => void }) {
   const r = lastReport(p), t = p.transfers.at(-1)
   if (!r) return null
   if (t && t.at > r.at) return <Paper label="이체 확인서"><Feed key={t.id} fresh={fresh}><DonePaper p={p} t={t} /></Feed></Paper>
-  return <Paper label="주간 명세서"><Feed key={r.id} fresh={fresh}><Statement p={p} r={r} latest={r === (lastClosing(p) ?? r) || !p.choice} /></Feed></Paper>
+  // A reason added later prints the screen again, at once.
+  return <Crt label="주간 보고"><Typed key={`${r.id}-${r.reason}`} lines={weekLines(p, r, today)} animate={fresh} onDone={() => onTyped(r.id)} /></Crt>
 }

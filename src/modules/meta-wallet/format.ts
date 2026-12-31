@@ -14,3 +14,7 @@ const passed: Record<number, string> = {
   3: '금리 높은 빚을 모두 갚았습니다.', 4: '한 달 치 생활비가 통장에 있습니다.',
 }
 export const passReason = (stage: number) => passed[stage]
+/** Korean particles after a word: 을/를 and 이/가, by whether its last syllable closes on a consonant. */
+const closed = (word: string) => { const c = word.charCodeAt(word.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 !== 0 }
+export const object = (word: string) => `${word}${closed(word) ? '을' : '를'}`
+export const subject = (word: string) => `${word}${closed(word) ? '이' : '가'}`

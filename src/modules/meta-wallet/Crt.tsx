@@ -3,8 +3,8 @@ import { play } from './sound'
 import c from './crt.module.css'
 
 /** The records' monitor: the body around a screen on wide pages, the screen alone on narrow ones. */
-export function Crt({ children }: { children: ReactNode }) {
-  return <section className={c.crt} aria-label="기록">
+export function Crt({ children, label = '기록' }: { children: ReactNode; label?: string }) {
+  return <section className={c.crt} aria-label={label}>
     <img className={c.body} src="/meta-wallet/computer.webp" alt="" />
     <div className={c.screen}>{children}</div>
   </section>
