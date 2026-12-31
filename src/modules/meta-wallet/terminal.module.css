@@ -95,6 +95,8 @@
 .rule { margin: 10px 0; border: 0; border-top: 2px dashed var(--ink); }
 .line, .row { display: flex; justify-content: space-between; gap: 12px; }
 .line > :last-child { text-align: right; }
+/* Amounts in the play money formula never break; the names wrap instead. */
+.formula .line > b { flex: none; white-space: nowrap; }
 .line button { min-height: 44px; min-width: 44px; border: 0; background: none; text-decoration: underline; }
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(78px, auto); }
 .row > :not(:first-child) { text-align: right; }

@@ -543,6 +543,14 @@ test('체험 예시는 어느 날짜에 열어도 이름대로의 상태다', ()
     expect(playId(play), today).toBe('play')
     expect(play.reports.some(r => r.card), today).toBe(true)
     expect(lastMonth(play, today), today).not.toBeNull()
+    // Every envelope has its account, money moved between two of them once, and the card bill left food once.
+    expect([envelopeId(play, 'date'), envelopeId(play, 'sink')], today).toEqual(['date', 'sink'])
+    expect(play.cards.map(c => c.account), today).toEqual(['live'])
+    expect(play.reports.filter(r => r.moves?.length).map(r => r.moves), today).toEqual([[{ from: 'date', to: 'live', amount: 30_000 }]])
+    expect(play.reports.filter(r => r.cardBills?.length).length, today).toBe(1)
+    const rest = sampleProgram(today, 'rest')!
+    const food = envelopePace(rest, today).find(e => e.envelope === 'food')!
+    expect(walletView(rest, today).detail, today).toMatch(new RegExp(`^식비 하루 ${food.daily.toLocaleString('ko-KR')}원\\. `))
   }
 })
 
@@ -565,12 +573,12 @@ test.describe('단말기 · 로컬 체험', () => {
     await button(page, '긁기').click()
     await expect(page.getByText('생활비는 잔액을 찍어야 긁힙니다.')).toBeVisible()
     await page.keyboard.type('452000')
-    const card = (await button(page, '생활비 카드 긁기').boundingBox())!
+    const card = (await button(page, '식비 카드 긁기').boundingBox())!
     await page.mouse.move(card.x + 20, card.y + 15)
     await page.mouse.down()
     await page.mouse.move(card.x + 120, card.y + 15, { steps: 4 })
     await page.mouse.up()
-    await expect(button(page, '생활비 카드 긁기')).toBeVisible() // Let go halfway: nothing happens.
+    await expect(button(page, '식비 카드 긁기')).toBeVisible() // Let go halfway: nothing happens.
     await page.mouse.move(card.x + 20, card.y + 15)
     await page.mouse.down()
     await page.mouse.move(card.x + 1200, card.y + 15, { steps: 6 })
@@ -590,7 +598,7 @@ test.describe('단말기 · 로컬 체험', () => {
     await button(page, '확인').click()
     await expect(page.getByRole('region', { name: '주간 명세서' })).toContainText('12월 24일')
     await button(page, '오늘 보고 고치기').click()
-    await expect(button(page, '생활비 카드 긁기')).toBeVisible()
+    await expect(button(page, '식비 카드 긁기')).toBeVisible()
     expect(errors).toEqual([])
   })
 
@@ -651,49 +659,97 @@ test.describe('단말기 · 로컬 체험', () => {
     await page.getByRole('link', { name: '단말기' }).click()
     await expect(page.getByText(/금요일/)).toBeVisible()
   })
+  test('설정은 예산 셋을 보이되 월급날에 바꾸게 하고, 카드를 이름·통장·결제일로 더하고 뺀다', async ({ page }) => {
+    await page.getByRole('link', { name: '설정', exact: true }).click()
+    const sheet = page.getByRole('region', { name: '설정' })
+    for (const line of ['식비 한 달542,857', '데이트비 한 달0', '모아쓰기 한 달0']) await expect(sheet).toContainText(line)
+    await expect(sheet).toContainText('월급날에만 바꿀 수 있습니다')
+    await expect(page.getByRole('textbox', { name: '식비 한 달' })).toHaveCount(0)
+    await page.getByLabel('카드 이름').fill('생활 카드')
+    await page.getByLabel('카드값이 나가는 통장').selectOption('식비')
+    await page.getByLabel('결제일 (일)').fill('14')
+    await button(page, '카드 더하기').click()
+    await expect(page.getByRole('status')).toHaveText('생활 카드, 더했습니다.')
+    await expect(sheet).toContainText('생활 카드, 14일식비 통장')
+    await button(page, '생활 카드 빼기').click()
+    await expect(page.getByRole('status')).toHaveText('생활 카드, 뺐습니다.')
+    await expect(sheet).not.toContainText('생활 카드, 14일')
+    // Dates get one account of their own.
+    const role = page.getByRole('combobox', { name: '더할 통장의 역할' })
+    await role.selectOption('데이트비')
+    await button(page, '통장 더하기').click()
+    await expect(role.locator('option', { hasText: '데이트비' })).toHaveCount(0)
+  })
 
-  test('개통하면 바로 배분표가 나오고, 내 배분을 그대로 쓸 수 있다', async ({ page }) => {
+  test('개통은 식비·데이트비·모아쓰기를 한 달로 묻고, 배분표에 놀 돈의 식을 찍고, 내 배분을 그대로 쓸 수 있다', async ({ page }) => {
     await stage(page, '개통 전')
     await button(page, '개통하기').click()
-    const type = async (digits: string) => { await page.keyboard.type(digits); await button(page, '확인').click() }
+    const type = async (digits: string) => { if (digits) await page.keyboard.type(digits); await button(page, '확인').click() }
     const add = async (fields: Record<string, string>) => { for (const [label, value] of Object.entries(fields)) await page.getByLabel(label, { exact: true }).fill(value); await button(page, '더하기').click() }
     await type('25')
     await type('2700000')
     await add({ 이름: '월세', '금액 (원)': '700,000', '나가는 날 (일)': '5' })
     await button(page, '다 적었습니다').click()
+    // Dues are a bill that leaves the salary account: no club account is opened.
+    await expect(page.getByRole('heading', { name: '매달 내는 모임 회비가 있습니까?' })).toBeVisible()
     await add({ 이름: '계모임', '회비 (원)': '50,000', '나가는 날 (일)': '3' })
     await button(page, '다 적었습니다').click()
     await add({ 이름: '카드론', '남은 금액 (원)': '3,000,000', '금리 (연 %)': '14', '한 달 납부액 (원)': '310,000', '나가는 날 (일)': '10' })
     await button(page, '다 적었습니다').click()
-    await expect(page.getByRole('heading', { name: '한 달에 꼭 써야 하는 생활비는 얼마입니까?' })).toBeVisible()
-    await type('543000')
-    await expect(page.getByRole('region', { name: '배분표' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: '한 달 생활비 812,000원, 저축과 추가 상환 828,000원입니다.' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '한 달 식비는 얼마입니까?' })).toBeVisible()
+    await type('0')
+    await expect(page.getByText('1,000에서 99,999,999원 사이로 찍으세요.')).toBeVisible()
+    await type('400000')
+    await expect(page.getByRole('heading', { name: '한 달 데이트비는 얼마입니까?' })).toBeVisible()
+    await type('143000')
+    await expect(page.getByRole('heading', { name: '한 달 모아쓰기는 얼마입니까?' })).toBeVisible()
+    await type('') // 0 is an answer: nothing is set aside.
+    const paper = page.getByRole('region', { name: '배분표' })
+    await expect(paper).toBeVisible()
+    await expect(paper).not.toContainText('모임 통장')
+    // 2,700,000 − 1,060,000 − 543,000 = 1,097,000 left; play money is half of it at most and 10% of the salary at most.
+    for (const line of ['월급2,700,000', '정해진 돈(고정비·회비·상환)−1,060,000', '식비 · 데이트비 · 모아쓰기−543,000', '남는 돈1,097,000', '놀 돈 (절반, 월급 10%까지)269,000 → 한 주 62,000', '828,000'])
+      await expect(paper).toContainText(line)
+    await expect(page.getByRole('heading', { name: '놀 돈 한 주 62,000원, 저축과 추가 상환 한 달 828,000원입니다.' })).toBeVisible()
     await button(page, '내 배분 넣기').click()
+    // The date budget opened its account; play money and the sink can be added once each.
+    const role = page.getByRole('combobox', { name: '더할 통장의 역할' })
+    await expect(page.getByRole('textbox', { name: '데이트비', exact: true })).toHaveValue('데이트비')
+    await expect(role.locator('option', { hasText: '데이트비' })).toHaveCount(0)
+    await role.selectOption('놀 돈')
+    await expect(page.getByText('놀 돈 통장을 두면 놀 돈만 그 통장으로 판정합니다.')).toBeVisible()
     await button(page, '통장 더하기').click()
+    await role.selectOption('모아쓰기')
+    await button(page, '통장 더하기').click()
+    for (const name of ['데이트비', '놀 돈', '모아쓰기']) await expect(role.locator('option', { hasText: name })).toHaveCount(0)
+    await expect(button(page, '식비 통장 빼기')).toHaveCount(0)
+    await expect(button(page, '고정비 통장 빼기')).toHaveCount(0)
     await button(page, '확인').click()
-    await page.getByLabel(/^생활비 권장/).fill('500000')
+    // Without a play account yet, the trainer's food amount held play money too.
+    await page.getByLabel(/^식비 권장/).fill('357000')
     await expect(page.getByText('312,000원이 남았습니다. 어느 통장에 넣습니까?')).toBeVisible()
     await expect(button(page, '이 배분으로')).toBeDisabled()
-    await page.getByLabel(/^저축 2 권장/).fill('312000')
-    await expect(page.getByRole('region', { name: '배분표' })).toContainText('생활비: 필수 생활비보다 43,000원 모자랍니다.')
+    await page.getByLabel(/^놀 돈 권장/).fill('312000')
+    await expect(page.getByRole('region', { name: '배분표' })).toContainText('식비: 식비 예산보다 43,000원 모자랍니다.')
     await button(page, '이 배분으로').click()
     await type('50000000')
     await type('36')
     await type('12')
     await expect(page.getByRole('region', { name: '배분표' })).toContainText('꿈이 요구하는 돈')
     await button(page, '수').click()
-    // Five accounts: dues leave the salary account, so there is no club account to swipe.
-    for (let i = 0; i < 5; i++) { await page.keyboard.type('100000'); await button(page, '긁기').click() }
+    // Seven accounts: food, date, play, sink, fixed, debt, save.
+    for (let i = 0; i < 7; i++) { await page.keyboard.type('100000'); await button(page, '긁기').click() }
     await expect(page.getByRole('heading', { name: '이번 주 놀 돈' })).toBeVisible()
     await page.getByRole('link', { name: '설정', exact: true }).click()
-    await expect(page.getByRole('textbox', { name: '저축 2' })).toHaveValue('저축 2')
+    await expect(page.getByRole('textbox', { name: '모아쓰기' })).toHaveValue('모아쓰기')
+    const budgets = page.getByRole('region', { name: '설정' })
+    for (const line of ['식비 한 달400,000', '데이트비 한 달143,000', '모아쓰기 한 달0']) await expect(budgets).toContainText(line)
   })
 
   test('월급날에 내 배분으로 바꾸면 통장마다 그 금액을 지시한다', async ({ page }) => {
     await stage(page, '월급날')
     await button(page, '내 배분 넣기').click()
-    await page.getByLabel(/^생활비 권장/).fill('900000')
+    await page.getByLabel(/^식비 권장/).fill('900000')
     await page.getByLabel(/^전세 적금 권장/).fill('164000')
     await button(page, '이 배분으로').click()
     const order = page.getByRole('region', { name: '이체 지시서' })
@@ -736,13 +792,13 @@ test.describe('단말기 · 로컬 체험', () => {
     expect(small).toEqual([])
   })
 
-  test('놀 돈 통장이 있으면 두 장을 긁고, 카드로 쓴 생활비를 한 줄 남긴다', async ({ page }) => {
+  test('봉투 통장이 넷이면 넷을 긁고, 카드로 쓴 생활비를 한 줄 남긴다', async ({ page }) => {
     await stage(page, '놀 돈 통장')
     await button(page, '보고하기').click()
-    await page.keyboard.type('300000')
-    await button(page, '식비 카드 긁기').press('Enter')
-    await page.keyboard.type('150000')
-    await button(page, '데이트 카드 긁기').press('Enter')
+    for (const [digits, name] of [['300000', '식비'], ['150000', '데이트'], ['60000', '놀 돈'], ['200000', '나눠모으기']]) {
+      await page.keyboard.type(digits)
+      await button(page, `${name} 카드 긁기`).press('Enter')
+    }
     await expect(page.getByRole('heading', { name: '이번 주 카드로 쓴 생활비를 찍으세요.' })).toBeVisible()
     await page.keyboard.type('40000')
     await button(page, '긁기').click()
@@ -752,10 +808,10 @@ test.describe('단말기 · 로컬 체험', () => {
   test('카드로 쓴 생활비가 없으면 한 번 눌러 넘긴다', async ({ page }) => {
     await stage(page, '놀 돈 통장')
     await button(page, '보고하기').click()
-    await page.keyboard.type('300000')
-    await button(page, '식비 카드 긁기').press('Enter')
-    await page.keyboard.type('150000')
-    await button(page, '데이트 카드 긁기').press('Enter')
+    for (const [digits, name] of [['300000', '식비'], ['150000', '데이트'], ['60000', '놀 돈'], ['200000', '나눠모으기']]) {
+      await page.keyboard.type(digits)
+      await button(page, `${name} 카드 긁기`).press('Enter')
+    }
     await button(page, '없습니다').click()
     await button(page, '계획대로입니다').click()
     await expect(page.getByRole('region', { name: '주간 명세서' })).not.toContainText('카드로 쓴 생활비')
@@ -764,14 +820,14 @@ test.describe('단말기 · 로컬 체험', () => {
     await stage(page, '평소')
     await button(page, '지금 보고').click()
     await page.keyboard.type('400000')
-    await button(page, '생활비 카드 긁기').press('Enter')
+    await button(page, '식비 카드 긁기').press('Enter')
     await expect(page.getByRole('heading', { name: '나머지는 계획대로입니까?' })).toBeVisible()
   })
   test('놀 돈 통장은 설정에서 더하고, 인출 신고 대상이 아니다', async ({ page }) => {
     await page.getByRole('link', { name: '설정' }).click()
     await expect(page.getByRole('combobox', { name: '더할 통장의 역할' }).locator('option', { hasText: '놀 돈' })).toHaveCount(1)
     await page.getByRole('combobox', { name: '더할 통장의 역할' }).selectOption('놀 돈')
-    await expect(page.getByText('내 배분을 쓰면 월급날 이체 지시서에서 놀 돈 통장 금액을 적으세요.')).toBeVisible()
+    await expect(page.getByText('놀 돈 통장을 두면 놀 돈만 그 통장으로 판정합니다.')).toBeVisible()
     await page.getByRole('link', { name: '단말기' }).click()
     await stage(page, '놀 돈 통장')
     await page.getByRole('link', { name: '설정' }).click()
@@ -863,7 +919,7 @@ test.describe('단말기 · 효과음', () => {
     expect(await since(mark)).toEqual(['key_click.wav'])
     await page.keyboard.type('2000')
     await expect(page.locator('main output')).toHaveText('452,000')
-    await page.getByRole('button', { name: '생활비 카드 긁기', exact: true }).press('Enter')
+    await page.getByRole('button', { name: '식비 카드 긁기', exact: true }).press('Enter')
     await page.getByRole('button', { name: '없습니다', exact: true }).click()
     await page.getByRole('button', { name: '계획대로입니다', exact: true }).click()
     await expect(page.getByRole('region', { name: '단계 판정서' })).toContainText('승인')
@@ -886,11 +942,11 @@ test.describe('단말기 · 효과음', () => {
     await page.getByRole('button', { name: '보고하기', exact: true }).click()
     await expect(page.getByRole('group', { name: '숫자판' })).toBeVisible()
     const swipes = async () => (await played(page)).filter(f => f === 'scan_confirm.wav')
-    await page.getByRole('button', { name: '생활비 카드 긁기', exact: true }).press('Enter')
+    await page.getByRole('button', { name: '식비 카드 긁기', exact: true }).press('Enter')
     await expect(page.getByText('생활비는 잔액을 찍어야 긁힙니다.')).toBeVisible()
     expect(await swipes()).toEqual([])
     await page.keyboard.type('452000')
-    await page.getByRole('button', { name: '생활비 카드 긁기', exact: true }).press('Enter')
+    await page.getByRole('button', { name: '식비 카드 긁기', exact: true }).press('Enter')
     await expect(page.getByRole('heading', { name: '이번 주 카드로 쓴 생활비를 찍으세요.' })).toBeVisible()
     expect(await swipes()).toEqual(['scan_confirm.wav'])
   })

@@ -1,10 +1,10 @@
-import { accountsOf, sumOf, type Account, type Balances, type Bill, type Debt, type Program, type Role } from '../../../supabase/functions/_shared/money.ts'
+import { accountsOf, roleNames, sumOf, type Account, type Balances, type Bill, type Debt, type Program, type Role } from '../../../supabase/functions/_shared/money.ts'
 import { randomId } from '../../shared/lib/uuid'
 import { money } from './format'
 
 /** The part of a program that says which account does what. */
 export type Setup = Pick<Program, 'accounts' | 'salaryAccount' | 'bills' | 'debts'>
-export const defaultNames: Record<Role, string> = { fixed: '고정비', food: '생활비', date: '데이트비', play: '놀 돈', sink: '모아쓰기', save: '저축', debt: '상환' }
+export const defaultNames: Record<Role, string> = roleNames
 
 export function firstSetup(): Setup {
   const accounts = (['fixed', 'food', 'save'] as Role[]).map((role): Account => ({ id: randomId(), role, name: defaultNames[role] }))
@@ -18,9 +18,16 @@ export function addItem<T extends Setup>(s: T, role: 'fixed' | 'dues' | 'debt', 
   const next = found ? s : { ...s, accounts: [...s.accounts, account] }
   return role === 'debt' ? { ...next, debts: [...s.debts, { ...item as Debt, account: account.id }] } : { ...next, bills: [...s.bills, { ...item as Bill, account: account.id }] }
 }
-export function canDrop(s: Setup, account: Account): boolean {
+/** Opens the envelope's account when it has a budget, so the order puts the money where the guide counts it. */
+export function openFor<T extends Setup>(s: T, role: 'date' | 'sink', budget: number): T {
+  if (budget <= 0 || accountsOf(s, role).length) return s
+  return { ...s, accounts: [...s.accounts, { id: randomId(), role, name: defaultNames[role] }] }
+}
+/** `needed`: roles with a budget, whose last account stays. */
+export function canDrop(s: Setup, account: Account, needed: Role[] = []): boolean {
   if (account.role === 'food' || account.id === s.salaryAccount) return false
   const same = accountsOf(s, account.role).length
+  if (same === 1 && needed.includes(account.role)) return false
   const used = s.bills.some(b => b.account === account.id) || s.debts.some(d => d.account === account.id && d.balance > 0)
   return same > 1 || (account.role !== 'save' && !used)
 }
