@@ -10,6 +10,7 @@ import { Intake } from './Intake'
 import { Editor } from './Editor'
 import { Gallery } from './Gallery'
 import { Growth } from './Growth'
+import { Profile } from './Profile'
 import { Library } from './Library'
 import s from './lens.module.css'
 import { sampleWorkspace } from './samples'
@@ -19,6 +20,10 @@ import { loadWorkspace, removePhotoFiles, saveWorkspace, signPhotos, signedFor, 
 const local = (path: string) => path.startsWith('data:') || path.startsWith('blob:')
 
 const photoPaths = (p: Project) => [...p.captures.map(c => c.path), ...(p.photo ? [p.photo] : [])]
+
+const workspacePhotos = (w: LensWorkspace) => [
+  ...w.projects.flatMap(photoPaths), ...(w.profile?.photo ? [w.profile.photo] : []),
+]
 
 export default function LensPage() {
   const { user, status } = useAuth()
@@ -83,7 +88,7 @@ function Lens({ owner }: { owner?: string }) {
     return result
   }, [owner])
 
-  const stored = useMemo(() => [...new Set(snapshot?.workspace.projects.flatMap(photoPaths).filter(path => !local(path)) ?? [])], [snapshot])
+  const stored = useMemo(() => [...new Set(snapshot ? workspacePhotos(snapshot.workspace).filter(path => !local(path)) : [])], [snapshot])
   const [signed, setSigned] = useState<Record<string, string>>({})
   const [round, setRound] = useState(0)
   /** Paths asked for in this round: a file that is gone is asked for once, not again on every render. */
@@ -108,7 +113,7 @@ function Lens({ owner }: { owner?: string }) {
       return owner ? uploadPhoto(owner, prepared.blob, prepared.type) : URL.createObjectURL(prepared.blob)
     },
     remove: paths => {
-      const retained = new Set(latest.current?.workspace.projects.flatMap(photoPaths))
+      const retained = new Set(latest.current ? workspacePhotos(latest.current.workspace) : [])
       const unused = paths.filter(path => !retained.has(path))
       for (const path of unused) if (path.startsWith('blob:')) URL.revokeObjectURL(path)
       const files = unused.filter(path => !local(path))
@@ -133,7 +138,7 @@ function Lens({ owner }: { owner?: string }) {
       setNotice('프로젝트가 변경되었습니다. 내용을 확인한 뒤 다시 삭제해 주세요.')
       return
     }
-    const retained = new Set(saved.projects.flatMap(photoPaths))
+    const retained = new Set(workspacePhotos(saved))
     const unused = [...new Set(photoPaths(target))].filter(path => !retained.has(path))
     for (const path of unused) if (path.startsWith('blob:')) URL.revokeObjectURL(path)
     if (owner) {
@@ -154,7 +159,7 @@ function Lens({ owner }: { owner?: string }) {
       {notice && <p className={s.notice} role="alert">{notice}</p>}
       <Routes>
         <Route index element={first ? <Navigate to={`p/${first.id}`} replace /> : <Navigate to="library" replace />} />
-        <Route path="library" element={<Library workspace={workspace} onDelete={deleteProject} />} />
+        <Route path="library" element={<><Profile workspace={workspace} photos={photos} save={save} /><Library workspace={workspace} onDelete={deleteProject} /></>} />
         <Route path="gallery/:pid?/:aid?" element={<Gallery workspace={workspace} photos={photos} save={save} today={today} />} />
         <Route path="p/:id/growth" element={<ProjectBoard workspace={workspace} today={today} save={save} photos={photos} growth />} />
         <Route path="new" element={<Intake save={save} photos={photos} today={today} />} />

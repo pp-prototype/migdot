@@ -387,3 +387,5 @@
 
 .tabs .tabLinks { flex-wrap: wrap; }
 @media (max-width: 1000px) { .tabs { flex-wrap: wrap; } }
+.projectActions { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.projectActions .secondary { flex: 1; padding: 6px; }

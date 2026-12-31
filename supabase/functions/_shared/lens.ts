@@ -25,7 +25,7 @@ export type Project = {
 }
 /** One rung of the season ladder. The name comes from TIER_NAMES by position. */
 export type Tier = { need: number; gate?: string; required?: string[]; outcome?: string; reward?: string }
-export type LensWorkspace = { version: 1; activeProject: string | null; projects: Project[] }
+export type LensWorkspace = { version: 1; profile?: { name: string; photo?: string }; activeProject: string | null; projects: Project[] }
 
 export const JJ_PER_LEVEL = 10
 
