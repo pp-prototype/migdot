@@ -70,7 +70,7 @@ export function GuidePaper({ p, o }: { p: Program; o: Order }) {
   return <>
     <Head title="배분표" left="한 달" right={`월급 ${won(p.income)}`} />
     {g.fixed > 0 && <Line name="고정비" value={won(g.fixed)} />}
-    {g.club > 0 && <Line name="모임" value={won(g.club)} />}
+    {g.dues > 0 && <Line name="모임" value={won(g.dues)} />}
     {g.debt > 0 && <Line name="상환" value={won(g.debt)} />}
     <Line name="생활비" value={won(g.live)} />
     <p className={s.note}>필수 {won(g.essential)}에 놀 돈 {won(g.live - g.essential)}. 놀 돈은 {g.play && g.live - g.essential < p.income * .09 ? '남는 돈의 절반까지입니다' : '월급의 10%입니다'}.</p>

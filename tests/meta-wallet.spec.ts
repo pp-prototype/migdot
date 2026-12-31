@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
   addDays, addReport, cardBillsDue, choose, confirmTransfer, dueDay, expected, explain, guideOf, missedWeeks, moneyNotice, mustType, needsReason, pendingPayday, playLeft, raiseOffer, requiredOf, sumOf, transferOrder,
-  addReview, crtLines, envelopeId, envelopePace, essentialWeek, risenBy, lastMonth, months, monthSummary, playId, readProgram, spendIds, undoReport, verdictOf, withdraw, type Account, type Balances, type Program, type Role,
+  addReview, budgetOffers, crtLines, envelopeId, envelopeMonth, envelopePace, essentialWeek, playFormula, risenBy, weekLines, lastMonth, months, monthSummary, playId, readProgram, spendIds, undoReport, verdictOf, withdraw, type Account, type Balances, type Program, type Role,
 } from '../supabase/functions/_shared/money.ts'
 import { addItem, canDrop, dropAccount } from '../src/modules/meta-wallet/accounts'
 import { sampleProgram, sampleStages } from '../src/modules/meta-wallet/samples'
@@ -19,6 +19,8 @@ const opened = (patch: Partial<Program> = {}): Program => {
   }
   return { ...p, play: patch.play ?? guideOf(p).play }
 }
+/** Every envelope has its account: food l, date d, play p, sink k. */
+const envelopesProgram = (patch: Partial<Program> = {}) => opened({ accounts: [account('f', 'fixed'), account('l', 'food'), account('d', 'date'), account('p', 'play'), account('k', 'sink'), account('s', 'save')], ...patch })
 const report = (p: Program, day: string, typed: Balances) => addReport(p, { id: day, at: at(day), day, typed })
 const pay = (p: Program, day: string, change = {}) => confirmTransfer(p, transferOrder(p, day, change), day, at(day), day)
 /**
@@ -42,7 +44,7 @@ test.describe('첫날의 배분', () => {
   const debt = { id: 'a', name: '대출', balance: 5_000_000, rate: 5, min: 310_000, dom: 1, account: 'd' }
   test('월급, 고정비, 빚, 필수 생활비만으로 생활비와 저축을 바로 말한다', () => {
     const p = opened({ bills: [{ id: 'b', name: '월세', amount: 700_000, dom: 5, account: 'f' }], accounts: [...opened().accounts, account('d', 'debt')], debts: [debt], budgets: { food: 543_000, date: 0, sink: 0 } })
-    expect(guideOf(p)).toEqual({ fixed: 700_000, club: 0, debt: 310_000, essential: 543_000, play: 62_000, live: 812_000, rest: 878_000, short: 0 })
+    expect(guideOf(p)).toEqual({ fixed: 700_000, dues: 0, debt: 310_000, food: 543_000, date: 0, sink: 0, essential: 543_000, left: 1_147_000, play: 62_000, live: 812_000, rest: 878_000, short: 0 })
   })
   test('개통 때 적은 한 달 필수 생활비를 한 주 금액으로 바꿔도 한 달 금액은 그대로다', () => {
     // 월급 210만, 고정비 48만, 모임비 13만, 대출 납부 30만, 한 달 생활비 80만: 39만이 남아야 한다.
@@ -59,11 +61,20 @@ test.describe('첫날의 배분', () => {
     const p = addItem(opened(), 'dues', { id: 'c', name: '계모임', amount: 50_000, dom: 3 })
     expect(p.accounts).toEqual(opened().accounts)
     expect(p.bills.at(-1)).toMatchObject({ account: 'f', dues: true })
-    expect(guideOf(p)).toMatchObject({ fixed: 500_000, club: 50_000, debt: 0, rest: guideOf(opened()).rest - 50_000 })
+    expect(guideOf(p)).toMatchObject({ fixed: 500_000, dues: 50_000, debt: 0, rest: guideOf(opened()).rest - 50_000 })
   })
   test('놀 돈은 남는 돈의 절반을 넘지 않고, 월급이 모자라면 모자란 돈을 말한다', () => {
     expect(guideOf(opened({ income: 1_034_000 }))).toMatchObject({ play: 11_000, short: 0 })
     expect(guideOf(opened({ income: 900_000 }))).toMatchObject({ play: 0, rest: 0, short: 34_000 })
+  })
+  test('놀 돈은 남는 돈의 절반, 월급의 10%까지이고 식을 보인다', () => {
+    const p = opened({ income: 3_000_000, budgets: { food: 600_000, date: 300_000, sink: 150_000 } })
+    // 3,000,000 − 500,000(월세) − 600,000 − 300,000 − 150,000 = 1,450,000. 10% 300,000 < 725,000
+    expect(playFormula(p)).toMatchObject({ left: 1_450_000, play: 300_000, save: 1_150_000 })
+    expect(guideOf(p).play).toBe(69_000) // 300,000 × 7 / 30.4, 1000원 내림
+    // The same formula with a payday's own amounts: 31 days of 69,000 a week is 305,600 of play money.
+    const e = envelopesProgram({ income: 3_000_000, budgets: { food: 608_000, date: 304_000, sink: 152_000 }, play: 69_000 })
+    expect(playFormula(e, transferOrder(e, '2026-12-25'))).toMatchObject({ income: 3_000_000, fixed: 500_000, food: 620_000, date: 310_000, sink: 155_000, left: 1_415_000, play: 305_600, save: 1_109_400 })
   })
   test('내 배분은 그대로 지시하고, 월급이 달라지면 저축에서 먼저 맞춘다', () => {
     const own = { mode: 'own' as const, amounts: { f: 500_000, l: 900_000, s: 1_300_000 } }
@@ -245,6 +256,14 @@ test.describe('월급날의 이체', () => {
     const own = { mode: 'own' as const, amounts: { f: 500_000, l: 900_000, d: 500_000, s: 800_000 } }
     expect(transferOrder(p, '2026-12-25', { split: own })).toMatchObject({ amounts: own.amounts, paid: { high: 400_000, low: 100_000 }, extraDebt: 300_000 })
   })
+  test('월급날 봉투 통장마다 예산을 넣는다', () => {
+    const p = envelopesProgram({ budgets: { food: 608_000, date: 304_000, sink: 152_000 } })
+    // 12/25 → 1/25는 31일: 608,000 × 31/30.4 = 620,000
+    expect(transferOrder(p, '2026-12-25').amounts).toMatchObject({ l: 620_000, d: 310_000, k: 155_000 })
+    // Without a play account its share goes to food (R6): 62,000 a week for 31 days is 274,600.
+    const plain = opened({ accounts: [account('f', 'fixed'), account('l', 'food'), account('d', 'date'), account('s', 'save')], budgets: { food: 608_000, date: 304_000, sink: 0 }, play: 62_000 })
+    expect(transferOrder(plain, '2026-12-25').amounts).toMatchObject({ l: 620_000 + 274_600, d: 310_000 })
+  })
   test('월급이 모자라면 놀 돈부터 줄이고, 그래도 모자라면 모자란 돈을 말한다', () => {
     expect(transferOrder(chosen(), '2026-12-25', { income: 1_000_000 })).toMatchObject({ play: 12_000, cut: true, short: 0 })
     expect(transferOrder(chosen(), '2026-12-25', { income: 700_000 })).toMatchObject({ play: 0, short: 242_900 })
@@ -408,15 +427,86 @@ test.describe('월 결산', () => {
     const p = pay(december(), '2026-12-25')
     const lines = crtLines(p, months(p)[1], '2026-12-26')
     expect(lines[0]).toBe('12월 25일 월급날 결산')
-    for (const line of ['보고 3번 · 놓친 주 0', '놀 돈 지킨 주 1 · 넘긴 주 1 (합 50,000원)', '카드로 쓴 생활비 30,000원', 's 통장에서 뺀 돈 100,000원', '12/7  친구 생일', '12/10  s: 병원비'])
+    // 11/30 210,000, 12/7 260,000, 12/14 160,000 and 30,000 by card. Without a play account the 11/25 transfer's 694,300 is all in food, and the play week line stays.
+    for (const line of ['보고 3번 · 놓친 주 0', '놀 돈 지킨 주 1 · 넘긴 주 1 (합 50,000원)', '식비 예산 694,300원 · 씀 660,000원 · 평균 없음 · -34,300원', 's 통장에서 뺀 돈 100,000원', '12/7  친구 생일', '12/10  s: 병원비'])
       expect(lines).toContain(line)
+    expect(lines).not.toContain('카드로 쓴 생활비 30,000원')
     expect(lines.indexOf('12/7  친구 생일')).toBeLessThan(lines.indexOf('12/10  s: 병원비'))
     const reviewed = addReview(p, { payday: '2026-12-25', at: 1, note: '금요일마다 넘긴다' })
     expect(crtLines(reviewed, months(reviewed)[2], '2026-12-26')).toContain('지난달에 알게 된 것: 금요일마다 넘긴다')
   })
+  test('봉투를 세기 전의 달은 지금처럼 찍는다', () => {
+    const p = pay(december(), '2026-12-25')
+    const old = { ...p, reports: p.reports.map(r => ({ ...r, spent: undefined })) }
+    const lines = crtLines(old, months(old)[1], '2026-12-26')
+    for (const line of ['놀 돈 지킨 주 1 · 넘긴 주 1 (합 50,000원)', '카드로 쓴 생활비 30,000원']) expect(lines).toContain(line)
+    expect(lines.some(line => line.startsWith('식비 예산'))).toBe(false)
+    expect(envelopeMonth(old, months(old)[1])).toEqual([])
+  })
   test('지난 달 결산은 이체 전에도 본다', () => {
     expect(lastMonth(december(), '2026-12-26')?.payday).toBe('2026-12-25')
     expect(lastMonth(pay(december(), '2026-12-25'), '2026-12-26')?.payday).toBe('2026-12-25')
+  })
+})
+
+/**
+ * Months closed by envelope: the 12/21 opening report (food l 300,000, nothing else in the envelopes), then on each 25th the own split
+ * (l 600,000, d 300,000, p 300,000) and one report 20 days later. Food spent the given amounts; date 250,000 in the first month and 300,000 after;
+ * play nothing. In the first month 50,000 moved from date to food and the card bill of 42,000 left food:
+ * l = 300,000 + 600,000 + 50,000 − 42,000 − 680,000 = 228,000, and spent = 300,000 + 600,000 − 228,000 + 50,000 − 42,000 = 680,000.
+ * The next payday closes each month, so months(p)[1] is the first one counted by envelope; months(p)[0] holds the opening report only.
+ */
+function monthsOf(n: number, spentFood: number[]): Program {
+  const amounts = { f: 500_000, l: 600_000, d: 300_000, p: 300_000, s: 1_000_000 }
+  let p = opened({
+    accounts: [account('f', 'fixed'), account('l', 'food'), account('d', 'date'), account('p', 'play'), account('s', 'save')], budgets: { food: 600_000, date: 300_000, sink: 0 }, play: 70_000,
+    cards: [{ id: 'k', name: '신용카드', account: 'l', dom: 27 }], split: { mode: 'own', amounts },
+    choice: { kind: 'keep', day: '2026-12-20' }, stage: 2, passes: [{ stage: 0, day: '2026-12-20', at: at('2026-12-20'), skipped: false }],
+  })
+  p = report(p, '2026-12-21', { f: 500_000, l: 300_000, d: 0, p: 0, s: 0 })
+  const paydays = ['2026-12-25', '2027-01-25', '2027-02-25', '2027-03-25']
+  let l = 300_000
+  p = pay(p, paydays[0])
+  for (let k = 0; k < n; k++) {
+    const payday = paydays[k]
+    const first = k === 0
+    l += 600_000 + (first ? 50_000 - 42_000 : 0) - spentFood[k]
+    const day = addDays(payday, 20)
+    p = addReport(p, { id: day, at: at(day), day, typed: { l, d: 0, p: 300_000 * (k + 1) },
+      ...(first ? { moves: [{ from: 'd', to: 'l', amount: 50_000 }], cardBills: [{ card: 'k', amount: 42_000 }] } : {}) })
+    p = pay(p, paydays[k + 1])
+  }
+  return p
+}
+
+test.describe('봉투 결산', () => {
+  const today = '2027-01-26'
+  const p1 = monthsOf(1, [680_000])
+  // Food 680,000, 650,000 and 680,000: 670,000 on average against 600,000, more than a tenth apart. Date 250,000, 300,000, 300,000: 283,000, close enough.
+  const p3 = monthsOf(3, [680_000, 650_000, 680_000])
+  const q2 = report(q, '2026-12-28', { l: 350_000, d: 180_000, p: 210_000 })
+  test('결산은 봉투마다 예산·쓴 돈·차이를 찍고, 평균은 세 달부터 낸다', () => {
+    const rows = envelopeMonth(p1, months(p1)[1])
+    expect(rows.find(r => r.envelope === 'food')).toMatchObject({ budget: 600_000, spent: 680_000, average: null, diff: 80_000 })
+    expect(rows.map(r => r.envelope)).toEqual(['food', 'date', 'play'])
+    expect(envelopeMonth(p1, months(p1)[0])).toEqual([])
+    expect(envelopeMonth(p3, months(p3)[3]).find(r => r.envelope === 'date')).toMatchObject({ budget: 300_000, spent: 300_000, average: 283_000, diff: 0 })
+    expect(budgetOffers(p1, today)).toEqual([])
+    expect(budgetOffers(p3, today)).toEqual([{ envelope: 'food', budget: 600_000, average: 670_000 }])
+  })
+  test('CRT 결산에 옮긴 돈과 카드값이 찍힌다', () => {
+    expect(crtLines(p1, months(p1)[1], today)).toEqual(expect.arrayContaining(['데이트비 → 식비 50,000원', '카드값 42,000원 (식비 통장에서)']))
+    expect(crtLines(p1, months(p1)[1], today)).toEqual(expect.arrayContaining(['식비 예산 600,000원 · 씀 680,000원 · 평균 없음 · +80,000원', '놀 돈 예산 300,000원 · 씀 0원 · 평균 없음 · -300,000원']))
+    expect(crtLines(p1, months(p1)[1], today).some(line => line.startsWith('놀 돈 지킨 주') || line.startsWith('카드로 쓴'))).toBe(false)
+    expect(monthSummary(p1, months(p1)[1], today)).toMatchObject({ moves: [{ from: 'd', to: 'l', amount: 50_000 }], cardBills: [{ card: 'k', amount: 42_000 }] })
+  })
+  test('주간 CRT 결과는 봉투의 속도만 찍는다', () => {
+    const lines = weekLines(q2, q2.reports.at(-1)!, '2026-12-28')
+    expect(lines[0]).toBe('12월 28일 주간 보고')
+    expect(lines.slice(2, 5)).toEqual(['식비 남음 350,000원 · 28일 · 하루 12,500원', '데이트비 남음 180,000원 · 28일 · 하루 6,400원', '놀 돈 이번 주 남음 0원'])
+    expect(lines.at(-1)).toBe('놀 돈 20,000원 넘김. 다음 주 놀 돈 50,000원')
+    const moved = addReport(q, { id: 'm', at: at('2026-12-28'), day: '2026-12-28', typed: { l: 420_000, d: 150_000, p: 300_000 }, moves: [{ from: 'd', to: 'l', amount: 50_000 }], card: { food: 18_000, play: 12_000 } })
+    expect(weekLines(moved, moved.reports.at(-1)!, '2026-12-28')).toEqual(expect.arrayContaining(['카드 식비 18,000원 · 놀 돈 12,000원', '데이트비 → 식비 50,000원']))
   })
 })
 

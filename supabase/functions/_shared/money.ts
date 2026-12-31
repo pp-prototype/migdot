@@ -80,7 +80,11 @@ export type Program = {
   /** One line written after reading a month's summary, by the payday that closed it. */
   reviews?: Review[]
 }
-export type Review = { payday: string; at: number; note: string }
+export type Review = {
+  payday: string; at: number; note: string
+  /** Why an envelope went over its budget that month, in the user's words. */
+  reasons?: Partial<Record<Envelope, string>>
+}
 
 export const roles: Role[] = ['food', 'date', 'play', 'sink', 'fixed', 'debt', 'save']
 export const roleNames: Record<Role, string> = { fixed: '고정비', food: '식비', date: '데이트비', play: '놀 돈', sink: '모아쓰기', save: '저축', debt: '상환' }
@@ -448,26 +452,48 @@ export function pendingPayday(p: Program, today: string): string | null {
 /** Debts by the trainer's order: the highest rate first. */
 export const debtOrder = (p: Pick<Program, 'debts'>) => [...liveDebts(p)].sort((a, b) => b.rate - a.rate || a.balance - b.balance)
 
-/** What the first day can already say: a month's salary, taken apart from the top. `club`: the dues. */
-export type Guide = { fixed: number; club: number; debt: number; essential: number; play: number; live: number; rest: number; short: number }
-export function guideOf(p: Pick<Program, 'bills' | 'debts' | 'income' | 'budgets'>): Guide {
-  const month = (weekly: number) => Math.round(weekly * MONTH / 7 / 1000) * 1000
+/**
+ * What the first day can already say: a month's salary, taken apart from the top. Monthly, but `play` is the weekly play money.
+ * `essential`: food and dates. `left`: what is left after the bills, the dues, the repayments and the envelopes that must be spent; play money is half of it at most.
+ */
+export type Guide = { fixed: number; dues: number; debt: number; food: number; date: number; sink: number; essential: number; left: number; play: number; live: number; rest: number; short: number }
+const thousands = (n: number) => Math.round(n / 1000) * 1000
+export function guideOf(p: Pick<Program, 'accounts' | 'bills' | 'debts' | 'income' | 'budgets'>): Guide {
+  const month = (weekly: number) => thousands(weekly * MONTH / 7)
   const week = essentialWeek(p)
-  const fixed = billTotal(p, 'fixed'), club = billTotal(p, 'dues'), debt = total(liveDebts(p).map(minOf)), essential = month(week)
-  const left = p.income - fixed - club - debt - essential
+  const fixed = billTotal(p, 'fixed'), dues = billTotal(p, 'dues'), debt = total(liveDebts(p).map(minOf)), essential = month(week)
+  const food = thousands(p.budgets.food), date = thousands(p.budgets.date), sink = thousands(p.budgets.sink)
+  const left = p.income - fixed - dues - debt - essential - sink
   const play = Math.max(0, down(Math.min(p.income * PLAY_SHARE, left / 2) * 7 / MONTH, 1000))
   const live = month(week + play)
-  return { fixed, club, debt, essential, play, live, rest: Math.max(0, p.income - fixed - club - debt - live), short: Math.max(0, -left) }
+  return { fixed, dues, debt, food, date, sink, essential, left, play, live, rest: Math.max(0, p.income - fixed - dues - debt - live - sink), short: Math.max(0, -left) }
+}
+export type Formula = { income: number; fixed: number; dues: number; debt: number; food: number; date: number; sink: number; left: number; play: number; save: number }
+/**
+ * Play money as the screen shows it: the salary less the bills, the dues, the repayments and the envelopes; play money comes out of what is left and the rest is saved.
+ * By the month, or with `o` by that payday's own amounts.
+ */
+export function playFormula(p: Program, o?: Order): Formula {
+  const g = guideOf(p)
+  const income = o ? o.income : p.income
+  const debt = o ? sumOf(o.paid) : g.debt
+  const { food, date, sink, play } = o ? o.shares : { food: g.food, date: g.date, sink: g.sink, play: thousands(p.play * MONTH / 7) }
+  const left = income - g.fixed - g.dues - debt - food - date - sink
+  return { income, fixed: g.fixed, dues: g.dues, debt, food, date, sink, left, play, save: left - play }
 }
 /** What each account needs in a month before anything is left to choose. */
 export const requiredOf = (p: Program): Balances => Object.fromEntries(openAccounts(p).map(a => [a.id,
-  a.role === 'food' ? Math.round(essentialWeek(p) * MONTH / 7 / 1000) * 1000 : a.role === 'save' || isSpend(a.role) ? 0 : total(costs(p, a.id).map(c => c.cost))]))
+  a.role === 'food' ? thousands(p.budgets.food + (envelopeId(p, 'date') ? 0 : p.budgets.date))
+    : a.role === 'date' || a.role === 'sink' ? thousands(p.budgets[a.role])
+    : a.role === 'save' || isSpend(a.role) ? 0 : total(costs(p, a.id).map(c => c.cost))]))
 
 export type Order = {
   payday: string; income: number; days: number; split: Split; amounts: Balances; play: number
   /** By debt: everything paid this month. By account: the part on top of the monthly payments. */
   paid: Balances; extras: Balances; extraDebt: number
   refill: number; short: number; cut: boolean; saveFor: 'buffer' | 'emergency' | 'savings'
+  /** What each envelope gets this payday, wherever it is put: without its own account, play money and dates go to food. */
+  shares: Record<Envelope, number>
 }
 type Change = { income?: number; play?: number; split?: Split }
 /** The transfers of one payday. */
@@ -483,9 +509,14 @@ function allot(p: Program, payday: string, days: number, change: Change): Order 
   const saves = accountsOf(p, 'save')
   const back: Balances = Object.fromEntries(open.map(a => [a.id, isSpend(a.role) ? 0 : taken(p, a.id, since)]))
   const unit = payday ? 100 : 1000
-  const essential = essentialWeek(p)
-  const living = (play: number) => Math.round((essential + play) * days / 7 / unit) * unit
-  const live = foodId(p), playAt = playId(p)
+  const live = foodId(p), playAt = playId(p), dateAt = envelopeId(p, 'date'), sinkAt = envelopeId(p, 'sink')
+  // Each envelope gets its monthly budget for the days to the next payday, play money its weeks. Without a date account dates are lived from food; without a sink account there is nothing to set aside.
+  const share = (n: number, per: number) => Math.round(n * days / per / unit) * unit
+  const food = share(p.budgets.food, MONTH), date = share(p.budgets.date, MONTH), sink = sinkAt ? share(p.budgets.sink, MONTH) : 0
+  const essentials = food + date + sink
+  const living = (play: number) => essentials + share(play, 7)
+  /** The weekly money food must keep in its own account. */
+  const essential = weeklyOf(p.budgets.food + (dateAt ? 0 : p.budgets.date))
   const debts = debtOrder(p)
   const amounts: Balances = Object.fromEntries(open.map(a => [a.id, 0]))
   const paid: Balances = {}
@@ -505,7 +536,7 @@ function allot(p: Program, payday: string, days: number, change: Change): Order 
     const living0 = () => amounts[live] + (playAt ? amounts[playAt] : 0)
     const before = living0()
     if (playAt) give(playAt, 0)
-    give(live, living(0))
+    give(live, food + (dateAt ? 0 : date))
     cut = living0() < before
     short = gap
     play = Math.max(0, down(living0() * 7 / days - essential, 1000))
@@ -518,7 +549,7 @@ function allot(p: Program, payday: string, days: number, change: Change): Order 
   } else {
     const must = total(p.bills.map(b => b.amount)) + total(debts.map(minOf)) + total(open.filter(a => a.role !== 'save').map(a => back[a.id]))
     // Play money gives way first when the salary does not reach.
-    if (income - must < living(play)) play = Math.max(0, Math.min(play, down((income - must) * 7 / days - essential, 1000)))
+    if (income - must < living(play)) play = Math.max(0, Math.min(play, down((income - must - essentials) * 7 / days, 1000)))
     cut = play < wanted
     const rest = income - must - living(play)
     short = Math.max(0, -rest)
@@ -538,15 +569,23 @@ function allot(p: Program, payday: string, days: number, change: Change): Order 
     for (const a of open) amounts[a.id] = a.role === 'save' ? 0 : back[a.id]
     for (const b of p.bills) amounts[b.account] += b.amount
     for (const d of debts) amounts[d.account] += paid[d.id]
-    amounts[live] = living(play)
-    if (playAt) { const essentials = Math.round(essential * days / 7 / unit) * unit; amounts[playAt] = amounts[live] - essentials; amounts[live] = essentials }
+    // Play money without its own account is lived from food too (R6).
+    amounts[live] = food + (dateAt ? 0 : date) + (playAt ? 0 : share(play, 7))
+    if (dateAt) amounts[dateAt] += date
+    if (playAt) amounts[playAt] += share(play, 7)
+    if (sinkAt) amounts[sinkAt] += sink
     // What was taken goes back where it was; the rest gathers in the first savings account.
     for (const a of saves) { const n = Math.min(save, back[a.id]); amounts[a.id] += n; save -= n }
     amounts[saves[0].id] += save
   }
   const extras: Balances = {}
   for (const d of debts) { const n = Math.max(0, paid[d.id] - minOf(d)); if (n) extras[d.account] = (extras[d.account] ?? 0) + n }
-  return { payday, income, days, split, amounts, play, paid, extras, extraDebt: sumOf(extras), refill: sumOf(back), short, cut, saveFor: buffer > 0 ? 'buffer' : saved < emergencyGoal(p) ? 'emergency' : 'savings' }
+  // The user's own split is read back by account; play money without its account is taken from food first.
+  const playShare = playAt ? amounts[playAt] : Math.min(amounts[live], share(play, 7))
+  const shares: Record<Envelope, number> = split.mode === 'own'
+    ? { food: amounts[live] - (playAt ? 0 : playShare), date: dateAt ? amounts[dateAt] : 0, play: playShare, sink: sinkAt ? amounts[sinkAt] : 0 }
+    : { food, date, play: share(play, 7), sink }
+  return { payday, income, days, split, amounts, play, paid, extras, extraDebt: sumOf(extras), refill: sumOf(back), short, cut, saveFor: buffer > 0 ? 'buffer' : saved < emergencyGoal(p) ? 'emergency' : 'savings', shares }
 }
 
 export function confirmTransfer(p: Program, order: Order, id: string, at: number, today: string): Program {
@@ -643,6 +682,11 @@ export function lastMonth(p: Program, today: string): Month | null {
 }
 export type Summary = {
   reports: number; missedWeeks: number; keptWeeks: number; overWeeks: number; over: number; card: number
+  /** By envelope; empty for a month from before envelopes were counted. */
+  envelopes: EnvelopeRow[]
+  moves: Move[]
+  /** Card bills paid that month, by card. */
+  cardBills: { card: string; amount: number }[]
   missing: { account: string; amount: number }[]; withdrawals: Withdrawal[]; reasons: { day: string; text: string }[]
   /** null: no payday set money aside at the start of this month, so there is no plan to measure it by. */
   saving: number | null
@@ -651,6 +695,42 @@ export type Summary = {
   measuring: boolean
 }
 const within = (m: Month, at: number) => at > m.from && (m.to === null || at <= m.to)
+const reportsIn = (p: Program, m: Month) => p.reports.filter(r => within(m, r.at))
+/** A month counted by envelope: one of its reports knows what each envelope spent. Earlier months print as they always did. */
+const byEnvelope = (p: Program, m: Month) => reportsIn(p, m).some(r => r.spent)
+export type EnvelopeRow = { envelope: Envelope; budget: number; spent: number; average: number | null; diff: number }
+/**
+ * Each envelope that has an account, for one month: what the payday that opened it put in, what the reports say it spent,
+ * the average of the last three closed months counted by envelope (null before three) and how far it went over (+) or stayed under (−).
+ * The sink is saved up to be spent, so it is never over or under. Less than 1000원 is not a difference.
+ */
+export function envelopeMonth(p: Program, m: Month): EnvelopeRow[] {
+  if (!byEnvelope(p, m)) return []
+  const start = p.transfers.find(t => t.at === m.from)
+  const spentIn = (x: Month, e: Envelope) => total(reportsIn(p, x).map(r => r.spent?.[e] ?? 0))
+  const closed = m.to !== null || m.payday !== null
+  const counted = [...months(p).filter(x => x.to !== null && x.from < m.from && byEnvelope(p, x)), ...(closed ? [m] : [])].slice(-3)
+  return envelopes.flatMap(envelope => {
+    const id = envelopeId(p, envelope)
+    if (!id) return []
+    // The first month has no payday behind it: the budget stands in.
+    const budget = start ? start.amounts[id] ?? 0 : envelope === 'play' ? thousands(p.play * MONTH / 7) : p.budgets[envelope]
+    const spent = spentIn(m, envelope)
+    const average = counted.length < 3 ? null : thousands(total(counted.map(x => spentIn(x, envelope))) / counted.length)
+    const diff = envelope === 'sink' || Math.abs(spent - budget) < 1000 ? 0 : spent - budget
+    return [{ envelope, budget, spent, average, diff }]
+  })
+}
+/** Food and dates whose three-month average is a tenth or more away from the budget: the month's close asks to raise or lower it. */
+export function budgetOffers(p: Program, today: string): { envelope: 'food' | 'date'; budget: number; average: number }[] {
+  const m = lastMonth(p, today)
+  if (!m) return []
+  return envelopeMonth(p, m).flatMap(r => {
+    if ((r.envelope !== 'food' && r.envelope !== 'date') || r.average === null) return []
+    const budget = p.budgets[r.envelope], gap = Math.abs(r.average - budget)
+    return gap >= 1000 && gap >= budget * 0.1 ? [{ envelope: r.envelope, budget, average: r.average }] : []
+  })
+}
 /** Weeks whose report day passed inside the month and whose whole week went by without a report. */
 function missedIn(p: Program, fromDay: string, endDay: string): number {
   const list = closings(p)
@@ -662,7 +742,7 @@ function missedIn(p: Program, fromDay: string, endDay: string): number {
   return n
 }
 export function monthSummary(p: Program, m: Month, today: string): Summary {
-  const reports = p.reports.filter(r => within(m, r.at))
+  const reports = reportsIn(p, m)
   const chosenAt = p.choice ? p.passes[0]?.at ?? Infinity : Infinity
   const judged = reports.filter(r => r.closing && r.at > chosenAt)
   const withdrawals = p.withdrawals.filter(w => within(m, w.at))
@@ -674,10 +754,13 @@ export function monthSummary(p: Program, m: Month, today: string): Summary {
     ...reports.filter(r => r.reason).map(r => ({ day: r.day, at: r.at, text: r.reason })),
     ...withdrawals.map(w => ({ day: w.day, at: w.at, text: `${accountOf(p, w.account).name}: ${w.reason}` })),
   ].sort((a, b) => a.day.localeCompare(b.day) || a.at - b.at).map(({ day, text }) => ({ day, text }))
+  const bills: Balances = {}
+  for (const r of reports) for (const b of r.cardBills ?? []) bills[b.card] = (bills[b.card] ?? 0) + b.amount
   return {
     reports: reports.length, missedWeeks: missedIn(p, m.fromDay, m.payday ?? today),
     keptWeeks: judged.filter(r => !r.over).length, overWeeks: judged.filter(r => r.over).length, over,
-    card: total(reports.map(cardTotal)), missing: Object.entries(missing).map(([account, amount]) => ({ account, amount })), withdrawals, reasons,
+    card: total(reports.map(cardTotal)), envelopes: envelopeMonth(p, m), moves: reports.flatMap(r => r.moves ?? []),
+    cardBills: Object.entries(bills).map(([card, amount]) => ({ card, amount })), missing: Object.entries(missing).map(([account, amount]) => ({ account, amount })), withdrawals, reasons,
     saving: start ? savingOf(p, start.amounts) - over - sumOf(missing) - total(withdrawals.map(w => w.amount)) : null,
     judged: judged.length > 0,
     measuring: !p.choice || (m.to !== null && m.to <= chosenAt),
@@ -691,10 +774,24 @@ const stageThen = (p: Program, at: number): Stage => {
   return passed.length ? Math.min(5, Math.max(...passed.map(pass => pass.stage)) + 1) as Stage : 0
 }
 const dayMark = (day: string) => `${Number(day.slice(5, 7))}/${Number(day.slice(8))}`
+const dayName = (day: string) => `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`
+const RULE = '─'.repeat(26)
+/** An envelope account goes by its envelope, any other by its name. */
+const nameOf = (p: Program, id: string) => { const a = accountOf(p, id); return a ? (isSpend(a.role) ? roleNames[a.role] : a.name) : id }
+const signed = (n: number) => (n > 0 ? `+${money(n)}` : n < 0 ? `-${money(-n)}` : money(0))
+const moveLines = (p: Program, moves: Move[]) => moves.filter(m => m.from !== null).map(m => `${nameOf(p, m.from!)} → ${nameOf(p, m.to)} ${money(m.amount)}`)
+const billLines = (p: Program, bills: { card: string; amount: number }[]) => bills.map(b => {
+  const card = p.cards.find(c => c.id === b.card)
+  return card ? `카드값 ${money(b.amount)} (${nameOf(p, card.account)} 통장에서)` : `카드값 ${money(b.amount)}`
+})
+const envelopeLine = (r: EnvelopeRow) => `${roleNames[r.envelope]} 예산 ${money(r.budget)} · 씀 ${money(r.spent)} · 평균 ${r.average === null ? '없음' : money(r.average)}${r.envelope === 'sink' ? '' : ` · ${signed(r.diff)}`}`
 /** The month as the CRT prints it, line by line. The screen adds nothing but the typing. */
 export function crtLines(p: Program, m: Month, today: string): string[] {
   const s = monthSummary(p, m, today)
-  const rule = '─'.repeat(26)
+  const rule = RULE
+  const counted = s.envelopes.length > 0
+  // Without a play account there is no play row, so the weeks kept stay the play money's line.
+  const weeks = !counted || !s.envelopes.some(r => r.envelope === 'play')
   const before = (p.reviews ?? []).find(r => r.payday === m.fromDay && r.note)
   const taken: Balances = {}
   for (const g of s.missing) taken[g.account] = (taken[g.account] ?? 0) + g.amount
@@ -704,14 +801,43 @@ export function crtLines(p: Program, m: Month, today: string): string[] {
     rule,
     ...(before ? [`지난달에 알게 된 것: ${before.note}`] : []),
     `보고 ${s.reports}번 · 놓친 주 ${s.missedWeeks}`,
-    s.measuring ? '측정 중: 넘겨도 세지 않습니다' : `놀 돈 지킨 주 ${s.keptWeeks} · 넘긴 주 ${s.overWeeks}${s.over ? ` (합 ${money(s.over)})` : ''}`,
-    ...(s.card ? [`카드로 쓴 생활비 ${money(s.card)}`] : []),
+    ...(s.measuring ? ['측정 중: 넘겨도 세지 않습니다'] : weeks ? [`놀 돈 지킨 주 ${s.keptWeeks} · 넘긴 주 ${s.overWeeks}${s.over ? ` (합 ${money(s.over)})` : ''}`] : []),
+    ...(counted ? s.envelopes.map(envelopeLine) : s.card ? [`카드로 쓴 생활비 ${money(s.card)}`] : []),
+    ...moveLines(p, s.moves),
+    ...billLines(p, s.cardBills),
     ...Object.entries(taken).map(([id, amount]) => `${accountOf(p, id).name} 통장에서 뺀 돈 ${money(amount)}`),
     ...(s.reasons.length ? [rule, ...s.reasons.map(r => `${dayMark(r.day)}  ${r.text}`)] : []),
     rule,
     ...(s.saving === null ? [] : [`이번 달 모은 돈 ${money(s.saving)}`]),
     // A closed month prints the stage it ended in; only the running month says how far today has come.
     m.to === null ? `${p.stage}단계 ${stageNames[p.stage]} · ${stageProgress(p, today)}` : `${stageThen(p, m.to)}단계 ${stageNames[stageThen(p, m.to)]}`,
+  ]
+}
+
+/**
+ * One report as the CRT prints it: each envelope's pace, what was paid by card, card bills and moves, and play money that went over.
+ * A closing report prints what was left of the week it closed.
+ */
+export function weekLines(p: Program, r: Report, today: string): string[] {
+  const upTo: Program = { ...p, reports: p.reports.filter(x => x.at <= r.at), transfers: p.transfers.filter(t => t.at <= r.at), withdrawals: p.withdrawals.filter(w => w.at <= r.at) }
+  const before: Program = { ...upTo, reports: upTo.reports.filter(x => x.at < r.at) }
+  const last = lastClosing(before)
+  const weekLeft = () => {
+    if (!r.closing || !last) return playLeft(upTo)
+    const allowed = playNow(before) * Math.min(1, daysBetween(last.day, r.day) / 7)
+    return Math.max(0, Math.round((allowed - playSpentSince(before, last) - (r.spent?.play ?? 0)) / 100) * 100)
+  }
+  const card = envelopes.filter(e => r.card?.[e]).map(e => `${roleNames[e]} ${money(r.card![e]!)}`)
+  const moves = moveLines(p, r.moves ?? [])
+  return [
+    `${dayName(r.day)} 주간 보고`,
+    RULE,
+    ...envelopePace(upTo, today).map(x => x.envelope === 'play' ? `놀 돈 이번 주 남음 ${money(weekLeft())}`
+      : x.envelope === 'sink' ? `모아쓰기 남음 ${money(x.left)}` : `${roleNames[x.envelope]} 남음 ${money(x.left)} · ${x.days}일 · 하루 ${money(x.daily)}`),
+    ...(card.length ? [`카드 ${card.join(' · ')}`] : []),
+    ...billLines(p, r.cardBills ?? []),
+    ...(moves.length ? [RULE, ...moves] : []),
+    ...(r.over ? [`놀 돈 ${money(r.over)} 넘김. 다음 주 놀 돈 ${money(playNow(upTo))}`] : []),
   ]
 }
 
@@ -759,5 +885,5 @@ export function moneyNotice(kind: 'wallet-report' | 'wallet-payday', p: Program 
   const weeks = late / 7
   if (weeks > REPORT_CALLS) return null
   if (weeks === REPORT_CALLS) return { title: '더는 부르지 않습니다', body: `${weeks}주 치 보고가 없습니다. 돌아오면 한 번의 보고로 이어집니다.` }
-  return weeks ? { title: `${weeks}주 치 보고가 없습니다`, body: '지금 보고하세요. 생활비 카드부터 긁으면 됩니다.' } : { title: '보고하는 날입니다', body: '생활비 잔액을 찍고 긁으세요.' }
+  return weeks ? { title: `${weeks}주 치 보고가 없습니다`, body: '지금 보고하세요. 식비 카드부터 긁으면 됩니다.' } : { title: '보고하는 날입니다', body: '봉투 잔액을 찍고 긁으세요.' }
 }
