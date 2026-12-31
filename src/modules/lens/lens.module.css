@@ -377,3 +377,10 @@
 .deleteDialog h2 { margin: 0 0 16px; font-size: 19px; }
 .deleteDialog p { margin: 8px 0 22px; }
 .deleteConfirm { background: #a62935; border-radius: 4px; color: white; }
+.form .proposal { grid-template-columns: auto 1fr; align-items: start; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.form .proposal:has(:checked) { background: #203452; border-color: #5379a8; }
+.form .proposal input { width: 18px; height: 18px; min-height: 0; margin: 2px 0; accent-color: var(--blue); }
+.proposal span { display: grid; gap: 4px; }
+.proposal strong { font-size: 15px; color: var(--ink); }
+.proposal small { font-size: 13px; color: var(--blue-soft); }
+.proposal b { color: var(--gold); font-weight: 500; }

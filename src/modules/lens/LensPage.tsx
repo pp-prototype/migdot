@@ -5,6 +5,7 @@ import type { LensWorkspace, Project } from '../../../supabase/functions/_shared
 import { useAuth } from '../../shared/auth/context'
 import { preparePhoto } from '../../shared/lib/prepare-photo'
 import { Dashboard, type Photos, type Save } from './Dashboard'
+import { Supplement } from './Supplement'
 import { Intake } from './Intake'
 import { Editor } from './Editor'
 import { Library } from './Library'
@@ -150,6 +151,7 @@ function Lens({ owner }: { owner?: string }) {
         <Route index element={first ? <Navigate to={`p/${first.id}`} replace /> : <Navigate to="library" replace />} />
         <Route path="library" element={<Library workspace={workspace} onDelete={deleteProject} />} />
         <Route path="new" element={<Intake save={save} photos={photos} today={today} />} />
+        <Route path="p/:id/supplement" element={<ProjectEditor workspace={workspace} save={save} supplement />} />
         <Route path="p/:id/edit" element={<ProjectEditor workspace={workspace} save={save} />} />
         <Route path="p/:id" element={<ProjectBoard workspace={workspace} today={today} save={save} photos={photos} />} />
         <Route path="*" element={<Navigate to="/lens" replace />} />
@@ -158,10 +160,11 @@ function Lens({ owner }: { owner?: string }) {
   </div>
 }
 
-function ProjectEditor({ workspace, save }: { workspace: LensWorkspace; save: Save }) {
+function ProjectEditor({ workspace, save, supplement }: { workspace: LensWorkspace; save: Save; supplement?: boolean }) {
   const { id } = useParams()
   const project = workspace.projects.find(p => p.id === id)
   if (!project) return <Navigate to="/lens" replace />
+  if (supplement) return <Supplement key={project.id} project={project} save={save} />
   return <Editor project={project} save={save} />
 }
 

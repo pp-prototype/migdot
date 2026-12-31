@@ -134,6 +134,7 @@ export function Dashboard({ workspace, project, today, save, photos }: { workspa
         <button key={p.id} type="button" role="tab" className={s.tab} aria-selected={p.id === project.id}
           onClick={() => navigate(`/lens/p/${p.id}`)}>{p.subject} · {p.goal}</button>)}
       <span className={s.tabLinks}>
+        <Link className={s.secondary} to={`/lens/p/${project.id}/supplement`}>프로젝트 보완</Link>
         <Link className={s.secondary} to={`/lens/p/${project.id}/edit`}>고치기</Link>
         <Link className={s.secondary} to="/lens/library">프로젝트</Link>
       </span>
