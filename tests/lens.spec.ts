@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import {
-  choreDone, clear, jjOf, levelOf, periodStart, prepOf, press, readWorkspace, statusOf, unclear, unpress,
-  type Project,
+  boardOf, choreDone, clear, jjOf, levelOf, periodStart, prepOf, press, problemsOf, readWorkspace, sizeOf, stateOf, statusOf, systemLine, unclear, unpress,
+  type Achievement, type Project,
 } from '../supabase/functions/_shared/lens.ts'
 
 /** Noon in Seoul on that day. */
@@ -118,5 +118,83 @@ test.describe('렌즈 · 규칙', () => {
     expect(readWorkspace({ version: 2 })).toBeNull()
     expect(readWorkspace(null)).toBeNull()
     expect(readWorkspace({ version: 1, activeProject: null, projects: {} })).toBeNull()
+  })
+})
+
+const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+const achievement = (patch: Partial<Achievement>): Achievement => ({ id: 'a', title: 'A', type: 'REACH', reward: 1, after: [], unlock: '', ...patch })
+/** Presses one chore once a week, `count` weeks in a row from `from`. */
+function weekly(p: Project, chore: string, from: string, count: number) {
+  for (let week = 0; week < count; week++) p = press(p, chore, at(addDays(from, week * 7)))
+  return p
+}
+
+test.describe('렌즈 · 보드와 상태', () => {
+  test('카드 크기는 보상과 유형으로 정한다', () => {
+    expect(sizeOf(achievement({ reward: 2 }))).toBe('s4')
+    expect(sizeOf(achievement({ type: 'BOSS' }))).toBe('s2')
+    expect(sizeOf(achievement({ type: 'FINISH' }))).toBe('s2')
+    expect(sizeOf(achievement({ type: 'REACH' }))).toBe('s2w')
+  })
+
+  test('보드에는 열린 업적과 바로 다음에 열릴 업적, 이번 초점에서 깬 업적이 오른다', () => {
+    const end = achievement({ id: 'end', title: '끝', after: ['will'] })
+    const p = maple({ achievements: [...maple().achievements, end] })
+    const ids = (q: Project) => boardOf(q, THU).achievements.map(item => `${item.achievement.id}:${item.status}`)
+    expect(ids(p)).toEqual(['sym:open', 'lucid:open', 'will:locked'])
+    const lucid = clear(p, 'lucid', at(THU))
+    expect(ids(lucid)).toEqual(['sym:open', 'lucid:cleared', 'will:open', 'end:locked'])
+    // Cleared before the current focus was set: it belongs to the archive.
+    expect(ids({ ...lucid, focusSetAt: at(NEXT_THU).toISOString() })).toEqual(['sym:open', 'will:open', 'end:locked'])
+  })
+
+  test('보드의 업적에는 준비 칸, 크기, 사진이 붙는다', () => {
+    const shot = { achievement: 'lucid', path: 'me/a.webp', at: at(THU).toISOString() }
+    const p = { ...clear(press(maple(), 'daily', at(WED)), 'lucid', at(THU)), captures: [shot] }
+    const lucid = boardOf(p, THU).achievements.find(item => item.achievement.id === 'lucid')!
+    expect(lucid).toMatchObject({ status: 'cleared', prep: 1, size: 's2', capture: shot })
+    expect(boardOf(p, THU).achievements.find(item => item.achievement.id === 'sym')!.capture).toBeUndefined()
+  })
+
+  test('숙제 카드는 이번 주기에 눌렀는지와 넓이를 가진다', () => {
+    const p = press(maple({ chores: [...maple().chores, { id: 'bosses', title: '보스 묶음', note: '', minutes: 60, wide: true }] }), 'daily', at(WED))
+    expect(boardOf(p, WED).chores.map(item => [item.chore.id, item.done, item.size])).toEqual([['daily', true, 's1'], ['epic', false, 's1'], ['bosses', false, 's2w']])
+    expect(boardOf(p, THU).chores[0].done).toBe(false)
+  })
+
+  test('마지막 기록에서 14일째면 멈춤이다', () => {
+    const p = press(maple(), 'daily', at(THU))
+    expect(stateOf(p, addDays(THU, 13))).toBe('active')
+    expect(stateOf(p, addDays(THU, 14))).toBe('idle')
+    expect(stateOf(clear(p, 'lucid', at(addDays(THU, 10))), addDays(THU, 20))).toBe('active')
+    expect(stateOf(maple(), '2026-12-14')).toBe('active')
+    expect(stateOf(maple(), '2026-12-15')).toBe('idle')
+  })
+
+  test('마지막 깸 뒤로 짬이 20칸 쌓이면 정체다', () => {
+    const many = (count: number) => weekly(maple(), 'daily', THU, count)
+    const last = (count: number) => addDays(THU, (count - 1) * 7)
+    expect(stateOf(many(19), last(19))).toBe('active')
+    expect(stateOf(many(20), last(20))).toBe('stalled')
+    const clearedEarly = clear(weekly(maple(), 'daily', THU, 5), 'sym', at(addDays(THU, 29)))
+    const after = weekly(clearedEarly, 'epic', addDays(THU, 35), 19)
+    expect(stateOf(after, addDays(THU, 35 + 18 * 7))).toBe('active')
+    expect(stateOf(press(after, 'daily', at(addDays(THU, 35 + 18 * 7))), addDays(THU, 35 + 18 * 7))).toBe('stalled')
+  })
+
+  test('보드 검사: 순환, 없는 참조, 상한과 다른 보상 합', () => {
+    expect(problemsOf(maple({ maxLevel: 11 }))).toEqual([])
+    expect(problemsOf(maple())).toEqual([{ kind: 'reward', total: 4, maxLevel: 30 }])
+    const cycle = maple({ maxLevel: 9, achievements: [achievement({ id: 'a', after: ['b'] }), achievement({ id: 'b', after: ['a'] })], chores: [] })
+    expect(problemsOf(cycle)).toEqual([{ kind: 'cycle', ids: ['a', 'b', 'a'] }])
+    const missing = maple({ maxLevel: 8, achievements: [achievement({ id: 'a', after: ['ghost'] })], chores: [{ id: 'c', title: 'C', note: '', minutes: 1, feeds: 'nope' }] })
+    expect(problemsOf(missing)).toEqual([{ kind: 'missing', id: 'a', ref: 'ghost' }, { kind: 'missing', id: 'c', ref: 'nope' }])
+  })
+
+  test('시스템 문장은 사실만 말한다', () => {
+    expect(systemLine({ kind: 'level', from: 7, to: 8, unlock: '하드 윌 도전 가능' })).toBe('[SYSTEM] Lv.7 → Lv.8. 이제 할 수 있는 것: 하드 윌 도전 가능')
+    expect(systemLine({ kind: 'focus', level: 10 })).toBe('[SYSTEM] 초점 Lv.10 달성. 다음 초점을 고르거나 쉬어 가도 됩니다.')
+    expect(systemLine({ kind: 'jj', level: 5, hours: 41 })).toBe('[SYSTEM] 짬 Lv.5 도달. 누적 약 41시간.')
+    expect(systemLine({ kind: 'locked', needs: ['하드 루시드 첫 격파'] })).toBe('[SYSTEM] 먼저 깨야 합니다: 하드 루시드 첫 격파')
   })
 })

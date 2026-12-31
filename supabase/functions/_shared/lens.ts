@@ -106,3 +106,95 @@ export function unclear(p: Project, id: string): Project {
 export function setFocus(p: Project, level: number, at: Date): Project {
   return { ...p, focus: level, focusSetAt: at.toISOString() }
 }
+
+/* ---- the board ---- */
+
+export type Size = 's1' | 's2w' | 's2' | 's4'
+export type BoardAchievement = { achievement: Achievement; status: 'cleared' | 'open' | 'locked'; prep: number; size: Size; capture?: Capture }
+export type BoardChore = { chore: Chore; done: boolean; size: 's1' | 's2w' }
+
+export function sizeOf(a: Achievement): Size {
+  if (a.reward >= 2) return 's4'
+  return a.type === 'BOSS' || a.type === 'FINISH' ? 's2' : 's2w'
+}
+
+/** Open cards, the locked ones that open next, and what was cleared since the current focus was set. */
+export function boardOf(p: Project, today: Day) {
+  const achievements: BoardAchievement[] = p.achievements.flatMap(achievement => {
+    const status = statusOf(p, achievement.id)
+    const shown = status === 'open'
+      || (status === 'locked' && achievement.after.every(before => statusOf(p, before) !== 'locked'))
+      || (status === 'cleared' && p.clears.some(item => item.achievement === achievement.id && item.at >= p.focusSetAt))
+    if (!shown) return []
+    const capture = status === 'cleared' ? p.captures.find(item => item.achievement === achievement.id) : undefined
+    return [{ achievement, status, prep: prepOf(p, achievement.id), size: sizeOf(achievement), ...(capture ? { capture } : {}) }]
+  })
+  const chores: BoardChore[] = p.chores.map(chore => ({ chore, done: choreDone(p, chore.id, today), size: chore.wide ? 's2w' : 's1' }))
+  return { achievements, chores }
+}
+
+/* ---- stopping and stalling ---- */
+
+export const IDLE_DAYS = 14
+export const STALL_JJ = 20
+
+export function stateOf(p: Project, today: Day): 'active' | 'stalled' | 'idle' {
+  const last = [seoulDay(new Date(p.createdAt)), ...p.presses.map(item => item.day), ...p.clears.map(item => item.day)].sort().at(-1)!
+  if ((time(today) - time(last)) / DAY >= IDLE_DAYS) return 'idle'
+  const lastClear = p.clears.map(item => item.at).sort().at(-1) ?? ''
+  return p.presses.filter(item => item.at > lastClear).length >= STALL_JJ ? 'stalled' : 'active'
+}
+
+/* ---- checks before saving a hand-made board ---- */
+
+export type Problem = { kind: 'cycle'; ids: string[] } | { kind: 'missing'; id: string; ref: string } | { kind: 'reward'; total: number; maxLevel: number }
+
+function firstCycle(achievements: Achievement[]): string[] | null {
+  const byId = new Map(achievements.map(a => [a.id, a]))
+  const done = new Set<string>()
+  const visit = (id: string, path: string[]): string[] | null => {
+    const at = path.indexOf(id)
+    if (at >= 0) return [...path.slice(at), id]
+    if (done.has(id) || !byId.has(id)) return null
+    for (const before of byId.get(id)!.after) {
+      const found = visit(before, [...path, id])
+      if (found) return found
+    }
+    done.add(id)
+    return null
+  }
+  for (const a of achievements) {
+    const found = visit(a.id, [])
+    if (found) return found
+  }
+  return null
+}
+
+export function problemsOf(p: Project): Problem[] {
+  const problems: Problem[] = []
+  const cycle = firstCycle(p.achievements)
+  if (cycle) problems.push({ kind: 'cycle', ids: cycle })
+  const known = new Set(p.achievements.map(a => a.id))
+  for (const a of p.achievements) for (const ref of a.after) if (!known.has(ref)) problems.push({ kind: 'missing', id: a.id, ref })
+  for (const chore of p.chores) if (chore.feeds && !known.has(chore.feeds)) problems.push({ kind: 'missing', id: chore.id, ref: chore.feeds })
+  const total = p.achievements.reduce((sum, a) => sum + a.reward, 0)
+  if (p.startLevel + total !== p.maxLevel) problems.push({ kind: 'reward', total, maxLevel: p.maxLevel })
+  return problems
+}
+
+/* ---- the system's voice: facts only ---- */
+
+export type LensEvent =
+  | { kind: 'level'; from: number; to: number; unlock: string }
+  | { kind: 'focus'; level: number }
+  | { kind: 'jj'; level: number; hours: number }
+  | { kind: 'locked'; needs: string[] }
+
+export function systemLine(e: LensEvent): string {
+  switch (e.kind) {
+    case 'level': return `[SYSTEM] Lv.${e.from} → Lv.${e.to}. 이제 할 수 있는 것: ${e.unlock}`
+    case 'focus': return `[SYSTEM] 초점 Lv.${e.level} 달성. 다음 초점을 고르거나 쉬어 가도 됩니다.`
+    case 'jj': return `[SYSTEM] 짬 Lv.${e.level} 도달. 누적 약 ${e.hours}시간.`
+    case 'locked': return `[SYSTEM] 먼저 깨야 합니다: ${e.needs.join(', ')}`
+  }
+}
