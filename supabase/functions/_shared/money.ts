@@ -43,8 +43,8 @@ export type Report = {
   moves?: Move[]
   cardBills?: { card: string; amount: number }[]
 }
-/** `extras`: repaid on top at once, by account. */
-export type Transfer = { id: string; at: number; payday: string; income: number; amounts: Balances; extras: Balances; play: number }
+/** `extras`: repaid on top at once, by account. `playSet`: that payday changed the weekly play money. */
+export type Transfer = { id: string; at: number; payday: string; income: number; amounts: Balances; extras: Balances; play: number; playSet?: true }
 export type Withdrawal = { id: string; at: number; day: string; account: string; amount: number; reason: string; refillOn: string }
 export type Stage = 0 | 1 | 2 | 3 | 4 | 5
 export type Pass = { stage: Stage; day: string; at: number; skipped: boolean }
@@ -79,7 +79,10 @@ export type Program = {
   raiseAsked: number
   /** One line written after reading a month's summary, by the payday that closed it. */
   reviews?: Review[]
+  /** One-time questions already put: an unset date or sink budget, a missing play account. Skipping counts as an answer. */
+  asked?: Partial<Record<Asked, true>>
 }
+export type Asked = 'date' | 'sink' | 'play'
 export type Review = {
   payday: string; at: number; note: string
   /** Why an envelope went over its budget that month, in the user's words. */
@@ -274,11 +277,16 @@ const taken = (p: Program, id: string, since: number) => total(p.withdrawals.fil
 type CardBills = { card: string; amount: number }[]
 /** Card bills that left this account: a bill paid from a locked account is not a withdrawal nobody can explain. */
 const billedFrom = (p: Program, id: string, bills: CardBills) => total(bills.filter(b => p.cards.find(c => c.id === b.card)?.account === id).map(b => b.amount))
-/** What a locked account holds if nothing unplanned happened since it was last seen. `bills`: the card bills paid from it in the report being made. */
-export function expected(p: Program, id: string, today: string, bills: CardBills = []): number | null {
+/** Money moved into this account less what was moved out of it. */
+const movedBy = (id: string, moves: Move[]) => total(moves.map(m => (m.to === id ? m.amount : 0) - (m.from === id ? m.amount : 0)))
+/**
+ * What a locked account holds if nothing unplanned happened since it was last seen.
+ * `bills`, `moves`: the card bills paid from it and the money moved in or out of it in the report being made.
+ */
+export function expected(p: Program, id: string, today: string, bills: CardBills = [], moves: Move[] = []): number | null {
   const seen = lastReport(p)
   if (!seen || !(id in seen.balances)) return null
-  return Math.max(0, seen.balances[id] + inflow(p, id, seen.at) - taken(p, id, seen.at) - dueSum(costs(p, id), seen.day, today) - billedFrom(p, id, bills))
+  return Math.max(0, seen.balances[id] + inflow(p, id, seen.at) - taken(p, id, seen.at) - dueSum(costs(p, id), seen.day, today) - billedFrom(p, id, bills) + movedBy(id, moves))
 }
 /** Cards whose payment day passed since the last report and whose bill has not been written down yet; `guess` is what the card spent, when there is only one card. */
 export function cardBillsDue(p: Program, today: string): { card: Card; guess: number }[] {
@@ -311,11 +319,11 @@ function envelopePlanned(p: Program, a: Account, today: string): number | null {
   return Math.max(0, Math.round((last.balances[a.id] + inflow(p, a.id, last.at) - allowed) / 100) * 100)
 }
 /** What each account should hold today. Bills may leave a day late, so a dated account is only asked for what is still to be paid. */
-export function plannedBalances(p: Program, today: string, bills: CardBills = []): Planned {
+export function plannedBalances(p: Program, today: string, bills: CardBills = [], moves: Move[] = []): Planned {
   const until = addDays(nextPayday(p, today), -1)
   return Object.fromEntries(openAccounts(p).map(a => {
     if (isSpend(a.role)) return [a.id, playId(p) ? envelopePlanned(p, a, today) : a.id === spendIds(p)[0] ? pooledPlanned(p, today) : null]
-    const e = expected(p, a.id, today, bills)
+    const e = expected(p, a.id, today, bills, moves)
     return [a.id, e === null || a.role === 'save' ? e : Math.min(e, dueSum(costs(p, a.id), today, until))]
   }))
 }
@@ -338,7 +346,17 @@ export function playLeft(p: Program): number {
 }
 export type Pace = { envelope: Envelope; account: string; left: number; days: number; daily: number }
 /**
- * Each envelope's money by the last report, with what was transferred in since, spread over the days to the next payday.
+ * Envelope money paid by card in the reports since the last one that wrote down a card bill (that one included): the envelope owes it
+ * until the bill leaves, whichever account it leaves from. Without a card on file no bill is ever written down, so nothing is held back.
+ */
+function owedByCard(p: Program, e: Envelope): number {
+  if (!p.cards.length) return 0
+  let from = 0
+  p.reports.forEach((r, i) => { if (r.cardBills?.length) from = i })
+  return total(p.reports.slice(from).map(r => r.card?.[e] ?? 0))
+}
+/**
+ * Each envelope's money by the last report, with what was transferred in since and less what its card still owes, spread over the days to the next payday.
  * Play money is the week's: what is left of it until the next report.
  */
 export function envelopePace(p: Program, today: string): Pace[] {
@@ -349,7 +367,7 @@ export function envelopePace(p: Program, today: string): Pace[] {
     const account = envelopeId(p, envelope)
     if (!account) return []
     const play = envelope === 'play'
-    const left = play ? playLeft(p) : seen ? Math.max(0, (seen.balances[account] ?? 0) + inflow(p, account, seen.at)) : 0
+    const left = play ? playLeft(p) : seen ? Math.max(0, (seen.balances[account] ?? 0) + inflow(p, account, seen.at) - owedByCard(p, envelope)) : 0
     const days = play ? toReport : toPayday
     return [{ envelope, account, left, days, daily: down(left / days, 100) }]
   })
@@ -392,24 +410,24 @@ export function risenBy(p: Program, typed: Balances, day: string, bills: CardBil
 }
 /**
  * What each envelope spent since the last report: what it held, what came in and what is left.
- * Money moved between envelopes and card bills are not spending; envelope money paid by card is. An envelope first seen now has nothing to measure.
+ * Money moved between accounts, card bills and the bills and dues that leave an envelope account (when the salary arrives there) are not spending;
+ * envelope money paid by card is. An envelope first seen now has nothing to measure.
  */
 function spentOf(p: Program, balances: Balances, input: ReportInput): Partial<Record<Envelope, number>> | undefined {
   const seen = lastReport(p)
   if (!seen) return undefined
-  const moved = (id: string) => total((input.moves ?? []).map(m => (m.to === id ? m.amount : 0) - (m.from === id ? m.amount : 0)))
-  const billed = (id: string) => billedFrom(p, id, input.cardBills ?? [])
   return Object.fromEntries(envelopes.flatMap(e => {
     const id = envelopeId(p, e)
     if (id === null || !(id in seen.balances)) return []
-    return [[e, Math.max(0, seen.balances[id] + inflow(p, id, seen.at) - balances[id] + moved(id) - billed(id) + (input.card?.[e] ?? 0))]]
+    const out = billedFrom(p, id, input.cardBills ?? []) + dueSum(costs(p, id), seen.day, input.day)
+    return [[e, Math.max(0, seen.balances[id] + inflow(p, id, seen.at) - balances[id] + movedBy(id, input.moves ?? []) - out + (input.card?.[e] ?? 0))]]
   }))
 }
 export function addReport(p: Program, input: ReportInput): Program {
   const { typed, card, moves, cardBills, ...entry } = input
-  const planned = plannedBalances(p, input.day, cardBills)
+  const planned = plannedBalances(p, input.day, cardBills, moves)
   const open = openAccounts(p)
-  const balances = Object.fromEntries(open.map(a => [a.id, typed[a.id] ?? expected(p, a.id, input.day, cardBills) ?? 0]))
+  const balances = Object.fromEntries(open.map(a => [a.id, typed[a.id] ?? expected(p, a.id, input.day, cardBills, moves) ?? 0]))
   const closing = !p.reports.length || input.day >= dueDay(p)
   const spent = spentOf(p, balances, input)
   const last = lastClosing(p)
@@ -426,8 +444,14 @@ export function addReport(p: Program, input: ReportInput): Program {
     ...(card && envelopes.some(e => card[e]) ? { card } : {}), ...(spent ? { spent } : {}),
     ...(moves?.length ? { moves } : {}), ...(cardBills?.length ? { cardBills } : {}),
   }
-  return advance({ ...p, reports: [...p.reports, report] }, input.day, input.at)
+  // Money taken from a locked account goes through a withdrawal: written down with the report, refilled next payday, never asked about.
+  const out: Balances = {}
+  for (const m of moves ?? []) if (m.from !== null && !isSpend(roleOf(p, m.from) ?? 'food')) out[m.from] = (out[m.from] ?? 0) + m.amount
+  const withdrawals: Withdrawal[] = Object.entries(out).map(([account, amount]) => ({ id: `${input.id}:${account}`, at: input.at, day: input.day, account, amount, reason: MOVED, refillOn: nextPayday(p, input.day) }))
+  return advance({ ...p, reports: [...p.reports, report], withdrawals: [...p.withdrawals, ...withdrawals] }, input.day, input.at)
 }
+/** The reason a withdrawal made by moving money from a locked account into an envelope is written down with. */
+export const MOVED = '봉투로 옮김'
 /** Takes back a report made today, with the stage it earned, as long as nothing followed it. */
 export function undoReport(p: Program, today: string): Program | null {
   const last = lastReport(p)
@@ -435,7 +459,8 @@ export function undoReport(p: Program, today: string): Program | null {
   if ([...p.transfers, ...p.withdrawals].some(e => e.at > last.at) || (p.passes.at(-1)?.at ?? 0) > last.at) return null
   const passes = p.passes.filter(pass => pass.at !== last.at)
   const undone = p.passes.find(pass => pass.at === last.at)
-  return { ...p, reports: p.reports.slice(0, -1), passes, stage: undone ? undone.stage : p.stage }
+  // A move out of a locked account went with the report.
+  return { ...p, reports: p.reports.slice(0, -1), withdrawals: p.withdrawals.filter(w => w.at !== last.at), passes, stage: undone ? undone.stage : p.stage }
 }
 export const needsReason = (r: Report) => !r.reason && (r.over > 0 || r.missing.length > 0)
 export const explain = (p: Program, id: string, reason: string): Program => ({ ...p, reports: p.reports.map(r => (r.id === id ? { ...r, reason } : r)) })
@@ -488,15 +513,18 @@ export function playFormula(p: Program, o?: Order): Formula {
   const { food, date, sink, play } = o.shares
   const locked = openAccounts(p).filter(a => a.role !== 'save' && !isSpend(a.role))
   const refill = total(locked.map(a => o.back[a.id] ?? 0))
-  const other = total(locked.map(a => o.amounts[a.id] ?? 0)) - refill - g.fixed - g.dues - debt - extra
+  // Bills that leave an envelope account (the salary arrives there) are in that account's amount, not in a locked one.
+  const inEnvelopes = total(openAccounts(p).filter(a => isSpend(a.role)).map(a => held(p, a.id)))
+  const other = total(locked.map(a => o.amounts[a.id] ?? 0)) - refill - g.fixed - g.dues - debt - extra + inEnvelopes
   const save = total(accountsOf(p, 'save').map(a => o.amounts[a.id] ?? 0))
   return { income: o.income, fixed: g.fixed, dues: g.dues, debt, extra, food, date, sink, left: o.income - g.fixed - g.dues - debt - food - date - sink, play, refill, other, save }
 }
+/** A month of the bills and repayments that leave one account. */
+const held = (p: Program, id: string) => total(costs(p, id).map(c => c.cost))
 /** What each account needs in a month before anything is left to choose. */
 export const requiredOf = (p: Program): Balances => Object.fromEntries(openAccounts(p).map(a => [a.id,
-  a.role === 'food' ? thousands(p.budgets.food + (envelopeId(p, 'date') ? 0 : p.budgets.date))
-    : a.role === 'date' || a.role === 'sink' ? thousands(p.budgets[a.role])
-    : a.role === 'save' || isSpend(a.role) ? 0 : total(costs(p, a.id).map(c => c.cost))]))
+  a.role === 'save' ? 0 : held(p, a.id) + (a.role === 'food' ? thousands(p.budgets.food + (envelopeId(p, 'date') ? 0 : p.budgets.date))
+    : a.role === 'date' || a.role === 'sink' ? thousands(p.budgets[a.role]) : 0)]))
 
 export type Order = {
   payday: string; income: number; days: number; split: Split; amounts: Balances; play: number
@@ -545,11 +573,12 @@ function allot(p: Program, payday: string, days: number, change: Change): Order 
     if (gap < 0) { amounts[saves[0].id] -= gap; gap = 0 }
     const give = (id: string, floor: number) => { const n = Math.min(gap, Math.max(0, amounts[id] - floor)); amounts[id] -= n; gap -= n }
     for (const a of [...saves].reverse()) give(a.id, 0)
-    for (const a of accountsOf(p, 'debt')) give(a.id, total(costs(p, a.id).map(c => c.cost)) + back[a.id])
-    const living0 = () => amounts[live] + (playAt ? amounts[playAt] : 0)
+    for (const a of accountsOf(p, 'debt')) give(a.id, held(p, a.id) + back[a.id])
+    // Bills and dues leaving an envelope account (the salary arrives there) are not living money.
+    const living0 = () => amounts[live] - held(p, live) + (playAt ? amounts[playAt] - held(p, playAt) : 0)
     const before = living0()
-    if (playAt) give(playAt, 0)
-    give(live, food + (dateAt ? 0 : date))
+    if (playAt) give(playAt, held(p, playAt))
+    give(live, food + (dateAt ? 0 : date) + held(p, live))
     cut = living0() < before
     short = gap
     play = Math.max(0, down(living0() * 7 / days - essential, 1000))
@@ -583,7 +612,7 @@ function allot(p: Program, payday: string, days: number, change: Change): Order 
     for (const b of p.bills) amounts[b.account] += b.amount
     for (const d of debts) amounts[d.account] += paid[d.id]
     // Play money without its own account is lived from food too (R6).
-    amounts[live] = food + (dateAt ? 0 : date) + (playAt ? 0 : share(play, 7))
+    amounts[live] += food + (dateAt ? 0 : date) + (playAt ? 0 : share(play, 7))
     if (dateAt) amounts[dateAt] += date
     if (playAt) amounts[playAt] += share(play, 7)
     if (sinkAt) amounts[sinkAt] += sink
@@ -594,9 +623,10 @@ function allot(p: Program, payday: string, days: number, change: Change): Order 
   const extras: Balances = {}
   for (const d of debts) { const n = Math.max(0, paid[d.id] - minOf(d)); if (n) extras[d.account] = (extras[d.account] ?? 0) + n }
   // The user's own split is read back by account; play money without its account is taken from food first.
-  const playShare = playAt ? amounts[playAt] : Math.min(amounts[live], share(play, 7))
+  const kept = (id: string | null) => (id ? Math.max(0, amounts[id] - held(p, id)) : 0)
+  const playShare = playAt ? kept(playAt) : Math.min(kept(live), share(play, 7))
   const shares: Record<Envelope, number> = split.mode === 'own'
-    ? { food: amounts[live] - (playAt ? 0 : playShare), date: dateAt ? amounts[dateAt] : 0, play: playShare, sink: sinkAt ? amounts[sinkAt] : 0 }
+    ? { food: kept(live) - (playAt ? 0 : playShare), date: kept(dateAt), play: playShare, sink: kept(sinkAt) }
     : { food, date, play: share(play, 7), sink }
   return { payday, income, days, split, amounts, play, paid, extras, extraDebt: sumOf(extras), refill: sumOf(back), short, cut, saveFor: buffer > 0 ? 'buffer' : saved < emergencyGoal(p) ? 'emergency' : 'savings', shares, back }
 }
@@ -606,12 +636,30 @@ export function confirmTransfer(p: Program, order: Order, id: string, at: number
   const debts = p.debts.map(d => (d.balance > 0 ? { ...d, balance: Math.max(0, Math.round(d.balance * (1 + d.rate / 1200) - (order.paid[d.id] ?? 0))) } : d))
   const { payday, income, amounts, extras, play } = order
   // A smaller salary squeezes the user's own play money for one month only; their amounts stay the plan.
-  return advance({ ...p, debts, play, split: order.split, transfers: [...p.transfers, { id, at, payday, income, amounts, extras, play }] }, today, at)
+  const playSet = order.split.mode === 'guide' && play !== p.play
+  return advance({ ...p, debts, play, split: order.split, transfers: [...p.transfers, { id, at, payday, income, amounts, extras, play, ...(playSet ? { playSet: true as const } : {}) }] }, today, at)
 }
 
-/** Budgets changed on a payday, as the month's close offered: only the ones given as a real amount change. */
+/** Budgets changed on a payday, as the month's close offered: only the ones given as a real amount change. Food is never below 1,000원. */
 export const setBudgets = (p: Program, budgets: Partial<Program['budgets']>): Program =>
-  ({ ...p, budgets: { ...p.budgets, ...Object.fromEntries(Object.entries(budgets).filter(([, n]) => typeof n === 'number' && Number.isFinite(n) && n >= 0)) } })
+  ({ ...p, budgets: { ...p.budgets, ...Object.fromEntries(Object.entries(budgets).filter(([key, n]) => typeof n === 'number' && Number.isFinite(n) && n >= (key === 'food' ? 1000 : 0))) } })
+export const markAsked = (p: Program, key: Asked): Program => ({ ...p, asked: { ...p.asked, [key]: true } })
+/** Open date and sink accounts whose budget was never set (as after moving from version 2, or an account added later): asked once, outside payday too. */
+export const budgetAsks = (p: Program): ('date' | 'sink')[] => (['date', 'sink'] as const).filter(e => envelopeId(p, e) && p.budgets[e] === 0 && !p.asked?.[e])
+/** No play account and never asked about it (as after moving from version 2): the desk points to the settings once. */
+export const playAccountAsk = (p: Program) => !playId(p) && !p.asked?.play
+/**
+ * Where the play money shown comes from. 'guide': the trainer's rule (half of what is left, a tenth of the salary at most).
+ * 'verdict': the measuring's verdict. 'payday': a payday changed it (`now`: on the payday being shown). null: the user's own split, or nothing to say.
+ */
+export function playBasis(p: Program, play: number, now = false): 'guide' | 'verdict' | 'payday' | null {
+  if (play === guideOf(p).play) return 'guide'
+  if (p.split.mode === 'own') return null
+  if (now) return 'payday'
+  const chosenAt = p.choice ? p.passes[0]?.at ?? 0 : Infinity
+  if (p.transfers.some(t => t.playSet && t.at > chosenAt)) return 'payday'
+  return p.choice ? 'verdict' : null
+}
 
 /** After three paydays in the last stage: a tenth more savings, taken from play money. */
 export function raiseOffer(p: Program): number | null {
@@ -713,8 +761,11 @@ export type Summary = {
 }
 const within = (m: Month, at: number) => at > m.from && (m.to === null || at <= m.to)
 const reportsIn = (p: Program, m: Month) => p.reports.filter(r => within(m, r.at))
-/** A month counted by envelope: one of its reports knows what each envelope spent. Earlier months print as they always did. */
-const byEnvelope = (p: Program, m: Month) => reportsIn(p, m).some(r => r.spent)
+/**
+ * A month counted by envelope: every report in it knows what each envelope spent (the program's very first report has nothing before it to measure).
+ * A month that mixes reports from before version 3 prints as it always did and is left out of the averages.
+ */
+const byEnvelope = (p: Program, m: Month) => { const list = reportsIn(p, m).filter(r => r !== p.reports[0]); return list.length > 0 && list.every(r => r.spent) }
 export type EnvelopeRow = { envelope: Envelope; budget: number; spent: number; average: number | null; diff: number }
 /**
  * Each envelope that has an account, for one month: what the payday that opened it put in, what the reports say it spent,

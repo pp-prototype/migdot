@@ -38,6 +38,10 @@ export function dropAccount<T extends Setup>(s: T, id: string, keep: boolean): T
   const move = <I extends { account: string }>(items: I[]) => items.map(i => (i.account === id ? { ...i, account: other } : i))
   return { ...s, accounts: keep ? s.accounts.map(a => (a.id === id ? { ...a, closed: true } : a)) : s.accounts.filter(a => a.id !== id), bills: move(s.bills), debts: move(s.debts) }
 }
+/** The salary arrives somewhere else now: the dues, which leave the salary account, go with it. */
+export function moveSalary<T extends Setup>(s: T, id: string): T {
+  return { ...s, salaryAccount: id, bills: s.bills.map(b => (b.dues && b.account === s.salaryAccount ? { ...b, account: id } : b)) }
+}
 /** What is still to be handed out, in words. */
 export const splitLeft = (p: Program, own: Balances) => {
   const left = p.income - sumOf(own)

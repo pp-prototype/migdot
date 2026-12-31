@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
   addDays, addReport, cardBillsDue, choose, confirmTransfer, dueDay, expected, explain, guideOf, missedWeeks, moneyNotice, mustType, needsReason, pendingPayday, playLeft, raiseOffer, requiredOf, setBudgets, sumOf, transferOrder,
-  addReview, budgetOffers, crtLines, envelopeId, envelopeMonth, envelopePace, essentialWeek, playFormula, risenBy, weekLines, lastMonth, months, monthSummary, playId, readProgram, spendIds, undoReport, verdictOf, withdraw, type Account, type Balances, type Program, type Role,
+  addReview, budgetOffers, crtLines, envelopeId, envelopeMonth, envelopePace, essentialWeek, playFormula, risenBy, weekLines, lastMonth, months, monthSummary, playId, readProgram, spendIds, undoReport, verdictOf, withdraw, budgetAsks, markAsked, monthlyOrder, playAccountAsk, playBasis, type Account, type Balances, type Program, type Role,
 } from '../supabase/functions/_shared/money.ts'
-import { addItem, canDrop, dropAccount } from '../src/modules/meta-wallet/accounts'
+import { addItem, canDrop, dropAccount, moveSalary } from '../src/modules/meta-wallet/accounts'
 import { sampleProgram, sampleStages } from '../src/modules/meta-wallet/samples'
 import { walletView } from '../src/modules/meta-wallet/today'
 
@@ -1175,5 +1175,141 @@ test.describe('카드값', () => {
     expect(cardBillsDue(one, '2026-12-28')).toEqual([])
     expect(cardBillsDue(one, '2027-01-27')).toEqual([])
     expect(cardBillsDue(one, '2027-01-28')).toHaveLength(1)
+  })
+})
+
+test.describe('최종 검토 고침', () => {
+  test('잠긴 통장에서 봉투로 옮긴 돈은 인출로 적고, 그 통장의 계획에서 빼고, 다음 월급날에 채운다', () => {
+    const moved = addReport(q, { id: 'm', at: at('2026-12-28'), day: '2026-12-28', typed: { l: 500_000, d: 200_000, p: 300_000 }, moves: [{ from: 's', to: 'l', amount: 100_000 }] })
+    const r = moved.reports.at(-1)!
+    // s held 2,300,000: the 100,000 that went to food is gone from it and nobody is asked about it.
+    expect(r.balances.s).toBe(2_200_000)
+    expect(r.planned.s).toBe(2_200_000)
+    expect(r.missing).toEqual([])
+    expect(r.spent!.food).toBe(0)
+    expect(moved.withdrawals).toEqual([{ id: 'm:s', at: at('2026-12-28'), day: '2026-12-28', account: 's', amount: 100_000, reason: '봉투로 옮김', refillOn: '2027-01-25' }])
+    expect(expected(moved, 's', '2027-01-04')).toBe(2_200_000)
+    // The next full report sees 2,200,000 and asks nothing.
+    const next = report(moved, '2027-01-04', { l: 450_000, d: 200_000, p: 300_000, f: 500_000, s: 2_200_000 }).reports.at(-1)!
+    expect(next.missing).toEqual([])
+    expect(needsReason(next)).toBe(false)
+    // Money moved out of an envelope is not a withdrawal; the payday puts the 100,000 back.
+    expect(transferOrder(report(moved, '2027-01-04', { l: 450_000, d: 200_000, p: 300_000 }), '2027-01-25').back.s).toBe(100_000)
+    expect(addReport(q, { id: 'e', at: at('2026-12-28'), day: '2026-12-28', typed: { l: 450_000, d: 150_000, p: 300_000 }, moves: [{ from: 'd', to: 'l', amount: 50_000 }] }).withdrawals).toEqual([])
+    // Taking the report back takes its withdrawal back too.
+    expect(undoReport(moved, '2026-12-28')!.withdrawals).toEqual([])
+    // Money moved into a locked account (as to pay a card bill) is in its plan.
+    expect(expected(q, 'f', '2026-12-28', [], [{ from: 'l', to: 'f', amount: 50_000 }])).toBe(1_050_000)
+  })
+
+  test('v2에서 옮긴 달은 모든 보고가 쓴 돈을 알 때만 봉투로 센다', () => {
+    const v2 = {
+      version: 2, openedAt: '2026-12-21', essential: 100_000, play: 50_000, salaryAccount: 'f', payday: 25, income: 2_700_000, reportDay: 1,
+      accounts: [{ id: 'f', name: '월급', role: 'fixed' }, { id: 'l', name: '생활비', role: 'live' }, { id: 's', name: '저축', role: 'save' }],
+      bills: [{ id: 'rent', name: '월세', amount: 500_000, dom: 5, account: 'f' }], debts: [],
+      reports: [
+        { id: 'a', at: at('2026-12-21'), day: '2026-12-21', closing: true, balances: { f: 500_000, l: 3_000_000, s: 0 }, planned: {}, checked: ['f', 'l', 's'], full: true, over: 0, missing: [], reason: '', debtLeft: 0 },
+        { id: 'b', at: at('2026-12-28'), day: '2026-12-28', closing: true, balances: { f: 1_000_000, l: 3_700_000, s: 1_200_000 }, planned: {}, checked: ['l'], full: false, over: 0, missing: [], reason: '', debtLeft: 0 },
+      ],
+      transfers: [{ id: 't', at: at('2026-12-25'), payday: '2026-12-25', income: 2_700_000, amounts: { f: 500_000, l: 1_000_000, s: 1_200_000 }, extras: {}, play: 50_000 }],
+      withdrawals: [], split: { mode: 'guide', amounts: {} }, goal: { save: 1, saveMonths: 1, debtMonths: 1 }, stage: 0, passes: [], choice: null, raiseAsked: 0,
+    }
+    let p = readProgram({ program: v2 })!
+    // Food spends 700,000 a month against a 434,000 budget.
+    const spend = (from: Program, day: string) => report(from, day, { l: expected(from, 'l', day)! - 700_000 })
+    p = pay(spend(p, '2027-01-11'), '2027-01-25')
+    p = pay(spend(p, '2027-02-11'), '2027-02-25')
+    p = pay(spend(p, '2027-03-11'), '2027-03-25')
+    // 12/25–1/25 holds an old report without `spent`: it prints as before and does not count.
+    expect(envelopeMonth(p, months(p)[1])).toEqual([])
+    expect(envelopeMonth(p, months(p)[2]).find(r => r.envelope === 'food')).toMatchObject({ spent: 700_000 })
+    expect(envelopeMonth(p, months(p)[3]).find(r => r.envelope === 'food')).toMatchObject({ average: null })
+    expect(budgetOffers(p, '2027-03-26')).toEqual([])
+  })
+
+  test('카드로 쓴 봉투 돈은 카드값이 나갈 때까지 그 봉투의 남은 돈에서 뺀다', () => {
+    const c = { ...q, cards: [{ id: 'k', name: '신용카드', account: 'l', dom: 10 }] }
+    const one = addReport(c, { id: 'a', at: at('2026-12-28'), day: '2026-12-28', typed: { l: 400_000, d: 200_000, p: 300_000 }, card: { food: 50_000, date: 10_000 } })
+    expect(one.reports.at(-1)!.spent).toMatchObject({ food: 50_000, date: 10_000 })
+    expect(envelopePace(one, '2026-12-28').map(x => [x.envelope, x.left])).toEqual([['food', 350_000], ['date', 190_000], ['play', 70_000]])
+    // The bill leaves food on 1/10: food spent the 50,000 once, and nothing is owed any more.
+    const two = addReport(one, { id: 'b', at: at('2027-01-11'), day: '2027-01-11', typed: { l: 340_000, d: 200_000, p: 300_000 }, cardBills: [{ card: 'k', amount: 60_000 }] })
+    expect(two.reports.at(-1)!.spent).toMatchObject({ food: 0, date: 0 })
+    expect(envelopePace(two, '2027-01-11').map(x => [x.envelope, x.left]).slice(0, 2)).toEqual([['food', 340_000], ['date', 200_000]])
+    // Without a card on file, card money is never billed here, so nothing is held back for it.
+    const none = addReport(q, { id: 'a', at: at('2026-12-28'), day: '2026-12-28', typed: { l: 400_000, d: 200_000, p: 300_000 }, card: { food: 50_000 } })
+    expect(envelopePace(none, '2026-12-28')[0].left).toBe(400_000)
+  })
+
+  test('잠긴 통장에서 나간 카드값을 봉투 돈으로 메우면 그 봉투의 쓴 돈으로 두 번 세지 않는다', () => {
+    const c = { ...q, cards: [{ id: 'k', name: '신용카드', account: 'f', dom: 10 }] }
+    const one = addReport(c, { id: 'a', at: at('2026-12-28'), day: '2026-12-28', typed: { l: 400_000, d: 200_000, p: 300_000 }, card: { food: 50_000 } })
+    expect(envelopePace(one, '2026-12-28')[0].left).toBe(350_000)
+    // The bill left the salary account and 50,000 of food went there to cover it.
+    const two = addReport(one, { id: 'b', at: at('2027-01-11'), day: '2027-01-11', typed: { l: 350_000, d: 200_000, p: 300_000 }, cardBills: [{ card: 'k', amount: 50_000 }], moves: [{ from: 'l', to: 'f', amount: 50_000 }] })
+    const r = two.reports.at(-1)!
+    expect(r.spent!.food).toBe(0)
+    // f: 1,000,000 − rent 500,000 − the bill 50,000 + the 50,000 moved in.
+    expect(r.balances.f).toBe(500_000)
+    expect(two.withdrawals).toEqual([])
+    expect(envelopePace(two, '2027-01-11')[0].left).toBe(350_000)
+  })
+
+  test('봉투 통장이 월급 통장이어도 회비와 고정비는 쓴 돈이 아니고, 지시서는 월급과 같다', () => {
+    const dues = { id: 'club', name: '동호회', amount: 30_000, dom: 10, account: 'l', dues: true as const }
+    const base = opened({ accounts: [account('l', 'food'), account('s', 'save')], salaryAccount: 'l', bills: [{ id: 'rent', name: '월세', amount: 500_000, dom: 5, account: 'l' }, dues] })
+    const o = transferOrder(base, '2026-12-25')
+    expect(sumOf(o.amounts)).toBe(2_700_000)
+    const adds = (f: ReturnType<typeof playFormula>) => f.fixed + f.dues + f.debt + f.extra + f.food + f.date + f.sink + f.play + f.refill + f.other + f.save
+    expect(adds(playFormula(base, o))).toBe(2_700_000)
+    // Food held 1,000,000, got the transfer, paid 530,000 of bills and spent 100,000.
+    let p = pay(report(base, '2026-12-21', { l: 1_000_000, s: 0 }), '2026-12-25')
+    p = report(p, '2027-01-11', { l: 1_000_000 + p.transfers[0].amounts.l - 530_000 - 100_000 })
+    expect(p.reports.at(-1)!.spent!.food).toBe(100_000)
+    // My own split: the bills sitting in food are not play money.
+    const own = (amounts: Balances, bills = base.bills) => monthlyOrder({ ...base, bills, split: { mode: 'own', amounts } })
+    expect(own({ l: 1_500_000, s: 1_200_000 }).play).toBe(own({ l: 970_000, s: 1_730_000 }, []).play)
+    expect(own({ l: 1_500_000, s: 1_200_000 }).shares.food).toBe(own({ l: 970_000, s: 1_730_000 }, []).shares.food)
+  })
+
+  test('월급 통장을 바꾸면 회비도 따라간다', () => {
+    const s = { accounts: [account('f', 'fixed'), account('l', 'food'), account('g', 'fixed')], salaryAccount: 'f', debts: [],
+      bills: [{ id: 'rent', name: '월세', amount: 1, dom: 1, account: 'f' }, { id: 'club', name: '모임', amount: 2, dom: 2, account: 'f', dues: true as const }] }
+    const moved = moveSalary(s, 'g')
+    expect(moved.salaryAccount).toBe('g')
+    expect(moved.bills.map(b => b.account)).toEqual(['f', 'g'])
+  })
+
+  test('보이는 놀 돈이 교관의 식과 같을 때만 절반이라 말한다', () => {
+    const p = opened()
+    expect(playBasis(p, p.play)).toBe('guide')
+    const c = { ...chosen(), play: 12_000 }
+    expect(playBasis(c, c.play)).toBe('verdict')
+    expect(playBasis(c, guideOf(c).play)).toBe('guide')
+    expect(playBasis(c, 13_000, true)).toBe('payday')
+    expect(playBasis({ ...c, split: { mode: 'own', amounts: {} } }, c.play)).toBeNull()
+    expect(playBasis({ ...p, play: 1_000 }, 1_000)).toBeNull()
+    // A payday that changed play money is remembered by its transfer.
+    const changed = confirmTransfer(c, transferOrder(c, '2026-12-25', { play: 20_000 }), 't', at('2026-12-25'), '2026-12-25')
+    expect(changed.transfers.at(-1)!.playSet).toBe(true)
+    expect(playBasis(changed, changed.play)).toBe('payday')
+    const same = confirmTransfer(c, transferOrder(c, '2026-12-25'), 't', at('2026-12-25'), '2026-12-25')
+    expect(same.transfers.at(-1)).not.toHaveProperty('playSet')
+    expect(playBasis(same, same.play)).toBe('verdict')
+  })
+
+  test('0원인 데이트비·모아쓰기 예산과 없는 놀 돈 통장은 한 번만 묻는다', () => {
+    const p = envelopesProgram({ budgets: { food: 434_286, date: 0, sink: 0 } })
+    expect(budgetAsks(p)).toEqual(['date', 'sink'])
+    expect(budgetAsks(setBudgets(p, { date: 100_000 }))).toEqual(['sink'])
+    expect(budgetAsks(markAsked(p, 'date'))).toEqual(['sink'])
+    expect(budgetAsks(opened())).toEqual([])
+    expect(markAsked(markAsked(p, 'date'), 'sink').asked).toEqual({ date: true, sink: true })
+    expect(playAccountAsk(opened())).toBe(true)
+    expect(playAccountAsk(markAsked(opened(), 'play'))).toBe(false)
+    expect(playAccountAsk(p)).toBe(false)
+    // The food budget is never below 1,000원; the others may be 0.
+    expect(setBudgets(p, { food: 500, date: 0 }).budgets).toEqual({ food: 434_286, date: 0, sink: 0 })
+    expect(setBudgets(p, { food: 1_000 }).budgets.food).toBe(1_000)
   })
 })
