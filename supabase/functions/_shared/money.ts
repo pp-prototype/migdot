@@ -468,18 +468,28 @@ export function guideOf(p: Pick<Program, 'accounts' | 'bills' | 'debts' | 'incom
   const live = month(week + play)
   return { fixed, dues, debt, food, date, sink, essential, left, play, live, rest: Math.max(0, p.income - fixed - dues - debt - live - sink), short: Math.max(0, -left) }
 }
-export type Formula = { income: number; fixed: number; dues: number; debt: number; food: number; date: number; sink: number; left: number; play: number; save: number }
+/**
+ * `refill`: money given back to a locked account (not savings) after a withdrawal. `other`: what the user's own split puts in such accounts beyond their bills and repayments.
+ * With an order the lines add up: income = fixed + dues + debt + food + date + sink + play + refill + other + save, unless the salary falls short.
+ */
+export type Formula = { income: number; fixed: number; dues: number; debt: number; food: number; date: number; sink: number; left: number; play: number; refill: number; other: number; save: number }
 /**
  * Play money as the screen shows it: the salary less the bills, the dues, the repayments and the envelopes; play money comes out of what is left and the rest is saved.
- * By the month, or with `o` by that payday's own amounts.
+ * By the month, or with `o` by that payday's own amounts: then `save` is exactly what goes into the savings accounts.
  */
 export function playFormula(p: Program, o?: Order): Formula {
   const g = guideOf(p)
-  const income = o ? o.income : p.income
-  const debt = o ? sumOf(o.paid) : g.debt
-  const { food, date, sink, play } = o ? o.shares : { food: g.food, date: g.date, sink: g.sink, play: thousands(p.play * MONTH / 7) }
-  const left = income - g.fixed - g.dues - debt - food - date - sink
-  return { income, fixed: g.fixed, dues: g.dues, debt, food, date, sink, left, play, save: left - play }
+  if (!o) {
+    const play = thousands(p.play * MONTH / 7)
+    return { income: p.income, fixed: g.fixed, dues: g.dues, debt: g.debt, food: g.food, date: g.date, sink: g.sink, left: g.left, play, refill: 0, other: 0, save: g.left - play }
+  }
+  const debt = sumOf(o.paid)
+  const { food, date, sink, play } = o.shares
+  const locked = openAccounts(p).filter(a => a.role !== 'save' && !isSpend(a.role))
+  const refill = total(locked.map(a => o.back[a.id] ?? 0))
+  const other = total(locked.map(a => o.amounts[a.id] ?? 0)) - refill - g.fixed - g.dues - debt
+  const save = total(accountsOf(p, 'save').map(a => o.amounts[a.id] ?? 0))
+  return { income: o.income, fixed: g.fixed, dues: g.dues, debt, food, date, sink, left: o.income - g.fixed - g.dues - debt - food - date - sink, play, refill, other, save }
 }
 /** What each account needs in a month before anything is left to choose. */
 export const requiredOf = (p: Program): Balances => Object.fromEntries(openAccounts(p).map(a => [a.id,
@@ -494,6 +504,8 @@ export type Order = {
   refill: number; short: number; cut: boolean; saveFor: 'buffer' | 'emergency' | 'savings'
   /** What each envelope gets this payday, wherever it is put: without its own account, play money and dates go to food. */
   shares: Record<Envelope, number>
+  /** By account: what was withdrawn since the last payday and is put back now. */
+  back: Balances
 }
 type Change = { income?: number; play?: number; split?: Split }
 /** The transfers of one payday. */
@@ -585,7 +597,7 @@ function allot(p: Program, payday: string, days: number, change: Change): Order 
   const shares: Record<Envelope, number> = split.mode === 'own'
     ? { food: amounts[live] - (playAt ? 0 : playShare), date: dateAt ? amounts[dateAt] : 0, play: playShare, sink: sinkAt ? amounts[sinkAt] : 0 }
     : { food, date, play: share(play, 7), sink }
-  return { payday, income, days, split, amounts, play, paid, extras, extraDebt: sumOf(extras), refill: sumOf(back), short, cut, saveFor: buffer > 0 ? 'buffer' : saved < emergencyGoal(p) ? 'emergency' : 'savings', shares }
+  return { payday, income, days, split, amounts, play, paid, extras, extraDebt: sumOf(extras), refill: sumOf(back), short, cut, saveFor: buffer > 0 ? 'buffer' : saved < emergencyGoal(p) ? 'emergency' : 'savings', shares, back }
 }
 
 export function confirmTransfer(p: Program, order: Order, id: string, at: number, today: string): Program {

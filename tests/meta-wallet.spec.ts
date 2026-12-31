@@ -277,6 +277,20 @@ test.describe('월급날의 이체', () => {
       expect(Math.min(...Object.values(o.amounts)), `${income}`).toBeGreaterThanOrEqual(0)
     }
   })
+  test('이체 지시서의 놀 돈 식은 되돌림과 내 배분의 나머지까지 더해 월급과 같다', () => {
+    const adds = (f: ReturnType<typeof playFormula>) => f.fixed + f.dues + f.debt + f.food + f.date + f.sink + f.play + f.refill + f.other + f.save
+    // 90,000 taken from the salary account goes back there; savings get only what the order sends them.
+    const taken = withdraw(owing(), { id: 'w', at: at('2026-12-08'), day: '2026-12-08', account: 'f', amount: 90_000, reason: '수리' })
+    const o = transferOrder(taken, '2026-12-25')
+    const f = playFormula(taken, o)
+    expect(f).toMatchObject({ refill: 90_000, other: 0, save: o.amounts.s })
+    expect(adds(f)).toBe(f.income)
+    // My own split puts 100,000 above the rent in the salary account: that is not saved.
+    const own = { ...owing(), split: { mode: 'own' as const, amounts: { f: 600_000, l: 900_000, d: 500_000, s: 700_000 } } }
+    const g = playFormula(own, transferOrder(own, '2026-12-25'))
+    expect(g).toMatchObject({ refill: 0, other: 100_000, debt: 500_000, save: 700_000 })
+    expect(adds(g)).toBe(g.income)
+  })
   test('마지막 단계에서는 월급날 세 번마다 저축 10% 인상을 한 번 묻는다', () => {
     let p: Program = { ...chosen(), stage: 5 }
     for (const day of ['2026-12-25', '2027-01-25', '2027-02-25']) { expect(raiseOffer(p)).toBeNull(); p = confirmTransfer(p, transferOrder(p, day), day, at(day), day) }
