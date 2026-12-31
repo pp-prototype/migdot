@@ -278,7 +278,7 @@ test.describe('월급날의 이체', () => {
     }
   })
   test('이체 지시서의 놀 돈 식은 되돌림과 내 배분의 나머지까지 더해 월급과 같다', () => {
-    const adds = (f: ReturnType<typeof playFormula>) => f.fixed + f.dues + f.debt + f.food + f.date + f.sink + f.play + f.refill + f.other + f.save
+    const adds = (f: ReturnType<typeof playFormula>) => f.fixed + f.dues + f.debt + f.extra + f.food + f.date + f.sink + f.play + f.refill + f.other + f.save
     // 90,000 taken from the salary account goes back there; savings get only what the order sends them.
     const taken = withdraw(owing(), { id: 'w', at: at('2026-12-08'), day: '2026-12-08', account: 'f', amount: 90_000, reason: '수리' })
     const o = transferOrder(taken, '2026-12-25')
@@ -288,8 +288,21 @@ test.describe('월급날의 이체', () => {
     // My own split puts 100,000 above the rent in the salary account: that is not saved.
     const own = { ...owing(), split: { mode: 'own' as const, amounts: { f: 600_000, l: 900_000, d: 500_000, s: 700_000 } } }
     const g = playFormula(own, transferOrder(own, '2026-12-25'))
-    expect(g).toMatchObject({ refill: 0, other: 100_000, debt: 500_000, save: 700_000 })
+    expect(g).toMatchObject({ refill: 0, other: 100_000, save: 700_000 })
+    expect(g.debt + g.extra).toBe(500_000)
     expect(adds(g)).toBe(g.income)
+  })
+  test('더 갚는 돈은 정해진 돈이 아니라 따로 센다', () => {
+    const p = owing()
+    const o = transferOrder(p, '2026-12-25')
+    expect(o.extraDebt).toBeGreaterThan(0)
+    const f = playFormula(p, o)
+    // Fixed money is the monthly payments only; the extra repayment is its own line, and the lines still add up to the salary.
+    expect(f.debt).toBe(debts.reduce((sum, d) => sum + Math.min(d.min, d.balance), 0))
+    expect(f.extra).toBe(o.extraDebt)
+    expect(f.left).toBe(f.income - f.fixed - f.dues - f.debt - f.food - f.date - f.sink)
+    expect(f.fixed + f.dues + f.debt + f.extra + f.food + f.date + f.sink + f.play + f.refill + f.other + f.save).toBe(f.income)
+    expect(playFormula(p).extra).toBe(0)
   })
   test('마지막 단계에서는 월급날 세 번마다 저축 10% 인상을 한 번 묻는다', () => {
     let p: Program = { ...chosen(), stage: 5 }
@@ -627,7 +640,16 @@ test.describe('단말기 · 로컬 체험', () => {
     await expect(page.getByRole('region', { name: '단계 판정서' })).toContainText('승인')
 
     await stage(page, '월급날')
-    await expect(page.getByRole('region', { name: '이체 지시서' })).toContainText('카드론부터 갚습니다')
+    // Repaying more is its own line, not fixed money, and is printed once; the lines add up to the salary.
+    const sample = sampleProgram('2026-12-24', 'payday')!
+    const o = transferOrder(sample, '2026-12-24'), f = playFormula(sample, o)
+    expect(o.extraDebt).toBeGreaterThan(0)
+    const slip = page.getByRole('region', { name: '이체 지시서' })
+    const n = (v: number) => v.toLocaleString('ko-KR')
+    for (const line of [`정해진 돈(고정비·회비·상환)−${n(f.fixed + f.dues + f.debt)}`, `더 갚을 돈−${n(o.extraDebt)}`, `놀 돈 (절반, 월급 10%까지) · 이번 월급날 몫${n(f.play)}`, `한 주${n(o.play)}`, `저축${n(f.save)}`])
+      await expect(slip).toContainText(line)
+    await expect(slip).not.toContainText('바로 더 갚을 돈')
+    await expect(slip).toContainText('카드론부터 갚습니다')
     await button(page, '월급 금액').click()
     await page.keyboard.type('2600000')
     await button(page, '확인').click()
@@ -708,8 +730,14 @@ test.describe('단말기 · 로컬 체험', () => {
     await expect(paper).toBeVisible()
     await expect(paper).not.toContainText('모임 통장')
     // 2,700,000 − 1,060,000 − 543,000 = 1,097,000 left; play money is half of it at most and 10% of the salary at most.
-    for (const line of ['월급2,700,000', '정해진 돈(고정비·회비·상환)−1,060,000', '식비 · 데이트비 · 모아쓰기−543,000', '남는 돈1,097,000', '놀 돈 (절반, 월급 10%까지)269,000 → 한 주 62,000', '828,000'])
+    for (const line of ['월급2,700,000', '정해진 돈(고정비·회비·상환)−1,060,000', '식비 · 데이트비 · 모아쓰기−543,000', '남는 돈1,097,000', '놀 돈 (절반, 월급 10%까지)269,000 → 한 주 62,000'])
       await expect(paper).toContainText(line)
+    // 828,000 is saved and repaid on top: the small buffer first, the rest to the card loan.
+    const lineOf = (name: string) => paper.getByText(name, { exact: true }).locator('..')
+    await expect(lineOf('더 갚을 돈')).toHaveText(/^더 갚을 돈−[\d,]+$/)
+    const amount = async (name: string) => Number((await lineOf(name).textContent())!.replace(/\D/g, ''))
+    expect(await amount('더 갚을 돈') + await amount('저축')).toBe(828_000)
+    await expect(paper).toContainText('더 갚을 돈은 카드론부터 갚습니다.')
     await expect(page.getByRole('heading', { name: '놀 돈 한 주 62,000원, 저축과 추가 상환 한 달 828,000원입니다.' })).toBeVisible()
     await button(page, '내 배분 넣기').click()
     // The date budget opened its account; play money and the sink can be added once each.
@@ -724,6 +752,8 @@ test.describe('단말기 · 로컬 체험', () => {
     for (const name of ['데이트비', '놀 돈', '모아쓰기']) await expect(role.locator('option', { hasText: name })).toHaveCount(0)
     await expect(button(page, '식비 통장 빼기')).toHaveCount(0)
     await expect(button(page, '고정비 통장 빼기')).toHaveCount(0)
+    await expect(button(page, '데이트비 통장 빼기')).toHaveCount(0) // Its budget is above 0.
+    await expect(button(page, '모아쓰기 통장 빼기')).toHaveCount(1)
     await button(page, '확인').click()
     // Without a play account yet, the trainer's food amount held play money too.
     await page.getByLabel(/^식비 권장/).fill('357000')

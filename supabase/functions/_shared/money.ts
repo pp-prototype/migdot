@@ -469,10 +469,11 @@ export function guideOf(p: Pick<Program, 'accounts' | 'bills' | 'debts' | 'incom
   return { fixed, dues, debt, food, date, sink, essential, left, play, live, rest: Math.max(0, p.income - fixed - dues - debt - live - sink), short: Math.max(0, -left) }
 }
 /**
+ * `debt`: the monthly payments, fixed like the bills. `extra`: repaid on top, a choice made from what is left.
  * `refill`: money given back to a locked account (not savings) after a withdrawal. `other`: what the user's own split puts in such accounts beyond their bills and repayments.
- * With an order the lines add up: income = fixed + dues + debt + food + date + sink + play + refill + other + save, unless the salary falls short.
+ * With an order the lines add up: income = fixed + dues + debt + extra + food + date + sink + play + refill + other + save, unless the salary falls short.
  */
-export type Formula = { income: number; fixed: number; dues: number; debt: number; food: number; date: number; sink: number; left: number; play: number; refill: number; other: number; save: number }
+export type Formula = { income: number; fixed: number; dues: number; debt: number; extra: number; food: number; date: number; sink: number; left: number; play: number; refill: number; other: number; save: number }
 /**
  * Play money as the screen shows it: the salary less the bills, the dues, the repayments and the envelopes; play money comes out of what is left and the rest is saved.
  * By the month, or with `o` by that payday's own amounts: then `save` is exactly what goes into the savings accounts.
@@ -481,15 +482,15 @@ export function playFormula(p: Program, o?: Order): Formula {
   const g = guideOf(p)
   if (!o) {
     const play = thousands(p.play * MONTH / 7)
-    return { income: p.income, fixed: g.fixed, dues: g.dues, debt: g.debt, food: g.food, date: g.date, sink: g.sink, left: g.left, play, refill: 0, other: 0, save: g.left - play }
+    return { income: p.income, fixed: g.fixed, dues: g.dues, debt: g.debt, extra: 0, food: g.food, date: g.date, sink: g.sink, left: g.left, play, refill: 0, other: 0, save: g.left - play }
   }
-  const debt = sumOf(o.paid)
+  const extra = o.extraDebt, debt = sumOf(o.paid) - extra
   const { food, date, sink, play } = o.shares
   const locked = openAccounts(p).filter(a => a.role !== 'save' && !isSpend(a.role))
   const refill = total(locked.map(a => o.back[a.id] ?? 0))
-  const other = total(locked.map(a => o.amounts[a.id] ?? 0)) - refill - g.fixed - g.dues - debt
+  const other = total(locked.map(a => o.amounts[a.id] ?? 0)) - refill - g.fixed - g.dues - debt - extra
   const save = total(accountsOf(p, 'save').map(a => o.amounts[a.id] ?? 0))
-  return { income: o.income, fixed: g.fixed, dues: g.dues, debt, food, date, sink, left: o.income - g.fixed - g.dues - debt - food - date - sink, play, refill, other, save }
+  return { income: o.income, fixed: g.fixed, dues: g.dues, debt, extra, food, date, sink, left: o.income - g.fixed - g.dues - debt - food - date - sink, play, refill, other, save }
 }
 /** What each account needs in a month before anything is left to choose. */
 export const requiredOf = (p: Program): Balances => Object.fromEntries(openAccounts(p).map(a => [a.id,
