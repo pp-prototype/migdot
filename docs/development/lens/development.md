@@ -1,20 +1,28 @@
 # 렌즈 구조와 배포
 
-사용 방법은 [렌즈 사용 안내](../../documentations/lens/overview.md), 정체와 원칙은 [서비스 카드](service-card.md), 설계는 `docs/superpowers/specs/2026-12-31-lens-design.md`에 있습니다.
+사용 방법은 [렌즈 사용 안내](../../documentations/lens/overview.md), 정체와 원칙은 [서비스 카드](service-card.md), 설계는 `docs/superpowers/specs/2026-12-31-lens-season-design.md`에 있습니다.
 
 ## 구조
 
 | 위치 | 하는 일 |
 |---|---|
-| `supabase/functions/_shared/lens.ts` | 타입과 모든 규칙(주기, 레벨, 짬, 누르기·깨기·되돌리기, 보드 구성, 멈춤·정체, 보드 검사, `[SYSTEM]` 문장). 순수 함수이고, 3단계의 알림도 이 파일을 쓴다 |
+| `supabase/functions/_shared/lens.ts` | 타입과 모든 규칙(주기, 점수, 관문, 티어, 시즌 예상, 주간 패스, 짬, 누르기·깨기·되돌리기, 보드 구성, 멈춤·정체, 보드 검사, `[SYSTEM]` 문장). 순수 함수이고, 3단계의 알림도 이 파일을 쓴다 |
 | `src/modules/lens/LensPage.tsx` | 불러오기·저장(revision 충돌 감지), 사진 서명, 라우트(`/lens`, `/lens/library`, `/lens/new`, `/lens/p/:id`, `/lens/p/:id/edit`) |
-| `src/modules/lens/Board.tsx`, `Tiles.tsx` | 대시보드, 카드 보드, 토스트. 상태 계산은 `lens.ts`만 쓴다 |
-| `src/modules/lens/Library.tsx`, `Editor.tsx` | 프로젝트 목록, 새 프로젝트, 카드 만들기·고치기 |
+| `src/modules/lens/Dashboard.tsx`, `Missions.tsx` | 시즌 대시보드, 미션, 사다리, 보상, 토스트. 상태 계산은 `lens.ts`만 쓴다 |
+| `src/modules/lens/Library.tsx`, `Editor.tsx` | 프로젝트 목록, 미션·숙제·티어 편집 |
 | `src/modules/lens/sprites.ts` | 도트 그림(코드로 그린 SVG), 유형별 색과 장면, 아이콘 키 |
-| `src/modules/lens/samples.ts` | 로컬 미리보기 샘플(메이플, 일렉기타). 메모리에만 있다 |
+| `src/modules/lens/samples.ts` | 로컬 미리보기 샘플(거상, 일렉기타). 메모리에만 있다 |
 | `src/modules/lens/storage.ts` | `lens_workspaces`, `lens-photos` 버킷 |
+| `src/modules/lens/Intake.tsx` | 의뢰서 복사, 회신 검토, 시간별 미리보기와 실행 |
+| `supabase/functions/_shared/lens-answer.ts` | 의뢰서 작성, 마크다운 정리, 회신 해석, 시즌 생성 |
+| `scripts/lens-emblems.mjs` | `node scripts/lens-emblems.mjs`로 문양 10개를 다시 생성 |
 
 ## 저장 구조
+
+시즌 전환에 추가 마이그레이션은 없다. 버전 1 프로젝트에 선택 필드 `season`, `tiers`, `photo`, `analysis`를, 업적에 `points`를 더한다. 분석에는 의뢰서와 답변 원문, 생성 시각이 들어간다. 직접 AI를 호출하지 않는다. 사진 경로는 미션 사진과 함께 서명한다.
+
+현재 티어는 완료 기록과 문턱, 관문으로 매번 계산한다. 기존 업적은 보상 단계에 따라 1,000점, 3,000점, 8,000점으로 환산한다. 티어 표가 없으면 총점으로 문턱을 계산한다. 티어를 직접 저장하면 문턱이 고정된다.
+
 
 - `lens_workspaces`: 계정당 한 줄. `workspace`는 `{ version: 1, activeProject, projects: Project[] }`이다. check는 `version = 1`과 `projects` 배열만 본다. 삭제 권한은 없다.
 - `activeProject`는 카드를 누르거나 깰 때, 새 프로젝트를 만들 때만 바뀐다. 탭으로 보기만 해서는 저장하지 않는다.
@@ -29,5 +37,5 @@
 
 ## 테스트
 
-- 규칙과 화면: `npx playwright test tests/lens.spec.ts` (규칙 19개, 보드·포착·만들기 UI 9개)
+- 규칙과 화면: `npx playwright test tests/lens.spec.ts` (시즌 규칙, 회신서, 대시보드, 만들기·편집, 클라우드)
 - DB 권한: `npm run test:access` (`supabase/tests/lens.sql`, `lens-photos.sql`, `lens-activity.sql`)

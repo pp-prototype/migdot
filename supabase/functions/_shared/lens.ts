@@ -7,7 +7,7 @@ export type LensType = 'BOSS' | 'SKILL' | 'CREATE' | 'FIRST' | 'FINISH' | 'REACH
 export type Minutes = { min: number; expected: number; max: number }
 export type Achievement = {
   id: string; title: string; type: LensType; reward: number; after: string[]; icon?: string; prep?: number; unlock: string
-  estimate?: Minutes; confidence?: 'low' | 'mid' | 'high'
+  estimate?: Minutes; confidence?: 'low' | 'mid' | 'high'; points?: number
 }
 export type Chore = { id: string; title: string; note: string; minutes: number; feeds?: string; icon?: string; wide?: boolean }
 export type Press = { chore: string; day: Day; at: string }
@@ -18,7 +18,10 @@ export type Project = {
   startLevel: number; maxLevel: number; focus: number; focusSetAt: string; status: 'active' | 'paused' | 'closed'
   achievements: Achievement[]; chores: Chore[]; presses: Press[]; clears: Clear[]; captures: Capture[]
   focusHistory: { level: number; reachedAt: string }[]
+  season?: { startAt: string; weeks: number }; tiers?: Tier[]; photo?: string; analysis?: { prompt: string; raw: string; at: string }
 }
+/** One rung of the season ladder. The name comes from TIER_NAMES by position. */
+export type Tier = { need: number; gate?: string; reward?: string }
 export type LensWorkspace = { version: 1; activeProject: string | null; projects: Project[] }
 
 export const JJ_PER_LEVEL = 10
@@ -178,7 +181,7 @@ export function problemsOf(p: Project): Problem[] {
   for (const a of p.achievements) for (const ref of a.after) if (!known.has(ref)) problems.push({ kind: 'missing', id: a.id, ref })
   for (const chore of p.chores) if (chore.feeds && !known.has(chore.feeds)) problems.push({ kind: 'missing', id: chore.id, ref: chore.feeds })
   const total = p.achievements.reduce((sum, a) => sum + a.reward, 0)
-  if (p.startLevel + total !== p.maxLevel) problems.push({ kind: 'reward', total, maxLevel: p.maxLevel })
+  if (!p.tiers && p.startLevel + total !== p.maxLevel) problems.push({ kind: 'reward', total, maxLevel: p.maxLevel })
   return problems
 }
 
@@ -189,6 +192,7 @@ export type LensEvent =
   | { kind: 'focus'; level: number }
   | { kind: 'jj'; level: number; hours: number }
   | { kind: 'locked'; needs: string[] }
+  | { kind: 'tier'; from: string; to: string; reward: string }
 
 export function systemLine(e: LensEvent): string {
   switch (e.kind) {
@@ -196,5 +200,102 @@ export function systemLine(e: LensEvent): string {
     case 'focus': return `[SYSTEM] 초점 Lv.${e.level} 달성. 다음 초점을 고르거나 쉬어 가도 됩니다.`
     case 'jj': return `[SYSTEM] 짬 Lv.${e.level} 도달. 누적 약 ${e.hours}시간.`
     case 'locked': return `[SYSTEM] 먼저 깨야 합니다: ${e.needs.join(', ')}`
+    case 'tier': return `[SYSTEM] ${e.from} → ${e.to}. 보상: ${e.reward}`
   }
+}
+
+/* ---- seasons: points, ten tiers with gate missions, the weekly pass ---- */
+
+export const TIER_NAMES = ['브론즈', '실버', '골드', '플래티넘', '에메랄드', '사파이어', '다이아몬드', '마스터', '그랜드마스터', '챌린저'] as const
+export const SEASON_WEEKS = 12
+export const PASS_CAP = 500
+export const PASS_PER_PRESS = 100
+export const COINS_PER_PRESS = 300
+const TIER_SHARE = [0.04, 0.08, 0.13, 0.19, 0.26, 0.34, 0.43, 0.58, 0.76, 1]
+
+/** The points a mission gives: what the reply wrote, else its reward step. */
+export function pointsFor(a: Achievement): number {
+  return a.points ?? (a.reward >= 3 ? 8000 : a.reward === 2 ? 3000 : 1000)
+}
+
+export function pointsOf(p: Project): number {
+  return p.achievements.filter(a => cleared(p, a.id)).reduce((sum, a) => sum + pointsFor(a), 0)
+}
+
+/** Shares of the whole, in 500s, always above zero and strictly rising. */
+export function autoTiers(total: number): Tier[] {
+  const needs: number[] = []
+  TIER_SHARE.forEach((share, i) => {
+    let need = Math.max(Math.round(total * share / 500) * 500, 500 * (i + 1))
+    if (i) need = Math.max(need, needs[i - 1] + 500)
+    needs.push(need)
+  })
+  return needs.map(need => ({ need }))
+}
+
+export function tiersOf(p: Project) {
+  const tiers = p.tiers?.length === TIER_NAMES.length ? p.tiers : autoTiers(p.achievements.reduce((sum, a) => sum + pointsFor(a), 0))
+  return tiers.map((t, i) => ({ name: TIER_NAMES[i] as string, ...t }))
+}
+
+/** The highest tier reached climbing from the bottom: enough points and, where there is one, the gate mission cleared. */
+export function tierOf(p: Project): number {
+  const points = pointsOf(p)
+  let reached = -1
+  for (const [i, t] of tiersOf(p).entries()) {
+    if (points < t.need || (t.gate && p.achievements.some(a => a.id === t.gate) && !cleared(p, t.gate))) break
+    reached = i
+  }
+  return reached
+}
+
+/** The next tier's gate, the open way towards a locked gate, or the biggest open mission. */
+export function nextGoal(p: Project): Achievement | null {
+  const open = p.achievements.filter(a => statusOf(p, a.id) === 'open')
+  if (!open.length) return null
+  const gate = tiersOf(p)[tierOf(p) + 1]?.gate
+  if (gate && !cleared(p, gate)) {
+    const opened = [...closureOf(p, gate)].map(id => open.find(a => a.id === id)).filter((a): a is Achievement => !!a)
+    if (opened.some(a => a.id === gate)) return open.find(a => a.id === gate)!
+    if (opened.length) return opened.reduce((best, a) => (pointsFor(a) > pointsFor(best) ? a : best))
+  }
+  return open.reduce((best, a) => (pointsFor(a) > pointsFor(best) ? a : best))
+}
+
+function closureOf(p: Project, id: string, seen = new Set<string>()): Set<string> {
+  if (seen.has(id)) return seen
+  seen.add(id)
+  p.achievements.find(a => a.id === id)?.after.forEach(before => closureOf(p, before, seen))
+  return seen
+}
+
+export function seasonOf(p: Project, today: Day) {
+  const weeks = p.season?.weeks ?? SEASON_WEEKS
+  const start = seoulDay(new Date(p.season?.startAt ?? p.createdAt))
+  const days = Math.max(0, Math.round((time(today) - time(start)) / DAY))
+  return { week: Math.min(weeks, Math.floor(days / 7) + 1), weeks, daysLeft: Math.max(0, weeks * 7 - days), ended: days >= weeks * 7 }
+}
+
+export function passOf(p: Project, today: Day) {
+  const period = periodStart(today, p.resetWeekday)
+  const count = p.presses.filter(item => periodStart(item.day, p.resetWeekday) === period).length
+  return { points: Math.min(PASS_CAP, count * PASS_PER_PRESS), cap: PASS_CAP }
+}
+
+export const coinsOf = (p: Project) => p.presses.length * COINS_PER_PRESS
+
+const hoursOf = (a: Achievement) => (a.estimate ? (a.estimate.min + a.estimate.max) / 2 / 60 : 10)
+
+/** The tier this season reaches if the shortest open missions are played first within the weekly hours. */
+export function forecastTier(p: Project, perWeek: number, weeks = SEASON_WEEKS): number {
+  let budget = perWeek * weeks
+  let q = p
+  const at = new Date(0)
+  for (;;) {
+    const next = q.achievements.filter(a => statusOf(q, a.id) === 'open').sort((a, b) => hoursOf(a) - hoursOf(b))[0]
+    if (!next || hoursOf(next) > budget) break
+    budget -= hoursOf(next)
+    q = clear(q, next.id, at)
+  }
+  return tierOf(q)
 }

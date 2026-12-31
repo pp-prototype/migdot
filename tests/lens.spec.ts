@@ -1,9 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
-  boardOf, choreDone, clear, jjOf, levelOf, periodStart, prepOf, press, problemsOf, readWorkspace, sizeOf, stateOf, statusOf, systemLine, unclear, unpress,
+  autoTiers, boardOf, choreDone, clear, coinsOf, forecastTier, jjOf, levelOf, nextGoal, passOf, periodStart, pointsFor, pointsOf, prepOf, press, problemsOf, readWorkspace, seasonOf, sizeOf, stateOf, statusOf, systemLine, tierOf, tiersOf, unclear, unpress,
   type Achievement, type Project,
 } from '../supabase/functions/_shared/lens.ts'
 import { openApp } from './helpers/shell'
+import { readFileSync } from 'node:fs'
+import { buildPrompt, projectFromAnswer, readAnswer } from '../supabase/functions/_shared/lens-answer.ts'
 
 /** Noon in Seoul on that day. */
 const at = (day: string) => new Date(`${day}T12:00:00+09:00`)
@@ -122,6 +124,130 @@ test.describe('렌즈 · 규칙', () => {
   })
 })
 
+
+/** Ten tiers by hand: low steps up to 다이아몬드, 마스터 needs 3,000 and the gate mission. */
+const laddered = (gate = 'lucid', patch: Partial<Project> = {}): Project => maple({
+  tiers: [100, 200, 300, 400, 500, 600, 700, 3000, 3500, 4000].map((need, i) => (i === 7 ? { need, gate } : { need })), ...patch,
+})
+const withPoints = (p: Project, id: string, points: number): Project => ({ ...p, achievements: p.achievements.map(a => (a.id === id ? { ...a, points } : a)) })
+
+test.describe('렌즈 · 시즌', () => {
+  test('미션 점수는 적힌 점수, 없으면 보상으로 바꾼다', () => {
+    const a = (patch: Partial<Achievement>) => ({ id: 'x', title: 'x', type: 'REACH' as const, reward: 1, after: [], unlock: '', ...patch })
+    expect([pointsFor(a({ reward: 1 })), pointsFor(a({ reward: 2 })), pointsFor(a({ reward: 3 })), pointsFor(a({ reward: 5 }))]).toEqual([1000, 3000, 8000, 8000])
+    expect(pointsFor(a({ reward: 1, points: 2500 }))).toBe(2500)
+    expect(pointsOf(clear(maple(), 'lucid', at(THU)))).toBe(1000)
+    const gone = clear(maple(), 'lucid', at(THU))
+    expect(pointsOf({ ...gone, achievements: gone.achievements.filter(x => x.id !== 'lucid') })).toBe(0)
+  })
+
+  test('자동 사다리는 점수 합의 비율이고, 작아도 0보다 큰 오름차순이다', () => {
+    expect(autoTiers(94000).map(t => t.need)).toEqual([4000, 7500, 12000, 18000, 24500, 32000, 40500, 54500, 71500, 94000])
+    const small = autoTiers(6000).map(t => t.need)
+    expect(small).toHaveLength(10)
+    small.forEach((need, i) => { expect(need).toBeGreaterThan(i ? small[i - 1] : 0) })
+    expect(small[9]).toBeGreaterThanOrEqual(6000)
+    expect(tiersOf(maple()).map(t => t.name)).toEqual(['브론즈', '실버', '골드', '플래티넘', '에메랄드', '사파이어', '다이아몬드', '마스터', '그랜드마스터', '챌린저'])
+    expect(tiersOf(maple()).map(t => t.need)).toEqual(autoTiers(5000).map(t => t.need))
+    expect(tiersOf(laddered())[7]).toEqual({ name: '마스터', need: 3000, gate: 'lucid' })
+  })
+
+  test('티어는 아래부터 차례로 오르고, 관문을 깨기 전에는 그 위로 못 간다', () => {
+    const p = withPoints(laddered(), 'sym', 5000)
+    expect(tierOf(p)).toBe(-1)
+    const sym = clear(p, 'sym', at(THU))
+    expect(tierOf(sym)).toBe(6)
+    const gated = clear(sym, 'lucid', at(THU))
+    expect(tierOf(gated)).toBe(9)
+    expect(tierOf(unclear(gated, 'lucid'))).toBe(6)
+  })
+
+  test('다음 목표는 관문, 잠긴 관문이면 그 선행, 아니면 가장 큰 열린 미션', () => {
+    expect(nextGoal(withPoints(laddered(), 'lucid', 2000))?.id).toBe('lucid')
+    const sym = clear(laddered(), 'sym', at(THU))
+    expect(nextGoal(sym)?.id).toBe('lucid')
+    expect(nextGoal(clear(laddered('will'), 'sym', at(THU)))?.id).toBe('lucid')
+    let all = laddered()
+    for (const id of ['sym', 'lucid', 'will']) all = clear(all, id, at(THU))
+    expect(nextGoal(all)).toBeNull()
+  })
+
+  test('시즌은 만든 날부터 12주', () => {
+    expect(seasonOf(maple(), '2026-12-01')).toEqual({ week: 1, weeks: 12, daysLeft: 84, ended: false })
+    expect(seasonOf(maple(), '2026-12-15')).toMatchObject({ week: 3, daysLeft: 70 })
+    expect(seasonOf(maple(), addDays('2026-12-01', 84))).toMatchObject({ ended: true, daysLeft: 0 })
+    expect(seasonOf(maple({ season: { startAt: '2027-01-05T00:00:00.000Z', weeks: 4 } }), '2027-01-06')).toMatchObject({ week: 1, weeks: 4, daysLeft: 27 })
+  })
+
+  test('이번 주 패스는 숙제 하나에 100, 500까지이고, 코인은 누름마다 300', () => {
+    const six = maple({ chores: ['a', 'b', 'c', 'd', 'e', 'f'].map(id => ({ id, title: id, note: '', minutes: 10 })) })
+    let p = six
+    for (const id of ['a', 'b']) p = press(p, id, at(THU))
+    expect(passOf(p, THU)).toEqual({ points: 200, cap: 500 })
+    for (const id of ['c', 'd', 'e', 'f']) p = press(p, id, at(THU))
+    expect(passOf(p, THU).points).toBe(500)
+    expect(passOf(p, NEXT_THU).points).toBe(0)
+    expect(coinsOf(press(press(press(six, 'a', at(WED)), 'a', at(THU)), 'b', at(THU)))).toBe(900)
+  })
+
+  test('시즌 예측은 주간 시간 안에 깨지는 미션으로 닿는 티어', () => {
+    expect(forecastTier(laddered(), 1, 12)).toBe(6)
+    expect(forecastTier(laddered(), 2, 12)).toBe(9)
+  })
+
+  test('티어가 오르면 사실만 알린다', () => {
+    expect(systemLine({ kind: 'tier', from: '실버', to: '골드', reward: '골드 훈장, 칭호' })).toBe('[SYSTEM] 실버 → 골드. 보상: 골드 훈장, 칭호')
+  })
+})
+
+
+const fixture = (name: string) => readFileSync(new URL(`./fixtures/lens/${name}`, import.meta.url), 'utf8')
+
+test.describe('렌즈 · 회신서', () => {
+  test('의뢰서 3판은 점수와 티어를 받아 오고 징검다리는 묻지 않는다', () => {
+    const prompt = buildPrompt({ subject: '천하제일상 거상', goal: '각성 다문천왕 만들기', state: '', asOf: '2026년 12월' })
+    for (const text of ['- 지금 상태: 알려 주지 않음. 처음 시작한다고 가정하고', '## 티어', '관문: <업적 제목>', '+<점수>점', '미션은 30개까지', '- 목표: 각성 다문천왕 만들기', '- 기준 시점: 2026년 12월']) expect(prompt).toContain(text)
+    expect(prompt).not.toContain('## 징검다리')
+    expect(buildPrompt({ subject: 'a', goal: 'b', state: '주인공 220레벨', asOf: '2026년 12월' })).toContain('- 지금 상태: 주인공 220레벨')
+  })
+
+  test('3판 답은 점수, 티어 10단계, 관문을 그대로 읽는다', () => {
+    const a = readAnswer(fixture('answer-v3.md'))
+    expect([a.achievements.length, a.chores.length, a.tierNote, a.unread, a.missing]).toEqual([24, 13, 'given', [], []])
+    expect(a.tiers).toHaveLength(10)
+    expect(a.tiers![7].gate).toBe(a.achievements.find(x => x.title === '다문천왕 260레벨 확장 완료')!.id)
+    expect(a.tiers![0].gate).toBeUndefined()
+    expect(a.achievements.reduce((sum, x) => sum + (x.points ?? 0), 0)).toBe(94000)
+  })
+
+  test('ChatGPT식 복사본(굵은 제목, 이스케이프, 링크)도 읽고, 티어가 없으면 앱이 계산한다', () => {
+    const a = readAnswer(fixture('answer-other.md'))
+    expect([a.achievements.length, a.sources.length, a.tiers, a.tierNote]).toEqual([24, 16, null, 'auto'])
+    expect(a.sources[0].url).toBe('https://www.gersang.co.kr/news/notice.gs?GSbid=1004&page=14')
+    expect(a.achievements[0].points).toBeUndefined()
+    expect(readAnswer(fixture('answer-claude.md'))).toMatchObject({ unread: [] })
+    expect(readAnswer(fixture('answer-claude.md')).achievements).toHaveLength(15)
+  })
+
+  test('엉성한 티어는 통째로 다시 계산하고, 없는 관문만 비운다', () => {
+    const v3 = fixture('answer-v3.md')
+    const nine = v3.replace(/- 챌린저 \| 94000[^\n]*\n/, '')
+    expect(readAnswer(nine)).toMatchObject({ tiers: null, tierNote: 'rebuilt' })
+    expect(readAnswer(v3.replace('실버 | 8000', '실버 | 2000'))).toMatchObject({ tiers: null, tierNote: 'rebuilt' })
+    const typo = readAnswer(v3.replace('관문: 다문천왕 260레벨 확장 완료', '관문: 다문천왕 확장'))
+    expect(typo.tiers![7].gate).toBeUndefined()
+    expect(typo.missing).toContain("티어 '마스터'의 관문 '다문천왕 확장'")
+  })
+
+  test('답으로 시즌 프로젝트를 만든다', () => {
+    const p = projectFromAnswer(readAnswer(fixture('answer-v3.md')), { subject: '천하제일상 거상', goal: '각성 다문천왕 만들기', weeklyHours: 3, now: new Date('2026-12-31T03:00:00Z'), prompt: 'P', raw: 'R' })
+    expect(p.tiers).toHaveLength(10)
+    expect(p).toMatchObject({ weeklyHours: 3, startLevel: 1, season: { weeks: 12 }, analysis: { prompt: 'P', raw: 'R' } })
+    expect(p.maxLevel).toBe(1 + p.achievements.reduce((sum, a) => sum + a.reward, 0))
+    expect(problemsOf(p).filter(x => x.kind !== 'reward')).toEqual([])
+  })
+})
+
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
 const achievement = (patch: Partial<Achievement>): Achievement => ({ id: 'a', title: 'A', type: 'REACH', reward: 1, after: [], unlock: '', ...patch })
 /** Presses one chore once a week, `count` weeks in a row from `from`. */
@@ -203,60 +329,93 @@ test.describe('렌즈 · 보드와 상태', () => {
 async function openLens(page: Page) {
   await page.goto('/')
   await openApp(page, '렌즈')
-  await expect(page.getByLabel('레벨 7')).toBeVisible()
+  await expect(page.getByLabel('내 티어 실버')).toBeVisible()
 }
-const card = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) })
+/** A mission row's main button, found by the start of its name. */
+const mission = (page: Page, title: string) => page.getByRole('button', { name: new RegExp(`^${title.replace(/[()]/g, '\\$&')}`) })
+const row = (page: Page, title: string) => page.locator('[data-mission]', { has: mission(page, title) })
+const tab = (page: Page, name: string) => page.getByRole('tablist', { name: '미션' }).getByRole('tab', { name })
 const toast = (page: Page) => page.getByRole('status')
 
-test.describe('렌즈 · 보드 화면', () => {
-  test('숙제를 누르면 짬 한 칸과 연결된 업적의 준비 칸이 찬다', async ({ page }) => {
+test.describe('렌즈 · 대시보드', () => {
+  test('첫 화면에 티어, 점수, 다음 티어까지, 이번 주 패스, 짬 코인이 보인다', async ({ page }) => {
     await openLens(page)
-    await expect(page.getByLabel('짬 Lv.4')).toBeVisible()
-    await expect(page.getByText('짬 7/10칸')).toBeVisible()
-    await card(page, '노멀 윌').click()
-    await expect(page.getByText('짬 8/10칸')).toBeVisible()
-    await expect(card(page, '하드 루시드 첫 격파')).toContainText('준비 3/4')
-    // Pressing it again asks to take it back; saying no keeps one press.
+    const tier = page.getByLabel('내 티어 실버')
+    await expect(tier).toContainText('9,000점')
+    await expect(tier).toContainText('골드까지 5,000점 남음')
+    await expect(page.getByText('이번 주 패스 100/500')).toBeVisible()
+    await expect(page.getByLabel('짬 코인 6,300')).toBeVisible()
+    await expect(tab(page, '레벨')).toHaveAttribute('aria-selected', 'true')
+    await expect(row(page, '다문천왕 250레벨 달성')).toContainText('+3,000')
+    await tab(page, '관문').click()
+    await expect(row(page, '다문천왕 260레벨 확장 완료')).toHaveAttribute('data-state', 'locked')
+  })
+
+  test('주간 성장을 완료하면 패스와 짬 코인이 오르고, 다시 누르면 되돌릴지 묻는다', async ({ page }) => {
+    await openLens(page)
+    await tab(page, '주간 성장').click()
+    const quest = row(page, '민쿤의 진시황의 전설 주간 퀘스트')
+    await quest.getByRole('button', { name: '완료' }).click()
+    await expect(page.getByText('이번 주 패스 200/500')).toBeVisible()
+    await expect(page.getByLabel('짬 코인 6,600')).toBeVisible()
     page.once('dialog', dialog => dialog.dismiss())
-    await card(page, '노멀 윌').click()
-    await expect(page.getByText('짬 8/10칸')).toBeVisible()
-    page.on('dialog', dialog => dialog.dismiss())
-    await card(page, '카오스 벨룸').dblclick()
-    await expect(page.getByText('짬 9/10칸')).toBeVisible()
+    await quest.getByRole('button', { name: '받음' }).click()
+    await expect(page.getByText('이번 주 패스 200/500')).toBeVisible()
   })
 
-  test('잠긴 업적은 깨지지 않고, 선행을 깨면 레벨이 오르며 열린다', async ({ page }) => {
+  test('미션을 깨면 점수가 오르고, 문턱을 넘으면 티어가 오른다', async ({ page }) => {
     await openLens(page)
-    await card(page, '하드 윌 첫 격파').click()
-    await expect(toast(page)).toHaveText('[SYSTEM] 먼저 깨야 합니다: 하드 루시드 첫 격파')
-    await expect(page.getByLabel('레벨 7')).toBeVisible()
-    await card(page, '하드 루시드 첫 격파').click()
-    await expect(card(page, '하드 루시드 첫 격파')).toContainText('CLEAR')
-    await expect(page.getByLabel('레벨 8')).toBeVisible()
-    await expect(toast(page)).toContainText('[SYSTEM] Lv.7 → Lv.8. 이제 할 수 있는 것:')
-    await expect(card(page, '하드 윌 첫 격파')).not.toHaveAttribute('data-status', 'locked')
+    await tab(page, '수집·제작').click()
+    await mission(page, '다문천왕부 확보').click()
+    const tier = page.getByLabel('내 티어 실버')
+    await expect(tier).toContainText('12,000점')
+    await expect(tier).toContainText('골드까지 2,000점 남음')
+    await mission(page, '상시 강주박 수단 확보').click()
+    await expect(toast(page)).toContainText('[SYSTEM] 실버 → 골드. 보상:')
+    await expect(page.getByLabel('내 티어 골드')).toBeVisible()
   })
 
-  test('짬이 10칸 차면 짬 레벨이 오른다', async ({ page }) => {
+  test('사다리에서 티어를 고르면 보상과 관문이 보이고, 내가 정한 보상을 적을 수 있다', async ({ page }) => {
     await openLens(page)
-    for (const name of ['노멀 윌', '카오스 벨룸', '카오스 파풀']) await card(page, name).click()
-    await expect(page.getByLabel('짬 Lv.5')).toBeVisible()
-    await expect(toast(page)).toContainText('[SYSTEM] 짬 Lv.5 도달.')
+    await page.getByRole('button', { name: '마스터 62,000점' }).click()
+    const rewards = page.getByRole('region', { name: '마스터 보상' })
+    await expect(rewards).toContainText('관문: 다문천왕 260레벨 확장 완료')
+    await rewards.getByRole('button', { name: '내가 정한 보상 적기' }).click()
+    await rewards.getByLabel('내가 정한 보상').fill('치킨')
+    await rewards.getByRole('button', { name: '저장' }).click()
+    await expect(rewards).toContainText('치킨')
   })
 
-  test('모바일 첫 화면에서 숙제 카드를 누를 수 있고 가로로 넘치지 않는다', async ({ page }) => {
+  test('깬 미션에 사진을 붙이고, 되돌렸다 다시 깨도 사진이 남는다', async ({ page }) => {
+    await openLens(page)
+    await tab(page, '관문').click()
+    const duel = row(page, '무도장 개인전 30단계 격파')
+    await expect(duel).toHaveAttribute('data-captured', 'false')
+    const input = page.getByLabel('사진 올리기: 무도장 개인전 30단계 격파')
+    await input.focus()
+    await expect(input).toBeFocused()
+    await input.setInputFiles({ name: 'duel.png', mimeType: 'image/png', buffer: await pngBuffer(page) })
+    await expect(duel).toHaveAttribute('data-captured', 'true')
+    page.once('dialog', dialog => dialog.accept())
+    await duel.getByRole('button', { name: '되돌리기' }).click()
+    await expect(duel).toHaveAttribute('data-captured', 'false')
+    await mission(page, '무도장 개인전 30단계 격파').click()
+    await expect(duel).toHaveAttribute('data-captured', 'true')
+  })
+
+  test('점수와 티어가 없는 예전 프로젝트도 자동 사다리로 열린다', async ({ page }) => {
+    await openLens(page)
+    await page.getByRole('tablist', { name: '프로젝트' }).getByRole('tab', { name: /일렉기타/ }).click()
+    await expect(page.getByLabel(/^내 티어 /)).toBeVisible()
+    await expect(page.getByRole('button', { name: /^챌린저 [\d,]+점$/ })).toBeVisible()
+  })
+
+  test('모바일 첫 화면에서 미션을 누를 수 있고 가로로 넘치지 않는다', async ({ page }) => {
     await page.setViewportSize({ width: 400, height: 860 })
     await openLens(page)
-    const box = await page.locator('[data-kind="chore"]').first().boundingBox()
+    const box = await page.locator('[data-mission]').first().boundingBox()
     expect(box!.y + box!.height).toBeLessThanOrEqual(860)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400)
-  })
-
-  test('프로젝트를 바꾸면 그 프로젝트의 레벨과 딱지가 보인다', async ({ page }) => {
-    await openLens(page)
-    await page.getByRole('tab', { name: /일렉기타/ }).click()
-    await expect(page.getByLabel('레벨 3')).toBeVisible()
-    for (const tag of ['FINISH', 'SKILL', 'FIRST', 'CREATE']) await expect(page.getByText(tag, { exact: true }).first()).toBeVisible()
   })
 })
 
@@ -271,100 +430,6 @@ async function pngBuffer(page: Page) {
   })
   return Buffer.from(data, 'base64')
 }
-
-test.describe('렌즈 · 포착', () => {
-  test('깬 업적에 사진을 붙이면 카드가 그 사진이 되고, 되돌렸다 다시 깨도 사진이 남는다', async ({ page }) => {
-    await openLens(page)
-    await page.getByRole('tab', { name: /일렉기타/ }).click()
-    const cover = page.locator('[data-achievement="cover"]')
-    await expect(cover).toHaveAttribute('data-captured', 'false')
-    const moments = page.locator('section[aria-label="내 진행"]').getByText('포착한 순간').locator('..')
-    await expect(moments).toContainText('1 / 깬 업적 2')
-    await page.getByLabel('사진 올리기: 첫 커버 30초 녹음').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: await pngBuffer(page) })
-    await expect(cover).toHaveAttribute('data-captured', 'true')
-    await expect(cover).toContainText('CLEAR')
-    await expect(moments).toContainText('2 / 깬 업적 2')
-
-    page.once('dialog', dialog => dialog.accept())
-    await cover.getByRole('button', { name: '되돌리기' }).click()
-    await expect(cover).toHaveAttribute('data-captured', 'false')
-    await card(page, '첫 커버 30초 녹음').click()
-    await expect(cover).toHaveAttribute('data-captured', 'true')
-  })
-})
-
-test.describe('렌즈 · 만들기', () => {
-  test('라이브러리에서 새 프로젝트를 만들고 카드를 더하면 그 보드가 열린다', async ({ page }) => {
-    await openLens(page)
-    await page.getByRole('link', { name: '프로젝트' }).click()
-    await expect(page.getByRole('link', { name: /검은마법사 솔로 격파/ })).toContainText('Lv.7 · 초점 Lv.10')
-    await expect(page.getByRole('link', { name: /좋아하는 곡 한 곡 완주/ })).toContainText('Lv.3 · 초점 Lv.6')
-    await page.getByRole('link', { name: '새 프로젝트' }).click()
-
-    await page.getByLabel('대상').fill('독서')
-    await page.getByLabel('목표').fill('토지 완독')
-    await page.getByLabel('한 주에 쓸 시간').fill('3')
-    await page.getByText('더 정하기').click()
-    await page.getByLabel('리셋 요일').selectOption('0')
-    await page.getByLabel('시작 레벨').fill('1')
-    await page.getByLabel('레벨 상한').fill('5')
-    await page.getByLabel('초점 레벨').fill('3')
-    await page.getByRole('button', { name: '만들기' }).click()
-
-    await page.getByRole('button', { name: '업적 더하기' }).click()
-    let sheet = page.getByRole('dialog')
-    await sheet.getByLabel('제목').fill('1부 완독')
-    await sheet.getByLabel('유형').selectOption('FINISH')
-    await sheet.getByLabel('보상 레벨').fill('2')
-    await sheet.getByRole('button', { name: '저장' }).click()
-    await page.getByRole('button', { name: '숙제 더하기' }).click()
-    sheet = page.getByRole('dialog')
-    await sheet.getByLabel('제목').fill('100쪽 읽기')
-    await sheet.getByLabel('채우는 업적').selectOption({ label: '1부 완독' })
-    await sheet.getByRole('button', { name: '저장' }).click()
-
-    await expect(page.getByText('[SYSTEM] 보상 합이 상한과 다릅니다. 상한을 3으로 맞출까요?')).toBeVisible()
-    await page.getByRole('button', { name: '맞추기' }).click()
-    await expect(page.getByText('[SYSTEM] 보상 합이')).toHaveCount(0)
-    await expect(page.getByText('Lv.1 → 상한 Lv.3')).toBeVisible()
-
-    // The preview keeps the board in memory: reopen the app the way a person does, not by reloading.
-    await openApp(page, '렌즈')
-    await expect(page).toHaveURL(/\/lens\/p\/[^/]+$/)
-    await expect(page.getByRole('heading', { name: '토지 완독' })).toBeVisible()
-    await expect(card(page, '1부 완독')).toBeVisible()
-    await expect(card(page, '100쪽 읽기')).toBeVisible()
-  })
-
-  test('선행이 돌면 저장할 수 없다', async ({ page }) => {
-    await openLens(page)
-    await page.getByRole('link', { name: '고치기' }).click()
-    for (const title of ['A', 'B']) {
-      await page.getByRole('button', { name: '업적 더하기' }).click()
-      await page.getByRole('dialog').getByLabel('제목').fill(title)
-      await page.getByRole('dialog').getByRole('button', { name: '저장' }).click()
-    }
-    await page.getByRole('button', { name: 'A 고치기' }).click()
-    await page.getByRole('dialog').getByRole('checkbox', { name: 'B' }).check()
-    await page.getByRole('dialog').getByRole('button', { name: '저장' }).click()
-    await page.getByRole('button', { name: 'B 고치기' }).click()
-    const sheet = page.getByRole('dialog')
-    await sheet.getByRole('checkbox', { name: 'A', exact: true }).check()
-    await expect(sheet.getByRole('button', { name: '저장' })).toBeDisabled()
-    await expect(sheet.getByText('선행 순서가 돌고 있습니다: A → B → A')).toBeVisible()
-  })
-
-  test('숙제 카드를 지워도 쌓인 짬은 그대로다', async ({ page }) => {
-    await openLens(page)
-    await page.getByRole('link', { name: '고치기' }).click()
-    page.once('dialog', dialog => dialog.accept())
-    await page.getByRole('button', { name: '카오스 벨룸 지우기' }).click()
-    await expect(page.getByRole('button', { name: '카오스 벨룸 고치기' })).toHaveCount(0)
-    await page.getByRole('link', { name: '보드로' }).click()
-    await expect(page.getByText('짬 7/10칸')).toBeVisible()
-    await expect(card(page, '카오스 벨룸')).toHaveCount(0)
-  })
-})
 
 /* ---- signed in: the board lives in lens_workspaces, mocked like PostgREST would answer ---- */
 
@@ -414,13 +479,14 @@ const pressesOf = (store: { row: { workspace: unknown } }) => (store.row.workspa
 test.describe('렌즈 · 클라우드', () => {
   test.use({ baseURL: 'http://127.0.0.1:5176' })
 
-  test('저장이 끝나기 전에 다른 숙제를 눌러도 둘 다 저장된다', async ({ page }) => {
+  test('저장이 끝나기 전에 다른 숙제를 완료해도 둘 다 저장된다', async ({ page }) => {
     const store = await cloudLens(page, { delay: 500 })
     await page.goto('/lens')
-    await expect(page.getByText('짬 0/10칸')).toBeVisible()
-    await card(page, '주간 보스').click()
-    await card(page, '주간 퀘스트').click()
-    await expect(page.getByText('짬 2/10칸')).toBeVisible()
+    await tab(page, '주간 성장').click()
+    await expect(page.getByText('이번 주 패스 0/500')).toBeVisible()
+    await row(page, '주간 보스').getByRole('button', { name: '완료' }).click()
+    await row(page, '주간 퀘스트').getByRole('button', { name: '완료' }).click()
+    await expect(page.getByText('이번 주 패스 200/500')).toBeVisible()
     await expect.poll(() => pressesOf(store)).toEqual(['c1', 'c2'])
   })
 
@@ -439,43 +505,104 @@ test.describe('렌즈 · 클라우드', () => {
     const elsewhere = structuredClone(store.row.workspace) as { projects: Project[] }
     elsewhere.projects[0].goal = '다른 기기의 목표'
     store.row = { revision: 'other', workspace: elsewhere }
-    await card(page, '주간 보스').click()
+    await tab(page, '주간 성장').click()
+    await row(page, '주간 보스').getByRole('button', { name: '완료' }).click()
     await expect(page.getByRole('alert')).toContainText('다른 기기에서 바뀐 보드를 불러왔습니다.')
     await expect(page.getByRole('heading', { name: '다른 기기의 목표' })).toBeVisible()
     expect(store.row.revision).toBe('other')
   })
 })
 
-test.describe('렌즈 · 검토 뒤 고침', () => {
-  test('프로젝트 설정에서 다음 초점과 리셋 요일을 고른다', async ({ page }) => {
-    await openLens(page)
-    await page.getByRole('link', { name: '고치기' }).click()
-    await page.getByRole('button', { name: '프로젝트 설정' }).click()
-    const sheet = page.getByRole('dialog')
-    await sheet.getByLabel('초점 레벨').fill('12')
-    await sheet.getByLabel('리셋 요일').selectOption('1')
-    await sheet.getByRole('button', { name: '저장' }).click()
-    await page.getByRole('link', { name: '보드로' }).click()
-    await expect(page.getByText('Lv.7 · 초점 Lv.12')).toBeVisible()
-  })
-
-  test('카드가 없는 새 프로젝트는 상한을 맞추라고 하지 않는다', async ({ page }) => {
+test.describe('렌즈 · 새 프로젝트', () => {
+  test.beforeEach(async ({ page }) => {
     await openLens(page)
     await page.getByRole('link', { name: '프로젝트' }).click()
     await page.getByRole('link', { name: '새 프로젝트' }).click()
-    await page.getByLabel('대상').fill('독서')
-    await page.getByLabel('목표').fill('토지 완독')
-    await page.getByLabel('한 주에 쓸 시간').fill('3')
-    await page.getByRole('button', { name: '만들기' }).click()
-    await expect(page.getByRole('heading', { name: '토지 완독 고치기' })).toBeVisible()
-    await expect(page.getByText('[SYSTEM] 보상 합이')).toHaveCount(0)
+    await page.getByLabel('목표', { exact: true }).fill('토지 완독')
+    await page.getByLabel('대상', { exact: true }).fill('박경리 토지')
   })
 
-  test('사진 올리기는 키보드로 닿는다', async ({ page }) => {
+  for (const width of [400, 1440]) test('의뢰서부터 시즌 실행까지 ' + width, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await context.grantPermissions(['clipboard-write', 'clipboard-read'])
+    await page.getByLabel('시즌 사진').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: await pngBuffer(page) })
+    await page.getByText('의뢰서 발급').click()
+    await page.getByText('원문 보기').click()
+    await expect(page.locator('pre')).toContainText('- 목표: 토지 완독')
+    await page.getByText('원문 보기').click()
+    await page.getByText('의뢰서 복사').click()
+    const reply = page.getByRole('textbox', { name: '회신서', exact: true })
+    await expect(reply).toBeFocused()
+    await reply.fill('잘못된 답변')
+    await expect(page.getByText(/업적을 하나도/)).toBeVisible()
+    const submit = page.getByRole('button', { name: '제출', exact: true })
+    await expect(submit).toBeDisabled()
+    await reply.fill(fixture('answer-other.md'))
+    await expect(page.getByText(/티어는 앱이 계산/)).toBeVisible()
+    const raw = fixture('answer-v3.md')
+    await reply.fill(raw)
+    await expect(page.getByText('업적 24 · 숙제 13 · 티어 10 · 근거 16')).toBeVisible()
+    await submit.click()
+    await expect(page.locator('ol li')).toHaveCount(10)
+    await expect(page.locator('ol li').nth(7)).toContainText('관문: 다문천왕 260레벨 확장 완료')
+    const p = projectFromAnswer(readAnswer(raw), { subject: '', goal: '', weeklyHours: 3, now: new Date(), prompt: '', raw })
+    for (const hours of [3, 6, 10]) {
+      await page.getByText('주 ' + hours + '시간').click()
+      await expect(page.getByText('이번 시즌 예상: ' + (tiersOf(p)[forecastTier(p, hours)]?.name ?? '입문'))).toBeVisible()
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await page.getByRole('button', { name: '실행', exact: true }).click()
+    await expect(page.getByLabel('내 티어 입문')).toBeVisible()
+    await expect(page.getByRole('heading', { name: '토지 완독' }).locator('..').locator('..')).toHaveCSS('background-image', /blob:/)
+  })
+
+  test('빈 보드로 시작', async ({ page }) => {
+    await page.getByText('빈 보드로 시작').click()
+    await expect(page.getByLabel('내 티어 입문')).toBeVisible()
+    await expect(page.locator('[data-mission]')).toHaveCount(0)
+  })
+})
+
+test.describe('렌즈 · 고치기', () => {
+  test('점수, 관문과 문턱을 검증하고 저장한다', async ({ page }) => {
     await openLens(page)
-    await page.getByRole('tab', { name: /일렉기타/ }).click()
-    const input = page.getByLabel('사진 올리기: 첫 커버 30초 녹음')
-    await input.focus()
-    await expect(input).toBeFocused()
+    await page.getByRole('link', { name: '고치기' }).click()
+    await page.getByLabel('다문천왕부 확보 고치기').click()
+    await page.getByLabel('점수', { exact: true }).fill('5000')
+    const save = page.getByRole('dialog').getByText('저장')
+    await save.click()
+    await page.getByText('티어 고치기').click()
+    await page.getByLabel('실버 문턱').fill('100')
+    await expect(save).toBeDisabled()
+    await expect(page.getByText(/문턱은 아래/)).toBeVisible()
+    await page.getByLabel('실버 문턱').fill('8000')
+    await page.getByRole('combobox', { name: '마스터 관문', exact: true }).selectOption('')
+    await save.click()
+    await page.getByText('보드로').click()
+    await tab(page, '수집·제작').click()
+    await expect(row(page, '다문천왕부 확보')).toContainText('+5,000')
+    await expect(page.getByRole('button', { name: /^마스터 / })).not.toContainText('관문')
+  })
+
+  test('선행 순환 차단, 리셋 요일 저장, 숙제 삭제 뒤 짬 유지', async ({ page }) => {
+    await openLens(page)
+    await tab(page, '주간 성장').click()
+    await row(page, '민쿤의 진시황의 전설 주간 퀘스트').getByText('완료').click()
+    await page.getByRole('link', { name: '고치기' }).click()
+    await page.getByLabel('다문천왕 230레벨 달성 고치기').click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('다문천왕 250레벨 달성', { exact: true }).check()
+    await expect(dialog.getByText('저장')).toBeDisabled()
+    await dialog.getByText('취소').click()
+    await page.getByText('프로젝트 설정').click()
+    await dialog.getByLabel('리셋 요일').selectOption('1')
+    await dialog.getByText('저장').click()
+    await page.getByText('프로젝트 설정').click()
+    await expect(dialog.getByLabel('리셋 요일')).toHaveValue('1')
+    await dialog.getByText('취소').click()
+    page.once('dialog', d => d.accept())
+    await page.getByLabel('민쿤의 진시황의 전설 주간 퀘스트 지우기').click()
+    await page.getByText('보드로').click()
+    await expect(page.getByLabel('짬 코인 6,600')).toBeVisible()
   })
 })

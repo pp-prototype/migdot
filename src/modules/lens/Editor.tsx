@@ -1,80 +1,28 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { problemsOf, setFocus, type Achievement, type Chore, type LensType, type LensWorkspace, type Project } from '../../../supabase/functions/_shared/lens.ts'
+import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { pointsFor, tiersOf, TIER_NAMES, type Tier, problemsOf, setFocus, type Achievement, type Chore, type LensType, type LensWorkspace, type Project } from '../../../supabase/functions/_shared/lens.ts'
 import { randomId } from '../../shared/lib/uuid'
-import type { Save } from './Board'
+import type { Save } from './Dashboard'
 import s from './lens.module.css'
 import { ICON_KEYS, iconSrc, TYPE_STYLE } from './sprites'
 
-type NewInput = { subject: string; goal: string; weeklyHours: number; resetWeekday: number; startLevel: number; maxLevel: number; focus: number }
-
-export function newProject(input: NewInput, now: Date): Project {
-  const at = now.toISOString()
-  return {
-    id: randomId(), ...input, createdAt: at, focusSetAt: at, status: 'active',
-    achievements: [], chores: [], presses: [], clears: [], captures: [], focusHistory: [],
-  }
-}
-
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
 const TYPES = Object.keys(TYPE_STYLE) as LensType[]
-/** 으로 or 로 after a number read in Korean (2 이, 4 사, 5 오, 8 팔, 9 구 take 로). */
-const ro = (n: number) => ([2, 4, 5, 8, 9].includes(n % 10) ? `${n}로` : `${n}으로`)
 const num = (value: string, fallback: number) => (Number.isFinite(Number(value)) && value.trim() !== '' ? Number(value) : fallback)
-
-export function NewProject({ save }: { save: Save }) {
-  const navigate = useNavigate()
-  const [form, setForm] = useState({ subject: '', goal: '', weeklyHours: '', resetWeekday: '0', startLevel: '1', maxLevel: '10', focus: '3' })
-  const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm(current => ({ ...current, [key]: event.target.value }))
-  const ready = form.subject.trim() && form.goal.trim() && num(form.weeklyHours, 0) > 0
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    if (!ready) return
-    const startLevel = Math.max(1, num(form.startLevel, 1)), maxLevel = Math.max(startLevel, num(form.maxLevel, 10))
-    const project = newProject({
-      subject: form.subject.trim(), goal: form.goal.trim(), weeklyHours: num(form.weeklyHours, 1), resetWeekday: num(form.resetWeekday, 0),
-      startLevel, maxLevel, focus: Math.min(maxLevel, Math.max(startLevel, num(form.focus, startLevel))),
-    }, new Date())
-    if (await save(w => ({ ...w, activeProject: project.id, projects: [...w.projects, project] }))) navigate(`/lens/p/${project.id}/edit`)
-  }
-  return <form className={s.form} onSubmit={submit} aria-labelledby="lens-new">
-    <h1 id="lens-new">새 프로젝트</h1>
-    <label>대상<input value={form.subject} onChange={set('subject')} placeholder="메이플스토리, 일렉기타, 토지" /></label>
-    <label>목표<input value={form.goal} onChange={set('goal')} placeholder="검은마법사 솔로 격파" /></label>
-    <label>한 주에 쓸 시간<input value={form.weeklyHours} onChange={set('weeklyHours')} inputMode="decimal" placeholder="시간" /></label>
-    <details>
-      <summary>더 정하기</summary>
-      <label>리셋 요일<select value={form.resetWeekday} onChange={set('resetWeekday')}>
-        {WEEKDAYS.map((day, i) => <option key={day} value={i}>{day}요일</option>)}
-      </select></label>
-      <label>시작 레벨<input value={form.startLevel} onChange={set('startLevel')} inputMode="numeric" /></label>
-      <label>레벨 상한<input value={form.maxLevel} onChange={set('maxLevel')} inputMode="numeric" /></label>
-      <label>초점 레벨<input value={form.focus} onChange={set('focus')} inputMode="numeric" /></label>
-    </details>
-    <div className={s.formActions}>
-      <Link className={s.secondary} to="/lens/library">취소</Link>
-      <button type="submit" className={s.primary} disabled={!ready}>만들기</button>
-    </div>
-    {!ready && <p className={s.hint}>대상, 목표, 한 주에 쓸 시간을 적으면 만들 수 있습니다.</p>}
-  </form>
-}
 
 type Draft =
   | { kind: 'achievement'; value: Achievement; isNew: boolean }
   | { kind: 'chore'; value: Chore; isNew: boolean }
-  | { kind: 'project' }
+  | { kind: 'project' | 'tiers' }
 
 export function Editor({ project, save }: { project: Project; save: Save }) {
   const [draft, setDraft] = useState<Draft | null>(null)
   const change = (make: (p: Project) => Project) => save((w: LensWorkspace) => ({ ...w, projects: w.projects.map(p => (p.id === project.id ? make(p) : p)) }))
-  // An empty board has nothing to add up yet.
-  const reward = project.achievements.length ? problemsOf(project).find(problem => problem.kind === 'reward') : undefined
-  const fitted = reward ? project.startLevel + reward.total : 0
-
   const removeAchievement = (a: Achievement) => {
-    if (!window.confirm(`'${a.title}' 카드를 지울까요? 깬 기록은 레벨에서 빠집니다.`)) return
+    if (!window.confirm(`'${a.title}' 카드를 지울까요? 깬 기록은 점수에서 빠집니다.`)) return
     change(p => ({
       ...p,
+      tiers: p.tiers?.map(t => t.gate === a.id ? { ...t, gate: undefined } : t),
       achievements: p.achievements.filter(item => item.id !== a.id).map(item => ({ ...item, after: item.after.filter(id => id !== a.id) })),
       chores: p.chores.map(chore => (chore.feeds === a.id ? { ...chore, feeds: undefined } : chore)),
     }))
@@ -88,18 +36,19 @@ export function Editor({ project, save }: { project: Project; save: Save }) {
     <div className={s.pageHead}>
       <div>
         <h1 id="lens-edit">{project.goal} 고치기</h1>
-        <p className={s.hint}>{project.subject}, Lv.{project.startLevel} → 상한 Lv.{project.maxLevel}, 초점 Lv.{project.focus}</p>
+        <p className={s.hint}>{project.subject} · 주 {project.weeklyHours}시간</p>
       </div>
       <span className={s.tabLinks}>
+        <button type="button" className={s.secondary} onClick={() => setDraft({ kind: 'tiers' })}>티어 고치기</button>
         <button type="button" className={s.secondary} onClick={() => setDraft({ kind: 'project' })}>프로젝트 설정</button>
         <Link className={s.secondary} to={`/lens/p/${project.id}`}>보드로</Link>
       </span>
     </div>
-    {reward && <p className={s.notice}>
-      [SYSTEM] 보상 합이 상한과 다릅니다. 상한을 {ro(fitted)} 맞출까요?{' '}
-      <button type="button" className={s.primary} onClick={() => change(p => ({ ...p, maxLevel: fitted, focus: Math.min(p.focus, fitted) }))}>맞추기</button>
-    </p>}
-
+    {project.analysis && <details className={s.original}>
+      <summary>의뢰서와 회신서 원문 보기</summary>
+      <h2>의뢰서</h2><pre>{project.analysis.prompt}</pre>
+      <h2>회신서</h2><pre>{project.analysis.raw}</pre>
+    </details>}
     <div className={s.editCols}>
       <div>
         <div className={s.listHead}><h2>업적</h2>
@@ -108,7 +57,7 @@ export function Editor({ project, save }: { project: Project; save: Save }) {
         <ul className={s.editList}>
           {project.achievements.map(a => <li key={a.id}>
             <img src={iconSrc(a.icon, a.type)} alt="" />
-            <span><strong>{a.title}</strong> <small>{TYPE_STYLE[a.type].label} · +{a.reward} LV</small></span>
+            <span><strong>{a.title}</strong> <small>{TYPE_STYLE[a.type].label} · +{pointsFor(a).toLocaleString('ko-KR')}점</small></span>
             <button type="button" className={s.secondary} aria-label={`${a.title} 고치기`} onClick={() => setDraft({ kind: 'achievement', isNew: false, value: a })}>고치기</button>
             <button type="button" className={s.secondary} aria-label={`${a.title} 지우기`} onClick={() => removeAchievement(a)}>지우기</button>
           </li>)}
@@ -129,6 +78,8 @@ export function Editor({ project, save }: { project: Project; save: Save }) {
       </div>
     </div>
 
+    {draft?.kind === 'tiers' && <TierSheet project={project} onClose={() => setDraft(null)}
+      onSave={tiers => change(p => ({ ...p, tiers })).then(ok => { if (ok) setDraft(null) })} />}
     {draft?.kind === 'achievement' && <AchievementSheet project={project} draft={draft.value} onClose={() => setDraft(null)}
       onSave={value => change(p => ({ ...p, achievements: draft.isNew ? [...p.achievements, value] : p.achievements.map(a => (a.id === value.id ? value : a)) })).then(ok => { if (ok) setDraft(null) })} />}
     {draft?.kind === 'project' && <ProjectSheet project={project} onClose={() => setDraft(null)}
@@ -178,8 +129,10 @@ function ProjectSheet({ project, onSave, onClose }: { project: Project; onSave: 
     <label>리셋 요일<select value={form.resetWeekday} onChange={set('resetWeekday')}>
       {WEEKDAYS.map((day, i) => <option key={day} value={i}>{day}요일</option>)}
     </select></label>
+    {!project.tiers && <>
     <label>레벨 상한<input value={form.maxLevel} onChange={set('maxLevel')} inputMode="numeric" /></label>
     <label>초점 레벨<input value={form.focus} onChange={set('focus')} inputMode="numeric" /></label>
+    </>}
     <label>상태<select value={form.status} onChange={set('status')}>
       <option value="active">진행 중</option><option value="paused">보류</option><option value="closed">끝냄</option>
     </select></label>
@@ -187,19 +140,20 @@ function ProjectSheet({ project, onSave, onClose }: { project: Project; onSave: 
 }
 
 function AchievementSheet({ project, draft, onSave, onClose }: { project: Project; draft: Achievement; onSave: (a: Achievement) => void; onClose: () => void }) {
+  const [points, setPoints] = useState(String(pointsFor(draft)))
   const [value, setValue] = useState(draft)
   const set = <K extends keyof Achievement>(key: K, next: Achievement[K]) => setValue(current => ({ ...current, [key]: next }))
   const others = project.achievements.filter(a => a.id !== value.id)
   const order = [...project.achievements.map(a => (a.id === value.id ? value : a)), ...(project.achievements.some(a => a.id === value.id) ? [] : [value])]
   const cycle = problemsOf({ ...project, achievements: order }).find(problem => problem.kind === 'cycle')
   const titleOf = (id: string) => order.find(a => a.id === id)?.title ?? id
-  const blocked = !value.title.trim() ? '제목을 적어 주세요.' : cycle?.kind === 'cycle' ? `선행 순서가 돌고 있습니다: ${cycle.ids.map(titleOf).join(' → ')}` : undefined
-  return <Sheet title={value.title ? `업적: ${value.title}` : '새 업적'} onClose={onClose} blocked={blocked} onSubmit={() => onSave({ ...value, title: value.title.trim() })}>
+  const blocked = !value.title.trim() ? '제목을 적어 주세요.' : !Number.isSafeInteger(+points) || +points <= 0 ? '점수는 양의 정수로 적어 주세요.' : cycle?.kind === 'cycle' ? `선행 순서가 돌고 있습니다: ${cycle.ids.map(titleOf).join(' → ')}` : undefined
+  return <Sheet title={value.title ? `업적: ${value.title}` : '새 업적'} onClose={onClose} blocked={blocked} onSubmit={() => onSave({ ...value, points: +points, title: value.title.trim() })}>
     <label>제목<input value={value.title} onChange={event => set('title', event.target.value)} autoFocus /></label>
     <label>유형<select value={value.type} onChange={event => set('type', event.target.value as LensType)}>
       {TYPES.map(type => <option key={type} value={type}>{TYPE_STYLE[type].label} · {TYPE_STYLE[type].name}</option>)}
     </select></label>
-    <label>보상 레벨<input value={value.reward} onChange={event => set('reward', Math.max(0, num(event.target.value, 0)))} inputMode="numeric" /></label>
+    <label>점수<input value={points} onChange={event => setPoints(event.target.value)} inputMode="numeric" /></label>
     <label>준비 칸 수<input value={value.prep ?? ''} onChange={event => set('prep', event.target.value.trim() ? Math.max(1, num(event.target.value, 1)) : undefined)} inputMode="numeric" placeholder="없음" /></label>
     <label>이제 할 수 있는 것<input value={value.unlock} onChange={event => set('unlock', event.target.value)} placeholder="깨면 새로 할 수 있게 되는 것" /></label>
     <label>아이콘<select value={value.icon ?? ''} onChange={event => set('icon', event.target.value || undefined)}>
@@ -232,5 +186,24 @@ function ChoreSheet({ project, draft, onSave, onClose }: { project: Project; dra
       {ICON_KEYS.map(key => <option key={key} value={key}>{key}</option>)}
     </select></label>
     <label className={s.check}><input type="checkbox" checked={!!value.wide} onChange={event => set('wide', event.target.checked || undefined)} />넓은 카드(여러 개를 묶은 숙제)</label>
+  </Sheet>
+}
+
+function TierSheet({ project, onClose, onSave }: { project: Project; onClose: () => void; onSave: (tiers: Tier[]) => void }) {
+  const [rows, setRows] = useState(() => tiersOf(project).map(({ need, gate, reward }) => ({ need: String(need), gate, reward })))
+  const update = (index: number, patch: Partial<typeof rows[number]>) =>
+    setRows(current => current.map((row, i) => i === index ? { ...row, ...patch } : row))
+  const invalid = rows.some(({ need }, i) => !Number.isSafeInteger(+need) || +need <= (i ? +rows[i - 1].need : 0))
+  return <Sheet title="티어 고치기" onClose={onClose} blocked={invalid ? '문턱은 아래 티어보다 커야 합니다. 양의 정수로 적어 주세요.' : undefined}
+    onSubmit={() => onSave(rows.map(row => ({ ...row, need: +row.need })))}>
+    {TIER_NAMES.map((name, i) => <fieldset key={name} className={s.tierEdit}>
+      <legend>{name}</legend>
+      <label>{name} 문턱<input inputMode="numeric" value={rows[i].need} onChange={e => update(i, { need: e.target.value })} /></label>
+      <label>{name} 관문<select value={rows[i].gate ?? ''} onChange={e => update(i, { gate: e.target.value || undefined })}>
+        <option value="">없음</option>
+        {project.achievements.map(a => <option key={a.id} value={a.id}>{a.title}</option>)}
+      </select></label>
+      <label>{name} 보상<input value={rows[i].reward ?? ''} onChange={e => update(i, { reward: e.target.value || undefined })} /></label>
+    </fieldset>)}
   </Sheet>
 }
