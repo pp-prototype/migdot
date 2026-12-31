@@ -292,3 +292,76 @@ test.describe('렌즈 · 포착', () => {
     await expect(cover).toHaveAttribute('data-captured', 'true')
   })
 })
+
+test.describe('렌즈 · 만들기', () => {
+  test('라이브러리에서 새 프로젝트를 만들고 카드를 더하면 그 보드가 열린다', async ({ page }) => {
+    await openLens(page)
+    await page.getByRole('link', { name: '프로젝트' }).click()
+    await expect(page.getByRole('link', { name: /검은마법사 솔로 격파/ })).toContainText('Lv.7 · 초점 Lv.10')
+    await expect(page.getByRole('link', { name: /좋아하는 곡 한 곡 완주/ })).toContainText('Lv.3 · 초점 Lv.6')
+    await page.getByRole('link', { name: '새 프로젝트' }).click()
+
+    await page.getByLabel('대상').fill('독서')
+    await page.getByLabel('목표').fill('토지 완독')
+    await page.getByLabel('한 주에 쓸 시간').fill('3')
+    await page.getByText('더 정하기').click()
+    await page.getByLabel('리셋 요일').selectOption('0')
+    await page.getByLabel('시작 레벨').fill('1')
+    await page.getByLabel('레벨 상한').fill('5')
+    await page.getByLabel('초점 레벨').fill('3')
+    await page.getByRole('button', { name: '만들기' }).click()
+
+    await page.getByRole('button', { name: '업적 더하기' }).click()
+    let sheet = page.getByRole('dialog')
+    await sheet.getByLabel('제목').fill('1부 완독')
+    await sheet.getByLabel('유형').selectOption('FINISH')
+    await sheet.getByLabel('보상 레벨').fill('2')
+    await sheet.getByRole('button', { name: '저장' }).click()
+    await page.getByRole('button', { name: '숙제 더하기' }).click()
+    sheet = page.getByRole('dialog')
+    await sheet.getByLabel('제목').fill('100쪽 읽기')
+    await sheet.getByLabel('채우는 업적').selectOption({ label: '1부 완독' })
+    await sheet.getByRole('button', { name: '저장' }).click()
+
+    await expect(page.getByText('[SYSTEM] 보상 합이 상한과 다릅니다. 상한을 3으로 맞출까요?')).toBeVisible()
+    await page.getByRole('button', { name: '맞추기' }).click()
+    await expect(page.getByText('[SYSTEM] 보상 합이')).toHaveCount(0)
+    await expect(page.getByText('Lv.1 → 상한 Lv.3')).toBeVisible()
+
+    // The preview keeps the board in memory: reopen the app the way a person does, not by reloading.
+    await openApp(page, '렌즈')
+    await expect(page).toHaveURL(/\/lens\/p\/[^/]+$/)
+    await expect(page.getByRole('heading', { name: '토지 완독' })).toBeVisible()
+    await expect(card(page, '1부 완독')).toBeVisible()
+    await expect(card(page, '100쪽 읽기')).toBeVisible()
+  })
+
+  test('선행이 돌면 저장할 수 없다', async ({ page }) => {
+    await openLens(page)
+    await page.getByRole('link', { name: '고치기' }).click()
+    for (const title of ['A', 'B']) {
+      await page.getByRole('button', { name: '업적 더하기' }).click()
+      await page.getByRole('dialog').getByLabel('제목').fill(title)
+      await page.getByRole('dialog').getByRole('button', { name: '저장' }).click()
+    }
+    await page.getByRole('button', { name: 'A 고치기' }).click()
+    await page.getByRole('dialog').getByRole('checkbox', { name: 'B' }).check()
+    await page.getByRole('dialog').getByRole('button', { name: '저장' }).click()
+    await page.getByRole('button', { name: 'B 고치기' }).click()
+    const sheet = page.getByRole('dialog')
+    await sheet.getByRole('checkbox', { name: 'A', exact: true }).check()
+    await expect(sheet.getByRole('button', { name: '저장' })).toBeDisabled()
+    await expect(sheet.getByText('선행 순서가 돌고 있습니다: A → B → A')).toBeVisible()
+  })
+
+  test('숙제 카드를 지워도 쌓인 짬은 그대로다', async ({ page }) => {
+    await openLens(page)
+    await page.getByRole('link', { name: '고치기' }).click()
+    page.once('dialog', dialog => dialog.accept())
+    await page.getByRole('button', { name: '카오스 벨룸 지우기' }).click()
+    await expect(page.getByRole('button', { name: '카오스 벨룸 고치기' })).toHaveCount(0)
+    await page.getByRole('link', { name: '보드로' }).click()
+    await expect(page.getByText('짬 7/10칸')).toBeVisible()
+    await expect(card(page, '카오스 벨룸')).toHaveCount(0)
+  })
+})

@@ -1,6 +1,6 @@
 import '@fontsource/press-start-2p/400.css'
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   boardOf, clear, JJ_PER_LEVEL, jjOf, levelOf, press, systemLine, unclear, unpress,
   type Day, type LensEvent, type LensWorkspace, type Project,
@@ -115,6 +115,10 @@ export function Board({ workspace, project, today, save, photos }: { workspace: 
       {workspace.projects.filter(p => p.status !== 'closed').map(p =>
         <button key={p.id} type="button" role="tab" className={s.tab} aria-selected={p.id === project.id}
           onClick={() => navigate(`/lens/p/${p.id}`)}>{p.subject} · {p.goal}</button>)}
+      <span className={s.tabLinks}>
+        <Link className={s.secondary} to={`/lens/p/${project.id}/edit`}>고치기</Link>
+        <Link className={s.secondary} to="/lens/library">프로젝트</Link>
+      </span>
     </div>
 
     <section className={s.dash} aria-label="내 진행">
@@ -161,7 +165,7 @@ export function Board({ workspace, project, today, save, photos }: { workspace: 
     </div>
 
     {board.achievements.length + board.chores.length === 0
-      ? <p className={s.empty}>아직 카드가 없습니다. 고치기에서 숙제와 업적 카드를 더해 주세요.</p>
+      ? <p className={s.empty}>아직 카드가 없습니다. <Link to={`/lens/p/${project.id}/edit`}>고치기</Link>에서 숙제와 업적 카드를 더해 주세요.</p>
       : <div className={s.board}>
         {board.achievements.map(item => <AchievementTile key={item.achievement.id} item={item} project={project} shaking={shaking === item.achievement.id}
           onClick={event => tapAchievement(event, item.achievement.id, item.status)}

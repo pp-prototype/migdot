@@ -5,6 +5,8 @@ import type { LensWorkspace } from '../../../supabase/functions/_shared/lens.ts'
 import { useAuth } from '../../shared/auth/context'
 import { preparePhoto } from '../../shared/lib/prepare-photo'
 import { Board, type Photos, type Save } from './Board'
+import { Editor, NewProject } from './Editor'
+import { Library } from './Library'
 import s from './lens.module.css'
 import { sampleWorkspace } from './samples'
 import { loadWorkspace, removePhotoFiles, saveWorkspace, signPhotos, signedFor, uploadPhoto, WorkspaceConflict, type Snapshot } from './storage'
@@ -106,12 +108,22 @@ function Lens({ owner }: { owner?: string }) {
     <div className={s.wrap}>
       {notice && <p className={s.notice} role="alert">{notice}</p>}
       <Routes>
-        <Route index element={first ? <Navigate to={`p/${first.id}`} replace /> : <p className={s.empty}>아직 프로젝트가 없습니다.</p>} />
+        <Route index element={first ? <Navigate to={`p/${first.id}`} replace /> : <Navigate to="library" replace />} />
+        <Route path="library" element={<Library workspace={workspace} />} />
+        <Route path="new" element={<NewProject save={save} />} />
+        <Route path="p/:id/edit" element={<ProjectEditor workspace={workspace} save={save} />} />
         <Route path="p/:id" element={<ProjectBoard workspace={workspace} today={today} save={save} photos={photos} />} />
         <Route path="*" element={<Navigate to="/lens" replace />} />
       </Routes>
     </div>
   </div>
+}
+
+function ProjectEditor({ workspace, save }: { workspace: LensWorkspace; save: Save }) {
+  const { id } = useParams()
+  const project = workspace.projects.find(p => p.id === id)
+  if (!project) return <Navigate to="/lens" replace />
+  return <Editor project={project} save={save} />
 }
 
 function ProjectBoard({ workspace, today, save, photos }: { workspace: LensWorkspace; today: string; save: Save; photos: Photos }) {
