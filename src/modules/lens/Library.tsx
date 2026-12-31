@@ -23,7 +23,6 @@ export function Library({ workspace, onDelete }: { workspace: LensWorkspace; onD
   return <section aria-labelledby="lens-library">
     <div className={s.pageHead}>
       <h1 id="lens-library">프로젝트</h1>
-      <Link className={s.secondary} to="/lens/gallery">전시실</Link>
       <Link className={s.primary} to="/lens/new">새 프로젝트</Link>
     </div>
     {workspace.projects.length === 0

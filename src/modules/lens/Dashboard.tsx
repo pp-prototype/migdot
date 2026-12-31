@@ -4,6 +4,7 @@ import {
   choreDone, clear, nextGoal, outcomeOf, requirementsOf, pointsFor, pointsOf, press, seasonOf, statusOf, systemLine, tierOf, tiersOf, unclear, unpress,
   type Achievement, type Day, type LensEvent, type LensWorkspace, type Project,
 } from '../../../supabase/functions/_shared/lens.ts'
+import { Profile, ProjectShelf } from './Profile'
 import heroDefault from './art/hero-default.svg?url'
 import s from './lens.module.css'
 import { MissionRow, WeeklyRow, type MissionState } from './Missions'
@@ -135,18 +136,13 @@ export function Dashboard({ workspace, project, today, save, photos }: { workspa
   const detail = useRef<HTMLElement>(null)
 
   return <>
-    <div className={s.tabs} role="tablist" aria-label="프로젝트">
-      {workspace.projects.filter(p => p.status !== 'closed').map(p =>
-        <button key={p.id} type="button" role="tab" className={s.tab} aria-selected={p.id === project.id}
-          onClick={() => navigate(`/lens/p/${p.id}`)}>{p.subject} · {p.goal}</button>)}
-      <span className={s.tabLinks}>
+    <Profile workspace={workspace} project={project} save={save} photos={photos} />
+    <ProjectShelf workspace={workspace} project={project} photos={photos} />
+    <nav className={s.projectActions} aria-label="프로젝트 도구">
         <Link className={s.secondary} to={`/lens/p/${project.id}/growth`}>성장 기록</Link>
-        <Link className={s.secondary} to="/lens/gallery">전시실</Link>
         <Link className={s.secondary} to={`/lens/p/${project.id}/supplement`}>프로젝트 보완</Link>
         <Link className={s.secondary} to={`/lens/p/${project.id}/edit`}>고치기</Link>
-        <Link className={s.secondary} to="/lens/library">프로젝트</Link>
-      </span>
-    </div>
+    </nav>
 
     <section className={s.band} style={{ backgroundImage: `url("${hero}")` }}>
       <div className={s.bandText}>
