@@ -28,6 +28,7 @@
     "@fontsource/ibm-plex-sans-kr": "^5.3.1",
     "@fontsource/klee-one": "^6.0.0",
     "@fontsource/nanum-gothic-coding": "^5.3.1",
+    "@fontsource/press-start-2p": "^6.0.1",
     "@supabase/supabase-js": "^2.119.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

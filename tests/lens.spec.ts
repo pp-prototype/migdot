@@ -1,8 +1,9 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import {
   boardOf, choreDone, clear, jjOf, levelOf, periodStart, prepOf, press, problemsOf, readWorkspace, sizeOf, stateOf, statusOf, systemLine, unclear, unpress,
   type Achievement, type Project,
 } from '../supabase/functions/_shared/lens.ts'
+import { openApp } from './helpers/shell'
 
 /** Noon in Seoul on that day. */
 const at = (day: string) => new Date(`${day}T12:00:00+09:00`)
@@ -196,5 +197,65 @@ test.describe('렌즈 · 보드와 상태', () => {
     expect(systemLine({ kind: 'focus', level: 10 })).toBe('[SYSTEM] 초점 Lv.10 달성. 다음 초점을 고르거나 쉬어 가도 됩니다.')
     expect(systemLine({ kind: 'jj', level: 5, hours: 41 })).toBe('[SYSTEM] 짬 Lv.5 도달. 누적 약 41시간.')
     expect(systemLine({ kind: 'locked', needs: ['하드 루시드 첫 격파'] })).toBe('[SYSTEM] 먼저 깨야 합니다: 하드 루시드 첫 격파')
+  })
+})
+
+async function openLens(page: Page) {
+  await page.goto('/')
+  await openApp(page, '렌즈')
+  await expect(page.getByLabel('레벨 7')).toBeVisible()
+}
+const card = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) })
+const toast = (page: Page) => page.getByRole('status')
+
+test.describe('렌즈 · 보드 화면', () => {
+  test('숙제를 누르면 짬 한 칸과 연결된 업적의 준비 칸이 찬다', async ({ page }) => {
+    await openLens(page)
+    await expect(page.getByLabel('짬 Lv.4')).toBeVisible()
+    await expect(page.getByText('짬 7/10칸')).toBeVisible()
+    await card(page, '노멀 윌').click()
+    await expect(page.getByText('짬 8/10칸')).toBeVisible()
+    await expect(card(page, '하드 루시드 첫 격파')).toContainText('준비 3/4')
+    // Pressing it again asks to take it back; saying no keeps one press.
+    page.once('dialog', dialog => dialog.dismiss())
+    await card(page, '노멀 윌').click()
+    await expect(page.getByText('짬 8/10칸')).toBeVisible()
+    page.on('dialog', dialog => dialog.dismiss())
+    await card(page, '카오스 벨룸').dblclick()
+    await expect(page.getByText('짬 9/10칸')).toBeVisible()
+  })
+
+  test('잠긴 업적은 깨지지 않고, 선행을 깨면 레벨이 오르며 열린다', async ({ page }) => {
+    await openLens(page)
+    await card(page, '하드 윌 첫 격파').click()
+    await expect(toast(page)).toHaveText('[SYSTEM] 먼저 깨야 합니다: 하드 루시드 첫 격파')
+    await expect(page.getByLabel('레벨 7')).toBeVisible()
+    await card(page, '하드 루시드 첫 격파').click()
+    await expect(card(page, '하드 루시드 첫 격파')).toContainText('CLEAR')
+    await expect(page.getByLabel('레벨 8')).toBeVisible()
+    await expect(toast(page)).toContainText('[SYSTEM] Lv.7 → Lv.8. 이제 할 수 있는 것:')
+    await expect(card(page, '하드 윌 첫 격파')).not.toHaveAttribute('data-status', 'locked')
+  })
+
+  test('짬이 10칸 차면 짬 레벨이 오른다', async ({ page }) => {
+    await openLens(page)
+    for (const name of ['노멀 윌', '카오스 벨룸', '카오스 파풀']) await card(page, name).click()
+    await expect(page.getByLabel('짬 Lv.5')).toBeVisible()
+    await expect(toast(page)).toContainText('[SYSTEM] 짬 Lv.5 도달.')
+  })
+
+  test('모바일 첫 화면에서 숙제 카드를 누를 수 있고 가로로 넘치지 않는다', async ({ page }) => {
+    await page.setViewportSize({ width: 400, height: 860 })
+    await openLens(page)
+    const box = await page.locator('[data-kind="chore"]').first().boundingBox()
+    expect(box!.y + box!.height).toBeLessThanOrEqual(860)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400)
+  })
+
+  test('프로젝트를 바꾸면 그 프로젝트의 레벨과 딱지가 보인다', async ({ page }) => {
+    await openLens(page)
+    await page.getByRole('tab', { name: /일렉기타/ }).click()
+    await expect(page.getByLabel('레벨 3')).toBeVisible()
+    for (const tag of ['FINISH', 'SKILL', 'FIRST', 'CREATE']) await expect(page.getByText(tag, { exact: true }).first()).toBeVisible()
   })
 })
