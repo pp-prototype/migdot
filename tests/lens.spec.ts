@@ -259,3 +259,36 @@ test.describe('렌즈 · 보드 화면', () => {
     for (const tag of ['FINISH', 'SKILL', 'FIRST', 'CREATE']) await expect(page.getByText(tag, { exact: true }).first()).toBeVisible()
   })
 })
+
+/** A 64×40 PNG painted in the page, so no picture file lives in the repo. */
+async function pngBuffer(page: Page) {
+  const data = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 64; canvas.height = 40
+    const context = canvas.getContext('2d')!
+    context.fillStyle = '#c0392b'; context.fillRect(0, 0, 64, 40)
+    return canvas.toDataURL('image/png').split(',')[1]
+  })
+  return Buffer.from(data, 'base64')
+}
+
+test.describe('렌즈 · 포착', () => {
+  test('깬 업적에 사진을 붙이면 카드가 그 사진이 되고, 되돌렸다 다시 깨도 사진이 남는다', async ({ page }) => {
+    await openLens(page)
+    await page.getByRole('tab', { name: /일렉기타/ }).click()
+    const cover = page.locator('[data-achievement="cover"]')
+    await expect(cover).toHaveAttribute('data-captured', 'false')
+    const moments = page.locator('section[aria-label="내 진행"]').getByText('포착한 순간').locator('..')
+    await expect(moments).toContainText('1 / 깬 업적 2')
+    await page.getByLabel('사진 올리기: 첫 커버 30초 녹음').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: await pngBuffer(page) })
+    await expect(cover).toHaveAttribute('data-captured', 'true')
+    await expect(cover).toContainText('CLEAR')
+    await expect(moments).toContainText('2 / 깬 업적 2')
+
+    page.once('dialog', dialog => dialog.accept())
+    await cover.getByRole('button', { name: '되돌리기' }).click()
+    await expect(cover).toHaveAttribute('data-captured', 'false')
+    await card(page, '첫 커버 30초 녹음').click()
+    await expect(cover).toHaveAttribute('data-captured', 'true')
+  })
+})

@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { seoulDay } from '../../../supabase/functions/_shared/daily-dots.ts'
 import type { LensWorkspace } from '../../../supabase/functions/_shared/lens.ts'
 import { useAuth } from '../../shared/auth/context'
-import { Board, type Save } from './Board'
+import { preparePhoto } from '../../shared/lib/prepare-photo'
+import { Board, type Photos, type Save } from './Board'
 import s from './lens.module.css'
 import { sampleWorkspace } from './samples'
-import { loadWorkspace, saveWorkspace, WorkspaceConflict, type Snapshot } from './storage'
+import { loadWorkspace, removePhotoFiles, saveWorkspace, signPhotos, signedFor, uploadPhoto, WorkspaceConflict, type Snapshot } from './storage'
+
+/** Paths that are already something a browser can show: the preview's own pictures. */
+const local = (path: string) => path.startsWith('data:') || path.startsWith('blob:')
 
 export default function LensPage() {
   const { user, status } = useAuth()
@@ -65,6 +69,35 @@ function Lens({ owner }: { owner?: string }) {
     } finally { busy.current = false }
   }, [owner])
 
+  const stored = useMemo(() => [...new Set(snapshot?.workspace.projects.flatMap(p => p.captures.map(c => c.path)).filter(path => !local(path)) ?? [])], [snapshot])
+  const [signed, setSigned] = useState<Record<string, string>>({})
+  const [round, setRound] = useState(0)
+  useEffect(() => {
+    const missing = stored.filter(path => !signed[path])
+    if (!owner || !missing.length) return
+    let live = true
+    signPhotos(missing).then(urls => { if (live) setSigned(current => ({ ...current, ...urls })) }, () => undefined)
+    return () => { live = false }
+  }, [owner, stored, signed])
+  // Sign again well before the URLs run out.
+  useEffect(() => {
+    if (!owner) return
+    const timer = window.setTimeout(() => { setSigned({}); setRound(n => n + 1) }, (signedFor - 600) * 1000)
+    return () => window.clearTimeout(timer)
+  }, [owner, round])
+
+  const photos: Photos = useMemo(() => ({
+    url: path => (local(path) ? path : signed[path]),
+    upload: async file => {
+      const prepared = await preparePhoto(file, { jpegFallback: true, longEdge: 1280, maxBytes: 300 * 1024 })
+      return owner ? uploadPhoto(owner, prepared.blob, prepared.type) : URL.createObjectURL(prepared.blob)
+    },
+    remove: paths => {
+      const files = paths.filter(path => !local(path))
+      if (owner && files.length) removePhotoFiles(files).catch(() => undefined)
+    },
+  }), [owner, signed])
+
   if (failed) return <div className={s.lens}><div className={s.wrap}><p className={s.notice}>보드를 불러오지 못했습니다. 새로고침해 주세요.</p></div></div>
   if (!snapshot) return <div className={s.lens} />
   const { workspace } = snapshot
@@ -74,16 +107,16 @@ function Lens({ owner }: { owner?: string }) {
       {notice && <p className={s.notice} role="alert">{notice}</p>}
       <Routes>
         <Route index element={first ? <Navigate to={`p/${first.id}`} replace /> : <p className={s.empty}>아직 프로젝트가 없습니다.</p>} />
-        <Route path="p/:id" element={<ProjectBoard workspace={workspace} today={today} save={save} />} />
+        <Route path="p/:id" element={<ProjectBoard workspace={workspace} today={today} save={save} photos={photos} />} />
         <Route path="*" element={<Navigate to="/lens" replace />} />
       </Routes>
     </div>
   </div>
 }
 
-function ProjectBoard({ workspace, today, save }: { workspace: LensWorkspace; today: string; save: Save }) {
+function ProjectBoard({ workspace, today, save, photos }: { workspace: LensWorkspace; today: string; save: Save; photos: Photos }) {
   const { id } = useParams()
   const project = workspace.projects.find(p => p.id === id)
   if (!project) return <Navigate to="/lens" replace />
-  return <Board workspace={workspace} project={project} today={today} save={save} />
+  return <Board workspace={workspace} project={project} today={today} save={save} photos={photos} />
 }

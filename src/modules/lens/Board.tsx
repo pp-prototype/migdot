@@ -10,6 +10,8 @@ import { iconSrc, TYPE_STYLE } from './sprites'
 import { AchievementTile, ChoreTile } from './Tiles'
 
 export type Save = (make: (w: LensWorkspace) => LensWorkspace) => Promise<boolean>
+/** Where photos of cleared moments go: a private folder when signed in, the page's memory in the preview. */
+export type Photos = { url: (path: string) => string | undefined; upload: (file: File) => Promise<string>; remove: (paths: string[]) => void }
 
 const DAY = 86_400_000
 
@@ -21,7 +23,7 @@ function Cells({ total, on, className = '' }: { total: number; on: number; class
 
 type Float = { id: number; x: number; y: number; text: string; gold: boolean }
 
-export function Board({ workspace, project, today, save }: { workspace: LensWorkspace; project: Project; today: Day; save: Save }) {
+export function Board({ workspace, project, today, save, photos }: { workspace: LensWorkspace; project: Project; today: Day; save: Save; photos: Photos }) {
   const navigate = useNavigate()
   const [toast, setToast] = useState<{ text: string; gold: boolean } | null>(null)
   const [floats, setFloats] = useState<Float[]>([])
@@ -71,6 +73,21 @@ export function Board({ workspace, project, today, save }: { workspace: LensWork
     }
   }
 
+  const attach = async (id: string, file: File) => {
+    let path: string
+    try { path = await photos.upload(file) } catch (error) {
+      setToast({ text: error instanceof Error ? error.message : '사진을 올리지 못했습니다.', gold: false })
+      return
+    }
+    const old = project.captures.filter(c => c.achievement === id).map(c => c.path)
+    const saved = await change(p => ({ ...p, captures: [...p.captures.filter(c => c.achievement !== id), { achievement: id, path, at: new Date().toISOString() }] }))
+    photos.remove(saved ? old : [path])
+  }
+  const takeBack = async (id: string) => {
+    const a = project.achievements.find(item => item.id === id)!
+    if (window.confirm(`'${a.title}'을 깨기 전으로 되돌릴까요? 붙인 사진은 남습니다.`)) await change(p => unclear(p, id))
+  }
+
   const tapAchievement = async (event: MouseEvent, id: string, status: 'open' | 'locked' | 'cleared') => {
     const a = project.achievements.find(item => item.id === id)!
     if (status === 'locked') {
@@ -83,10 +100,7 @@ export function Board({ workspace, project, today, save }: { workspace: LensWork
       say({ kind: 'locked', needs }, false)
       return
     }
-    if (status === 'cleared') {
-      if (window.confirm(`'${a.title}'을 깨기 전으로 되돌릴까요? 붙인 사진은 남습니다.`)) await change(p => unclear(p, id))
-      return
-    }
+    if (status === 'cleared') return
     const next = clear(project, id, new Date())
     if (next === project || !await change(() => next)) return
     const to = levelOf(next)
@@ -150,7 +164,8 @@ export function Board({ workspace, project, today, save }: { workspace: LensWork
       ? <p className={s.empty}>아직 카드가 없습니다. 고치기에서 숙제와 업적 카드를 더해 주세요.</p>
       : <div className={s.board}>
         {board.achievements.map(item => <AchievementTile key={item.achievement.id} item={item} project={project} shaking={shaking === item.achievement.id}
-          onClick={event => tapAchievement(event, item.achievement.id, item.status)} />)}
+          onClick={event => tapAchievement(event, item.achievement.id, item.status)}
+          moment={{ photo: item.capture && photos.url(item.capture.path), onPick: file => attach(item.achievement.id, file), onUndo: () => takeBack(item.achievement.id) }} />)}
         {board.chores.map(item => <ChoreTile key={item.chore.id} item={item} onClick={event => pressChore(event, item.chore.id, item.done)} />)}
       </div>}
 

@@ -63,6 +63,17 @@
 .s2 { grid-column: span 2; grid-row: span 2; }
 .s4 { grid-column: span 4; grid-row: span 2; }
 
+.cell { position: relative; min-width: 0; }
+.cell > .tile { width: 100%; height: 100%; }
+.photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ach:has(.photo)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #0000 40%, #000b 100%); }
+.ach:has(.photo) .info, .ach:has(.photo) .tag, .ach:has(.photo) .reward { z-index: 1; }
+.ribbon { position: absolute; top: 16px; right: -34px; z-index: 1; padding: 5px 40px; background: var(--gold); color: #1a1200; font: 8px/1 var(--pixel); transform: rotate(35deg); box-shadow: 0 2px 0 #000; }
+.ach:has(.photo) .reward { display: none; }
+.moment { position: absolute; right: 8px; bottom: 8px; z-index: 2; display: flex; gap: 6px; }
+.momentButton { padding: 6px 10px; border: 0; border-radius: 3px; background: linear-gradient(#78c7f5, #3e93cc); color: #0b1420; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; box-shadow: 2px 2px 0 #000; }
+.momentButton:focus-within, .momentButton:focus-visible { outline: 3px solid var(--blue-soft); outline-offset: 2px; }
+.momentGhost { border: 1px solid #ffffff40; background: #000a; color: var(--ink); font-weight: 500; }
 .tile { position: relative; overflow: hidden; padding: 0; border-radius: 6px; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: transform .15s, box-shadow .2s; }
 .tile:hover { transform: translateY(-3px); box-shadow: 0 10px 24px #000a; }
 .tile:active { transform: scale(.97); }
@@ -159,6 +170,8 @@
   .s2w .meta { display: none; }
   .s2w .info { right: 30%; }
   .s2w .sprite { top: 30px; bottom: 6px; height: auto; }
+  .momentButton { padding: 4px 7px; font-size: 11px; }
+  .s2w .moment { top: 6px; right: 6px; bottom: auto; }
   .choreIcon { width: 28px; height: 28px; }
   .choreTitle { font-size: 12px; }
   .choreNote { display: none; }
