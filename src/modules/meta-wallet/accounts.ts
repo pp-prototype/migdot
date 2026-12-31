@@ -4,21 +4,22 @@ import { money } from './format'
 
 /** The part of a program that says which account does what. */
 export type Setup = Pick<Program, 'accounts' | 'salaryAccount' | 'bills' | 'debts'>
-export const defaultNames: Record<Role, string> = { fixed: '고정비', live: '생활비', play: '놀 돈', save: '저축', debt: '상환', club: '모임' }
+export const defaultNames: Record<Role, string> = { fixed: '고정비', food: '생활비', date: '데이트비', play: '놀 돈', sink: '모아쓰기', save: '저축', debt: '상환' }
 
 export function firstSetup(): Setup {
-  const accounts = (['fixed', 'live', 'save'] as Role[]).map((role): Account => ({ id: randomId(), role, name: defaultNames[role] }))
+  const accounts = (['fixed', 'food', 'save'] as Role[]).map((role): Account => ({ id: randomId(), role, name: defaultNames[role] }))
   return { accounts, salaryAccount: accounts[0].id, bills: [], debts: [] }
 }
-/** Adds a bill, a club or a debt to the first account with that job, and opens one when there is none. */
-export function addItem<T extends Setup>(s: T, role: 'fixed' | 'club' | 'debt', item: Omit<Bill, 'account'> | Omit<Debt, 'account'>): T {
+/** Adds a bill or a debt to the first account with that job, and opens one when there is none. Dues leave the salary account. */
+export function addItem<T extends Setup>(s: T, role: 'fixed' | 'dues' | 'debt', item: Omit<Bill, 'account'> | Omit<Debt, 'account'>): T {
+  if (role === 'dues') return { ...s, bills: [...s.bills, { ...item as Bill, account: s.salaryAccount, dues: true }] }
   const found = accountsOf(s, role)[0]
   const account = found ?? { id: randomId(), role, name: defaultNames[role] }
   const next = found ? s : { ...s, accounts: [...s.accounts, account] }
   return role === 'debt' ? { ...next, debts: [...s.debts, { ...item as Debt, account: account.id }] } : { ...next, bills: [...s.bills, { ...item as Bill, account: account.id }] }
 }
 export function canDrop(s: Setup, account: Account): boolean {
-  if (account.role === 'live' || account.id === s.salaryAccount) return false
+  if (account.role === 'food' || account.id === s.salaryAccount) return false
   const same = accountsOf(s, account.role).length
   const used = s.bills.some(b => b.account === account.id) || s.debts.some(d => d.account === account.id && d.balance > 0)
   return same > 1 || (account.role !== 'save' && !used)

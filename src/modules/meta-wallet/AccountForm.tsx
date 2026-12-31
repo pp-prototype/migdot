@@ -4,7 +4,7 @@ import { randomId } from '../../shared/lib/uuid'
 import { canDrop, dropAccount, type Setup } from './accounts'
 import s from './terminal.module.css'
 
-const roleChoices: Role[] = ['save', 'fixed', 'debt', 'club', 'play']
+const roleChoices: Role[] = ['save', 'fixed', 'debt', 'play']
 
 /** Names, how many accounts there are, and which bill leaves which. `keep`: a dropped account stays in past reports. */
 export default function AccountForm({ value, onChange, keep = false }: { value: Setup; onChange: (next: Setup) => void; keep?: boolean }) {

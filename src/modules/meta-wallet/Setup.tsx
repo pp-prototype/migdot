@@ -56,8 +56,8 @@ export default function Setup({ p, busy, save }: { p: Program; busy: boolean; sa
     <Rule />
     {(['fixed', 'club'] as const).map(role => <div key={role}>
       <h3>{role === 'fixed' ? '고정비' : '모임 회비'}</h3>
-      {billsOf(p, role).map(b => <div key={b.id} className={s.entry}><Line name={`${b.name}, ${b.dom}일`} value={won(b.amount)} />{drop(b.name, () => void put(from => ({ ...from, bills: from.bills.filter(x => x.id !== b.id) }), `${b.name}, 뺐습니다.`))}</div>)}
-      <ItemForm kind={role} add={item => void put(from => addItem(from, role, item), `${item.name}, 더했습니다.`)} />
+      {billsOf(p, role === 'club' ? 'dues' : 'fixed').map(b => <div key={b.id} className={s.entry}><Line name={`${b.name}, ${b.dom}일`} value={won(b.amount)} />{drop(b.name, () => void put(from => ({ ...from, bills: from.bills.filter(x => x.id !== b.id) }), `${b.name}, 뺐습니다.`))}</div>)}
+      <ItemForm kind={role} add={item => void put(from => addItem(from, role === 'club' ? 'dues' : 'fixed', item), `${item.name}, 더했습니다.`)} />
       <Rule />
     </div>)}
     <h3>빚</h3>

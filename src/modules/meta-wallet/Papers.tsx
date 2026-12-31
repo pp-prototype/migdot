@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import {
-  accountOf, bufferGoal, debtOrder, guideOf, missedWeeks, needOf, openAccounts, debtTotal, requiredOf, roleNames, roles, savingOf, monthlyLiving, monthlyTarget, needsReason, savingSpeed, stageNames, stageProgress, sumOf, verdictOf, weekNumber,
+  accountOf, bufferGoal, cardTotal, debtOrder, guideOf, missedWeeks, needOf, openAccounts, debtTotal, requiredOf, roleNames, roles, savingOf, monthlyLiving, monthlyTarget, needsReason, savingSpeed, stageNames, stageProgress, sumOf, verdictOf, weekNumber,
   type Balances, type Order, type Pass, type Program, type Report, type Transfer, type Withdrawal,
 } from '../../../supabase/functions/_shared/money.ts'
 import { dateLabel, money, monthsLabel, signed, won } from './format'
@@ -48,7 +48,7 @@ export function Statement({ p, r, latest }: { p: Program; r: Report; latest: boo
       {r.over > 0 && <p>놀 돈 {money(r.over)} 초과.{latest && <><br />이번 주 놀 돈은 {money(Math.max(0, p.play - r.over))}입니다.</>}</p>}
       {r.missing.map(m => <p key={m.account}>{accountOf(p, m.account).name} 통장이 신고 없이 {money(m.amount)} 줄었습니다.</p>)}
     </div>}
-    {!!r.card && <Line name="카드로 쓴 생활비" value={money(r.card)} />}
+    {cardTotal(r) > 0 && <Line name="카드로 쓴 생활비" value={money(cardTotal(r))} />}
     {r.reason && <Line name="이유" value={r.reason} />}
     {latest && p.choice && <>
       {(r.over > 0 || r.missing.length > 0) && <Rule />}
@@ -95,7 +95,7 @@ export function SplitPaper({ p, own, guide }: { p: Program; own: Balances; guide
     {openAccounts(p).map(a => <Row key={a.id} cells={[a.name, won(own[a.id] ?? 0), signed((own[a.id] ?? 0) - (guide[a.id] ?? 0))]} />)}
     <Rule />
     <Line name="저축과 상환" value={saving ? `권장보다 ${signed(saving)}` : '권장과 같음'} />
-    {lacking.length > 0 && <div className={s.inverse}>{lacking.map(a => <p key={a.id}>{a.name}: {a.role === 'live' ? '필수 생활비' : a.role === 'debt' ? '납부액' : a.role === 'club' ? '회비' : '고정비'}보다 {money(need[a.id] - (own[a.id] ?? 0))} 모자랍니다.</p>)}</div>}
+    {lacking.length > 0 && <div className={s.inverse}>{lacking.map(a => <p key={a.id}>{a.name}: {a.role === 'food' ? '필수 생활비' : a.role === 'debt' ? '납부액' : '고정비'}보다 {money(need[a.id] - (own[a.id] ?? 0))} 모자랍니다.</p>)}</div>}
   </>
 }
 export function DreamLines({ p, amounts }: { p: Program; amounts: Balances }) {
@@ -136,7 +136,7 @@ export function OrderPaper({ p, o }: { p: Program; o: Order }) {
   return <>
     <Head title="이체 지시서" left={dateLabel(o.payday)} right={`월급 ${won(o.income)}`} />
     {openAccounts(p).map(a => <Row key={a.id} cells={[a.id === p.salaryAccount ? `${a.name}에 남기기` : a.name, won(o.amounts[a.id]),
-      a.role === 'live' ? `${o.days}일 치` : !o.amounts[a.id] ? '' : a.id === firstSave ? saveFor[o.saveFor] : roleNames[a.role]]} />)}
+      a.role === 'food' ? `${o.days}일 치` : !o.amounts[a.id] ? '' : a.id === firstSave ? saveFor[o.saveFor] : roleNames[a.role]]} />)}
     <Rule />
     {o.split.mode === 'own' && <p className={s.note}>내 배분대로입니다.{o.income !== p.income && ' 달라진 월급은 저축에서 먼저 맞췄습니다.'}</p>}
     {target && <><Line name="바로 더 갚을 돈" value={money(o.extraDebt)} /><p className={s.note}>{target.name}부터 갚습니다. 금리가 연 {target.rate}%입니다.</p></>}

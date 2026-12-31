@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { randomId } from '../../shared/lib/uuid'
 import {
-  accountOf, addReport, liveId, choose, confirmTransfer, dailyMoney, daysBetween, dueDay, expected, explain, guideOf, lastClosing, lastReport, measureState, missedWeeks, monthlyOrder, mustType, needsReason,
+  accountOf, addReport, envelopeId, envelopes, choose, confirmTransfer, dailyMoney, daysBetween, dueDay, expected, explain, guideOf, lastClosing, lastReport, measureState, missedWeeks, monthlyOrder, mustType, needsReason,
   nextPayday, openAccounts, pendingPayday, playId, plannedBalances, playLeft, raiseOffer, sumOf, transferOrder, undoReport, verdictOf, withdraw,
   type Balances, type ChoiceKind, type Pass, type Program, type Role, type Split,
 } from '../../../supabase/functions/_shared/money.ts'
@@ -25,7 +25,7 @@ type Mode =
   | { kind: 'slip'; id: string }
 
 const rest: Mode = { kind: 'rest' }
-const isSpending = (role: Role) => role === 'live' || role === 'play'
+const isSpending = (role: Role) => (envelopes as Role[]).includes(role)
 
 /** Accounts as buttons on the display. */
 function AccountList({ p, ids, amount, onPick }: { p: Program; ids: string[]; amount: (id: string) => number; onPick: (id: string) => void }) {
@@ -209,7 +209,7 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
   const undo = undoReport(p, today)
   const measuring = p.stage === 0 ? measureState(p, today).left : null
   const fun = playId(p)
-  const split = fun && last && fun in last.balances ? `${accountOf(p, fun).name} 통장 ${money(last.balances[fun])} · ${accountOf(p, liveId(p)).name} 통장 ${money(last.balances[liveId(p)])}. ` : ''
+  const split = fun && last && fun in last.balances ? `${accountOf(p, fun).name} 통장 ${money(last.balances[fun])} · ${accountOf(p, envelopeId(p, 'food')!).name} 통장 ${money(last.balances[envelopeId(p, 'food')!])}. ` : ''
   const spare = { say: '이번 주 놀 돈', amount: money(playLeft(p)), sub: split + (measuring !== null ? `측정 ${measuring}일 남음. 넘겨도 깎지 않습니다. 생활비는 하루 ${money(daily.amount)}.` : `월급날까지 ${daily.days}일. 생활비는 하루 ${money(daily.amount)}.`) }
   const screen: Screen = missed ? { say: `${missed}주 치 보고가 없습니다. 지금 보고하세요.`, sub: '한 번의 보고로 이어집니다.' }
     : overdue ? { say: due === today ? '보고하는 날입니다.' : `보고가 ${daysBetween(due, today)}일 늦었습니다.`, sub: mustType(p, today).length > 1 ? '이번에는 모든 통장을 찍습니다.' : '생활비 잔액을 찍고 긁으세요.' } : spare

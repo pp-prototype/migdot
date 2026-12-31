@@ -1,6 +1,6 @@
 import {
   addDays, addReport, choose, confirmTransfer, datesOf, daysBetween, explain, guideOf, mustType, needsReason, nextPayday, pendingPayday, transferOrder,
-  type Account, type Balances, type Program,
+  essentialWeek, type Account, type Balances, type Program,
 } from '../../../supabase/functions/_shared/money.ts'
 
 export type SampleStage = 'closed' | 'measure' | 'verdict' | 'due' | 'payday' | 'rest' | 'play'
@@ -21,15 +21,16 @@ export function sampleProgram(today: string, stage: SampleStage): Program | null
   const payday = Number(addDays(today, stage === 'payday' ? 0 : 9).slice(8))
   const dom = (n: number) => ((payday + n - 1) % 28) + 1
   const accounts: Account[] = [
-    { id: 'fixed', name: '월급', role: 'fixed' }, { id: 'live', name: split ? '식비' : '생활비', role: 'live' }, ...(split ? [{ id: 'play', name: '데이트', role: 'play' as const }] : []), { id: 'save', name: '비상금', role: 'save' }, { id: 'house', name: '전세 적금', role: 'save' },
-    { id: 'debt', name: '상환', role: 'debt' }, { id: 'club', name: '모임', role: 'club' },
+    { id: 'fixed', name: '월급', role: 'fixed' }, { id: 'live', name: split ? '식비' : '생활비', role: 'food' }, ...(split ? [{ id: 'play', name: '데이트', role: 'play' as const }] : []), { id: 'save', name: '비상금', role: 'save' }, { id: 'house', name: '전세 적금', role: 'save' },
+    { id: 'debt', name: '상환', role: 'debt' },
   ]
   let p: Program = {
-    version: 2, openedAt, accounts, salaryAccount: 'fixed', payday, income: 2_700_000,
+    version: 3, openedAt, accounts, salaryAccount: 'fixed', payday, income: 2_700_000,
     reportDay: ((new Date(`${lastDay}T00:00:00Z`).getUTCDay() + 6) % 7) + 1,
-    bills: [{ id: 'rent', name: '월세', amount: 525_000, dom: dom(2), account: 'fixed' }, { id: 'phone', name: '통신', amount: 65_000, dom: dom(23), account: 'fixed' }, { id: 'insurance', name: '보험', amount: 110_000, dom: dom(24), account: 'fixed' }, { id: 'friends', name: '계모임', amount: 50_000, dom: dom(3), account: 'club' }],
+    bills: [{ id: 'rent', name: '월세', amount: 525_000, dom: dom(2), account: 'fixed' }, { id: 'phone', name: '통신', amount: 65_000, dom: dom(23), account: 'fixed' }, { id: 'insurance', name: '보험', amount: 110_000, dom: dom(24), account: 'fixed' }, { id: 'friends', name: '계모임', amount: 50_000, dom: dom(3), account: 'fixed', dues: true }],
     debts: [{ id: 'loan', name: '학자금', balance: 8_200_000, rate: 4.5, min: 250_000, dom: dom(24), account: 'debt' }, { id: 'card', name: '카드론', balance: 1_800_000, rate: 14, min: 60_000, dom: dom(4), account: 'debt' }],
-    essential: 125_000, play: 0, split: { mode: 'guide', amounts: {} }, goal: { save: 50_000_000, saveMonths: 36, debtMonths: 12 },
+    // 542,857 a month is 125,000 a week.
+    budgets: { food: 542_857, date: 0, sink: 0 }, cards: [], play: 0, split: { mode: 'guide', amounts: {} }, goal: { save: 50_000_000, saveMonths: 36, debtMonths: 12 },
     stage: 0, passes: [], choice: null, reports: [], transfers: [], withdrawals: [], raiseAsked: 0,
   }
   p.play = guideOf(p).play
@@ -37,7 +38,7 @@ export function sampleProgram(today: string, stage: SampleStage): Program | null
   const before = addDays(nextPayday(p, openedAt), -1)
   const due = (id: string) => items.filter(i => i.account === id).reduce((sum, i) => sum + i.amount * datesOf(i.dom, openedAt, before).length, 0)
   // Living runs above the first day's split while measuring; the start balance carries it.
-  const b: Balances = { fixed: due('fixed') + 20_000, live: 35_000 * daysBetween(openedAt, before) + 420_000, save: 120_000, house: 300_000, debt: due('debt') + 80_000, club: due('club') + 30_000, play: 0 }
+  const b: Balances = { fixed: due('fixed') + 20_000, live: 35_000 * daysBetween(openedAt, before) + 420_000, save: 120_000, house: 300_000, debt: due('debt') + 80_000, play: 0 }
   const at = (day: string, hour: number) => Date.parse(`${day}T${String(hour).padStart(2, '0')}:00:00+09:00`)
   let id = 0
   for (let day = openedAt; day <= lastDay; day = addDays(day, 1)) {
@@ -47,9 +48,9 @@ export function sampleProgram(today: string, stage: SampleStage): Program | null
       // 'play' also went over once in the month a payday has closed, so its summary has something to say.
       const late = day > addDays(lastDay, -7) || (split && day > addDays(lastDay, -35) && day <= addDays(lastDay, -28))
       const over = (stage === 'rest' || split) && late ? 40_000 / 7 : 0
-      const daily = !p.choice ? 35_000 : (p.essential + p.play - (p.reports.at(-1)?.over ?? 0)) / 7
+      const daily = !p.choice ? 35_000 : (essentialWeek(p) + p.play - (p.reports.at(-1)?.over ?? 0)) / 7
       // Play money leaves the play account while it holds any; the rest comes out of food.
-      const fun = split ? Math.min(b.play, Math.max(0, daily - p.essential / 7) + over) : 0
+      const fun = split ? Math.min(b.play, Math.max(0, daily - essentialWeek(p) / 7) + over) : 0
       b.play -= fun
       b.live -= daily + over - fun
       for (const item of items) if (datesOf(item.dom, yesterday, day).length) b[item.account] -= item.amount

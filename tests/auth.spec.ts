@@ -133,9 +133,9 @@ test('메타 월렛은 개통과 첫 보고를 서버에 저장하고 옛 기록
   await openWallet(page)
   await page.getByRole('button', { name: '긁기', exact: true }).click()
   await expect(page.getByRole('heading', { name: '이번 주 놀 돈' })).toBeVisible()
-  expect(control.wallet.row()!.workspace).toMatchObject({ ...old, program: { payday: 25, reportDay: 3, version: 2, reports: [{ full: true }] } })
+  expect(control.wallet.row()!.workspace).toMatchObject({ ...old, program: { payday: 25, reportDay: 3, version: 3, reports: [{ full: true }] } })
   const { program } = control.wallet.row()!.workspace as { program: { accounts: { id: string; role: string }[]; reports: { balances: Record<string, number> }[] } }
-  expect(Object.fromEntries(program.accounts.map(a => [a.role, program.reports[0].balances[a.id]]))).toEqual({ live: 900000, fixed: 600000, save: 150000 })
+  expect(Object.fromEntries(program.accounts.map(a => [a.role, program.reports[0].balances[a.id]]))).toEqual({ food: 900000, fixed: 600000, save: 150000 })
   await page.reload()
   await expect(page.getByRole('region', { name: '주간 명세서' })).toContainText('900,000')
   control.moduleIds = []
