@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { levelOf, type LensWorkspace } from '../../../supabase/functions/_shared/lens.ts'
+import { pointsOf, tierOf, tiersOf, type LensWorkspace } from '../../../supabase/functions/_shared/lens.ts'
 import s from './lens.module.css'
 import { iconSrc } from './sprites'
 
@@ -22,7 +22,7 @@ export function Library({ workspace }: { workspace: LensWorkspace }) {
               <span>
                 <strong>{p.goal}</strong>
                 <span>{p.subject}, {statusLabel[p.status]}</span>
-                <span className={s.libraryLevel}>Lv.{levelOf(p)} · 초점 Lv.{p.focus}</span>
+                <span className={s.libraryLevel}>{tierOf(p) >= 0 ? tiersOf(p)[tierOf(p)].name : '입문'} · {pointsOf(p).toLocaleString('ko-KR')}점</span>
               </span>
             </Link>
           </li>

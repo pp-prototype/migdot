@@ -1,5 +1,7 @@
 import { seoulDay } from '../../../supabase/functions/_shared/daily-dots.ts'
+import { projectFromAnswer, readAnswer } from '../../../supabase/functions/_shared/lens-answer.ts'
 import type { LensWorkspace, Press, Project } from '../../../supabase/functions/_shared/lens.ts'
+import geosangReply from './samples/geosang.md?raw'
 
 const DAY = 86_400_000
 
@@ -18,29 +20,22 @@ const roomPhoto = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http:/
 <rect x="300" y="140" width="130" height="110" fill="#1b1b1b"/><rect x="312" y="165" width="106" height="72" fill="#3b3b3b"/><rect x="300" y="140" width="130" height="14" fill="#c9a13a"/>
 <g transform="translate(170 190) rotate(-31)"><ellipse rx="58" ry="40" fill="#b8322f"/><ellipse cx="-48" cy="6" rx="40" ry="30" fill="#b8322f"/><rect x="40" y="-7" width="170" height="14" fill="#6b4628"/><rect x="205" y="-10" width="30" height="20" fill="#e8e0cc"/></g></svg>`)
 
+/** The 거상 season read from a real reply, three weeks in: five missions cleared (9,000점, 실버). */
+function geosang(now: Date): Project {
+  const started = new Date(now.getTime() - 20 * DAY)
+  const p = projectFromAnswer(readAnswer(geosangReply), { subject: '천하제일상 거상', goal: '각성 다문천왕 만들기', weeklyHours: 3, now: started, prompt: '', raw: geosangReply })
+  const done = ['화포장 오문 사냥터 진입', '무도장 개인전 30단계 격파', '다문천왕 230레벨 달성', '신수부 현무 확보', '각성석 5개 확보']
+  const clears = done.map((title, i) => {
+    const at = new Date(started.getTime() + (i + 1) * 3 * DAY)
+    return { achievement: p.achievements.find(a => a.title === title)!.id, day: seoulDay(at), at: at.toISOString(), minutes: null }
+  })
+  // Twenty presses in the two weeks before this one, and 민쿤의 부탁 this week.
+  const past = [...p.chores.map(c => pastWeeks(c.id, 1, now)[0]), ...p.chores.slice(0, 7).map(c => pastWeeks(c.id, 2, now)[1])]
+  const thisWeek = p.chores.find(c => c.title === '민쿤의 부탁 주간 퀘스트')!
+  return { ...p, id: 'geosang', resetWeekday: 4, clears, presses: [...past, { chore: thisWeek.id, day: seoulDay(now), at: now.toISOString() }] }
+}
+
 export function sampleWorkspace(now: Date): LensWorkspace {
-  const started = new Date(now.getTime() - 41 * DAY).toISOString()
-  const maple: Project = {
-    id: 'maple', subject: '메이플스토리', goal: '검은마법사 솔로 격파', createdAt: started, resetWeekday: 4, weeklyHours: 6,
-    startLevel: 7, maxLevel: 30, focus: 10, focusSetAt: started, status: 'active',
-    achievements: [
-      { id: 'will', title: '하드 윌 첫 격파', type: 'BOSS', reward: 2, after: ['lucid'], icon: 'demon', prep: 5, unlock: '초점 Lv.10 도달 경로', estimate: { min: 120, expected: 240, max: 600 }, confidence: 'low' },
-      { id: 'lucid', title: '하드 루시드 첫 격파', type: 'BOSS', reward: 1, after: [], icon: 'moth', prep: 4, unlock: '하드 윌 도전 가능', estimate: { min: 60, expected: 180, max: 420 }, confidence: 'low' },
-      { id: 'sym', title: '아케인 심볼 Lv.20', type: 'REACH', reward: 1, after: [], icon: 'gem', prep: 5, unlock: '사냥 효율 상승' },
-      { id: 'union', title: '유니온 6000', type: 'REACH', reward: 1, after: [], icon: 'shield', unlock: '공격대 보너스 칸' },
-    ],
-    chores: [
-      { id: 'daily', title: '아케인 일퀘', note: '주 합계', minutes: 90, feeds: 'lucid', icon: 'moon' },
-      { id: 'epic', title: '에픽 던전', note: '주 1회', minutes: 30, feeds: 'sym', icon: 'key' },
-      { id: 'will-normal', title: '노멀 윌', note: '주간 보스', minutes: 20, feeds: 'lucid', icon: 'sword' },
-      { id: 'verus', title: '카오스 벨룸', note: '주간 보스', minutes: 15, icon: 'skull' },
-      { id: 'papu', title: '카오스 파풀', note: '주간 보스', minutes: 10, icon: 'flame' },
-      { id: 'park', title: '몬파 익스트림', note: '주 1회', minutes: 20, feeds: 'sym', icon: 'tree' },
-    ],
-    // 47 presses in past weeks: 짬 Lv.4 and 7 of 10. Two feed 루시드, four feed 심볼.
-    presses: [...pastWeeks('verus', 21, now), ...pastWeeks('papu', 20, now), ...pastWeeks('daily', 2, now), ...pastWeeks('epic', 4, now)],
-    clears: [], captures: [], focusHistory: [],
-  }
   const ampAt = new Date(now.getTime() - 22 * DAY), coverAt = new Date(now.getTime() - 11 * DAY)
   const guitarStart = new Date(now.getTime() - 23 * DAY).toISOString()
   const guitar: Project = {
@@ -68,5 +63,5 @@ export function sampleWorkspace(now: Date): LensWorkspace {
     captures: [{ achievement: 'amp', path: roomPhoto, at: ampAt.toISOString() }],
     focusHistory: [],
   }
-  return { version: 1, activeProject: 'maple', projects: [maple, guitar] }
+  return { version: 1, activeProject: 'geosang', projects: [geosang(now), guitar] }
 }

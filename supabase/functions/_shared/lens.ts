@@ -181,7 +181,7 @@ export function problemsOf(p: Project): Problem[] {
   for (const a of p.achievements) for (const ref of a.after) if (!known.has(ref)) problems.push({ kind: 'missing', id: a.id, ref })
   for (const chore of p.chores) if (chore.feeds && !known.has(chore.feeds)) problems.push({ kind: 'missing', id: chore.id, ref: chore.feeds })
   const total = p.achievements.reduce((sum, a) => sum + a.reward, 0)
-  if (p.startLevel + total !== p.maxLevel) problems.push({ kind: 'reward', total, maxLevel: p.maxLevel })
+  if (!p.tiers && p.startLevel + total !== p.maxLevel) problems.push({ kind: 'reward', total, maxLevel: p.maxLevel })
   return problems
 }
 

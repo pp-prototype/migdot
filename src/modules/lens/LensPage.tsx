@@ -4,8 +4,9 @@ import { seoulDay } from '../../../supabase/functions/_shared/daily-dots.ts'
 import type { LensWorkspace } from '../../../supabase/functions/_shared/lens.ts'
 import { useAuth } from '../../shared/auth/context'
 import { preparePhoto } from '../../shared/lib/prepare-photo'
-import { Board, type Photos, type Save } from './Board'
-import { Editor, NewProject } from './Editor'
+import { Dashboard, type Photos, type Save } from './Dashboard'
+import { Intake } from './Intake'
+import { Editor } from './Editor'
 import { Library } from './Library'
 import s from './lens.module.css'
 import { sampleWorkspace } from './samples'
@@ -77,7 +78,7 @@ function Lens({ owner }: { owner?: string }) {
     return result
   }, [owner])
 
-  const stored = useMemo(() => [...new Set(snapshot?.workspace.projects.flatMap(p => p.captures.map(c => c.path)).filter(path => !local(path)) ?? [])], [snapshot])
+  const stored = useMemo(() => [...new Set(snapshot?.workspace.projects.flatMap(p => [...p.captures.map(c => c.path), ...(p.photo ? [p.photo] : [])]).filter(path => !local(path)) ?? [])], [snapshot])
   const [signed, setSigned] = useState<Record<string, string>>({})
   const [round, setRound] = useState(0)
   /** Paths asked for in this round: a file that is gone is asked for once, not again on every render. */
@@ -117,7 +118,7 @@ function Lens({ owner }: { owner?: string }) {
       <Routes>
         <Route index element={first ? <Navigate to={`p/${first.id}`} replace /> : <Navigate to="library" replace />} />
         <Route path="library" element={<Library workspace={workspace} />} />
-        <Route path="new" element={<NewProject save={save} />} />
+        <Route path="new" element={<Intake save={save} photos={photos} today={today} />} />
         <Route path="p/:id/edit" element={<ProjectEditor workspace={workspace} save={save} />} />
         <Route path="p/:id" element={<ProjectBoard workspace={workspace} today={today} save={save} photos={photos} />} />
         <Route path="*" element={<Navigate to="/lens" replace />} />
@@ -137,5 +138,5 @@ function ProjectBoard({ workspace, today, save, photos }: { workspace: LensWorks
   const { id } = useParams()
   const project = workspace.projects.find(p => p.id === id)
   if (!project) return <Navigate to="/lens" replace />
-  return <Board workspace={workspace} project={project} today={today} save={save} photos={photos} />
+  return <Dashboard key={project.id} workspace={workspace} project={project} today={today} save={save} photos={photos} />
 }
