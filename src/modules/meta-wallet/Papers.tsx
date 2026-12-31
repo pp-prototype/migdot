@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import {
-  accountOf, bufferGoal, cardTotal, debtOrder, guideOf, missedWeeks, playFormula, needOf, openAccounts, debtTotal, requiredOf, roleNames, roles, savingOf, monthlyLiving, monthlyTarget, needsReason, savingSpeed, stageNames, stageProgress, sumOf, verdictOf, weekNumber,
+  accountOf, bufferGoal, cardTotal, debtOrder, guideOf, missedWeeks, playBasis, playFormula, needOf, openAccounts, debtTotal, requiredOf, roleNames, roles, savingOf, monthlyLiving, monthlyTarget, needsReason, savingSpeed, stageNames, stageProgress, sumOf, verdictOf, weekNumber,
   type Balances, type Formula, type Order, type Pass, type Program, type Report, type Transfer, type Withdrawal,
 } from '../../../supabase/functions/_shared/money.ts'
-import { dateLabel, money, monthsLabel, signed, won } from './format'
+import { dateLabel, money, monthsLabel, playRule, signed, won } from './format'
 import s from './terminal.module.css'
 
 export type Ply = 'white' | 'yellow' | 'pink'
@@ -66,11 +66,10 @@ const saveFor = { buffer: '작은 비상금', emergency: '비상금', savings: '
 const minus = (n: number) => (n ? `−${won(n)}` : '0')
 /**
  * Where play money comes from: the salary, less what is fixed and the envelopes that must be spent; play money is taken from what is left and the rest is saved.
- * Fixed money is the monthly payments only: repaying more is a choice, on its own line. `guided`: the trainer's rule made the play money.
+ * Fixed money is the monthly payments only: repaying more is a choice, on its own line. `rule`: the play money line's name, saying where the amount came from.
  * `week`: the week's play money. `payday`: the amounts are one payday's, so play money is that payday's share and the week follows on its own line.
  */
-function FormulaLines({ f, week, guided, payday }: { f: Formula; week: number; guided: boolean; payday: boolean }) {
-  const rule = guided ? '놀 돈 (절반, 월급 10%까지)' : '놀 돈'
+function FormulaLines({ f, week, rule, payday }: { f: Formula; week: number; rule: string; payday: boolean }) {
   return <div className={s.formula}>
     <Line name="월급" value={won(f.income)} />
     <Line name="정해진 돈(고정비·회비·상환)" value={minus(f.fixed + f.dues + f.debt)} />
@@ -94,7 +93,7 @@ export function GuidePaper({ p, o }: { p: Program; o: Order }) {
   const g = guideOf(p), f = playFormula(p, o)
   return <>
     <Head title="배분표" left="한 달" right={`월급 ${won(p.income)}`} />
-    <FormulaLines f={f} week={o.play} guided payday={false} />
+    <FormulaLines f={f} week={o.play} rule={playRule(playBasis(p, o.play))} payday={false} />
     <FirstDebt p={p} o={o} />
     <Rule />
     {g.short > 0 && <><div className={s.line}><span>모자란 돈</span><span>매달</span></div><p className={s.figure}>{money(g.short)}</p></>}
@@ -147,7 +146,8 @@ export function VerdictPaper({ p }: { p: Program }) {
   </>
 }
 
-export function OrderPaper({ p, o }: { p: Program; o: Order }) {
+/** `changed`: play money was changed on this payday. */
+export function OrderPaper({ p, o, changed = false }: { p: Program; o: Order; changed?: boolean }) {
   const firstSave = openAccounts(p).find(a => a.role === 'save')!.id
   const f = playFormula(p, o)
   return <>
@@ -155,7 +155,7 @@ export function OrderPaper({ p, o }: { p: Program; o: Order }) {
     {openAccounts(p).map(a => <Row key={a.id} cells={[a.id === p.salaryAccount ? `${a.name}에 남기기` : a.name, won(o.amounts[a.id]),
       a.role === 'food' || a.role === 'date' || a.role === 'sink' ? `${o.days}일 치` : !o.amounts[a.id] ? '' : a.id === firstSave ? saveFor[o.saveFor] : roleNames[a.role]]} />)}
     <Rule />
-    <FormulaLines f={f} week={o.play} guided={o.split.mode === 'guide' && !o.cut} payday />
+    <FormulaLines f={f} week={o.play} rule={o.cut ? '놀 돈' : playRule(playBasis({ ...p, split: o.split }, o.play, changed))} payday />
     <FirstDebt p={p} o={o} />
     <Rule />
     {o.split.mode === 'own' && <p className={s.note}>내 배분대로입니다.{o.income !== p.income && ' 달라진 월급은 저축에서 먼저 맞췄습니다.'}</p>}

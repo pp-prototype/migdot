@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { accountsOf, openAccounts, roleNames, type Role } from '../../../supabase/functions/_shared/money.ts'
 import { randomId } from '../../shared/lib/uuid'
-import { canDrop, dropAccount, type Setup } from './accounts'
+import { canDrop, dropAccount, moveSalary, type Setup } from './accounts'
 import s from './terminal.module.css'
 
 const roleChoices: Role[] = ['date', 'play', 'sink', 'save', 'fixed', 'debt']
@@ -35,6 +35,6 @@ export default function AccountForm({ value, onChange, keep = false, needed = []
       const account = e.target.value
       onChange(item.list === 'bills' ? { ...value, bills: value.bills.map(b => (b.id === item.id ? { ...b, account } : b)) } : { ...value, debts: value.debts.map(d => (d.id === item.id ? { ...d, account } : d)) })
     }}>{item.choices.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>)}
-    <label className={`${s.ask} ${s.wide}`}>월급이 들어오는 통장<select className={s.pick} value={value.salaryAccount} onChange={e => onChange({ ...value, salaryAccount: e.target.value })}>{open.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+    <label className={`${s.ask} ${s.wide}`}>월급이 들어오는 통장<select className={s.pick} value={value.salaryAccount} onChange={e => onChange(moveSalary(value, e.target.value))}>{open.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
   </div>
 }

@@ -64,11 +64,11 @@
 .keys [data-key=enter] { grid-row: span 2; border-image-source: url(/meta-wallet/keys/green-up.webp); color: #fff; }
 .keys [data-key=enter]:active { border-image-source: url(/meta-wallet/keys/green-down.webp); }
 .actions { display: flex; flex-wrap: wrap; gap: 9px 8px; align-content: start; }
-.actions button { flex: 1 1 auto; min-width: 44px; min-height: 50px; padding: 8px 12px; font-size: 17px; }
+.actions button { flex: 1 1 auto; min-width: 44px; min-height: 50px; padding: 8px 12px; font-size: 17px; word-break: keep-all; }
 .actions button:first-child:not(:disabled, [data-quiet=true]) { border-image-source: url(/meta-wallet/keys/green-up.webp); color: #fff; }
 .actions button:first-child:not(:disabled, [data-quiet=true]):active { border-image-source: url(/meta-wallet/keys/green-down.webp); }
 .actions button:disabled { color: var(--ink); filter: grayscale(1) brightness(.9); }
-.actions:has(> :nth-child(7)) { display: grid; grid-template-columns: repeat(4, 1fr); }
+.actions:has(> :nth-child(7)) { display: grid; grid-template-columns: repeat(3, 1fr); }
 .actions:has(> :nth-child(7)) button:nth-child(n):not(:disabled) { border-image-source: url(/meta-wallet/keys/ivory-up.webp); color: var(--ink); }
 
 .ask { display: grid; gap: 2px; font-size: 15px; }
@@ -166,6 +166,8 @@
   .keys button, .actions button { border-width: 10px 10px 14px; border-image-width: 10px 10px 14px; }
   .actions { flex-flow: column nowrap; }
   .actions button { flex: 0 0 auto; }
+  /* Many keys (a payday with its budgets) take two columns beside the screen; four would stack the words letter by letter. */
+  .actions:has(> :nth-child(7)) { grid-template-columns: repeat(2, 1fr); }
   .paper { padding: 22px 30px 34px; }
 }
 @media (prefers-reduced-motion: reduce) { .counter * { animation: none !important; transition: none !important; } }

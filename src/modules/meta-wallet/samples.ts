@@ -3,26 +3,32 @@ import {
   essentialWeek, weeklyOf, type Account, type Balances, type Program,
 } from '../../../supabase/functions/_shared/money.ts'
 
-export type SampleStage = 'closed' | 'measure' | 'verdict' | 'due' | 'payday' | 'rest' | 'play'
+export type SampleStage = 'closed' | 'measure' | 'verdict' | 'due' | 'payday' | 'rest' | 'play' | 'offer' | 'migrated'
 export const sampleStages: { id: SampleStage; label: string }[] = [
   { id: 'closed', label: '개통 전' }, { id: 'measure', label: '측정 중' }, { id: 'verdict', label: '측정 끝' },
-  { id: 'rest', label: '평소' }, { id: 'due', label: '보고일, 승인 앞' }, { id: 'payday', label: '월급날' }, { id: 'play', label: '놀 돈 통장' },
+  { id: 'rest', label: '평소' }, { id: 'due', label: '보고일, 승인 앞' }, { id: 'payday', label: '월급날' }, { id: 'play', label: '놀 돈 통장' }, { id: 'offer', label: '예산 제안' }, { id: 'migrated', label: '옮긴 기록' },
 ]
 
 /** Lives the program day by day through the real rules, so every sample is a state the app can reach. */
 export function sampleProgram(today: string, stage: SampleStage): Program | null {
   if (stage === 'closed') return null
+  // 'migrated' is 'rest' as a record moved from version 2 opens: no play account, and nothing asked yet.
+  if (stage === 'migrated') { const moved = sampleProgram(today, 'rest')!; delete moved.asked; return moved }
   // 'play' is 'due' with every envelope in its own account, a card paying part of the last weeks, one move between envelopes and one card bill.
   const split = stage === 'play'
-  const weeks = { measure: 2, verdict: 4, rest: 7, due: 8, payday: 6, play: 12 }[stage]
-  // 'rest' was reported yesterday; 'measure', 'due' and 'payday' stop just before today's step.
-  const lastDay = stage === 'verdict' ? today : stage === 'due' || split ? addDays(today, -7) : stage === 'payday' ? addDays(today, -3) : addDays(today, -1)
+  // 'offer' is a payday after three months counted by envelope, every envelope in its own account and food spent half again over its budget:
+  // the order offers to change the food budget.
+  const offer = stage === 'offer'
+  const many = split || offer
+  const weeks = { measure: 2, verdict: 4, rest: 7, due: 8, payday: 6, play: 12, offer: 14 }[stage]
+  // 'rest' was reported yesterday; 'measure', 'due', 'payday' and 'offer' stop just before today's step.
+  const lastDay = stage === 'verdict' ? today : stage === 'due' || split ? addDays(today, -7) : stage === 'payday' || offer ? addDays(today, -3) : addDays(today, -1)
   const openedAt = addDays(lastDay, -7 * (stage === 'due' || split ? weeks - 1 : weeks))
-  const payday = Number(addDays(today, stage === 'payday' ? 0 : 9).slice(8))
+  const payday = Number(addDays(today, stage === 'payday' || offer ? 0 : 9).slice(8))
   const dom = (n: number) => ((payday + n - 1) % 28) + 1
   const accounts: Account[] = [
     { id: 'fixed', name: '월급', role: 'fixed' }, { id: 'live', name: '식비', role: 'food' },
-    ...(split ? [{ id: 'date', name: '데이트', role: 'date' as const }, { id: 'play', name: '놀 돈', role: 'play' as const }, { id: 'sink', name: '나눠모으기', role: 'sink' as const }] : []),
+    ...(many ? [{ id: 'date', name: '데이트', role: 'date' as const }, { id: 'play', name: '놀 돈', role: 'play' as const }, { id: 'sink', name: '나눠모으기', role: 'sink' as const }] : []),
     { id: 'save', name: '비상금', role: 'save' }, { id: 'house', name: '전세 적금', role: 'save' }, { id: 'debt', name: '상환', role: 'debt' },
   ]
   // The card bill leaves food 17 days before the last report, inside the month the samples look back on.
@@ -35,9 +41,11 @@ export function sampleProgram(today: string, stage: SampleStage): Program | null
     bills: [{ id: 'rent', name: '월세', amount: 525_000, dom: dom(2), account: 'fixed' }, { id: 'phone', name: '통신', amount: 65_000, dom: dom(23), account: 'fixed' }, { id: 'insurance', name: '보험', amount: 110_000, dom: dom(24), account: 'fixed' }, { id: 'friends', name: '계모임', amount: 50_000, dom: dom(3), account: 'fixed', dues: true }],
     debts: [{ id: 'loan', name: '학자금', balance: 8_200_000, rate: 4.5, min: 250_000, dom: dom(24), account: 'debt' }, { id: 'card', name: '카드론', balance: 1_800_000, rate: 14, min: 60_000, dom: dom(4), account: 'debt' }],
     // 542,857 a month is 125,000 a week; split, the same is food and dates.
-    budgets: split ? { food: 400_000, date: 142_857, sink: 100_000 } : { food: 542_857, date: 0, sink: 0 },
+    budgets: many ? { food: 400_000, date: 142_857, sink: 100_000 } : { food: 542_857, date: 0, sink: 0 },
     cards: split ? [{ id: 'visa', name: '생활 카드', account: 'live', dom: cardDom }] : [], play: 0, split: { mode: 'guide', amounts: {} }, goal: { save: 50_000_000, saveMonths: 36, debtMonths: 12 },
     stage: 0, passes: [], choice: null, reports: [], transfers: [], withdrawals: [], raiseAsked: 0,
+    // Opened with every budget asked.
+    asked: { date: true, sink: true, play: true },
   }
   p.play = guideOf(p).play
   const items = [...p.bills, ...p.debts.map(d => ({ account: d.account, dom: d.dom, amount: d.min }))]
@@ -56,9 +64,9 @@ export function sampleProgram(today: string, stage: SampleStage): Program | null
       // 'play' also went over once in the month a payday has closed, so its summary has something to say.
       const late = day > addDays(lastDay, -7) || (split && day > addDays(lastDay, -35) && day <= addDays(lastDay, -28))
       const over = (stage === 'rest' || split) && late ? 40_000 / 7 : 0
-      if (!split) b.live -= (!p.choice ? 35_000 : (essentialWeek(p) + p.play - (p.reports.at(-1)?.over ?? 0)) / 7) + over
+      if (!many) b.live -= (!p.choice ? 35_000 : (essentialWeek(p) + p.play - (p.reports.at(-1)?.over ?? 0)) / 7) + over
       else if (!p.choice) { spend('live', 25_000); spend('date', 5_000); spend('play', 5_000) }
-      else { spend('live', weeklyOf(p.budgets.food) / 7); spend('date', weeklyOf(p.budgets.date) / 7); spend('play', (p.play - (p.reports.at(-1)?.over ?? 0)) / 7 + over) }
+      else { spend('live', weeklyOf(p.budgets.food) / 7 * (offer ? 1.5 : 1)); spend('date', weeklyOf(p.budgets.date) / 7); spend('play', (p.play - (p.reports.at(-1)?.over ?? 0)) / 7 + over) }
       for (const item of items) if (datesOf(item.dom, yesterday, day).length) b[item.account] -= item.amount
       // What the card spent leaves food on the card's payment day.
       if (split && owed && datesOf(cardDom, yesterday, day).length) { b.live -= owed; billed = owed; owed = 0 }
@@ -86,7 +94,7 @@ export function sampleProgram(today: string, stage: SampleStage): Program | null
       })
       billed = 0
       const last = p.reports.at(-1)!
-      if (needsReason(last)) p = explain(p, last.id, split ? '영화 예매가 겹침' : '친구 생일 저녁')
+      if (needsReason(last)) p = explain(p, last.id, split ? '영화 예매가 겹침' : offer ? '회식이 잦았다' : '친구 생일 저녁')
       if (p.stage === 0 && p.reports.length === 5 && stage !== 'verdict') p = choose(p, 'period', day, at(day, 21))
     }
   }

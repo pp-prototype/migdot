@@ -49,7 +49,7 @@ export default function Setup({ p, busy, save }: { p: Program; busy: boolean; sa
     <Rule />
     <h3>예산</h3>
     {(['food', 'date', 'sink'] as const).map(role => <Line key={role} name={`${roleNames[role]} 한 달`} value={won(p.budgets[role])} />)}
-    <p className={s.note}>예산은 월급날에만 바꿀 수 있습니다. 월급날 단말기의 이체 지시서에서 고칩니다.</p>
+    <p className={s.note}>예산은 월급날에만 바꿀 수 있습니다. 월급날 단말기에서 식비·데이트비·모아쓰기 예산을 고칩니다. 통장은 있는데 0원인 데이트비·모아쓰기 예산은 단말기를 열 때 한 번 묻습니다.</p>
     <Rule />
     <h3>보고하는 요일</h3>
     <div className={s.days} role="group" aria-label="보고하는 요일">{weekdays.map((day, i) => <button key={day} type="button" disabled={busy} aria-pressed={p.reportDay === i + 1} onClick={() => void put(from => ({ ...from, reportDay: i + 1 }), `${day}요일에 보고합니다.`)}>{day}</button>)}</div>

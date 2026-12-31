@@ -1,6 +1,9 @@
-import { money } from '../../../supabase/functions/_shared/money.ts'
+import { money, type playBasis } from '../../../supabase/functions/_shared/money.ts'
 
 export { money }
+const playRules = { guide: '놀 돈 (절반, 월급 10%까지)', verdict: '놀 돈 (측정 판정)', payday: '놀 돈 (월급날에 정함)' }
+/** The play money line's name, by where the amount came from. */
+export const playRule = (basis: ReturnType<typeof playBasis>) => (basis ? playRules[basis] : '놀 돈')
 const seoulDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' })
 export const seoulToday = () => seoulDate.format(Date.now())
 const number = new Intl.NumberFormat('ko-KR')

@@ -32,6 +32,8 @@ export default function Opening({ today, busy, create }: { today: string; busy: 
   const guided: Program = {
     ...money0, budgets, cards: [], version: 3, openedAt: today, reportDay: 1, play: guideOf({ ...d, budgets }).play, split: { mode: 'guide', amounts: {} }, goal: { save, saveMonths: saveMonths || 1, debtMonths: debtMonths || saveMonths || 1 },
     stage: 0, passes: [], choice: null, reports: [], transfers: [], withdrawals: [], raiseAsked: 0,
+    // Opening asked every budget, and play money gets its account here if wanted: nothing is asked again on the desk.
+    asked: { date: true, sink: true, play: true },
   }
   const order = monthlyOrder(guided)
   // Amounts of an account that was dropped again do not count.

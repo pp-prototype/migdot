@@ -2,12 +2,12 @@ import { useCallback, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { randomId } from '../../shared/lib/uuid'
 import {
-  accountOf, addReport, budgetOffers, cardBillsDue, envelopeId, envelopePace, envelopes, choose, confirmTransfer, daysBetween, dueDay, expected, explain, guideOf, lastReport, measureState, missedWeeks, monthlyOrder, mustType, needsReason,
-  nextPayday, openAccounts, pendingPayday, plannedBalances, playFormula, playLeft, playNow, raiseOffer, risenBy, roleNames, setBudgets, sumOf, transferOrder, undoReport, verdictOf, weekLines, withdraw,
+  accountOf, addReport, budgetAsks, budgetOffers, cardBillsDue, envelopeId, envelopePace, envelopes, choose, confirmTransfer, daysBetween, dueDay, expected, explain, guideOf, lastReport, markAsked, measureState, missedWeeks, monthlyOrder, mustType, needsReason,
+  nextPayday, openAccounts, pendingPayday, plannedBalances, playAccountAsk, playBasis, playFormula, playLeft, playNow, raiseOffer, risenBy, roleNames, setBudgets, sumOf, transferOrder, undoReport, verdictOf, weekLines, withdraw,
   type Balances, type ChoiceKind, type Envelope, type Move, type Pass, type Program, type ReportInput, type Role, type Split,
 } from '../../../supabase/functions/_shared/money.ts'
 import { Crt, Typed } from './Crt'
-import { dateLabel, money, object, passReason, weekdays, won } from './format'
+import { dateLabel, money, object, passReason, playRule, weekdays, won } from './format'
 import { BalanceRow, DonePaper, OrderPaper, Paper, PassPaper, SplitPaper, StatementHead, VerdictPaper, WithdrawalPaper } from './Papers'
 import { splitLeft } from './accounts'
 import SplitForm from './SplitForm'
@@ -16,8 +16,9 @@ import s from './terminal.module.css'
 
 export type Save = (make: (p: Program) => Program) => Promise<Program | null>
 /**
- * A report, asked in this order: the balances of `queue`, the card bills that left since the last report, where money
- * that rose in an envelope came from (with those bills taken off) and, on the report that closes the week, what each envelope paid by card. `sent`: on its way, or failed.
+ * A report, asked in this order: the balances of `queue`, the card bills that left since the last report (and, for a bill that left a locked account,
+ * which envelope's money covered it), where money that rose in an envelope came from (with those bills taken off) and, on the report that closes the week,
+ * what each envelope paid by card. `sent`: on its way, or failed.
  */
 type Reporting = {
   kind: 'report'; queue: string[]; step: number; typed: Balances; draft: number | null; asked?: boolean; sent: boolean; before: Balances
@@ -26,6 +27,10 @@ type Reporting = {
   moves: Move[]
   /** In cardBillsDue order; a 0 answers the question and is dropped on saving. */
   bills: { card: string; amount: number }[]
+  /** A bill that left a locked account, waiting for which envelope's money paid it. */
+  cover?: { card: string; account: string; amount: number }
+  /** Envelope money that went to a locked account to pay a card bill: a move, so the envelope does not count it twice. */
+  covers: Move[]
   /** Envelopes to ask for card money; empty between report days. */
   ask: Envelope[]
   card: Partial<Record<Envelope, number>>
@@ -34,10 +39,11 @@ type Mode =
   | { kind: 'rest' }
   | Reporting
   | { kind: 'withdraw'; account: string | null; amount: number; typed: boolean }
-  | { kind: 'payday'; income: number; play: number; split: Split; field: 'income' | 'play' | 'split' | 'food' | 'date' | null; own: Balances; budgets: Partial<Program['budgets']>; later?: boolean }
+  | { kind: 'payday'; income: number; play: number; split: Split; field: 'income' | 'play' | 'split' | Budget | null; own: Balances; budgets: Partial<Program['budgets']>; later?: boolean; wrong?: boolean }
   | { kind: 'passed'; pass: Pass }
   | { kind: 'slip'; id: string }
 
+type Budget = keyof Program['budgets']
 const rest: Mode = { kind: 'rest' }
 /** A new record's id and time, taken when it is saved. */
 const stamp = () => ({ id: randomId(), at: Date.now() })
@@ -55,8 +61,8 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
     const queue = mustType(from, today)
     // Card money is asked once a week, on the report that closes it; the first report and reports between are not asked.
     const closing = from.reports.length > 0 && today >= dueDay(from)
-    const ask = closing ? (['food', 'date', 'play'] as const).filter(e => envelopeId(from, e)) : []
-    return { kind: 'report', queue, step: 0, typed: {}, draft: prefill(from, queue[0], before), sent: false, before, rise: null, moves: [], bills: [], ask, card: {} }
+    const ask = closing ? envelopes.filter(e => envelopeId(from, e)) : []
+    return { kind: 'report', queue, step: 0, typed: {}, draft: prefill(from, queue[0], before), sent: false, before, rise: null, moves: [], bills: [], covers: [], ask, card: {} }
   }
   const [mode, setMode] = useState<Mode>(() => (begin ? startReport(p) : rest))
   const navigate = useNavigate()
@@ -66,6 +72,8 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
   // A new report is typed out once; coming back to it after a pass or a reason shows it at once.
   const [typedFor, setTypedFor] = useState<string | null>(null)
   const onTyped = useCallback((id: string) => setTypedFor(id), [])
+  /** The monthly amount typed for a budget asked once. */
+  const [budget, setBudget] = useState(0)
   const planned = plannedBalances(p, today)
   const last = lastReport(p)
   /** The latest record is a report: the CRT stands where the paper comes out. */
@@ -86,9 +94,10 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
       setMode({ ...m, sent: true })
       const bills = m.bills.filter(b => b.amount > 0)
       const card = Object.fromEntries(Object.entries(m.card).filter(([, n]) => n))
+      const moves = [...m.covers, ...m.moves]
       const entry: ReportInput = {
         ...stamp(), day: today, typed: m.typed,
-        ...(Object.keys(card).length ? { card } : {}), ...(m.moves.length ? { moves: m.moves } : {}), ...(bills.length ? { cardBills: bills } : {}),
+        ...(Object.keys(card).length ? { card } : {}), ...(moves.length ? { moves } : {}), ...(bills.length ? { cardBills: bills } : {}),
       }
       await finish(await save(from => addReport(from, entry)), p.passes.length)
     }
@@ -113,9 +122,17 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
       return true
     }
     const cancel = () => (p.reports.length ? setMode(rest) : setMode(startReport(p)))
-    const due = !id ? dues[mode.bills.length] : undefined
-    const rise = !id && !due && mode.rise ? mode.rise[mode.moves.length] : undefined
-    const envelope = !id && !rise && !due ? mode.ask.find(e => !(e in mode.card)) : undefined
+    const cover = !id ? mode.cover : undefined
+    const due = !id && !cover ? dues[mode.bills.length] : undefined
+    const rise = !id && !cover && !due && mode.rise ? mode.rise[mode.moves.length] : undefined
+    const envelope = !id && !cover && !rise && !due ? mode.ask.find(e => !(e in mode.card)) : undefined
+    /** A bill written down; one that left a locked account asks next which envelope's money paid it. */
+    const billed = (amount: number) => {
+      const bills = [...mode.bills, { card: due!.card.id, amount }]
+      if (amount > 0 && !isSpending(accountOf(p, due!.card.account).role)) setMode({ ...mode, bills, cover: { card: due!.card.id, account: due!.card.account, amount } })
+      else go({ ...mode, bills })
+    }
+    const covered = (from: string | null) => go({ ...mode, cover: undefined, covers: from ? [...mode.covers, { from, to: cover!.account, amount: cover!.amount }] : mode.covers })
     const amountOf = (a: string) => typed[a] ?? expected(p, a, today) ?? 0
     // What rose was moved at least; more was moved when some of it was spent since.
     const moved = (from: string | null) => go({ ...mode, moves: [...mode.moves, { from, to: rise!.account, amount: Math.max(draft ?? 0, rise!.amount) }] })
@@ -127,6 +144,14 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
           sub: mode.asked ? '봉투 통장은 잔액을 찍어야 긁힙니다.' : planned[id] !== null ? `계획 ${won(planned[id])}` : '뱅크 앱에 보이는 금액 그대로 찍으세요.',
           card: { role: accountOf(p, id).role, name: accountOf(p, id).name, note: queue.length > 1 ? `${step + 1}/${queue.length}` : '', onSwipe: swipe },
           pad: { value: draft ?? 0, onChange: n => setMode({ ...mode, draft: n, asked: false }), onEnter: swipe, enter: '긁기', onCancel: cancel },
+        }
+      : cover ? {
+          say: `${p.cards.find(c => c.id === cover.card)?.name ?? '카드'}값 ${won(cover.amount)}은 어느 봉투의 돈으로 냈습니까?`,
+          sub: `${accountOf(p, cover.account).name} 통장에서 나갔습니다. 봉투 돈을 옮겨 메웠으면 그 봉투를, 아니면 따로 냄을 누르세요.`,
+          body: <>
+            <AccountList p={p} ids={openAccounts(p).filter(a => isSpending(a.role)).map(a => a.id)} amount={amountOf} onPick={a => covered(a)} />
+            <button type="button" className={s.plain} onClick={() => covered(null)}>따로 냄</button>
+          </>,
         }
       : rise ? {
           say: `${accountOf(p, rise.account).name} 통장이 ${won(rise.amount)} 늘었습니다. 어느 통장에서 옮겼습니까?`,
@@ -140,7 +165,7 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
       : due ? {
           say: `${due.card.name}값이 얼마 나갔습니까?`,
           sub: `${accountOf(p, due.card.account).name} 통장에서 나간 금액을 찍으세요.${due.guess ? ' 보고한 카드 금액을 미리 채웠습니다.' : ''}`,
-          pad: { value: draft ?? 0, onChange: n => setMode({ ...mode, draft: n }), onEnter: () => go({ ...mode, bills: [...mode.bills, { card: due.card.id, amount: draft ?? 0 }] }), enter: '확인', onCancel: cancel },
+          pad: { value: draft ?? 0, onChange: n => setMode({ ...mode, draft: n }), onEnter: () => billed(draft ?? 0), enter: '확인', onCancel: cancel },
         }
       : {
           say: `이번 주 카드로 쓴 ${object(roleNames[envelope!])} 찍으세요.`, sub: '카드로 쓴 만큼 그 봉투의 쓴 돈으로 셉니다. 카드값은 결제일 뒤 보고에서 묻습니다.',
@@ -150,7 +175,7 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
             {mode.ask.length > 1 && envelope === mode.ask[0] && <button type="button" className={s.plain} onClick={() => void submit({ ...mode, card: {} })}>카드 안 썼습니다</button>}
           </div>,
         }
-    return <Terminal screen={screen} busy={busy} padKey={`${step}-${mode.moves.length}-${mode.bills.length}-${Object.keys(mode.card).length}`} paper={<Paper label="주간 명세서">
+    return <Terminal screen={screen} busy={busy} padKey={`${step}-${mode.moves.length}-${mode.bills.length}-${mode.covers.length}-${Object.keys(mode.card).length}`} paper={<Paper label="주간 명세서">
       <Feed><StatementHead p={p} day={today} /></Feed>
       {Object.keys(typed).map(a => <Feed key={a}><BalanceRow p={p} id={a} amount={typed[a]} against={planned[a]} /></Feed>)}
     </Paper>} />
@@ -196,6 +221,8 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
     const send = async (e: FormEvent) => {
       e.preventDefault()
       if (!reason.trim()) return
+      // The report was already shown: the reason added to it prints at once, even if it was still being typed.
+      setTypedFor(last.id)
       if (await save(from => explain(from, last.id, reason.trim()))) setReason('')
     }
     const gone = last.missing[0]
@@ -203,6 +230,26 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
       say: last.over ? `놀 돈을 ${money(last.over)} 넘겼습니다.` : `${accountOf(p, gone.account).name} 통장이 ${money(gone.amount)} 줄었습니다.`,
       body: <form id="reason-form" onSubmit={e => void send(e)}><label className={s.ask}>어디에 썼는지 한 줄로 보고하세요.<input value={reason} maxLength={60} autoComplete="off" onChange={e => setReason(e.target.value)} /></label></form>,
       actions: [{ label: '이유 보고', onClick: () => document.querySelector<HTMLFormElement>('#reason-form')?.requestSubmit(), disabled: !reason.trim() }],
+    }} />
+  }
+
+  /* ---- asked once: a budget never set, a play account never added ---- */
+  const unset = budgetAsks(p)[0]
+  if (unset) {
+    const answer = (n: number) => void save(from => markAsked(n > 0 ? setBudgets(from, { [unset]: n }) : from, unset)).then(next => { if (next) setBudget(0) })
+    return <Terminal busy={busy} paper={latest} wide={onCrt} padKey={`budget-${unset}`} screen={{
+      say: `한 달 ${object(`${roleNames[unset]} 예산`)} 찍으세요.`,
+      sub: `${accountOf(p, envelopeId(p, unset)!).name} 통장의 예산이 아직 없습니다. 처음 한 번만 묻고, 바꾸는 것은 월급날에 합니다. 0이면 묻지 않습니다.`,
+      body: <button type="button" className={s.plain} onClick={() => answer(0)}>정하지 않기</button>,
+      pad: { value: budget, onChange: setBudget, onEnter: () => answer(budget), enter: '확인', onCancel: () => answer(0) },
+    }} />
+  }
+  if (playAccountAsk(p)) {
+    const done = (then?: () => void) => void save(from => markAsked(from, 'play')).then(next => { if (next) then?.() })
+    return <Terminal busy={busy} paper={latest} wide={onCrt} screen={{
+      say: '놀 돈 통장이 없습니다.',
+      sub: '지금은 놀 돈을 식비 통장과 함께 판정합니다. 설정에서 놀 돈 통장을 더하면 놀 돈만 그 통장으로 판정합니다. 한 번만 알립니다.',
+      actions: [{ label: '설정에서 더하기', onClick: () => done(() => navigate('/meta-wallet/setup')) }, { label: '지금은 넘기기', onClick: () => done() }],
     }} />
   }
 
@@ -234,23 +281,28 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
     const field = edit.field
     const offer = offers.find(x => x.envelope === field)
     const budgetSay = offers.map(x => `${roleNames[x.envelope]} 예산 ${won(priced.budgets[x.envelope])}, 석 달 평균 ${won(x.average)}입니다.`).join(' ')
-    const screen: Screen = field === 'food' || field === 'date'
-      ? { say: `한 달 ${object(`${roleNames[field]} 예산`)} 찍으세요.`, sub: offer ? `석 달 평균 ${won(offer.average)}. 이번 월급날부터 씁니다.` : undefined,
-          pad: { value: priced.budgets[field], onChange: n => setMode({ ...edit, budgets: { ...edit.budgets, [field]: n } }), onEnter: back, enter: '확인',
-            onCancel: () => setMode({ ...edit, budgets: Object.fromEntries(Object.entries(edit.budgets).filter(([key]) => key !== field)), field: null }) } }
+    // Every envelope with its own account can be budgeted here; the month's close only says which ones it would change.
+    const budgetFields = (['food', 'date', 'sink'] as const).filter(e => envelopeId(p, e))
+    const typedBudget = field === 'food' || field === 'date' || field === 'sink' ? edit.budgets[field] ?? priced.budgets[field] : 0
+    const screen: Screen = field === 'food' || field === 'date' || field === 'sink'
+      ? { say: `한 달 ${object(`${roleNames[field]} 예산`)} 찍으세요.`,
+          sub: edit.wrong ? '식비 예산은 1,000원부터 찍으세요.' : offer ? `석 달 평균 ${won(offer.average)}. 이번 월급날부터 씁니다.` : '이번 월급날부터 씁니다.',
+          pad: { value: typedBudget, onChange: n => setMode({ ...edit, budgets: { ...edit.budgets, [field]: n }, wrong: false }),
+            onEnter: () => (field === 'food' && typedBudget < 1000 ? setMode({ ...edit, wrong: true }) : back()), enter: '확인',
+            onCancel: () => setMode({ ...edit, budgets: Object.fromEntries(Object.entries(edit.budgets).filter(([key]) => key !== field)), field: null, wrong: false }) } }
       : field ? { say: field === 'income' ? '들어온 월급을 찍으세요.' : '한 주 놀 돈을 찍으세요.', sub: field === 'play' ? '다음 월급날까지 바꿀 수 없습니다.' : undefined,
           pad: { value: edit[field], onChange: n => setMode({ ...edit, [field]: n }), onEnter: back, enter: '확인', onCancel: () => setMode({ ...edit, [field]: p[field], field: null }) } }
       : { say: asking ? `석 달을 지켰습니다. 놀 돈을 한 주 ${money(raise)}으로 줄이면 저축이 10% 오릅니다.` : offers.length ? `${budgetSay} 고치세요.` : '월급날입니다. 아래대로 이체하세요.',
           sub: offers.length && !asking ? '고친 예산으로 아래 지시서가 바뀝니다. 이체를 마친 뒤 누르세요.' : '이체를 마친 뒤 누르세요.',
           actions: [{ label: '이체했습니다', onClick: () => void send() },
             ...(asking ? [{ label: '10% 올리기', onClick: () => setMode({ ...edit, play: raise }) }] : []),
-            ...offers.map(x => ({ label: `${roleNames[x.envelope]} 예산`, onClick: () => setMode({ ...edit, field: x.envelope }) })),
+            ...budgetFields.map(e => ({ label: `${roleNames[e]} 예산`, onClick: () => setMode({ ...edit, field: e }) })),
             { label: '월급 금액', onClick: () => setMode({ ...edit, field: 'income' }) },
             ...(own ? [{ label: '내 배분 고치기', onClick: () => setMode({ ...edit, field: 'split', own: edit.split.amounts }) }, { label: '교관 권장으로', onClick: () => setMode({ ...edit, split: { mode: 'guide', amounts: edit.split.amounts }, play: guideOf(priced).play }) }]
               : [{ label: '놀 돈', onClick: () => setMode({ ...edit, field: 'play' }) }, { label: '내 배분 넣기', onClick: () => setMode({ ...edit, field: 'split', own: sumOf(edit.split.amounts) === p.income ? edit.split.amounts : monthlyOrder(priced).amounts }) }]),
             { label: '결산 보기', onClick: () => navigate('/meta-wallet/records', { state: { from: 'payday' } }) },
             { label: '아직 안 들어옴', onClick: () => setMode({ ...edit, later: true }) }] }
-    return <Terminal busy={busy} screen={screen} padKey={field ?? ''} paper={<Paper label="이체 지시서"><Feed><OrderPaper p={priced} o={o} /></Feed></Paper>} />
+    return <Terminal busy={busy} screen={screen} padKey={field ?? ''} paper={<Paper label="이체 지시서"><Feed><OrderPaper p={priced} o={o} changed={edit.play !== p.play} /></Feed></Paper>} />
   }
 
   /* ---- measured long enough: the verdict ---- */
@@ -279,7 +331,7 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
   const measuring = p.stage === 0 ? measureState(p, today).left : null
   const food = envelopePace(p, today).find(e => e.envelope === 'food')!
   const spare = { say: '이번 주 놀 돈', amount: money(playLeft(p)), sub: <>
-    {`놀 돈 월 ${money(playFormula(p).play)}${p.split.mode === 'guide' ? ' = 남는 돈의 절반' : ''} · 이번 주 몫 ${money(playNow(p))}`}<br />
+    {`${playRule(playBasis(p, p.play))} 월 ${money(playFormula(p).play)} · 이번 주 몫 ${money(playNow(p))}`}<br />
     {measuring !== null ? `측정 ${measuring}일 남음. 넘겨도 깎지 않습니다. ` : `월급날까지 ${food.days}일. `}식비 하루 {money(food.daily)}.
   </> }
   const all = mustType(p, today).some(a => !isSpending(accountOf(p, a).role))
