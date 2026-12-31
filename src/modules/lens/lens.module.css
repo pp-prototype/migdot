@@ -359,3 +359,11 @@
   .editList li { flex-wrap: wrap; }
   .editList li span { overflow-wrap: anywhere; }
 }
+.outcome { margin: 10px 0 14px; line-height: 1.65; word-break: keep-all; overflow-wrap: anywhere; }
+.conditions { display: grid; gap: 8px; list-style: none; margin: 10px 0 0; padding: 0; }
+.conditions li { display: flex; align-items: baseline; gap: 8px; overflow-wrap: anywhere; }
+.conditions span { flex: none; color: var(--blue-soft); font-size: 12px; }
+.conditions [data-done=true] span { color: var(--green); }
+.fullRow { grid-column: 1 / -1; }
+.fullRow summary { cursor: pointer; color: var(--blue-soft); }
+.tierEdit .check { display: flex; margin-top: 6px; }

@@ -162,6 +162,17 @@ test.describe('렌즈 · 시즌', () => {
     expect(tierOf(unclear(gated, 'lucid'))).toBe(6)
   })
 
+  test('브론즈 필수 미션을 모두 완료해야 점수가 충분해도 승급하고, 취소하면 내려간다', () => {
+    const p = withPoints(laddered(), 'sym', 5000)
+    p.tiers![0].required = ['sym', 'lucid']
+    const one = clear(p, 'sym', at(THU))
+    expect(tierOf(one)).toBe(-1)
+    expect(nextGoal(one)?.id).toBe('lucid')
+    const both = clear(one, 'lucid', at(THU))
+    expect(tierOf(both)).toBe(9)
+    expect(tierOf(unclear(both, 'lucid'))).toBe(-1)
+  })
+
   test('다음 목표는 관문, 잠긴 관문이면 그 선행, 아니면 가장 큰 열린 미션', () => {
     expect(nextGoal(withPoints(laddered(), 'lucid', 2000))?.id).toBe('lucid')
     const sym = clear(laddered(), 'sym', at(THU))
@@ -196,7 +207,7 @@ test.describe('렌즈 · 시즌', () => {
   })
 
   test('티어가 오르면 사실만 알린다', () => {
-    expect(systemLine({ kind: 'tier', from: '실버', to: '골드', reward: '골드 훈장, 칭호' })).toBe('[SYSTEM] 실버 → 골드. 보상: 골드 훈장, 칭호')
+    expect(systemLine({ kind: 'tier', from: '실버', to: '골드', outcome: '30단계 격파' })).toBe('[SYSTEM] 실버 → 골드. 30단계 격파')
   })
 })
 
@@ -338,29 +349,29 @@ const tab = (page: Page, name: string) => page.getByRole('tablist', { name: '미
 const toast = (page: Page) => page.getByRole('status')
 
 test.describe('렌즈 · 대시보드', () => {
-  test('첫 화면에 티어, 점수, 다음 티어까지, 이번 주 패스, 짬 코인이 보인다', async ({ page }) => {
+  test('첫 화면에 티어, 점수, 다음 티어까지, 주간 및 누적 숙제이 보인다', async ({ page }) => {
     await openLens(page)
     const tier = page.getByLabel('내 티어 실버')
     await expect(tier).toContainText('9,000점')
     await expect(tier).toContainText('골드까지 5,000점 남음')
-    await expect(page.getByText('이번 주 패스 100/500')).toBeVisible()
-    await expect(page.getByLabel('짬 코인 6,300')).toBeVisible()
+    await expect(page.getByText('이번 주 숙제 1/13')).toBeVisible()
+    await expect(page.getByLabel('누적 숙제 21회')).toBeVisible()
     await expect(tab(page, '레벨')).toHaveAttribute('aria-selected', 'true')
     await expect(row(page, '다문천왕 250레벨 달성')).toContainText('+3,000')
     await tab(page, '관문').click()
     await expect(row(page, '다문천왕 260레벨 확장 완료')).toHaveAttribute('data-state', 'locked')
   })
 
-  test('주간 성장을 완료하면 패스와 짬 코인이 오르고, 다시 누르면 되돌릴지 묻는다', async ({ page }) => {
+  test('주간 성장을 완료하면 주간 및 누적 횟수이 오르고, 다시 누르면 되돌릴지 묻는다', async ({ page }) => {
     await openLens(page)
     await tab(page, '주간 성장').click()
     const quest = row(page, '민쿤의 진시황의 전설 주간 퀘스트')
     await quest.getByRole('button', { name: '완료' }).click()
-    await expect(page.getByText('이번 주 패스 200/500')).toBeVisible()
-    await expect(page.getByLabel('짬 코인 6,600')).toBeVisible()
+    await expect(page.getByText('이번 주 숙제 2/13')).toBeVisible()
+    await expect(page.getByLabel('누적 숙제 22회')).toBeVisible()
     page.once('dialog', dialog => dialog.dismiss())
-    await quest.getByRole('button', { name: '받음' }).click()
-    await expect(page.getByText('이번 주 패스 200/500')).toBeVisible()
+    await quest.getByRole('button', { name: '되돌리기' }).click()
+    await expect(page.getByText('이번 주 숙제 2/13')).toBeVisible()
   })
 
   test('미션을 깨면 점수가 오르고, 문턱을 넘으면 티어가 오른다', async ({ page }) => {
@@ -371,19 +382,23 @@ test.describe('렌즈 · 대시보드', () => {
     await expect(tier).toContainText('12,000점')
     await expect(tier).toContainText('골드까지 2,000점 남음')
     await mission(page, '상시 강주박 수단 확보').click()
-    await expect(toast(page)).toContainText('[SYSTEM] 실버 → 골드. 보상:')
+    await expect(toast(page)).toContainText('[SYSTEM] 실버 → 골드. 다문천왕부와 상시 강주박 수단을 확보했다.')
     await expect(page.getByLabel('내 티어 골드')).toBeVisible()
   })
 
-  test('사다리에서 티어를 고르면 보상과 관문이 보이고, 내가 정한 보상을 적을 수 있다', async ({ page }) => {
+  test('실버 도달 상태와 골드 필수 미션, 브론즈 기록을 확인한다', async ({ page }) => {
     await openLens(page)
-    await page.getByRole('button', { name: '마스터 62,000점' }).click()
-    const rewards = page.getByRole('region', { name: '마스터 보상' })
-    await expect(rewards).toContainText('관문: 다문천왕 260레벨 확장 완료')
-    await rewards.getByRole('button', { name: '내가 정한 보상 적기' }).click()
-    await rewards.getByLabel('내가 정한 보상').fill('치킨')
-    await rewards.getByRole('button', { name: '저장' }).click()
-    await expect(rewards).toContainText('치킨')
+    await expect(page.getByLabel('내 티어 실버')).toContainText('무도장 개인전 30단계를 격파')
+    const gold = page.getByRole('region', { name: '골드 도달 조건' })
+    await expect(gold).toContainText('필수 미션 0/2')
+    await tab(page, '수집·제작').click()
+    await mission(page, '다문천왕부 확보').click()
+    await expect(gold).toContainText('필수 미션 1/2')
+    await page.getByRole('button', { name: '브론즈 3,000점' }).click()
+    const bronze = page.getByRole('region', { name: '브론즈 도달 조건' })
+    await expect(bronze).toContainText('화포장 오문 사냥터에 진입')
+    await expect(bronze).toContainText('필수 미션 2/2')
+    await expect(page.getByText(/칭호|훈장|짬 코인|이번 주 패스/)).toHaveCount(0)
   })
 
   test('깬 미션에 사진을 붙이고, 되돌렸다 다시 깨도 사진이 남는다', async ({ page }) => {
@@ -483,10 +498,10 @@ test.describe('렌즈 · 클라우드', () => {
     const store = await cloudLens(page, { delay: 500 })
     await page.goto('/lens')
     await tab(page, '주간 성장').click()
-    await expect(page.getByText('이번 주 패스 0/500')).toBeVisible()
+    await expect(page.getByText('이번 주 숙제 0/2')).toBeVisible()
     await row(page, '주간 보스').getByRole('button', { name: '완료' }).click()
     await row(page, '주간 퀘스트').getByRole('button', { name: '완료' }).click()
-    await expect(page.getByText('이번 주 패스 200/500')).toBeVisible()
+    await expect(page.getByText('이번 주 숙제 2/2')).toBeVisible()
     await expect.poll(() => pressesOf(store)).toEqual(['c1', 'c2'])
   })
 
@@ -539,11 +554,15 @@ test.describe('렌즈 · 새 프로젝트', () => {
     await expect(submit).toBeDisabled()
     await reply.fill(fixture('answer-other.md'))
     await expect(page.getByText(/티어는 앱이 계산/)).toBeVisible()
-    const raw = fixture('answer-v3.md')
+    const raw = fixture('answer-v3.md').replace('브론즈 | 3000 | 관문: 없음', '브론즈 | 3000 | 관문: 없음 | 상태: 첫 사냥터 진입 | 필수: 화포장 오문 사냥터 진입; 다문천왕 230레벨 달성')
+    await reply.fill(raw.replace('필수: 화포장', '필수: 오타'))
+    await expect(submit).toBeDisabled()
     await reply.fill(raw)
     await expect(page.getByText('업적 24 · 숙제 13 · 티어 10 · 근거 16')).toBeVisible()
     await submit.click()
     await expect(page.locator('ol li')).toHaveCount(10)
+    await expect(page.locator('ol li').first()).toContainText('첫 사냥터 진입')
+    await expect(page.locator('ol li').first()).toContainText('필수: 다문천왕 230레벨 달성')
     await expect(page.locator('ol li').nth(7)).toContainText('관문: 다문천왕 260레벨 확장 완료')
     const p = projectFromAnswer(readAnswer(raw), { subject: '', goal: '', weeklyHours: 3, now: new Date(), prompt: '', raw })
     for (const hours of [3, 6, 10]) {
@@ -603,6 +622,6 @@ test.describe('렌즈 · 고치기', () => {
     page.once('dialog', d => d.accept())
     await page.getByLabel('민쿤의 진시황의 전설 주간 퀘스트 지우기').click()
     await page.getByText('보드로').click()
-    await expect(page.getByLabel('짬 코인 6,600')).toBeVisible()
+    await expect(page.getByLabel('누적 숙제 22회')).toBeVisible()
   })
 })

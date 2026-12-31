@@ -24,7 +24,9 @@ export function buildPrompt({ subject, goal, state, asOf }: IntakeInput): string
    - 시간: 그 미션만 하는 데 드는 순수 플레이 시간(최소~최대, 시간 단위). 선행 미션의 시간은 넣지 않는다.
    - 선행: 먼저 깨야 하는 미션의 제목을 그대로. 없으면 "없음".
 4. 매주 하면 미션을 앞당기는 숙제를 적는다. 1회 걸리는 분과, 채우는 미션의 제목을 적는다. 숙제는 10개까지.
-5. 이 목표를 12주 시즌의 10단계 티어로 나눈다. 티어 이름은 아래 순서 그대로 쓰고, 점수 문턱은 오름차순이며 마지막은 미션 점수 합 이하다. 마스터, 그랜드마스터, 챌린저에는 그 목표의 상징적인 고비가 되는 관문 미션을 하나씩 고른다(제목은 미션 목록과 똑같이).
+5. 이 목표를 12주 시즌의 10단계 티어로 나눈다. 티어 이름은 아래 순서 그대로 쓰고, 점수 문턱은 오름차순이며 마지막은 미션 점수 합 이하다. 브론즈부터 챌린저까지 각 단계에 새로 달성한 상태를 한 문장으로 적는다. 구체적인 장소, 수량, 단계나 전직명을 쓰고 칭호와 감상은 쓰지 않는다. 예: "수련서 3권을 마치고 첫 사냥터에 진입했다." 예시 수치를 그대로 쓰지 말고 확인된 정보만 쓴다.
+   - 모든 티어에 그 상태를 증명하는 필수 미션을 1~3개 적는다. 제목은 업적 목록 그대로 쓰고 여러 개면 세미콜론으로 나눈다. 이전 단계에서 이미 요구한 것은 반복하지 않는다. 선행 조건을 먼저 배치한다.
+   - 마스터, 그랜드마스터, 챌린저에는 그 목표의 상징적인 고비가 되는 관문 미션을 하나씩 고른다(제목은 미션 목록과 똑같이).
 6. 근거로 쓴 자료의 제목과 URL을 적는다. URL은 링크 문법 없이 주소만 쓴다. 근거는 8개까지.
 
 # 형식
@@ -41,7 +43,7 @@ export function buildPrompt({ subject, goal, state, asOf }: IntakeInput): string
 - <제목> | <1회 분>분 | 채움: <업적 제목> 또는 없음
 
 ## 티어
-${TIER_NAMES.map((name, i) => `- ${name} | <점수> | 관문: ${i >= 7 ? '<업적 제목>' : '없음'}`).join('\n')}
+${TIER_NAMES.map((name, i) => `- ${name} | <점수> | 관문: ${i >= 7 ? '<업적 제목>' : '없음'} | 상태: <구체적인 도달 상태> | 필수: <업적 제목>; <업적 제목>`).join('\n')}
 
 ## 근거
 - <자료 제목> | <URL>
@@ -129,16 +131,30 @@ export function readAnswer(md: string): Answer {
   let tierNote: Answer['tierNote'] = 'auto'
   const tierLines = sections['티어'] ?? []
   if (tierLines.length) {
-    const read = tierLines.map(cells).map(([name, need, gate]) => ({ name, need: Number((need ?? '').replace(/[^\d]/g, '')), gate: (gate ?? '').replace(/^관문:\s*/, '') }))
-    const ordered = read.length === TIER_NAMES.length && read.every((t, i) => t.need > 0 && (!i || t.need > read[i - 1].need))
+    const read = tierLines.map(cells).map(([name, need, gate, state = '', required = '']) => ({
+      outcome: state.replace(/^상태:\s*/, '').trim(),
+      required: required.replace(/^필수:\s*/, '').split(';').map(x => x.trim()).filter(x => x && x !== '없음'),
+      name, need: Number((need ?? '').replace(/[^\d]/g, '')), gate: (gate ?? '').replace(/^관문:\s*/, '') }))
+    const ordered = read.length === TIER_NAMES.length && read.every((t, i) => t.name === TIER_NAMES[i] && t.need > 0 && (!i || t.need > read[i - 1].need))
     if (!ordered) tierNote = 'rebuilt'
     else {
       tierNote = 'given'
-      tiers = read.map((t, i) => {
-        if (!t.gate || t.gate === '없음') return { need: t.need }
-        const id = byTitle.get(t.gate)
-        if (!id) missing.push(`티어 '${TIER_NAMES[i]}'의 관문 '${t.gate}'`)
-        return id ? { need: t.need, gate: id } : { need: t.need }
+      tiers = read.map(t => {
+        const tier: Tier = { need: t.need }
+        if (t.gate && t.gate !== '없음') {
+          tier.gate = byTitle.get(t.gate)
+          if (!tier.gate) missing.push(`티어 '${t.name}'의 관문 '${t.gate}'`)
+        }
+        if (t.outcome) tier.outcome = t.outcome
+        if (t.required.length) {
+          tier.required = [...new Set(t.required.flatMap(title => {
+            const id = byTitle.get(title)
+            if (!id) missing.push(`티어 '${t.name}'의 필수 미션 '${title}'`)
+            return id && id !== tier.gate ? [id] : []
+          }))]
+        }
+        if (tier.outcome && !tier.gate && !tier.required?.length) missing.push(`티어 '${t.name}'의 필수 미션`)
+        return tier
       })
     }
   }

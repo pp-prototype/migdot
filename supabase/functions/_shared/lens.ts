@@ -21,7 +21,7 @@ export type Project = {
   season?: { startAt: string; weeks: number }; tiers?: Tier[]; photo?: string; analysis?: { prompt: string; raw: string; at: string }
 }
 /** One rung of the season ladder. The name comes from TIER_NAMES by position. */
-export type Tier = { need: number; gate?: string; reward?: string }
+export type Tier = { need: number; gate?: string; required?: string[]; outcome?: string; reward?: string }
 export type LensWorkspace = { version: 1; activeProject: string | null; projects: Project[] }
 
 export const JJ_PER_LEVEL = 10
@@ -192,7 +192,7 @@ export type LensEvent =
   | { kind: 'focus'; level: number }
   | { kind: 'jj'; level: number; hours: number }
   | { kind: 'locked'; needs: string[] }
-  | { kind: 'tier'; from: string; to: string; reward: string }
+  | { kind: 'tier'; from: string; to: string; outcome: string }
 
 export function systemLine(e: LensEvent): string {
   switch (e.kind) {
@@ -200,7 +200,7 @@ export function systemLine(e: LensEvent): string {
     case 'focus': return `[SYSTEM] 초점 Lv.${e.level} 달성. 다음 초점을 고르거나 쉬어 가도 됩니다.`
     case 'jj': return `[SYSTEM] 짬 Lv.${e.level} 도달. 누적 약 ${e.hours}시간.`
     case 'locked': return `[SYSTEM] 먼저 깨야 합니다: ${e.needs.join(', ')}`
-    case 'tier': return `[SYSTEM] ${e.from} → ${e.to}. 보상: ${e.reward}`
+    case 'tier': return `[SYSTEM] ${e.from} → ${e.to}. ${e.outcome}`
   }
 }
 
@@ -238,12 +238,21 @@ export function tiersOf(p: Project) {
   return tiers.map((t, i) => ({ name: TIER_NAMES[i] as string, ...t }))
 }
 
+export function requirementsOf(p: Project, t: Tier): Achievement[] {
+  const ids = new Set([t.gate, ...(t.required ?? [])])
+  return p.achievements.filter(a => ids.has(a.id))
+}
+
+export function outcomeOf(p: Project, t: Tier): string {
+  return t.outcome || requirementsOf(p, t).map(a => a.title).join(' · ') || t.need.toLocaleString('ko-KR') + '점 달성'
+}
+
 /** The highest tier reached climbing from the bottom: enough points and, where there is one, the gate mission cleared. */
 export function tierOf(p: Project): number {
   const points = pointsOf(p)
   let reached = -1
   for (const [i, t] of tiersOf(p).entries()) {
-    if (points < t.need || (t.gate && p.achievements.some(a => a.id === t.gate) && !cleared(p, t.gate))) break
+    if (points < t.need || requirementsOf(p, t).some(a => !cleared(p, a.id))) break
     reached = i
   }
   return reached
@@ -253,8 +262,9 @@ export function tierOf(p: Project): number {
 export function nextGoal(p: Project): Achievement | null {
   const open = p.achievements.filter(a => statusOf(p, a.id) === 'open')
   if (!open.length) return null
-  const gate = tiersOf(p)[tierOf(p) + 1]?.gate
-  if (gate && !cleared(p, gate)) {
+  const next = tiersOf(p)[tierOf(p) + 1]
+  for (const { id: gate } of next ? requirementsOf(p, next) : []) {
+    if (cleared(p, gate)) continue
     const opened = [...closureOf(p, gate)].map(id => open.find(a => a.id === id)).filter((a): a is Achievement => !!a)
     if (opened.some(a => a.id === gate)) return open.find(a => a.id === gate)!
     if (opened.length) return opened.reduce((best, a) => (pointsFor(a) > pointsFor(best) ? a : best))
