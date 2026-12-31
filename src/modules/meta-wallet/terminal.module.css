@@ -4,7 +4,7 @@
 :global(.main-container):has(> .counter) { max-width: none; padding: 0; background: #0f5a54; }
 .counter {
   --desk: #0f5a54; --shell: #e3dfd3; --shade: #aaa595; --lcd: #c5d1a8; --ink: #1b1e1f; --white: #fcfcf9; --yellow: #f7e59a; --pink: #f6cfd0;
-  --fixed: #2458a6; --save: #1b1e1f; --food: #9a5a12; --date: #a83a5c; --play: #157a74; --sink: #4f6b2a; --debt: #69408f; --cancel: #c2352a; --fix: #efbd2c; --ok: #1b7a45;
+  --fixed: #2458a6; --save: #1b1e1f; --food: #9a5a12; --date: #933d78; --play: #157a74; --sink: #4f6b2a; --debt: #69408f; --cancel: #c2352a; --fix: #efbd2c; --ok: #1b7a45;
   --print: 'Nanum Gothic Coding', 'Pretendard Variable', monospace;
   max-width: 900px; margin-inline: auto; padding: 14px 12px 40px; color: #fff; color-scheme: light; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
 }
@@ -34,7 +34,7 @@
 .track::after { z-index: 1; bottom: 6px; height: 4px; background: #15120e; box-shadow: 0 -1px #2e2a24, 0 1px #fff6e0; }
 .card { --role: var(--save); position: absolute; isolation: isolate; display: flex; flex-direction: column; left: 0; top: 2px; transform: translateX(var(--x)); width: 158px; height: 76px; padding: 21px 8px 0 38px; border: 0; border-radius: 0; background: none; color: #fff !important; text-align: left; touch-action: none; user-select: none; transition: transform .25s; animation: deal .25s ease-out; }
 /* Gray dots tinted by the envelope colour, cut by the same image so the stepped corners stay clear. */
-.card::before { content: ''; position: absolute; z-index: -1; inset: 0; background: url(/meta-wallet/card.webp) 0 0 / 100% 100%, var(--role); background-blend-mode: multiply; mask: url(/meta-wallet/card.webp) 0 0 / 100% 100%; image-rendering: pixelated; }
+.card::before { content: ''; position: absolute; z-index: -1; inset: 0; background: url(/meta-wallet/card.webp) 0 0 / 100% 100%, var(--role); background-blend-mode: multiply; -webkit-mask: url(/meta-wallet/card.webp) 0 0 / 100% 100% no-repeat; mask: url(/meta-wallet/card.webp) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
 .card:not(:disabled) { cursor: grab !important; }
 .card[data-held] { cursor: grabbing !important; transition: none; }
 .card b { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; line-height: 1.3; }
