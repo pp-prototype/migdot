@@ -107,13 +107,20 @@ async function openWallet(page: Page) {
   await button('다 적었습니다').click()
   await button('없습니다').click()
   await button('없습니다').click()
-  await type('120000')
+  // The three envelope budgets are asked by the month; 0 for dates and the sink opens no account of theirs.
+  await expect(page.getByRole('heading', { name: '한 달 식비는 얼마입니까?' })).toBeVisible()
+  await type('520000')
+  await expect(page.getByRole('heading', { name: '한 달 데이트비는 얼마입니까?' })).toBeVisible()
+  await type('0')
+  await expect(page.getByRole('heading', { name: '한 달 모아쓰기는 얼마입니까?' })).toBeVisible()
+  await type('0')
+  await expect(page.getByRole('region', { name: '배분표' })).toContainText('놀 돈 (절반, 월급 10%까지)')
   await button('이대로').click()
   await button('확인').click()
   await type('50000000')
   await type('36')
   await button('수').click()
-  await expect(button('생활비 카드 긁기')).toBeVisible()
+  await expect(button('식비 카드 긁기')).toBeVisible()
   for (const balance of ['900000', '600000']) { await page.keyboard.type(balance); await button('긁기').click() }
   await page.keyboard.type('150000')
 }
@@ -133,11 +140,12 @@ test('메타 월렛은 개통과 첫 보고를 서버에 저장하고 옛 기록
   await openWallet(page)
   await page.getByRole('button', { name: '긁기', exact: true }).click()
   await expect(page.getByRole('heading', { name: '이번 주 놀 돈' })).toBeVisible()
-  expect(control.wallet.row()!.workspace).toMatchObject({ ...old, program: { payday: 25, reportDay: 3, version: 3, reports: [{ full: true }] } })
+  expect(control.wallet.row()!.workspace).toMatchObject({ ...old, program: { payday: 25, reportDay: 3, version: 3, budgets: { food: 520000, date: 0, sink: 0 }, reports: [{ full: true }] } })
   const { program } = control.wallet.row()!.workspace as { program: { accounts: { id: string; role: string }[]; reports: { balances: Record<string, number> }[] } }
   expect(Object.fromEntries(program.accounts.map(a => [a.role, program.reports[0].balances[a.id]]))).toEqual({ food: 900000, fixed: 600000, save: 150000 })
   await page.reload()
-  await expect(page.getByRole('region', { name: '주간 명세서' })).toContainText('900,000')
+  // The saved report comes back as the CRT's weekly result.
+  await expect(page.getByRole('region', { name: '주간 보고' })).toContainText('식비 남음 900,000원')
   control.moduleIds = []
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page.getByRole('heading', { name: '이 공간의 이용 권한이 필요합니다.' })).toBeVisible()
