@@ -27,7 +27,8 @@ export function buildPrompt({ subject, goal, state, asOf }: IntakeInput): string
 5. 이 목표를 12주 시즌의 10단계 티어로 나눈다. 티어 이름은 아래 순서 그대로 쓰고, 점수 문턱은 오름차순이며 마지막은 미션 점수 합 이하다. 브론즈부터 챌린저까지 각 단계에 새로 달성한 상태를 한 문장으로 적는다. 구체적인 장소, 수량, 단계나 전직명을 쓰고 칭호와 감상은 쓰지 않는다. 예: "수련서 3권을 마치고 첫 사냥터에 진입했다." 예시 수치를 그대로 쓰지 말고 확인된 정보만 쓴다.
    - 모든 티어에 그 상태를 증명하는 필수 미션을 1~3개 적는다. 제목은 업적 목록 그대로 쓰고 여러 개면 세미콜론으로 나눈다. 이전 단계에서 이미 요구한 것은 반복하지 않는다. 선행 조건을 먼저 배치한다.
    - 마스터, 그랜드마스터, 챌린저에는 그 목표의 상징적인 고비가 되는 관문 미션을 하나씩 고른다(제목은 미션 목록과 똑같이).
-6. 근거로 쓴 자료의 제목과 URL을 적는다. URL은 링크 문법 없이 주소만 쓴다. 근거는 8개까지.
+6. 시작과 현재를 비교할 성장 지표 2~4개를 제안한다. 지금 상태에 명시된 시작값만 쓰고 알 수 없으면 - 로 둔다.
+7. 근거로 쓴 자료의 제목과 URL을 적는다. URL은 링크 문법 없이 주소만 쓴다. 근거는 8개까지.
 
 # 형식
 유형은 BOSS(보스·콘텐츠 격파), SKILL(실력 검증), CREATE(만들기·제작), FIRST(처음 해 보기), FINISH(최종 완결), REACH(수치 도달) 가운데 하나다.
@@ -45,6 +46,9 @@ export function buildPrompt({ subject, goal, state, asOf }: IntakeInput): string
 ## 티어
 ${TIER_NAMES.map((name, i) => `- ${name} | <점수> | 관문: ${i >= 7 ? '<업적 제목>' : '없음'} | 상태: <구체적인 도달 상태> | 필수: <업적 제목>; <업적 제목>`).join('\n')}
 
+## 성장 지표
+- <비교 항목> | <시작값 또는 ->
+
 ## 근거
 - <자료 제목> | <URL>
 
@@ -54,6 +58,7 @@ ${TIER_NAMES.map((name, i) => `- ${name} | <점수> | 관문: ${i >= 7 ? '<업�
 }
 
 export type Answer = {
+  metrics: NonNullable<Project['metrics']>
   difficulty: { level: number; why: string }
   achievements: Achievement[]; chores: Chore[]; tiers: Tier[] | null
   sources: { title: string; url: string }[]; assumptions: string[]
@@ -160,6 +165,9 @@ export function readAnswer(md: string): Answer {
   }
   const [level, why] = cells(sections['난이도']?.[0] ?? '')
   return {
+    metrics: (sections['성장 지표'] ?? []).slice(0, 4).map(cells).filter(([label]) => label).map(([label, value]) => ({
+      label, start: value && value !== '-' ? value : '', current: '',
+    })),
     difficulty: { level: Number(level) || 0, why: why ?? '' },
     achievements, chores, tiers, tierNote, unread, missing,
     sources: (sections['근거'] ?? []).map(cells).map(([title, url]) => ({ title: title ?? '', url: address(url ?? '') })),
@@ -174,7 +182,7 @@ export function projectFromAnswer(a: Answer, o: { subject: string; goal: string;
   return {
     id: crypto.randomUUID(), subject: o.subject, goal: o.goal, createdAt: at, resetWeekday: 0, weeklyHours: o.weeklyHours,
     startLevel: 1, maxLevel: 1 + rewards, focus: 1 + rewards, focusSetAt: at, status: 'active',
-    achievements: a.achievements, chores: a.chores, presses: [], clears: [], captures: [], focusHistory: [],
+    metrics: a.metrics, achievements: a.achievements, chores: a.chores, presses: [], clears: [], captures: [], focusHistory: [],
     season: { startAt: at, weeks: 12 }, tiers: a.tiers ?? autoTiers(a.achievements.reduce((sum, x) => sum + pointsFor(x), 0)),
     analysis: { prompt: o.prompt, raw: o.raw, at }, ...(o.photo ? { photo: o.photo } : {}),
   }

@@ -1,0 +1,57 @@
+.page { display: grid; gap: 22px; padding-top: 12px; overflow-wrap: anywhere; }
+.page * { min-width: 0; }
+.page header, .page nav, .stats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.page header { justify-content: space-between; gap: 16px; }
+.page h1, .page h2, .page h3, .page p { margin: 0; }
+.page h1 { font-size: clamp(24px, 4vw, 34px); letter-spacing: -.04em; }
+.page h2 { font-size: 20px; }
+.page small { color: #b8c5e6; font-size: 13px; }
+.page p { color: #cbd5ec; line-height: 1.7; white-space: pre-wrap; }
+.page a { text-decoration: none; color: inherit; }
+.page nav a, .page button, .upload, .page select, .page textarea, .page input:not([type=checkbox]) {
+  box-sizing: border-box; border: 1px solid #3c496e; border-radius: 8px; padding: 10px 14px; font: inherit; color: inherit; background: #1d2743; cursor: pointer;
+}
+.page select { max-width: 100%; }
+.page nav a:hover, .page button:hover, .upload:hover, .exhibit:hover { border-color: var(--gold); }
+.page button:disabled { opacity: .55; cursor: wait; }
+.page nav .primary, .page button[aria-pressed=true] { background: #f4d18a; color: #171b2b; font-weight: 700; }
+.banner, .panel { display: grid; align-content: start; gap: 16px; border: 1px solid var(--wline); border-radius: 16px; padding: clamp(16px, 3vw, 28px); background: var(--win); }
+.banner { background: radial-gradient(ellipse at 90% 0, #443650, transparent 60%), linear-gradient(120deg, #1e3151, #151a30); }
+.banner h2 { font-size: clamp(23px, 3vw, 32px); color: #ffe0a1; }
+.stats { gap: 12px 36px; color: #c2cdec; }
+.stats b { color: white; padding-left: 6px; }
+.split, .grid { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.exhibit { border: 1px solid var(--wline); border-radius: 12px; background: #101729; overflow: hidden; transition: border-color .2s; }
+.exhibit > div:last-child { padding: 16px; }
+.exhibit h3 { margin-top: 6px; font-size: 17px; }
+.exhibit p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 8px; }
+.art, .portrait { display: grid; place-items: center; position: relative; aspect-ratio: 16/9; overflow: hidden; background: radial-gradient(circle at 50% 38%, #475477, #1c2846 56%, #12182e); }
+.art span { position: absolute; bottom: 10px; left: 12px; background: #0d1020e0; color: #ffe2a0; font-size: 12px; padding: 5px 10px; border-radius: 20px; }
+.art img, .portrait img { width: 30%; image-rendering: pixelated; }
+.portrait { aspect-ratio: 4/3; border-radius: 10px; }
+.page img[data-photo=true] { position: absolute; width: 100%; height: 100%; object-fit: cover; image-rendering: auto; }
+.portrait img[data-photo=true] { object-fit: contain; }
+.page fieldset, .event { display: grid; gap: 12px; padding: 0; border: 0; margin: 0; }
+.event { gap: 4px; border-top: 1px solid var(--wline); padding-top: 12px; }
+.event:hover strong { color: var(--gold); }
+.page table { table-layout: fixed; width: 100%; text-align: left; border-collapse: collapse; }
+.page td, .page th { padding: 10px 6px; border-bottom: 1px solid var(--wline); }
+.page td:last-child { color: var(--okc); }
+.page label { display: flex; align-items: center; gap: 8px; }
+.page fieldset label:not(:has(input[type=checkbox])) { display: grid; }
+.page input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--gold); }
+.page textarea, .page input:not([type=checkbox]) { cursor: text; width: 100%; padding: 10px; }
+.upload { position: relative; overflow: hidden; }
+.upload input { position: absolute; inset: 0; height: 100%; opacity: 0; }
+.upload:focus-within { outline: 2px solid white; }
+.metricEdit { display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 6px; align-items: end; }
+.metricEdit button { padding: 10px; }
+.preview { display: grid; gap: 16px; justify-items: center; }
+.preview img { width: 100%; max-height: 480px; object-fit: contain; }
+@media (max-width: 760px) {
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .page { gap: 16px; }
+  .metricEdit { grid-template-columns: 1fr 1fr auto; }
+  .metricEdit label:first-child { grid-column: 1/-1; }
+}

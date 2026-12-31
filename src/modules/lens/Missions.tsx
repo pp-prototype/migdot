@@ -16,7 +16,7 @@ export function MissionRow({ a, points, state, next, note, photo, onTap, onPick,
     if (file) onPick(file)
   }
   return <div className={s.mission} data-mission={a.id} data-state={state} data-next={next || undefined} data-captured={state === 'cleared' && !!photo}>
-    <button type="button" className={s.missionMain} onClick={onTap} aria-label={`${a.title}, ${state === 'cleared' ? '완료' : state === 'locked' ? '잠김' : `${fmt(points)}점`}`}>
+    <button type="button" className={s.missionMain} onClick={onTap} aria-label={`${a.title}, ${state === 'cleared' ? '완료 · 전시실 보기' : state === 'locked' ? '잠김' : `${fmt(points)}점`}`}>
       {photo && state === 'cleared'
         ? <img className={s.missionPhoto} src={photo} alt="" />
         : <img className={s.missionIcon} src={iconSrc(a.icon, a.type)} alt="" />}
