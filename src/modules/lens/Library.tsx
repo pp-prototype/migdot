@@ -23,6 +23,7 @@ export function Library({ workspace, onDelete }: { workspace: LensWorkspace; onD
   return <section aria-labelledby="lens-library">
     <div className={s.pageHead}>
       <h1 id="lens-library">프로젝트</h1>
+      <Link className={s.secondary} to="/lens/explore">둘러보기</Link>
       <Link className={s.primary} to="/lens/new">새 프로젝트</Link>
     </div>
     {workspace.projects.length === 0
@@ -35,7 +36,7 @@ export function Library({ workspace, onDelete }: { workspace: LensWorkspace; onD
               <img src={iconSrc(hero?.icon, hero?.type)} alt="" />
               <span>
                 <strong>{p.goal}</strong>
-                <span>{p.subject}, {statusLabel[p.status]}</span>
+                <span>{p.subject}, {statusLabel[p.status]}{p.showcase?.visible && ' · 공개 중'}</span>
                 <span className={s.libraryLevel}>{tierOf(p) >= 0 ? tiersOf(p)[tierOf(p)].name : '입문'} · {pointsOf(p).toLocaleString('ko-KR')}점</span>
               </span>
             </Link>

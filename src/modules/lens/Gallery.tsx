@@ -38,7 +38,7 @@ export function Gallery({ workspace, photos, save, today }: Props) {
   const tile = (entry: Entry) => <Exhibit key={detailPath(entry)} entry={entry} photos={photos} />
   return <section className={s.page}>
     <header><div><small>나만 볼 수 있는 기록</small><h1>나의 전시실</h1></div>
-      <nav><Link to="/lens">대시보드</Link><Link to="/lens/library">프로젝트</Link></nav>
+      <nav><Link to="/lens">대시보드</Link><Link to="/lens/library">프로젝트</Link><Link to="/lens/explore">둘러보기</Link></nav>
     </header>
     <section className={s.banner} aria-label="대표 업적">
       <small>전체 업적 {entries.length}개 · 사진 {entries.reduce((n, e) => n + e.project.captures.filter(c => c.achievement === e.mission.id).length, 0)}장</small>

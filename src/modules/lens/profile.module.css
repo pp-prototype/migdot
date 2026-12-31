@@ -64,3 +64,6 @@
   .games em { margin: 0; }
   .shelf h2 { font-size: 15px; }
 }
+.shelf header { flex-wrap: wrap; gap: 8px; }
+.links { display: flex; align-items: center; gap: 14px; }
+.links a:first-child { padding: 6px 10px; background: #313450; color: #ffdb91; border-radius: 8px; }

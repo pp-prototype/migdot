@@ -8,6 +8,7 @@ import { Dashboard, type Photos, type Save } from './Dashboard'
 import { Supplement } from './Supplement'
 import { Intake } from './Intake'
 import { Editor } from './Editor'
+import { Explore } from './Explore'
 import { Gallery } from './Gallery'
 import { Growth } from './Growth'
 import { Profile } from './Profile'
@@ -160,6 +161,7 @@ function Lens({ owner }: { owner?: string }) {
       <Routes>
         <Route index element={first ? <Navigate to={`p/${first.id}`} replace /> : <Navigate to="library" replace />} />
         <Route path="library" element={<><Profile workspace={workspace} photos={photos} save={save} /><Library workspace={workspace} onDelete={deleteProject} /></>} />
+        <Route path="explore" element={<Explore workspace={workspace} save={save} preview={!owner} />} />
         <Route path="gallery/:pid?/:aid?" element={<Gallery workspace={workspace} photos={photos} save={save} today={today} />} />
         <Route path="p/:id/growth" element={<ProjectBoard workspace={workspace} today={today} save={save} photos={photos} growth />} />
         <Route path="new" element={<Intake save={save} photos={photos} today={today} />} />
