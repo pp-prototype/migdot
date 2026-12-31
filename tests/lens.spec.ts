@@ -4,6 +4,8 @@ import {
   type Achievement, type Project,
 } from '../supabase/functions/_shared/lens.ts'
 import { openApp } from './helpers/shell'
+import { readFileSync } from 'node:fs'
+import { buildPrompt, projectFromAnswer, readAnswer } from '../supabase/functions/_shared/lens-answer.ts'
 
 /** Noon in Seoul on that day. */
 const at = (day: string) => new Date(`${day}T12:00:00+09:00`)
@@ -195,6 +197,54 @@ test.describe('렌즈 · 시즌', () => {
 
   test('티어가 오르면 사실만 알린다', () => {
     expect(systemLine({ kind: 'tier', from: '실버', to: '골드', reward: '골드 훈장, 칭호' })).toBe('[SYSTEM] 실버 → 골드. 보상: 골드 훈장, 칭호')
+  })
+})
+
+
+const fixture = (name: string) => readFileSync(new URL(`./fixtures/lens/${name}`, import.meta.url), 'utf8')
+
+test.describe('렌즈 · 회신서', () => {
+  test('의뢰서 3판은 점수와 티어를 받아 오고 징검다리는 묻지 않는다', () => {
+    const prompt = buildPrompt({ subject: '천하제일상 거상', goal: '각성 다문천왕 만들기', state: '', asOf: '2026년 12월' })
+    for (const text of ['- 지금 상태: 알려 주지 않음. 처음 시작한다고 가정하고', '## 티어', '관문: <업적 제목>', '+<점수>점', '미션은 30개까지', '- 목표: 각성 다문천왕 만들기', '- 기준 시점: 2026년 12월']) expect(prompt).toContain(text)
+    expect(prompt).not.toContain('## 징검다리')
+    expect(buildPrompt({ subject: 'a', goal: 'b', state: '주인공 220레벨', asOf: '2026년 12월' })).toContain('- 지금 상태: 주인공 220레벨')
+  })
+
+  test('3판 답은 점수, 티어 10단계, 관문을 그대로 읽는다', () => {
+    const a = readAnswer(fixture('answer-v3.md'))
+    expect([a.achievements.length, a.chores.length, a.tierNote, a.unread, a.missing]).toEqual([24, 13, 'given', [], []])
+    expect(a.tiers).toHaveLength(10)
+    expect(a.tiers![7].gate).toBe(a.achievements.find(x => x.title === '다문천왕 260레벨 확장 완료')!.id)
+    expect(a.tiers![0].gate).toBeUndefined()
+    expect(a.achievements.reduce((sum, x) => sum + (x.points ?? 0), 0)).toBe(94000)
+  })
+
+  test('ChatGPT식 복사본(굵은 제목, 이스케이프, 링크)도 읽고, 티어가 없으면 앱이 계산한다', () => {
+    const a = readAnswer(fixture('answer-other.md'))
+    expect([a.achievements.length, a.sources.length, a.tiers, a.tierNote]).toEqual([24, 16, null, 'auto'])
+    expect(a.sources[0].url).toBe('https://www.gersang.co.kr/news/notice.gs?GSbid=1004&page=14')
+    expect(a.achievements[0].points).toBeUndefined()
+    expect(readAnswer(fixture('answer-claude.md'))).toMatchObject({ unread: [] })
+    expect(readAnswer(fixture('answer-claude.md')).achievements).toHaveLength(15)
+  })
+
+  test('엉성한 티어는 통째로 다시 계산하고, 없는 관문만 비운다', () => {
+    const v3 = fixture('answer-v3.md')
+    const nine = v3.replace(/- 챌린저 \| 94000[^\n]*\n/, '')
+    expect(readAnswer(nine)).toMatchObject({ tiers: null, tierNote: 'rebuilt' })
+    expect(readAnswer(v3.replace('실버 | 8000', '실버 | 2000'))).toMatchObject({ tiers: null, tierNote: 'rebuilt' })
+    const typo = readAnswer(v3.replace('관문: 다문천왕 260레벨 확장 완료', '관문: 다문천왕 확장'))
+    expect(typo.tiers![7].gate).toBeUndefined()
+    expect(typo.missing).toContain("티어 '마스터'의 관문 '다문천왕 확장'")
+  })
+
+  test('답으로 시즌 프로젝트를 만든다', () => {
+    const p = projectFromAnswer(readAnswer(fixture('answer-v3.md')), { subject: '천하제일상 거상', goal: '각성 다문천왕 만들기', weeklyHours: 3, now: new Date('2026-12-31T03:00:00Z'), prompt: 'P', raw: 'R' })
+    expect(p.tiers).toHaveLength(10)
+    expect(p).toMatchObject({ weeklyHours: 3, startLevel: 1, season: { weeks: 12 }, analysis: { prompt: 'P', raw: 'R' } })
+    expect(p.maxLevel).toBe(1 + p.achievements.reduce((sum, a) => sum + a.reward, 0))
+    expect(problemsOf(p).filter(x => x.kind !== 'reward')).toEqual([])
   })
 })
 
