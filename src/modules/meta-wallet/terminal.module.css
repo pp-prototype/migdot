@@ -1,10 +1,10 @@
 /* A card terminal on a counter: docs/development/meta-wallet/design.md.
    Colour has a job. Cards tell the accounts apart, the keys keep a real terminal's red, yellow and green, and the paper's
-   colour says which document it is. Ink is black only. Corners: paper 0, keys and display 6px, cards and body 12px. */
+   colour says which document it is. Ink is black only. Corners: paper 0, keys and display 6px, body 12px; the card is drawn in the body's dots (card.webp, 1 dot = 1px). */
 :global(.main-container):has(> .counter) { max-width: none; padding: 0; background: #0f5a54; }
 .counter {
   --desk: #0f5a54; --shell: #e3dfd3; --shade: #aaa595; --lcd: #c5d1a8; --ink: #1b1e1f; --white: #fcfcf9; --yellow: #f7e59a; --pink: #f6cfd0;
-  --fixed: #2458a6; --save: #1b1e1f; --live: #b1440e; --debt: #69408f; --club: #6b5a14; --play: #157a74; --cancel: #c2352a; --fix: #efbd2c; --ok: #1b7a45;
+  --fixed: #2458a6; --save: #1b1e1f; --food: #9a5a12; --date: #933d78; --play: #157a74; --sink: #4f6b2a; --debt: #69408f; --cancel: #c2352a; --fix: #efbd2c; --ok: #1b7a45;
   --print: 'Nanum Gothic Coding', 'Pretendard Variable', monospace;
   max-width: 900px; margin-inline: auto; padding: 14px 12px 40px; color: #fff; color-scheme: light; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
 }
@@ -27,17 +27,24 @@
 
 .unit { position: relative; }
 .track { position: relative; z-index: 1; isolation: isolate; height: 84px; margin: 0 18px -20px; }
-.card { position: absolute; display: flex; justify-content: space-between; align-items: flex-start; left: 0; top: 4px; transform: translateX(var(--x)); width: 158px; height: 76px; padding: 10px 14px; border: 0; border-radius: 12px; color: #fff !important; text-align: left; touch-action: none; user-select: none; transition: transform .25s; animation: deal .25s ease-out; }
+/* The slot: a dark groove laid over the body's own groove, 1px dot edges like shell.webp. The card stands in it; the
+   front lip (::after) covers its lower edge so it reads as seated, and it slides along the groove when swiped. */
+.track::before, .track::after { content: ''; position: absolute; left: -5px; right: -5px; pointer-events: none; }
+.track::before { z-index: -2; bottom: 6px; height: 9px; background: #15120e; box-shadow: 0 -1px #5b4a35, 0 1px #fff6e0; }
+.track::after { z-index: 1; bottom: 6px; height: 4px; background: #15120e; box-shadow: 0 -1px #2e2a24, 0 1px #fff6e0; }
+.card { --role: var(--save); position: absolute; isolation: isolate; display: flex; flex-direction: column; left: 0; top: 2px; transform: translateX(var(--x)); width: 158px; height: 76px; padding: 21px 8px 0 38px; border: 0; border-radius: 0; background: none; color: #fff !important; text-align: left; touch-action: none; user-select: none; transition: transform .25s; animation: deal .25s ease-out; }
+/* Gray dots tinted by the envelope colour, cut by the same image so the stepped corners stay clear. */
+.card::before { content: ''; position: absolute; z-index: -1; inset: 0; background: url(/meta-wallet/card.webp) 0 0 / 100% 100%, var(--role); background-blend-mode: multiply; -webkit-mask: url(/meta-wallet/card.webp) 0 0 / 100% 100% no-repeat; mask: url(/meta-wallet/card.webp) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
 .card:not(:disabled) { cursor: grab !important; }
 .card[data-held] { cursor: grabbing !important; transition: none; }
-.card b { display: block; font-size: 20px; line-height: 1.3; }
-.card small { font-size: 15px; line-height: 26px; }
-.card[data-role=fixed] { background: var(--fixed); }
-.card[data-role=club] { background: var(--club); }
-.card[data-role=save] { background: var(--save); }
-.card[data-role=live] { background: var(--live); }
-.card[data-role=debt] { background: var(--debt); }
-.card[data-role=play] { background: var(--play); }
+.card b { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; line-height: 1.3; }
+.card small { font-size: 15px; line-height: 20px; }
+.card[data-role=fixed] { --role: var(--fixed); }
+.card[data-role=food] { --role: var(--food); }
+.card[data-role=date] { --role: var(--date); }
+.card[data-role=play] { --role: var(--play); }
+.card[data-role=sink] { --role: var(--sink); }
+.card[data-role=debt] { --role: var(--debt); }
 @keyframes deal { from { translate: 0 -36px; opacity: 0; } }
 .hint { position: absolute; z-index: -1; right: 0; bottom: 34px; font-size: 15px; }
 .body { position: relative; padding: 14px 8px 8px; border: solid; border-width: 14px 12px 16px 12px; border-image: url(/meta-wallet/shell.webp) 56 50 63 50 / 14px 12px 16px 12px stretch; background: #e2cdac padding-box; color: var(--ink); }
@@ -57,12 +64,15 @@
 .keys [data-key=enter] { grid-row: span 2; border-image-source: url(/meta-wallet/keys/green-up.webp); color: #fff; }
 .keys [data-key=enter]:active { border-image-source: url(/meta-wallet/keys/green-down.webp); }
 .actions { display: flex; flex-wrap: wrap; gap: 9px 8px; align-content: start; }
-.actions button { flex: 1 1 auto; min-width: 44px; min-height: 50px; padding: 8px 12px; font-size: 17px; }
+.actions button { flex: 1 1 auto; min-width: 44px; min-height: 50px; padding: 8px 12px; font-size: 17px; word-break: keep-all; }
 .actions button:first-child:not(:disabled, [data-quiet=true]) { border-image-source: url(/meta-wallet/keys/green-up.webp); color: #fff; }
 .actions button:first-child:not(:disabled, [data-quiet=true]):active { border-image-source: url(/meta-wallet/keys/green-down.webp); }
 .actions button:disabled { color: var(--ink); filter: grayscale(1) brightness(.9); }
-.actions:has(> :nth-child(7)) { display: grid; grid-template-columns: repeat(4, 1fr); }
+.actions:has(> :nth-child(7)) { display: grid; grid-template-columns: repeat(3, 1fr); }
 .actions:has(> :nth-child(7)) button:nth-child(n):not(:disabled) { border-image-source: url(/meta-wallet/keys/ivory-up.webp); color: var(--ink); }
+/* Among many keys the one thing to do (이체했습니다) stays green and takes a whole row, so it reads first and never wraps. */
+.actions:has(> :nth-child(7)) button[data-primary]:not(:disabled) { grid-column: 1 / -1; border-image-source: url(/meta-wallet/keys/green-up.webp); color: #fff; }
+.actions:has(> :nth-child(7)) button[data-primary]:not(:disabled):active { border-image-source: url(/meta-wallet/keys/green-down.webp); }
 
 .ask { display: grid; gap: 2px; font-size: 15px; }
 .ask input { width: 100%; min-width: 0; min-height: 44px; padding: 4px 0; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; background: none; color: inherit; font-family: var(--print); font-size: 20px; font-weight: 700; }
@@ -73,10 +83,11 @@
 .list button { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 44px; padding: 4px 10px 4px 0; border: 1px solid currentColor; border-radius: 6px; background: none; overflow: hidden; text-align: left; font-size: 17px; }
 .list i { align-self: stretch; margin: -4px 0; background: var(--save); }
 .list [data-role=fixed] i { background: var(--fixed); }
-.list [data-role=live] i { background: var(--live); }
+.list [data-role=food] i { background: var(--food); }
+.list [data-role=date] i { background: var(--date); }
+.list [data-role=sink] i { background: var(--sink); }
 .list [data-role=debt] i { background: var(--debt); }
 .list [data-role=play] i { background: var(--play); }
-.list [data-role=club] i { background: var(--club); }
 .ask small { display: block; font-size: 15px; }
 .wide { grid-column: 1 / -1; }
 .name { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
@@ -85,10 +96,13 @@
 .counter .pick:focus-visible { outline: 0; box-shadow: 0 3px 0 var(--ink); }
 .plain { min-height: 44px; padding: 8px 14px; border: 2px solid var(--ink); border-radius: 6px; background: none; font-size: 17px; font-weight: 700; }
 .plain:hover:not(:disabled) { background: var(--ink); color: #fff; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .out { max-width: 560px; margin: -5px auto 0; padding: 0 6px 18px; position: relative; overflow: hidden; }
+.out[data-wide] { max-width: none; padding-inline: 0; }
 .fed { overflow: hidden; }
 .paper { --bite: 9px; padding: 18px 16px 30px; background: var(--white); color: var(--ink); font-family: var(--print); font-size: 17px; line-height: 1.55;
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(var(--bite) * 2) 100%;
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(var(--bite) * 2) 100%; }
 .paper[data-ply=yellow] { background: var(--yellow); }
 .paper[data-ply=pink] { background: var(--pink); }
@@ -97,6 +111,8 @@
 .rule { margin: 10px 0; border: 0; border-top: 2px dashed var(--ink); }
 .line, .row { display: flex; justify-content: space-between; gap: 12px; }
 .line > :last-child { text-align: right; }
+/* Amounts in the play money formula never break; the names wrap instead. */
+.formula .line > b { flex: none; white-space: nowrap; }
 .line button { min-height: 44px; min-width: 44px; border: 0; background: none; text-decoration: underline; }
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(78px, auto); }
 .row > :not(:first-child) { text-align: right; }
@@ -153,6 +169,8 @@
   .keys button, .actions button { border-width: 10px 10px 14px; border-image-width: 10px 10px 14px; }
   .actions { flex-flow: column nowrap; }
   .actions button { flex: 0 0 auto; }
+  /* Many keys (a payday with its budgets) take two columns beside the screen; four would stack the words letter by letter. */
+  .actions:has(> :nth-child(7)) { grid-template-columns: repeat(2, 1fr); }
   .paper { padding: 22px 30px 34px; }
 }
 @media (prefers-reduced-motion: reduce) { .counter * { animation: none !important; transition: none !important; } }

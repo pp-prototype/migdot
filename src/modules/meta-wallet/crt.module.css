@@ -30,6 +30,7 @@
 .keys { display: flex; flex-wrap: wrap; gap: 8px; }
 .ask { display: block; margin-top: 14px; }
 .ask label { display: block; }
+.ask label + label { margin-top: 10px; }
 .said { margin-top: 10px; font-weight: 700; }
 .back { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; color: inherit; }
 

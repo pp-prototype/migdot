@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import {
-  accountOf, bufferGoal, debtOrder, guideOf, missedWeeks, needOf, openAccounts, debtTotal, requiredOf, roleNames, roles, savingOf, monthlyLiving, monthlyTarget, needsReason, savingSpeed, stageNames, stageProgress, sumOf, verdictOf, weekNumber,
-  type Balances, type Order, type Pass, type Program, type Report, type Transfer, type Withdrawal,
+  accountOf, bufferGoal, cardTotal, debtOrder, guideOf, missedWeeks, playBasis, playFormula, needOf, openAccounts, debtTotal, requiredOf, roleNames, roles, savingOf, monthlyLiving, monthlyTarget, needsReason, savingSpeed, stageNames, stageProgress, sumOf, verdictOf, weekNumber,
+  type Balances, type Formula, type Order, type Pass, type Program, type Report, type Transfer, type Withdrawal,
 } from '../../../supabase/functions/_shared/money.ts'
-import { dateLabel, money, monthsLabel, signed, won } from './format'
+import { dateLabel, money, monthsLabel, playRule, signed, won } from './format'
 import s from './terminal.module.css'
 
 export type Ply = 'white' | 'yellow' | 'pink'
@@ -48,7 +48,7 @@ export function Statement({ p, r, latest }: { p: Program; r: Report; latest: boo
       {r.over > 0 && <p>놀 돈 {money(r.over)} 초과.{latest && <><br />이번 주 놀 돈은 {money(Math.max(0, p.play - r.over))}입니다.</>}</p>}
       {r.missing.map(m => <p key={m.account}>{accountOf(p, m.account).name} 통장이 신고 없이 {money(m.amount)} 줄었습니다.</p>)}
     </div>}
-    {!!r.card && <Line name="카드로 쓴 생활비" value={money(r.card)} />}
+    {cardTotal(r) > 0 && <Line name="카드로 쓴 생활비" value={money(cardTotal(r))} />}
     {r.reason && <Line name="이유" value={r.reason} />}
     {latest && p.choice && <>
       {(r.over > 0 || r.missing.length > 0) && <Rule />}
@@ -63,25 +63,41 @@ export function Statement({ p, r, latest }: { p: Program; r: Report; latest: boo
 /* ---- the split ---- */
 
 const saveFor = { buffer: '작은 비상금', emergency: '비상금', savings: '저축' }
-/** The first day's answer: how much to live on, how much to save, and why. */
+const minus = (n: number) => (n ? `−${won(n)}` : '0')
+/**
+ * Where play money comes from: the salary, less what is fixed and the envelopes that must be spent; play money is taken from what is left and the rest is saved.
+ * Fixed money is the monthly payments only: repaying more is a choice, on its own line. `rule`: the play money line's name, saying where the amount came from.
+ * `week`: the week's play money. `payday`: the amounts are one payday's, so play money is that payday's share and the week follows on its own line.
+ */
+function FormulaLines({ f, week, rule, payday }: { f: Formula; week: number; rule: string; payday: boolean }) {
+  return <div className={s.formula}>
+    <Line name="월급" value={won(f.income)} />
+    <Line name="정해진 돈(고정비·회비·상환)" value={minus(f.fixed + f.dues + f.debt)} />
+    <Line name="식비 · 데이트비 · 모아쓰기" value={minus(f.food + f.date + f.sink)} />
+    <Line name={f.left < 0 ? '모자란 돈' : '남는 돈'} value={won(Math.abs(f.left))} />
+    {f.extra > 0 && <Line name="더 갚을 돈" value={minus(f.extra)} />}
+    {payday ? <><Line name={`${rule} · 이번 월급날 몫`} value={won(f.play)} /><Line name="한 주" value={won(week)} /></>
+      : <Line name={rule} value={`${won(f.play)} → 한 주 ${won(week)}`} />}
+    {f.refill > 0 && <Line name="신고한 돈 채우기" value={minus(f.refill)} />}
+    {f.other > 0 && <Line name="내 배분의 나머지" value={minus(f.other)} />}
+    <Line name="저축" value={won(f.save)} />
+  </div>
+}
+/** Which debt the extra repayment goes to, and why. */
+function FirstDebt({ p, o }: { p: Program; o: Order }) {
+  const target = o.extraDebt > 0 ? debtOrder(p).find(d => o.extras[d.account]) : undefined
+  return target ? <p className={s.note}>더 갚을 돈은 {target.name}부터 갚습니다. 금리가 연 {target.rate}%입니다.</p> : null
+}
+/** The first day's answer: how much to live on, how much to save, and why. By an average month's order, so the lines add up to the salary. */
 export function GuidePaper({ p, o }: { p: Program; o: Order }) {
-  const g = guideOf(p)
-  const toSave = Object.entries(o.amounts).reduce((sum, [id, n]) => sum + (accountOf(p, id).role === 'save' ? n : 0), 0)
+  const g = guideOf(p), f = playFormula(p, o)
   return <>
     <Head title="배분표" left="한 달" right={`월급 ${won(p.income)}`} />
-    {g.fixed > 0 && <Line name="고정비" value={won(g.fixed)} />}
-    {g.club > 0 && <Line name="모임" value={won(g.club)} />}
-    {g.debt > 0 && <Line name="상환" value={won(g.debt)} />}
-    <Line name="생활비" value={won(g.live)} />
-    <p className={s.note}>필수 {won(g.essential)}에 놀 돈 {won(g.live - g.essential)}. 놀 돈은 {g.play && g.live - g.essential < p.income * .09 ? '남는 돈의 절반까지입니다' : '월급의 10%입니다'}.</p>
+    <FormulaLines f={f} week={o.play} rule={playRule(playBasis(p, o.play))} payday={false} />
+    <FirstDebt p={p} o={o} />
     <Rule />
-    <div className={s.line}><span>{g.short ? '모자란 돈' : g.debt ? '저축과 추가 상환' : '저축'}</span><span>매달</span></div>
-    <p className={s.figure}>{money(g.short || g.rest)}</p>
-    {!g.short && o.extraDebt > 0 && <>
-      {toSave > 0 && <Line name={saveFor[o.saveFor]} value={won(toSave)} />}
-      <Line name={`${debtOrder(p)[0].name} 더 갚기`} value={won(o.extraDebt)} />
-    </>}
-    <div className={s.inverse}>{g.short ? '꼭 나가는 돈이 월급보다 많습니다. 고정비부터 줄이세요.' : <>한 주 놀 돈은 {money(g.play)}입니다. 4주 뒤 실제 생활에 맞춰 고칩니다.</>}</div>
+    {g.short > 0 && <><div className={s.line}><span>모자란 돈</span><span>매달</span></div><p className={s.figure}>{money(g.short)}</p></>}
+    <div className={s.inverse}>{g.short ? '꼭 나가는 돈이 월급보다 많습니다. 고정비부터 줄이세요.' : <>한 주 놀 돈은 {money(o.play)}입니다. 4주 뒤 실제 생활에 맞춰 고칩니다.</>}</div>
   </>
 }
 /** The user's own amounts beside the trainer's. Differences are facts; nothing is refused. */
@@ -95,7 +111,7 @@ export function SplitPaper({ p, own, guide }: { p: Program; own: Balances; guide
     {openAccounts(p).map(a => <Row key={a.id} cells={[a.name, won(own[a.id] ?? 0), signed((own[a.id] ?? 0) - (guide[a.id] ?? 0))]} />)}
     <Rule />
     <Line name="저축과 상환" value={saving ? `권장보다 ${signed(saving)}` : '권장과 같음'} />
-    {lacking.length > 0 && <div className={s.inverse}>{lacking.map(a => <p key={a.id}>{a.name}: {a.role === 'live' ? '필수 생활비' : a.role === 'debt' ? '납부액' : a.role === 'club' ? '회비' : '고정비'}보다 {money(need[a.id] - (own[a.id] ?? 0))} 모자랍니다.</p>)}</div>}
+    {lacking.length > 0 && <div className={s.inverse}>{lacking.map(a => <p key={a.id}>{a.name}: {a.role === 'food' || a.role === 'date' || a.role === 'sink' ? `${roleNames[a.role]} 예산` : a.role === 'debt' ? '납부액' : '고정비'}보다 {money(need[a.id] - (own[a.id] ?? 0))} 모자랍니다.</p>)}</div>}
   </>
 }
 export function DreamLines({ p, amounts }: { p: Program; amounts: Balances }) {
@@ -130,20 +146,22 @@ export function VerdictPaper({ p }: { p: Program }) {
   </>
 }
 
-export function OrderPaper({ p, o }: { p: Program; o: Order }) {
-  const target = o.extraDebt > 0 ? debtOrder(p).find(d => o.extras[d.account])! : null
+/** `changed`: play money was changed on this payday. */
+export function OrderPaper({ p, o, changed = false }: { p: Program; o: Order; changed?: boolean }) {
   const firstSave = openAccounts(p).find(a => a.role === 'save')!.id
+  const f = playFormula(p, o)
   return <>
     <Head title="이체 지시서" left={dateLabel(o.payday)} right={`월급 ${won(o.income)}`} />
     {openAccounts(p).map(a => <Row key={a.id} cells={[a.id === p.salaryAccount ? `${a.name}에 남기기` : a.name, won(o.amounts[a.id]),
-      a.role === 'live' ? `${o.days}일 치` : !o.amounts[a.id] ? '' : a.id === firstSave ? saveFor[o.saveFor] : roleNames[a.role]]} />)}
+      a.role === 'food' || a.role === 'date' || a.role === 'sink' ? `${o.days}일 치` : !o.amounts[a.id] ? '' : a.id === firstSave ? saveFor[o.saveFor] : roleNames[a.role]]} />)}
+    <Rule />
+    <FormulaLines f={f} week={o.play} rule={o.cut ? '놀 돈' : playRule(playBasis({ ...p, split: o.split }, o.play, changed))} payday />
+    <FirstDebt p={p} o={o} />
     <Rule />
     {o.split.mode === 'own' && <p className={s.note}>내 배분대로입니다.{o.income !== p.income && ' 달라진 월급은 저축에서 먼저 맞췄습니다.'}</p>}
-    {target && <><Line name="바로 더 갚을 돈" value={money(o.extraDebt)} /><p className={s.note}>{target.name}부터 갚습니다. 금리가 연 {target.rate}%입니다.</p></>}
-    {o.refill > 0 && <Line name="신고한 돈 채우기" value={money(o.refill)} />}
+    {o.refill > f.refill && <p className={s.note}>저축 가운데 {money(o.refill - f.refill)}은 신고한 돈을 다시 채우는 몫입니다.</p>}
     {o.cut && <p className={s.note}>월급이 모자라 놀 돈을 한 주 {money(o.play)}으로 줄였습니다.</p>}
     {o.short > 0 && <p className={s.note}>그래도 {money(o.short)}이 모자랍니다. 고정비와 납부액을 먼저 채우세요.</p>}
-    <Line name="한 주 놀 돈" value={money(o.play)} />
     <div className={s.inverse}>다음 월급날까지 놀 돈은 바꿀 수 없습니다.</div>
   </>
 }
