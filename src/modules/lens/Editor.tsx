@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { problemsOf, type Achievement, type Chore, type LensType, type LensWorkspace, type Project } from '../../../supabase/functions/_shared/lens.ts'
+import { problemsOf, setFocus, type Achievement, type Chore, type LensType, type LensWorkspace, type Project } from '../../../supabase/functions/_shared/lens.ts'
 import { randomId } from '../../shared/lib/uuid'
 import type { Save } from './Board'
 import s from './lens.module.css'
@@ -62,11 +62,13 @@ export function NewProject({ save }: { save: Save }) {
 type Draft =
   | { kind: 'achievement'; value: Achievement; isNew: boolean }
   | { kind: 'chore'; value: Chore; isNew: boolean }
+  | { kind: 'project' }
 
 export function Editor({ project, save }: { project: Project; save: Save }) {
   const [draft, setDraft] = useState<Draft | null>(null)
   const change = (make: (p: Project) => Project) => save((w: LensWorkspace) => ({ ...w, projects: w.projects.map(p => (p.id === project.id ? make(p) : p)) }))
-  const reward = problemsOf(project).find(problem => problem.kind === 'reward')
+  // An empty board has nothing to add up yet.
+  const reward = project.achievements.length ? problemsOf(project).find(problem => problem.kind === 'reward') : undefined
   const fitted = reward ? project.startLevel + reward.total : 0
 
   const removeAchievement = (a: Achievement) => {
@@ -88,7 +90,10 @@ export function Editor({ project, save }: { project: Project; save: Save }) {
         <h1 id="lens-edit">{project.goal} 고치기</h1>
         <p className={s.hint}>{project.subject}, Lv.{project.startLevel} → 상한 Lv.{project.maxLevel}, 초점 Lv.{project.focus}</p>
       </div>
-      <Link className={s.secondary} to={`/lens/p/${project.id}`}>보드로</Link>
+      <span className={s.tabLinks}>
+        <button type="button" className={s.secondary} onClick={() => setDraft({ kind: 'project' })}>프로젝트 설정</button>
+        <Link className={s.secondary} to={`/lens/p/${project.id}`}>보드로</Link>
+      </span>
     </div>
     {reward && <p className={s.notice}>
       [SYSTEM] 보상 합이 상한과 다릅니다. 상한을 {ro(fitted)} 맞출까요?{' '}
@@ -126,6 +131,11 @@ export function Editor({ project, save }: { project: Project; save: Save }) {
 
     {draft?.kind === 'achievement' && <AchievementSheet project={project} draft={draft.value} onClose={() => setDraft(null)}
       onSave={value => change(p => ({ ...p, achievements: draft.isNew ? [...p.achievements, value] : p.achievements.map(a => (a.id === value.id ? value : a)) })).then(ok => { if (ok) setDraft(null) })} />}
+    {draft?.kind === 'project' && <ProjectSheet project={project} onClose={() => setDraft(null)}
+      onSave={settings => change(p => {
+        const next = { ...p, ...settings, focus: p.focus }
+        return settings.focus === p.focus ? next : setFocus(next, settings.focus, new Date())
+      }).then(ok => { if (ok) setDraft(null) })} />}
     {draft?.kind === 'chore' && <ChoreSheet project={project} draft={draft.value} onClose={() => setDraft(null)}
       onSave={value => change(p => ({ ...p, chores: draft.isNew ? [...p.chores, value] : p.chores.map(c => (c.id === value.id ? value : c)) })).then(ok => { if (ok) setDraft(null) })} />}
   </section>
@@ -143,6 +153,37 @@ function Sheet({ title, children, onClose, onSubmit, blocked }: { title: string;
       </div>
     </form>
   </div>
+}
+
+type Settings = Pick<Project, 'subject' | 'goal' | 'weeklyHours' | 'resetWeekday' | 'maxLevel' | 'focus' | 'status'>
+
+/** The project's own facts. Choosing a new focus starts a new board window (setFocus). */
+function ProjectSheet({ project, onSave, onClose }: { project: Project; onSave: (settings: Settings) => void; onClose: () => void }) {
+  const [form, setForm] = useState({
+    subject: project.subject, goal: project.goal, weeklyHours: String(project.weeklyHours), resetWeekday: String(project.resetWeekday),
+    maxLevel: String(project.maxLevel), focus: String(project.focus), status: project.status,
+  })
+  const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm(current => ({ ...current, [key]: event.target.value }))
+  const maxLevel = Math.max(project.startLevel, num(form.maxLevel, project.maxLevel))
+  const focus = num(form.focus, project.focus)
+  const blocked = !form.subject.trim() || !form.goal.trim() ? '대상과 목표를 적어 주세요.'
+    : focus < project.startLevel || focus > maxLevel ? `초점은 Lv.${project.startLevel}부터 Lv.${maxLevel}까지 고를 수 있습니다.` : undefined
+  return <Sheet title="프로젝트 설정" onClose={onClose} blocked={blocked} onSubmit={() => onSave({
+    subject: form.subject.trim(), goal: form.goal.trim(), weeklyHours: Math.max(0, num(form.weeklyHours, project.weeklyHours)),
+    resetWeekday: num(form.resetWeekday, project.resetWeekday), maxLevel, focus, status: form.status as Project['status'],
+  })}>
+    <label>대상<input value={form.subject} onChange={set('subject')} /></label>
+    <label>목표<input value={form.goal} onChange={set('goal')} /></label>
+    <label>한 주에 쓸 시간<input value={form.weeklyHours} onChange={set('weeklyHours')} inputMode="decimal" /></label>
+    <label>리셋 요일<select value={form.resetWeekday} onChange={set('resetWeekday')}>
+      {WEEKDAYS.map((day, i) => <option key={day} value={i}>{day}요일</option>)}
+    </select></label>
+    <label>레벨 상한<input value={form.maxLevel} onChange={set('maxLevel')} inputMode="numeric" /></label>
+    <label>초점 레벨<input value={form.focus} onChange={set('focus')} inputMode="numeric" /></label>
+    <label>상태<select value={form.status} onChange={set('status')}>
+      <option value="active">진행 중</option><option value="paused">보류</option><option value="closed">끝냄</option>
+    </select></label>
+  </Sheet>
 }
 
 function AchievementSheet({ project, draft, onSave, onClose }: { project: Project; draft: Achievement; onSave: (a: Achievement) => void; onClose: () => void }) {

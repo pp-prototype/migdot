@@ -365,3 +365,117 @@ test.describe('렌즈 · 만들기', () => {
     await expect(card(page, '카오스 벨룸')).toHaveCount(0)
   })
 })
+
+/* ---- signed in: the board lives in lens_workspaces, mocked like PostgREST would answer ---- */
+
+const uid = '22222222-2222-4222-8222-222222222222'
+async function cloudLens(page: Page, { delay = 0, photo = '' } = {}) {
+  const now = new Date().toISOString()
+  const project: Project = {
+    id: 'p1', subject: '메이플스토리', goal: '하드 보스 격파', createdAt: now, resetWeekday: 4, weeklyHours: 5,
+    startLevel: 1, maxLevel: 3, focus: 3, focusSetAt: now, status: 'active',
+    achievements: [{ id: 'boss', title: '첫 보스', type: 'BOSS', reward: 2, after: [], unlock: '다음 보스' }],
+    chores: [{ id: 'c1', title: '주간 보스', note: '', minutes: 30 }, { id: 'c2', title: '주간 퀘스트', note: '', minutes: 30 }],
+    presses: [], clears: photo ? [{ achievement: 'boss', day: now.slice(0, 10), at: now, minutes: null }] : [],
+    captures: photo ? [{ achievement: 'boss', path: photo, at: now }] : [], focusHistory: [],
+  }
+  const signs: string[][] = []
+  const store = { row: { revision: 'r0', workspace: { version: 1, activeProject: 'p1', projects: [project] } } as { revision: string; workspace: unknown } }
+  const user = { id: uid, email: 'tester@example.invalid', aud: 'authenticated', role: 'authenticated', created_at: '2026-11-17T00:00:00Z', app_metadata: { provider: 'google' }, user_metadata: {} }
+  const token = `${btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))}.${btoa(JSON.stringify({ sub: uid, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 }))}.test-signature`
+  await page.addInitScript(value => localStorage.setItem('migdot-127-0-0-1-54329-auth', JSON.stringify(value)), { access_token: token, refresh_token: 'test-refresh', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user })
+  await page.route('http://127.0.0.1:54329/**', async route => {
+    const req = route.request(), url = new URL(req.url())
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PATCH,OPTIONS', 'content-type': 'application/json' }
+    const json = (data: unknown, status = 200) => route.fulfill({ status, headers, body: JSON.stringify(data) })
+    if (req.method() === 'OPTIONS') return json({})
+    if (url.pathname.endsWith('/user')) return json(user)
+    if (url.pathname.endsWith('/get_app_access')) return json({ user_id: uid, approved: true, role: 'owner', module_ids: ['lens'] })
+    if (url.pathname === '/storage/v1/object/sign/lens-photos') {
+      // The file is gone: Storage answers without a signed URL.
+      const paths = (req.postDataJSON() as { paths: string[] }).paths
+      signs.push(paths)
+      return json(paths.map(path => ({ path, signedURL: null, error: 'Object not found' })))
+    }
+    if (url.pathname === '/rest/v1/lens_workspaces') {
+      if (req.method() === 'PATCH') {
+        await new Promise(done => setTimeout(done, delay))
+        if (url.searchParams.get('revision') !== `eq.${store.row.revision}`) return json([])
+        store.row = req.postDataJSON()
+      }
+      return json([store.row])
+    }
+    return json({ code: 'unexpected' }, 400)
+  })
+  return Object.assign(store, { signs })
+}
+const pressesOf = (store: { row: { workspace: unknown } }) => (store.row.workspace as { projects: Project[] }).projects[0].presses.map(p => p.chore)
+
+test.describe('렌즈 · 클라우드', () => {
+  test.use({ baseURL: 'http://127.0.0.1:5176' })
+
+  test('저장이 끝나기 전에 다른 숙제를 눌러도 둘 다 저장된다', async ({ page }) => {
+    const store = await cloudLens(page, { delay: 500 })
+    await page.goto('/lens')
+    await expect(page.getByText('짬 0/10칸')).toBeVisible()
+    await card(page, '주간 보스').click()
+    await card(page, '주간 퀘스트').click()
+    await expect(page.getByText('짬 2/10칸')).toBeVisible()
+    await expect.poll(() => pressesOf(store)).toEqual(['c1', 'c2'])
+  })
+
+  test('지워진 사진은 한 번만 서명을 청하고 다시 조르지 않는다', async ({ page }) => {
+    const store = await cloudLens(page, { photo: `${uid}/gone.webp` })
+    await page.goto('/lens')
+    await expect(page.getByRole('heading', { name: '하드 보스 격파' })).toBeVisible()
+    await page.waitForTimeout(1500)
+    expect(store.signs.length).toBe(1)
+  })
+
+  test('다른 기기에서 먼저 저장했으면 그 보드를 불러오고 다시 누르라고 알린다', async ({ page }) => {
+    const store = await cloudLens(page)
+    await page.goto('/lens')
+    await expect(page.getByRole('heading', { name: '하드 보스 격파' })).toBeVisible()
+    const elsewhere = structuredClone(store.row.workspace) as { projects: Project[] }
+    elsewhere.projects[0].goal = '다른 기기의 목표'
+    store.row = { revision: 'other', workspace: elsewhere }
+    await card(page, '주간 보스').click()
+    await expect(page.getByRole('alert')).toContainText('다른 기기에서 바뀐 보드를 불러왔습니다.')
+    await expect(page.getByRole('heading', { name: '다른 기기의 목표' })).toBeVisible()
+    expect(store.row.revision).toBe('other')
+  })
+})
+
+test.describe('렌즈 · 검토 뒤 고침', () => {
+  test('프로젝트 설정에서 다음 초점과 리셋 요일을 고른다', async ({ page }) => {
+    await openLens(page)
+    await page.getByRole('link', { name: '고치기' }).click()
+    await page.getByRole('button', { name: '프로젝트 설정' }).click()
+    const sheet = page.getByRole('dialog')
+    await sheet.getByLabel('초점 레벨').fill('12')
+    await sheet.getByLabel('리셋 요일').selectOption('1')
+    await sheet.getByRole('button', { name: '저장' }).click()
+    await page.getByRole('link', { name: '보드로' }).click()
+    await expect(page.getByText('Lv.7 · 초점 Lv.12')).toBeVisible()
+  })
+
+  test('카드가 없는 새 프로젝트는 상한을 맞추라고 하지 않는다', async ({ page }) => {
+    await openLens(page)
+    await page.getByRole('link', { name: '프로젝트' }).click()
+    await page.getByRole('link', { name: '새 프로젝트' }).click()
+    await page.getByLabel('대상').fill('독서')
+    await page.getByLabel('목표').fill('토지 완독')
+    await page.getByLabel('한 주에 쓸 시간').fill('3')
+    await page.getByRole('button', { name: '만들기' }).click()
+    await expect(page.getByRole('heading', { name: '토지 완독 고치기' })).toBeVisible()
+    await expect(page.getByText('[SYSTEM] 보상 합이')).toHaveCount(0)
+  })
+
+  test('사진 올리기는 키보드로 닿는다', async ({ page }) => {
+    await openLens(page)
+    await page.getByRole('tab', { name: /일렉기타/ }).click()
+    const input = page.getByLabel('사진 올리기: 첫 커버 30초 녹음')
+    await input.focus()
+    await expect(input).toBeFocused()
+  })
+})

@@ -42,7 +42,7 @@ export function AchievementTile({ item, project, onClick, shaking, moment }: { i
   {status === 'cleared' && <span className={s.moment}>
     <label className={s.momentButton}>
       {photo ? '사진 바꾸기' : '사진 올리기'}
-      <input type="file" accept="image/*" hidden onChange={pick} aria-label={`사진 올리기: ${a.title}`} />
+      <input type="file" accept="image/*" className={s.srOnly} onChange={pick} aria-label={`사진 올리기: ${a.title}`} />
     </label>
     <button type="button" className={`${s.momentButton} ${s.momentGhost}`} onClick={moment.onUndo}>되돌리기</button>
   </span>}

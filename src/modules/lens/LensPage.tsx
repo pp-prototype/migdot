@@ -28,7 +28,8 @@ function Lens({ owner }: { owner?: string }) {
   const [today, setToday] = useState(() => seoulDay())
   const latest = useRef(snapshot)
   useEffect(() => { latest.current = snapshot }, [snapshot])
-  const busy = useRef(false)
+  /** Saves run one after another, each on top of the last saved board, so a quick second tap is never dropped. */
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
 
   useEffect(() => {
     if (!owner) return
@@ -44,47 +45,53 @@ function Lens({ owner }: { owner?: string }) {
     return () => { window.clearInterval(timer); window.removeEventListener('focus', turn) }
   }, [])
 
-  const save: Save = useCallback(async make => {
-    const current = latest.current
-    if (!current || busy.current) return false
-    const workspace = make(current.workspace)
-    setNotice('')
-    if (!owner) {
-      const next = { ...current, workspace }
-      latest.current = next
-      setSnapshot(next)
-      return true
+  const save: Save = useCallback(make => {
+    const run = async (): Promise<LensWorkspace | null> => {
+      const current = latest.current
+      if (!current) return null
+      const workspace = make(current.workspace)
+      if (workspace === current.workspace) return workspace
+      setNotice('')
+      if (!owner) {
+        const next = { ...current, workspace }
+        latest.current = next
+        setSnapshot(next)
+        return workspace
+      }
+      try {
+        const next = await saveWorkspace(owner, workspace, current.revision)
+        latest.current = next
+        setSnapshot(next)
+        return next.workspace
+      } catch (error) {
+        if (error instanceof WorkspaceConflict) {
+          latest.current = error.snapshot
+          setSnapshot(error.snapshot)
+          setNotice('다른 기기에서 바뀐 보드를 불러왔습니다. 방금 누른 것을 다시 눌러 주세요.')
+        } else setNotice('저장하지 못했습니다. 연결을 확인하고 다시 눌러 주세요.')
+        return null
+      }
     }
-    busy.current = true
-    try {
-      const next = await saveWorkspace(owner, workspace, current.revision)
-      latest.current = next
-      setSnapshot(next)
-      return true
-    } catch (error) {
-      if (error instanceof WorkspaceConflict) {
-        latest.current = error.snapshot
-        setSnapshot(error.snapshot)
-        setNotice('다른 기기에서 바뀐 보드를 불러왔습니다. 방금 누른 것을 다시 눌러 주세요.')
-      } else setNotice('저장하지 못했습니다. 연결을 확인하고 다시 눌러 주세요.')
-      return false
-    } finally { busy.current = false }
+    const result = queue.current.then(run, run)
+    queue.current = result.catch(() => null)
+    return result
   }, [owner])
 
   const stored = useMemo(() => [...new Set(snapshot?.workspace.projects.flatMap(p => p.captures.map(c => c.path)).filter(path => !local(path)) ?? [])], [snapshot])
   const [signed, setSigned] = useState<Record<string, string>>({})
   const [round, setRound] = useState(0)
+  /** Paths asked for in this round: a file that is gone is asked for once, not again on every render. */
+  const tried = useRef(new Set<string>())
   useEffect(() => {
-    const missing = stored.filter(path => !signed[path])
+    const missing = stored.filter(path => !signed[path] && !tried.current.has(path))
     if (!owner || !missing.length) return
-    let live = true
-    signPhotos(missing).then(urls => { if (live) setSigned(current => ({ ...current, ...urls })) }, () => undefined)
-    return () => { live = false }
+    missing.forEach(path => tried.current.add(path))
+    signPhotos(missing).then(urls => { if (Object.keys(urls).length) setSigned(current => ({ ...current, ...urls })) }, () => undefined)
   }, [owner, stored, signed])
   // Sign again well before the URLs run out.
   useEffect(() => {
     if (!owner) return
-    const timer = window.setTimeout(() => { setSigned({}); setRound(n => n + 1) }, (signedFor - 600) * 1000)
+    const timer = window.setTimeout(() => { tried.current.clear(); setSigned({}); setRound(n => n + 1) }, (signedFor - 600) * 1000)
     return () => window.clearTimeout(timer)
   }, [owner, round])
 

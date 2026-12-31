@@ -73,6 +73,8 @@
 .moment { position: absolute; right: 8px; bottom: 8px; z-index: 2; display: flex; gap: 6px; }
 .momentButton { padding: 6px 10px; border: 0; border-radius: 3px; background: linear-gradient(#78c7f5, #3e93cc); color: #0b1420; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; box-shadow: 2px 2px 0 #000; }
 .momentButton:focus-within, .momentButton:focus-visible { outline: 3px solid var(--blue-soft); outline-offset: 2px; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.momentButton { position: relative; }
 .momentGhost { border: 1px solid #ffffff40; background: #000a; color: var(--ink); font-weight: 500; }
 .tile { position: relative; overflow: hidden; padding: 0; border-radius: 6px; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: transform .15s, box-shadow .2s; }
 .tile:hover { transform: translateY(-3px); box-shadow: 0 10px 24px #000a; }

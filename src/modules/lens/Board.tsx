@@ -9,7 +9,8 @@ import s from './lens.module.css'
 import { iconSrc, TYPE_STYLE } from './sprites'
 import { AchievementTile, ChoreTile } from './Tiles'
 
-export type Save = (make: (w: LensWorkspace) => LensWorkspace) => Promise<boolean>
+/** Applies `make` to the latest saved board, after any save still running. The saved board, or null when it was not saved. */
+export type Save = (make: (w: LensWorkspace) => LensWorkspace) => Promise<LensWorkspace | null>
 /** Where photos of cleared moments go: a private folder when signed in, the page's memory in the preview. */
 export type Photos = { url: (path: string) => string | undefined; upload: (file: File) => Promise<string>; remove: (paths: string[]) => void }
 
@@ -38,15 +39,23 @@ export function Board({ workspace, project, today, save, photos }: { workspace: 
     setToast({ text: systemLine(event), gold })
     later(3400, () => setToast(current => (current?.text === systemLine(event) ? null : current)))
   }
-  const rise = (event: MouseEvent, text: string, gold = false) => {
+  const rise = (event: { clientX: number; clientY: number }, text: string, gold = false) => {
     const id = ++floatId.current
     setFloats(list => [...list, { id, x: event.clientX - 20, y: event.clientY - 14, text, gold }])
     later(950, () => setFloats(list => list.filter(item => item.id !== id)))
   }
   /** Changes this project and makes it the one that opens first next time. */
-  const change = (make: (p: Project) => Project) => save(w => ({
-    ...w, activeProject: project.id, projects: w.projects.map(p => (p.id === project.id ? make(p) : p)),
-  }))
+  const change = (make: (p: Project) => Project) => {
+    const seen: { before?: Project; after?: Project } = {}
+    return save(w => {
+      const p = w.projects.find(item => item.id === project.id)
+      if (!p) return w
+      const next = make(p)
+      seen.before = p
+      seen.after = next
+      return next === p ? w : { ...w, activeProject: project.id, projects: w.projects.map(item => (item.id === project.id ? next : item)) }
+    }).then(saved => (saved && seen.before && seen.after && seen.after !== seen.before ? { before: seen.before, after: seen.after } : null))
+  }
 
   const level = levelOf(project), jj = jjOf(project)
   const board = boardOf(project, today)
@@ -62,12 +71,12 @@ export function Board({ workspace, project, today, save, photos }: { workspace: 
       if (window.confirm('이번 주기에 누른 것을 되돌릴까요?')) await change(p => unpress(p, id, today))
       return
     }
-    const next = press(project, id, new Date())
-    if (next === project) return
-    if (!await change(() => next)) return
-    rise(event, '+1 짬')
-    const after = jjOf(next)
-    if (after.level > jj.level) {
+    const at = new Date(), x = event.clientX, y = event.clientY
+    const result = await change(p => press(p, id, at))
+    if (!result) return
+    rise({ clientX: x, clientY: y }, '+1 짬')
+    const after = jjOf(result.after)
+    if (after.level > jjOf(result.before).level) {
       setBump(b => ({ ...b, jj: b.jj + 1 }))
       say({ kind: 'jj', level: after.level, hours: Math.round(after.minutes / 60) }, false)
     }
@@ -79,9 +88,8 @@ export function Board({ workspace, project, today, save, photos }: { workspace: 
       setToast({ text: error instanceof Error ? error.message : '사진을 올리지 못했습니다.', gold: false })
       return
     }
-    const old = project.captures.filter(c => c.achievement === id).map(c => c.path)
-    const saved = await change(p => ({ ...p, captures: [...p.captures.filter(c => c.achievement !== id), { achievement: id, path, at: new Date().toISOString() }] }))
-    photos.remove(saved ? old : [path])
+    const done = await change(p => ({ ...p, captures: [...p.captures.filter(c => c.achievement !== id), { achievement: id, path, at: new Date().toISOString() }] }))
+    photos.remove(done ? done.before.captures.filter(c => c.achievement === id).map(c => c.path) : [path])
   }
   const takeBack = async (id: string) => {
     const a = project.achievements.find(item => item.id === id)!
@@ -101,13 +109,13 @@ export function Board({ workspace, project, today, save, photos }: { workspace: 
       return
     }
     if (status === 'cleared') return
-    const next = clear(project, id, new Date())
-    if (next === project || !await change(() => next)) return
-    const to = levelOf(next)
-    rise(event, `+${a.reward} LV`, true)
+    const at = new Date(), x = event.clientX, y = event.clientY
+    const done = await change(p => clear(p, id, at))
+    if (!done) return
+    rise({ clientX: x, clientY: y }, `+${a.reward} LV`, true)
     setBump(b => ({ ...b, level: b.level + 1 }))
-    say({ kind: 'level', from: level, to, unlock: a.unlock }, true)
-    if (next.focusHistory.length > project.focusHistory.length) later(3600, () => say({ kind: 'focus', level: project.focus }, true))
+    say({ kind: 'level', from: levelOf(done.before), to: levelOf(done.after), unlock: a.unlock }, true)
+    if (done.after.focusHistory.length > done.before.focusHistory.length) later(3600, () => say({ kind: 'focus', level: done.after.focus }, true))
   }
 
   return <>
