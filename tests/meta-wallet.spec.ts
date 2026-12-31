@@ -633,6 +633,31 @@ test.describe('단말기 · 로컬 체험', () => {
     expect(errors).toEqual([])
   })
 
+  test('카드는 픽셀 카드 그림에 봉투색을 입히고, 400px에서도 홈 안에 들어간다', async ({ page }) => {
+    await page.setViewportSize({ width: 400, height: 860 })
+    await stage(page, '놀 돈 통장')
+    await button(page, '보고하기').click()
+    for (const [name, color] of [['식비', '--food'], ['데이트', '--date'], ['놀 돈', '--play'], ['나눠모으기', '--sink']]) {
+      const card = button(page, `${name} 카드 긁기`)
+      const look = await card.evaluate((el, color) => {
+        const face = getComputedStyle(el, '::before')
+        const track = el.parentElement!.getBoundingClientRect(), box = el.getBoundingClientRect()
+        const want = getComputedStyle(el).getPropertyValue(color).trim()
+        return { mask: face.maskImage, image: face.backgroundImage, pixels: face.imageRendering, corner: getComputedStyle(el).borderRadius,
+          tinted: want !== '' && getComputedStyle(el).getPropertyValue('--role').trim() === want, inside: box.left >= track.left && box.right <= track.right }
+      }, color)
+      expect(look.mask).toContain('card.webp')
+      expect(look.image).toContain('card.webp')
+      expect(look.pixels).toBe('pixelated')
+      expect(look.corner).toBe('0px')
+      expect(look.tinted).toBe(true)
+      expect(look.inside).toBe(true)
+      await page.keyboard.type('1000')
+      await card.press('Enter')
+    }
+    await expect(page.getByRole('heading', { name: '이번 주 카드로 쓴 식비를 찍으세요.' })).toBeVisible()
+  })
+
   test('넘긴 주는 이유를 보고해야 다음으로 간다', async ({ page }) => {
     await stage(page, '보고일, 승인 앞')
     await button(page, '보고하기').click()

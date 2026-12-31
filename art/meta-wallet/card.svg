@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Meta Wallet card, one unit = one dot = 1 CSS px (the body shell.webp draws 4 source px per dot at 1/4 scale).
+     Gray only: the page tints it with the envelope colour (multiply) and cuts it with the same image as a mask.
+     Grays: #ffffff highlight, #e4e4e4 face, #8e8e8e shadow, #2e2e2e outline. Corners are two 2-dot steps.
+     Export: 2x, 316x152, to public/meta-wallet/card.webp (lossless). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="316" height="152" viewBox="0 0 158 76" shape-rendering="crispEdges">
+  <!-- Bevel: outline, then shadow, highlight shifted up-left, face. Each layer is the same stepped outline inset. -->
+  <path fill="#2e2e2e" d="M4 0H154V2H156V4H158V72H156V74H154V76H4V74H2V72H0V4H2V2H4Z"/>
+  <path fill="#8e8e8e" d="M5 1H153V3H155V5H157V71H155V73H153V75H5V73H3V71H1V5H3V3H5Z"/>
+  <path fill="#ffffff" d="M5 1H151V3H153V5H155V69H153V71H151V73H5V71H3V69H1V5H3V3H5Z"/>
+  <path fill="#e4e4e4" d="M7 3H151V5H153V7H155V69H153V71H151V73H7V71H5V69H3V7H5V5H7Z"/>
+  <!-- Magnetic stripe across the top quarter, edge to edge inside the outline. -->
+  <rect fill="#2e2e2e" x="1" y="9" width="156" height="11"/>
+  <rect fill="#8e8e8e" x="1" y="20" width="156" height="1"/>
+  <!-- IC chip on the left, gray: the envelope colour paints it. -->
+  <rect fill="#2e2e2e" x="10" y="28" width="22" height="18"/>
+  <rect fill="#8e8e8e" x="11" y="29" width="20" height="16"/>
+  <rect fill="#ffffff" x="11" y="29" width="20" height="1"/>
+  <rect fill="#ffffff" x="11" y="29" width="1" height="16"/>
+  <rect fill="#2e2e2e" x="12" y="36" width="19" height="1"/>
+  <rect fill="#2e2e2e" x="18" y="30" width="1" height="15"/>
+  <rect fill="#2e2e2e" x="24" y="30" width="1" height="15"/>
+  <rect fill="#e4e4e4" x="19" y="33" width="5" height="7"/>
+</svg>
