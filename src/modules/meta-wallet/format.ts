@@ -11,7 +11,7 @@ export const monthsLabel = (n: number) => [n >= 12 && `${Math.floor(n / 12)}년`
 export const weekdays = ['월', '화', '수', '목', '금', '토', '일']
 const passed: Record<number, string> = {
   0: '4주를 다 쟀습니다.', 1: '한 달 동안 고정비가 새지 않았습니다.', 2: '놀 돈을 4주 연속 지켰습니다.',
-  3: '금리 높은 빚을 모두 갚았습니다.', 4: '한 달 치 생활비가 통장에 있습니다.',
+  3: '금리 높은 빚을 모두 갚았습니다.', 4: '한 달 치 쓰는 돈과 고정비가 저축 통장에 있습니다.',
 }
 export const passReason = (stage: number) => passed[stage]
 /** Korean particles after a word: 을/를 and 이/가, by whether its last syllable closes on a consonant. */

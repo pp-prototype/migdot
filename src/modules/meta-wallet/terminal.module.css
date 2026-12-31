@@ -99,6 +99,7 @@
 .out[data-wide] { max-width: none; padding-inline: 0; }
 .fed { overflow: hidden; }
 .paper { --bite: 9px; padding: 18px 16px 30px; background: var(--white); color: var(--ink); font-family: var(--print); font-size: 17px; line-height: 1.55;
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(var(--bite) * 2) 100%;
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(var(--bite) * 2) 100%; }
 .paper[data-ply=yellow] { background: var(--yellow); }
 .paper[data-ply=pink] { background: var(--pink); }
