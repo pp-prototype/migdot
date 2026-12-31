@@ -122,7 +122,10 @@ export function ProjectShelf({ workspace, project, photos }: Required<Pick<Props
   const projects = workspace.projects.filter(p => p.status !== 'closed' || p === project)
   return <section className={s.shelf}>
     <header><h2>내 게임과 프로젝트 <small>{projects.length}</small></h2>
-      <Link to="/lens/library" aria-label="프로젝트">전체 목록 · 관리 →</Link>
+      <nav className={s.links}>
+        <Link to="/lens/explore">둘러보기</Link>
+        <Link to="/lens/library" aria-label="프로젝트">전체 목록 · 관리 →</Link>
+      </nav>
     </header>
     <div className={s.games} role="tablist" aria-label="프로젝트">
       {projects.map(p => {
@@ -132,7 +135,7 @@ export function ProjectShelf({ workspace, project, photos }: Required<Pick<Props
           onClick={() => navigate('/lens/p/' + p.id)}>
           <img alt="" src={src || iconSrc(mission?.icon, mission?.type)} data-photo={!!src} />
           <span><strong>{p.subject}</strong><small>{p.goal}</small>
-            <em>{p.status === 'paused' ? '보류 · ' : p.status === 'closed' ? '끝냄 · ' : ''}{TIER_NAMES[tierOf(p)] ?? '입문'} · {entriesOf(p).length}/{p.achievements.length} 완료</em>
+            <em>{p.showcase?.visible && '공개 중 · '}{p.status === 'paused' ? '보류 · ' : p.status === 'closed' ? '끝냄 · ' : ''}{TIER_NAMES[tierOf(p)] ?? '입문'} · {entriesOf(p).length}/{p.achievements.length} 완료</em>
           </span>
         </button>
       })}

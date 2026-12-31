@@ -15,7 +15,13 @@ export type Press = { chore: string; day: Day; at: string }
 export type GrowthMetric = { label: string; start: string; current: string }
 export type Clear = { snapshot?: { tier: string; points: number; missions: number; chores: number }; achievement: string; day: Day; at: string; minutes: number | null }
 export type Capture = { achievement: string; path: string; at: string }
+/** Only these explicitly reviewed values can appear in the members directory. */
+export type Showcase = {
+  alias_name: string; subject: string; goal: string; intro: string; tier: string
+  completed: number; total: number; highlights: string[]; upcoming: string[]; published: string
+}
 export type Project = {
+  showcase?: Showcase & { visible: true }
   id: string; subject: string; goal: string; createdAt: string; resetWeekday: number; weeklyHours: number
   startLevel: number; maxLevel: number; focus: number; focusSetAt: string; status: 'active' | 'paused' | 'closed'
   achievements: Achievement[]; chores: Chore[]; presses: Press[]; clears: Clear[]; captures: Capture[]
