@@ -24,6 +24,7 @@ const apps = {
   'wear-and-out': ['shirt', '#8a5a3b'],
   // 목표 설계실's picture is drawn by scripts/goal-keeper-icon.mjs.
   'goal-keeper': ['stairs', '#123a7a'],
+  lens: ['trophy', '#1b3a5c'],
   galpi: ['bookmark', '#c4601f'],
   'rec-obs': ['rec', '#c0392b'],
   'reverse-frame-diver': ['dive', '#17323a'],
