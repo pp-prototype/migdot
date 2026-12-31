@@ -609,8 +609,9 @@ export function confirmTransfer(p: Program, order: Order, id: string, at: number
   return advance({ ...p, debts, play, split: order.split, transfers: [...p.transfers, { id, at, payday, income, amounts, extras, play }] }, today, at)
 }
 
-/** Budgets changed on a payday, as the month's close offered: only the ones given change. */
-export const setBudgets = (p: Program, budgets: Partial<Program['budgets']>): Program => ({ ...p, budgets: { ...p.budgets, ...budgets } })
+/** Budgets changed on a payday, as the month's close offered: only the ones given as a real amount change. */
+export const setBudgets = (p: Program, budgets: Partial<Program['budgets']>): Program =>
+  ({ ...p, budgets: { ...p.budgets, ...Object.fromEntries(Object.entries(budgets).filter(([, n]) => typeof n === 'number' && Number.isFinite(n) && n >= 0)) } })
 
 /** After three paydays in the last stage: a tenth more savings, taken from play money. */
 export function raiseOffer(p: Program): number | null {

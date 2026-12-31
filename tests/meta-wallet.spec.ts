@@ -545,6 +545,10 @@ test.describe('봉투 결산', () => {
     const set = setBudgets(p, { food: 500_000 })
     expect(set.budgets).toEqual({ ...p.budgets, food: 500_000 })
     expect(setBudgets(p, {}).budgets).toEqual(p.budgets)
+    // A keypad cancelled or a broken number leaves the budget as it was.
+    expect(setBudgets(p, { food: undefined }).budgets).toEqual(p.budgets)
+    expect(setBudgets(p, { food: Number.NaN, date: 50_000 }).budgets).toEqual({ ...p.budgets, date: 50_000 })
+    expect(Number.isNaN(transferOrder(setBudgets(p, { food: undefined }), '2026-11-25').shares.food)).toBe(false)
     expect(requiredOf(set).l).toBe(500_000)
     expect(transferOrder(set, '2026-11-25').shares.food).toBeGreaterThan(transferOrder(p, '2026-11-25').shares.food)
   })

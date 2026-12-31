@@ -237,7 +237,7 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
     const screen: Screen = field === 'food' || field === 'date'
       ? { say: `한 달 ${object(`${roleNames[field]} 예산`)} 찍으세요.`, sub: offer ? `석 달 평균 ${won(offer.average)}. 이번 월급날부터 씁니다.` : undefined,
           pad: { value: priced.budgets[field], onChange: n => setMode({ ...edit, budgets: { ...edit.budgets, [field]: n } }), onEnter: back, enter: '확인',
-            onCancel: () => setMode({ ...edit, budgets: { ...edit.budgets, [field]: undefined }, field: null }) } }
+            onCancel: () => setMode({ ...edit, budgets: Object.fromEntries(Object.entries(edit.budgets).filter(([key]) => key !== field)), field: null }) } }
       : field ? { say: field === 'income' ? '들어온 월급을 찍으세요.' : '한 주 놀 돈을 찍으세요.', sub: field === 'play' ? '다음 월급날까지 바꿀 수 없습니다.' : undefined,
           pad: { value: edit[field], onChange: n => setMode({ ...edit, [field]: n }), onEnter: back, enter: '확인', onCancel: () => setMode({ ...edit, [field]: p[field], field: null }) } }
       : { say: asking ? `석 달을 지켰습니다. 놀 돈을 한 주 ${money(raise)}으로 줄이면 저축이 10% 오릅니다.` : offers.length ? `${budgetSay} 고치세요.` : '월급날입니다. 아래대로 이체하세요.',
