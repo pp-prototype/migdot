@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
-  boardOf, choreDone, clear, jjOf, levelOf, periodStart, prepOf, press, problemsOf, readWorkspace, sizeOf, stateOf, statusOf, systemLine, unclear, unpress,
+  autoTiers, boardOf, choreDone, clear, coinsOf, forecastTier, jjOf, levelOf, nextGoal, passOf, periodStart, pointsFor, pointsOf, prepOf, press, problemsOf, readWorkspace, seasonOf, sizeOf, stateOf, statusOf, systemLine, tierOf, tiersOf, unclear, unpress,
   type Achievement, type Project,
 } from '../supabase/functions/_shared/lens.ts'
 import { openApp } from './helpers/shell'
@@ -119,6 +119,82 @@ test.describe('렌즈 · 규칙', () => {
     expect(readWorkspace({ version: 2 })).toBeNull()
     expect(readWorkspace(null)).toBeNull()
     expect(readWorkspace({ version: 1, activeProject: null, projects: {} })).toBeNull()
+  })
+})
+
+
+/** Ten tiers by hand: low steps up to 다이아몬드, 마스터 needs 3,000 and the gate mission. */
+const laddered = (gate = 'lucid', patch: Partial<Project> = {}): Project => maple({
+  tiers: [100, 200, 300, 400, 500, 600, 700, 3000, 3500, 4000].map((need, i) => (i === 7 ? { need, gate } : { need })), ...patch,
+})
+const withPoints = (p: Project, id: string, points: number): Project => ({ ...p, achievements: p.achievements.map(a => (a.id === id ? { ...a, points } : a)) })
+
+test.describe('렌즈 · 시즌', () => {
+  test('미션 점수는 적힌 점수, 없으면 보상으로 바꾼다', () => {
+    const a = (patch: Partial<Achievement>) => ({ id: 'x', title: 'x', type: 'REACH' as const, reward: 1, after: [], unlock: '', ...patch })
+    expect([pointsFor(a({ reward: 1 })), pointsFor(a({ reward: 2 })), pointsFor(a({ reward: 3 })), pointsFor(a({ reward: 5 }))]).toEqual([1000, 3000, 8000, 8000])
+    expect(pointsFor(a({ reward: 1, points: 2500 }))).toBe(2500)
+    expect(pointsOf(clear(maple(), 'lucid', at(THU)))).toBe(1000)
+    const gone = clear(maple(), 'lucid', at(THU))
+    expect(pointsOf({ ...gone, achievements: gone.achievements.filter(x => x.id !== 'lucid') })).toBe(0)
+  })
+
+  test('자동 사다리는 점수 합의 비율이고, 작아도 0보다 큰 오름차순이다', () => {
+    expect(autoTiers(94000).map(t => t.need)).toEqual([4000, 7500, 12000, 18000, 24500, 32000, 40500, 54500, 71500, 94000])
+    const small = autoTiers(6000).map(t => t.need)
+    expect(small).toHaveLength(10)
+    small.forEach((need, i) => { expect(need).toBeGreaterThan(i ? small[i - 1] : 0) })
+    expect(small[9]).toBeGreaterThanOrEqual(6000)
+    expect(tiersOf(maple()).map(t => t.name)).toEqual(['브론즈', '실버', '골드', '플래티넘', '에메랄드', '사파이어', '다이아몬드', '마스터', '그랜드마스터', '챌린저'])
+    expect(tiersOf(maple()).map(t => t.need)).toEqual(autoTiers(5000).map(t => t.need))
+    expect(tiersOf(laddered())[7]).toEqual({ name: '마스터', need: 3000, gate: 'lucid' })
+  })
+
+  test('티어는 아래부터 차례로 오르고, 관문을 깨기 전에는 그 위로 못 간다', () => {
+    const p = withPoints(laddered(), 'sym', 5000)
+    expect(tierOf(p)).toBe(-1)
+    const sym = clear(p, 'sym', at(THU))
+    expect(tierOf(sym)).toBe(6)
+    const gated = clear(sym, 'lucid', at(THU))
+    expect(tierOf(gated)).toBe(9)
+    expect(tierOf(unclear(gated, 'lucid'))).toBe(6)
+  })
+
+  test('다음 목표는 관문, 잠긴 관문이면 그 선행, 아니면 가장 큰 열린 미션', () => {
+    expect(nextGoal(withPoints(laddered(), 'lucid', 2000))?.id).toBe('lucid')
+    const sym = clear(laddered(), 'sym', at(THU))
+    expect(nextGoal(sym)?.id).toBe('lucid')
+    expect(nextGoal(clear(laddered('will'), 'sym', at(THU)))?.id).toBe('lucid')
+    let all = laddered()
+    for (const id of ['sym', 'lucid', 'will']) all = clear(all, id, at(THU))
+    expect(nextGoal(all)).toBeNull()
+  })
+
+  test('시즌은 만든 날부터 12주', () => {
+    expect(seasonOf(maple(), '2026-12-01')).toEqual({ week: 1, weeks: 12, daysLeft: 84, ended: false })
+    expect(seasonOf(maple(), '2026-12-15')).toMatchObject({ week: 3, daysLeft: 70 })
+    expect(seasonOf(maple(), addDays('2026-12-01', 84))).toMatchObject({ ended: true, daysLeft: 0 })
+    expect(seasonOf(maple({ season: { startAt: '2027-01-05T00:00:00.000Z', weeks: 4 } }), '2027-01-06')).toMatchObject({ week: 1, weeks: 4, daysLeft: 27 })
+  })
+
+  test('이번 주 패스는 숙제 하나에 100, 500까지이고, 코인은 누름마다 300', () => {
+    const six = maple({ chores: ['a', 'b', 'c', 'd', 'e', 'f'].map(id => ({ id, title: id, note: '', minutes: 10 })) })
+    let p = six
+    for (const id of ['a', 'b']) p = press(p, id, at(THU))
+    expect(passOf(p, THU)).toEqual({ points: 200, cap: 500 })
+    for (const id of ['c', 'd', 'e', 'f']) p = press(p, id, at(THU))
+    expect(passOf(p, THU).points).toBe(500)
+    expect(passOf(p, NEXT_THU).points).toBe(0)
+    expect(coinsOf(press(press(press(six, 'a', at(WED)), 'a', at(THU)), 'b', at(THU)))).toBe(900)
+  })
+
+  test('시즌 예측은 주간 시간 안에 깨지는 미션으로 닿는 티어', () => {
+    expect(forecastTier(laddered(), 1, 12)).toBe(6)
+    expect(forecastTier(laddered(), 2, 12)).toBe(9)
+  })
+
+  test('티어가 오르면 사실만 알린다', () => {
+    expect(systemLine({ kind: 'tier', from: '실버', to: '골드', reward: '골드 훈장, 칭호' })).toBe('[SYSTEM] 실버 → 골드. 보상: 골드 훈장, 칭호')
   })
 })
 
