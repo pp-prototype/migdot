@@ -31,6 +31,14 @@ export const intros: Record<string, AppIntro> = {
     doc: '/docs/documentations/execution-tracker/overview.md',
     docPart: 'habit-ninja-루틴',
   },
+  lens: {
+    group: 'day',
+    tagline: '좋아하는 것과 이루고 싶은 것을 레벨과 업적의 보드로 바꾸는 앱',
+    goodFor: ['큰 목표가 너무 멀어 중간 성장이 안 보일 때', '게임처럼 누르고 깨는 맛으로 이어 가고 싶을 때', '해낸 순간을 사진으로 모아 두고 싶을 때'],
+    steps: ['대상과 목표, 한 주에 쓸 시간을 적고 숙제와 업적 카드를 만듭니다.', '한 일은 숙제 카드를, 이룬 것은 업적 카드를 누릅니다.', '깬 업적에 사진을 붙이면 카드가 내 사진으로 바뀝니다.'],
+    pairs: ['execution-tracker', 'post-it-learner'],
+    doc: '/docs/documentations/lens/overview.md',
+  },
   'goal-keeper': {
     group: 'day',
     tagline: '이루고 싶은 것을 질문에 답하며 할 수 있는 계획으로 바꾸는 설계실',
