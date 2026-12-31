@@ -460,17 +460,22 @@ async function cloudLens(page: Page, { delay = 0, photo = '' } = {}) {
     captures: photo ? [{ achievement: 'boss', path: photo, at: now }] : [], focusHistory: [],
   }
   const signs: string[][] = []
+  const deleted: string[] = []
   const store = { row: { revision: 'r0', workspace: { version: 1, activeProject: 'p1', projects: [project] } } as { revision: string; workspace: unknown } }
   const user = { id: uid, email: 'tester@example.invalid', aud: 'authenticated', role: 'authenticated', created_at: '2026-11-17T00:00:00Z', app_metadata: { provider: 'google' }, user_metadata: {} }
   const token = `${btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))}.${btoa(JSON.stringify({ sub: uid, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 }))}.test-signature`
   await page.addInitScript(value => localStorage.setItem('migdot-127-0-0-1-54329-auth', JSON.stringify(value)), { access_token: token, refresh_token: 'test-refresh', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user })
   await page.route('http://127.0.0.1:54329/**', async route => {
     const req = route.request(), url = new URL(req.url())
-    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PATCH,OPTIONS', 'content-type': 'application/json' }
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS', 'content-type': 'application/json' }
     const json = (data: unknown, status = 200) => route.fulfill({ status, headers, body: JSON.stringify(data) })
     if (req.method() === 'OPTIONS') return json({})
     if (url.pathname.endsWith('/user')) return json(user)
     if (url.pathname.endsWith('/get_app_access')) return json({ user_id: uid, approved: true, role: 'owner', module_ids: ['lens'] })
+    if (url.pathname === '/storage/v1/object/lens-photos' && req.method() === 'DELETE') {
+      deleted.push(...req.postDataJSON().prefixes)
+      return json([])
+    }
     if (url.pathname === '/storage/v1/object/sign/lens-photos') {
       // The file is gone: Storage answers without a signed URL.
       const paths = (req.postDataJSON() as { paths: string[] }).paths
@@ -487,12 +492,59 @@ async function cloudLens(page: Page, { delay = 0, photo = '' } = {}) {
     }
     return json({ code: 'unexpected' }, 400)
   })
-  return Object.assign(store, { signs })
+  return Object.assign(store, { signs, deleted })
 }
 const pressesOf = (store: { row: { workspace: unknown } }) => (store.row.workspace as { projects: Project[] }).projects[0].presses.map(p => p.chore)
 
 test.describe('렌즈 · 클라우드', () => {
   test.use({ baseURL: 'http://127.0.0.1:5176' })
+
+  test('프로젝트 삭제를 취소하거나 마지막 프로젝트를 삭제하고 다시 연다', async ({ page }) => {
+    const store = await cloudLens(page, { photo: uid + '/capture.webp' })
+    const workspace = store.row.workspace as { projects: Project[] }
+    workspace.projects[0].photo = uid + '/cover.webp'
+    await page.goto('/lens/library')
+    const remove = page.getByRole('button', { name: '하드 보스 격파 프로젝트 삭제' })
+    await remove.click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText('메이플스토리 · 하드 보스 격파')
+    await dialog.getByText('취소').click()
+    await expect(remove).toBeVisible()
+    expect(store.row.revision).toBe('r0')
+    expect(store.deleted).toEqual([])
+    await remove.click()
+    await dialog.getByRole('button', { name: '삭제', exact: true }).click()
+    await expect(page.getByText(/아직 프로젝트가 없습니다/)).toBeVisible()
+    await expect.poll(() => store.deleted).toEqual([uid + '/capture.webp', uid + '/cover.webp'])
+    expect(store.row.workspace).toMatchObject({ activeProject: null, projects: [] })
+    await page.goto('/lens')
+    await expect(page.getByText(/아직 프로젝트가 없습니다/)).toBeVisible()
+  })
+
+  test('삭제가 충돌하면 사진과 다른 기기에서 수정한 프로젝트를 유지한다', async ({ page }) => {
+    const store = await cloudLens(page, { photo: uid + '/keep.webp' })
+    await page.goto('/lens/library')
+    await page.getByRole('button', { name: /프로젝트 삭제/ }).click()
+    store.row.revision = 'other'
+    await page.getByRole('button', { name: '삭제', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('다른 기기')
+    await expect(page.getByText('하드 보스 격파')).toBeVisible()
+    expect(store.deleted).toEqual([])
+  })
+
+  test('모바일에서 현재 프로젝트를 삭제하면 다른 프로젝트와 공유 사진을 유지한다', async ({ page }) => {
+    await page.setViewportSize({ width: 400, height: 860 })
+    const store = await cloudLens(page, { photo: uid + '/shared.webp' })
+    const workspace = store.row.workspace as { projects: Project[] }
+    workspace.projects.push({ ...workspace.projects[0], id: 'p2', goal: '두 번째 목표' })
+    await page.goto('/lens/library')
+    await page.getByRole('button', { name: '하드 보스 격파 프로젝트 삭제' }).click()
+    await page.getByRole('button', { name: '삭제', exact: true }).click()
+    await expect(page.getByText('하드 보스 격파')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /프로젝트 삭제/ })).toBeEnabled()
+    expect(store.row.workspace).toMatchObject({ activeProject: 'p2', projects: [{ id: 'p2' }] })
+    expect(store.deleted).toEqual([])
+  })
 
   test('저장이 끝나기 전에 다른 숙제를 완료해도 둘 다 저장된다', async ({ page }) => {
     const store = await cloudLens(page, { delay: 500 })

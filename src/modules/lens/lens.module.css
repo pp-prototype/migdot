@@ -367,3 +367,13 @@
 .fullRow { grid-column: 1 / -1; }
 .fullRow summary { cursor: pointer; color: var(--blue-soft); }
 .tierEdit .check { display: flex; margin-top: 6px; }
+.library > li { min-width: 0; overflow-wrap: anywhere; }
+.deleteLink, .deleteConfirm { display: block; border: 0; padding: 10px 14px; background: transparent; color: #ffaaaa; font: inherit; cursor: pointer; }
+.deleteLink { margin-left: auto; font-size: 13px; }
+.deleteLink:hover { text-decoration: underline; }
+.deleteLink:disabled { opacity: .5; cursor: wait; }
+.deleteDialog { margin: auto; width: min(420px, calc(100% - 32px)); padding: 22px; color: var(--ink); background: #172131; border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; }
+.deleteDialog::backdrop { background: #030914bd; }
+.deleteDialog h2 { margin: 0 0 16px; font-size: 19px; }
+.deleteDialog p { margin: 8px 0 22px; }
+.deleteConfirm { background: #a62935; border-radius: 4px; color: white; }
