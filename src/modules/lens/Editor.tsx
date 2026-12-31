@@ -40,6 +40,7 @@ export function Editor({ project, save }: { project: Project; save: Save }) {
         <p className={s.hint}>{project.subject} · 주 {project.weeklyHours}시간</p>
       </div>
       <span className={s.tabLinks}>
+        <Link className={s.secondary} to={`/lens/p/${project.id}/supplement`}>프로젝트 보완</Link>
         <button type="button" className={s.secondary} onClick={() => setDraft({ kind: 'tiers' })}>티어 고치기</button>
         <button type="button" className={s.secondary} onClick={() => setDraft({ kind: 'project' })}>프로젝트 설정</button>
         <Link className={s.secondary} to={`/lens/p/${project.id}`}>보드로</Link>

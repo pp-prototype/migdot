@@ -39,3 +39,9 @@
 
 - 규칙과 화면: `npx playwright test tests/lens.spec.ts` (시즌 규칙, 회신서, 대시보드, 만들기·편집, 클라우드)
 - DB 권한: `npm run test:access` (`supabase/tests/lens.sql`, `lens-photos.sql`, `lens-activity.sql`)
+
+## 진행 중인 프로젝트 보완
+
+`/lens/p/:id/supplement`에서 `Supplement.tsx`가 보완 의뢰와 선택 적용을 담당한다. `supplement-plan.ts`는 기존 미션에 M번호, 새 미션에 N번호, 숙제에 C번호를 사용한다. 번호는 의뢰 시점의 목록에서만 유효하다. 저장할 때 신규 항목에 고유 ID를 부여하고 기존 미션의 후속 연결은 선행 목록에 추가한다.
+
+중복 제목, 없는 참조, 순환, 이미 완료한 후속 미션은 적용을 차단한다. 원본 프로젝트가 바뀌면 최신 목록으로 재시작한다. 자동 사다리는 적용 직전 문턱으로 고정한다. 기존 분석 원문은 덮어쓰지 않으며 보완 의뢰와 회신의 원문은 별도로 저장하지 않는다.
