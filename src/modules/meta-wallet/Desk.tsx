@@ -62,7 +62,7 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
     const others = openAccounts(p).map(a => a.id).filter(a => !(a in typed))
     async function submit(all: Balances, card = cardSoFar ?? 0) {
       setMode({ ...mode, step: queue.length, typed: all, card, sent: true } as Mode)
-      const entry = { id: randomId(), at: Date.now(), day: today, typed: all, ...(card ? { card } : {}) }
+      const entry = { id: randomId(), at: Date.now(), day: today, typed: all, ...(card ? { card: { food: card } } : {}) }
       await finish(await save(from => addReport(from, entry)), p.passes.length)
     }
     /** True when the card went through; the terminal plays its sound only then. */

@@ -65,7 +65,7 @@ export function sampleProgram(today: string, stage: SampleStage): Program | null
     if ((Date.parse(day) - Date.parse(openedAt)) % (7 * 86_400_000) === 0) {
       const typed = Object.fromEntries(mustType(p, day).map(a => [a, Math.max(0, Math.round(b[a] / 1000) * 1000)]))
       const card = split && day > addDays(lastDay, -35) ? (day > addDays(lastDay, -7) ? 40_000 : 30_000) : 0
-      p = addReport(p, { id: `s${id++}`, at: at(day, 20), day, typed, ...(card && p.reports.length ? { card } : {}) })
+      p = addReport(p, { id: `s${id++}`, at: at(day, 20), day, typed, ...(card && p.reports.length ? { card: { food: card } } : {}) })
       const last = p.reports.at(-1)!
       if (needsReason(last)) p = explain(p, last.id, split ? '영화 예매가 겹침' : '친구 생일 저녁')
       if (p.stage === 0 && p.reports.length === 5 && stage !== 'verdict') p = choose(p, 'period', day, at(day, 21))

@@ -140,8 +140,6 @@ export const spendIds = (p: Pick<Program, 'accounts'>) => {
   const play = playId(p), date = envelopeId(p, 'date')
   return play ? [play] : date ? [foodId(p), date] : [foodId(p)]
 }
-/** The essentials inside the accounts play money is judged on. */
-const pooledEssential = (p: Program) => (playId(p) ? 0 : essentialWeek(p))
 /** Where living money is spent from, for the day's money. */
 const livingIds = (p: Program) => openAccounts(p).filter(a => a.role === 'food' || a.role === 'date' || a.role === 'play').map(a => a.id)
 const isSpend = (role: Role) => (envelopes as Role[]).includes(role)
@@ -275,51 +273,66 @@ export function expected(p: Program, id: string, today: string): number | null {
   if (!seen || !(id in seen.balances)) return null
   return Math.max(0, seen.balances[id] + inflow(p, id, seen.at) - taken(p, id, seen.at) - dueSum(costs(p, id), seen.day, today))
 }
-/** What the accounts play money is judged on should hold today, together. */
+/** Without a play account (R6): what food and dates should hold today together, the essentials and play money taken off. */
 function pooledPlanned(p: Program, today: string): number | null {
   const last = lastClosing(p)
   if (!last || !(spendIds(p)[0] in last.balances)) return null
   const days = daysBetween(last.day, today)
-  const allowed = (pooledEssential(p) + p.play) * days / 7 - (p.play - playNow(p)) * Math.min(1, days / 7)
+  const allowed = (essentialWeek(p) + p.play) * days / 7 - (p.play - playNow(p)) * Math.min(1, days / 7)
   return Math.max(0, Math.round((total(spendIds(p).map(id => (last.balances[id] ?? 0) + inflow(p, id, last.at))) - allowed) / 100) * 100)
 }
-/** True once a payday has split living money and a closing report has seen both accounts since. */
-function splitSince(p: Program, last: Report | null): boolean {
-  const play = playId(p)
-  const first = play ? p.transfers.find(t => (t.amounts[play] ?? 0) > 0) : undefined
-  return !!(play && last && first && first.at < last.at && play in last.balances)
+/** With a play account: what one envelope should hold today at its budget's pace. The sink is not spent at a pace, so it keeps what it holds. */
+function envelopePlanned(p: Program, a: Account, today: string): number | null {
+  const last = lastClosing(p)
+  if (!last || !(a.id in last.balances)) return null
+  const days = daysBetween(last.day, today)
+  const allowed = a.role === 'play' ? p.play * days / 7 - (p.play - playNow(p)) * Math.min(1, days / 7)
+    : a.role === 'food' || a.role === 'date' ? weeklyOf(p.budgets[a.role]) * days / 7 : 0
+  return Math.max(0, Math.round((last.balances[a.id] + inflow(p, a.id, last.at) - allowed) / 100) * 100)
 }
 /** What each account should hold today. Bills may leave a day late, so a dated account is only asked for what is still to be paid. */
 export function plannedBalances(p: Program, today: string): Planned {
-  const last = lastClosing(p)
   const until = addDays(nextPayday(p, today), -1)
-  const split = splitSince(p, last)
   return Object.fromEntries(openAccounts(p).map(a => {
-    if (isSpend(a.role)) {
-      if (!split) return [a.id, a.id === spendIds(p)[0] ? pooledPlanned(p, today) : null]
-      // Dates and the sink are planned per envelope in task 2's rules; until then only food and play are.
-      if (a.role !== 'food' && a.role !== 'play') return [a.id, null]
-      const days = daysBetween(last!.day, today)
-      const allowed = a.role === 'food' ? essentialWeek(p) * days / 7 : p.play * days / 7 - (p.play - playNow(p)) * Math.min(1, days / 7)
-      return [a.id, Math.max(0, Math.round((last!.balances[a.id] + inflow(p, a.id, last!.at) - allowed) / 100) * 100)]
-    }
+    if (isSpend(a.role)) return [a.id, playId(p) ? envelopePlanned(p, a, today) : a.id === spendIds(p)[0] ? pooledPlanned(p, today) : null]
     const e = expected(p, a.id, today)
     return [a.id, e === null || a.role === 'save' ? e : Math.min(e, dueSum(costs(p, a.id), today, until))]
   }))
 }
-/** Accounts that must be looked at this time: living always, all of them at the start, after a payday and when measuring ends. */
+/** Accounts that must be looked at this time: the envelopes always, all of them at the start, after a payday and when measuring ends. */
 export function mustType(p: Program, today: string): string[] {
   const last = lastReport(p)
   const fullAt = [...p.reports].reverse().find(r => r.full)?.at ?? 0
   const all = !last || (p.transfers.at(-1)?.at ?? 0) > fullAt || (p.stage === 0 && daysBetween(p.reports[0].day, today) >= MEASURE_DAYS)
   return openAccounts(p).filter(a => all || isSpend(a.role) || !(a.id in last.balances)).map(a => a.id)
 }
+/** Play money spent since the last closing report, by the play account's own reports. */
+const playSpentSince = (p: Program, last: Report) => total(p.reports.filter(r => r.at > last.at).map(r => r.spent?.play ?? 0))
 /** Play money left this week, by the balances last seen. */
 export function playLeft(p: Program): number {
   const last = lastClosing(p), seen = lastReport(p)
   if (!last || !seen) return 0
+  if (playId(p)) return Math.max(0, Math.round((playNow(p) - playSpentSince(p, last)) / 100) * 100)
   const spent = total(spendIds(p).map(id => (last.balances[id] ?? 0) + total(p.transfers.filter(t => t.at > last.at && t.at < seen.at).map(t => t.amounts[id] ?? 0)) - (seen.balances[id] ?? 0)))
-  return Math.max(0, Math.round((playNow(p) - Math.max(0, spent - pooledEssential(p) * Math.min(7, daysBetween(last.day, seen.day)) / 7)) / 100) * 100)
+  return Math.max(0, Math.round((playNow(p) - Math.max(0, spent - essentialWeek(p) * Math.min(7, daysBetween(last.day, seen.day)) / 7)) / 100) * 100)
+}
+export type Pace = { envelope: Envelope; account: string; left: number; days: number; daily: number }
+/**
+ * Each envelope's money by the last report, with what was transferred in since, spread over the days to the next payday.
+ * Play money is the week's: what is left of it until the next report.
+ */
+export function envelopePace(p: Program, today: string): Pace[] {
+  const seen = lastReport(p)
+  const toPayday = daysBetween(today, nextPayday(p, today))
+  const toReport = Math.max(1, daysBetween(today, dueDay(p)))
+  return envelopes.flatMap(envelope => {
+    const account = envelopeId(p, envelope)
+    if (!account) return []
+    const play = envelope === 'play'
+    const left = play ? playLeft(p) : seen ? Math.max(0, (seen.balances[account] ?? 0) + inflow(p, account, seen.at)) : 0
+    const days = play ? toReport : toPayday
+    return [{ envelope, account, left, days, daily: down(left / days, 100) }]
+  })
 }
 export function dailyMoney(p: Program, today: string) {
   const seen = lastReport(p)
@@ -341,24 +354,57 @@ export function savingSpeed(p: Program): number {
 
 /* ---- reports ---- */
 
-/** `typed`: the balances really looked at; the rest is taken as planned. */
-/** `card`: one amount, kept as food until the report asks per envelope. */
-export type ReportInput = { id: string; at: number; day: string; typed: Balances; card?: number }
+/**
+ * `typed`: the balances really looked at; the rest is taken as planned. `card`: envelope money paid by card that week.
+ * `moves`: where money that rose in an envelope came from (see risenBy). `cardBills`: card bills that left an account since the last report.
+ */
+export type ReportInput = {
+  id: string; at: number; day: string; typed: Balances
+  card?: Partial<Record<Envelope, number>>; moves?: Move[]; cardBills?: { card: string; amount: number }[]
+}
+/** Envelope accounts holding at least 1000원 more than the last report and the transfers since leave room for: the report asks where it came from. */
+export function risenBy(p: Program, typed: Balances, day: string): { account: string; amount: number }[] {
+  return envelopes.flatMap(e => {
+    const id = envelopeId(p, e)
+    const was = id !== null && id in typed ? expected(p, id, day) : null
+    return id !== null && was !== null && typed[id] - was >= 1000 ? [{ account: id, amount: typed[id] - was }] : []
+  })
+}
+/**
+ * What each envelope spent since the last report: what it held, what came in and what is left.
+ * Money moved between envelopes and card bills are not spending; envelope money paid by card is. An envelope first seen now has nothing to measure.
+ */
+function spentOf(p: Program, balances: Balances, input: ReportInput): Partial<Record<Envelope, number>> | undefined {
+  const seen = lastReport(p)
+  if (!seen) return undefined
+  const moved = (id: string) => total((input.moves ?? []).map(m => (m.to === id ? m.amount : 0) - (m.from === id ? m.amount : 0)))
+  const billed = (id: string) => total((input.cardBills ?? []).filter(b => p.cards.find(c => c.id === b.card)?.account === id).map(b => b.amount))
+  return Object.fromEntries(envelopes.flatMap(e => {
+    const id = envelopeId(p, e)
+    if (id === null || !(id in seen.balances)) return []
+    return [[e, Math.max(0, seen.balances[id] + inflow(p, id, seen.at) - balances[id] + moved(id) - billed(id) + (input.card?.[e] ?? 0))]]
+  }))
+}
 export function addReport(p: Program, input: ReportInput): Program {
-  const { typed, card, ...entry } = input
+  const { typed, card, moves, cardBills, ...entry } = input
   const planned = plannedBalances(p, input.day)
-  const pooled = pooledPlanned(p, input.day)
   const open = openAccounts(p)
   const balances = Object.fromEntries(open.map(a => [a.id, typed[a.id] ?? expected(p, a.id, input.day) ?? 0]))
   const closing = !p.reports.length || input.day >= dueDay(p)
+  const spent = spentOf(p, balances, input)
+  const last = lastClosing(p)
   // Four measured weeks are not judged: whoever is punished while measuring does not live as usual.
-  const over = closing && p.choice ? Math.max(0, (pooled ?? 0) - total(spendIds(p).map(id => balances[id]))) : 0
+  // A play account is judged on its own, one week's play money however many weeks were missed (as R6). Without one, R6's pool.
+  const judged = !closing || !p.choice ? 0
+    : !playId(p) ? Math.max(0, (pooledPlanned(p, input.day) ?? 0) - total(spendIds(p).map(id => balances[id])))
+    : !last ? 0 : Math.max(0, Math.round((playSpentSince(p, last) + (spent?.play ?? 0) - playNow(p) * Math.min(1, daysBetween(last.day, input.day) / 7)) / 100) * 100)
   const missing = p.choice ? open.filter(a => !isSpend(a.role)).map(a => ({ account: a.id, amount: (planned[a.id] ?? 0) - balances[a.id] })) : []
   // Coins and interest are not worth a question.
   const report: Report = {
     ...entry, closing, planned, balances, checked: open.filter(a => a.id in typed).map(a => a.id), full: open.every(a => a.id in typed),
-    over: over < 1000 ? 0 : over, missing: missing.filter(m => m.amount >= 1000), reason: '', debtLeft: debtTotal(p),
-    ...(card ? { card: { food: card } } : {}),
+    over: judged < 1000 ? 0 : judged, missing: missing.filter(m => m.amount >= 1000), reason: '', debtLeft: debtTotal(p),
+    ...(card && envelopes.some(e => card[e]) ? { card } : {}), ...(spent ? { spent } : {}),
+    ...(moves?.length ? { moves } : {}), ...(cardBills?.length ? { cardBills } : {}),
   }
   return advance({ ...p, reports: [...p.reports, report] }, input.day, input.at)
 }
