@@ -70,6 +70,9 @@
 .actions button:disabled { color: var(--ink); filter: grayscale(1) brightness(.9); }
 .actions:has(> :nth-child(7)) { display: grid; grid-template-columns: repeat(3, 1fr); }
 .actions:has(> :nth-child(7)) button:nth-child(n):not(:disabled) { border-image-source: url(/meta-wallet/keys/ivory-up.webp); color: var(--ink); }
+/* Among many keys the one thing to do (이체했습니다) stays green and takes a whole row, so it reads first and never wraps. */
+.actions:has(> :nth-child(7)) button[data-primary]:not(:disabled) { grid-column: 1 / -1; border-image-source: url(/meta-wallet/keys/green-up.webp); color: #fff; }
+.actions:has(> :nth-child(7)) button[data-primary]:not(:disabled):active { border-image-source: url(/meta-wallet/keys/green-down.webp); }
 
 .ask { display: grid; gap: 2px; font-size: 15px; }
 .ask input { width: 100%; min-width: 0; min-height: 44px; padding: 4px 0; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; background: none; color: inherit; font-family: var(--print); font-size: 20px; font-weight: 700; }

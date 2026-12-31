@@ -294,7 +294,7 @@ export default function Desk({ p, today, busy, save, begin = false }: { p: Progr
           pad: { value: edit[field], onChange: n => setMode({ ...edit, [field]: n }), onEnter: back, enter: '확인', onCancel: () => setMode({ ...edit, [field]: p[field], field: null }) } }
       : { say: asking ? `석 달을 지켰습니다. 놀 돈을 한 주 ${money(raise)}으로 줄이면 저축이 10% 오릅니다.` : offers.length ? `${budgetSay} 고치세요.` : '월급날입니다. 아래대로 이체하세요.',
           sub: offers.length && !asking ? '고친 예산으로 아래 지시서가 바뀝니다. 이체를 마친 뒤 누르세요.' : '이체를 마친 뒤 누르세요.',
-          actions: [{ label: '이체했습니다', onClick: () => void send() },
+          actions: [{ label: '이체했습니다', onClick: () => void send(), primary: true },
             ...(asking ? [{ label: '10% 올리기', onClick: () => setMode({ ...edit, play: raise }) }] : []),
             ...budgetFields.map(e => ({ label: `${roleNames[e]} 예산`, onClick: () => setMode({ ...edit, field: e }) })),
             { label: '월급 금액', onClick: () => setMode({ ...edit, field: 'income' }) },

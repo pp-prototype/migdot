@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { accountOf, billsOf, openAccounts, roleNames, type Card, type Debt, type Program, type Role } from '../../../supabase/functions/_shared/money.ts'
+import { accountOf, billsOf, freshAsks, openAccounts, roleNames, type Card, type Debt, type Program, type Role } from '../../../supabase/functions/_shared/money.ts'
 import AccountForm from './AccountForm'
 import { addItem, type Setup as Accounts } from './accounts'
 import { randomId } from '../../shared/lib/uuid'
@@ -28,7 +28,8 @@ export default function Setup({ p, busy, save }: { p: Program; busy: boolean; sa
     if (draft.accounts.some(a => !a.name.trim())) return setSaid('통장 이름을 적으세요.')
     // A card paid from a dropped account is paid from the salary account until it is changed.
     const open = new Set(openAccounts(draft).map(a => a.id))
-    void put(from => ({ ...from, ...draft, cards: from.cards.map(c => (open.has(c.account) ? c : { ...c, account: draft.salaryAccount })) }), '통장을 고쳤습니다.')
+    // A date or sink account added with a 0 budget is asked about once on the desk.
+    void put(from => freshAsks(from, { ...from, ...draft, cards: from.cards.map(c => (open.has(c.account) ? c : { ...c, account: draft.salaryAccount })) }), '통장을 고쳤습니다.')
   }
   function saveBasic(e: FormEvent) {
     e.preventDefault()

@@ -646,6 +646,15 @@ export const setBudgets = (p: Program, budgets: Partial<Program['budgets']>): Pr
 export const markAsked = (p: Program, key: Asked): Program => ({ ...p, asked: { ...p.asked, [key]: true } })
 /** Open date and sink accounts whose budget was never set (as after moving from version 2, or an account added later): asked once, outside payday too. */
 export const budgetAsks = (p: Program): ('date' | 'sink')[] => (['date', 'sink'] as const).filter(e => envelopeId(p, e) && p.budgets[e] === 0 && !p.asked?.[e])
+/**
+ * After the accounts change: a date or sink account that was not open before asks its budget again if it is 0,
+ * even when the opening or an earlier account already answered (an answer of 0 then meant "no such envelope").
+ */
+export function freshAsks(before: Pick<Program, 'accounts'>, after: Program): Program {
+  const opened = (['date', 'sink'] as const).filter(e => !envelopeId(before, e) && envelopeId(after, e) && after.asked?.[e])
+  if (!opened.length) return after
+  return { ...after, asked: Object.fromEntries(Object.entries(after.asked ?? {}).filter(([key]) => !(opened as string[]).includes(key))) }
+}
 /** No play account and never asked about it (as after moving from version 2): the desk points to the settings once. */
 export const playAccountAsk = (p: Program) => !playId(p) && !p.asked?.play
 /**

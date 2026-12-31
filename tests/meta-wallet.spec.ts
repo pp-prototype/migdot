@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
   addDays, addReport, cardBillsDue, choose, confirmTransfer, dueDay, expected, explain, guideOf, missedWeeks, moneyNotice, mustType, needsReason, pendingPayday, playLeft, raiseOffer, requiredOf, setBudgets, sumOf, transferOrder,
-  addReview, budgetOffers, crtLines, envelopeId, envelopeMonth, envelopePace, essentialWeek, playFormula, risenBy, weekLines, lastMonth, months, monthSummary, playId, readProgram, spendIds, undoReport, verdictOf, withdraw, budgetAsks, markAsked, monthlyOrder, playAccountAsk, playBasis, type Account, type Balances, type Program, type Role,
+  addReview, budgetOffers, crtLines, envelopeId, envelopeMonth, envelopePace, essentialWeek, playFormula, risenBy, weekLines, lastMonth, months, monthSummary, playId, readProgram, spendIds, undoReport, verdictOf, withdraw, budgetAsks, freshAsks, markAsked, monthlyOrder, playAccountAsk, playBasis, type Account, type Balances, type Program, type Role,
 } from '../supabase/functions/_shared/money.ts'
 import { addItem, canDrop, dropAccount, moveSalary } from '../src/modules/meta-wallet/accounts'
 import { sampleProgram, sampleStages } from '../src/modules/meta-wallet/samples'
@@ -1188,6 +1188,47 @@ test.describe('단말기 · 로컬 체험', () => {
     await expect(crt).toContainText('카드값 20,000원 (월급 통장에서)')
     await expect(crt).toContainText('데이트비 → 월급 20,000원')
   })
+  test('설정에서 나중에 더한 데이트비 통장은 0원 예산을 단말기에서 한 번 묻는다', async ({ page }) => {
+    // 평소 was opened with dates at 0 and no date account: that answer meant "no such envelope".
+    await expect(page.getByRole('heading', { name: '이번 주 놀 돈' })).toBeVisible()
+    await page.getByRole('link', { name: '설정', exact: true }).click()
+    await page.getByRole('combobox', { name: '더할 통장의 역할' }).selectOption('데이트비')
+    await button(page, '통장 더하기').click()
+    await button(page, '통장 고치기').click()
+    await expect(page.getByRole('status')).toHaveText('통장을 고쳤습니다.')
+    await page.getByRole('link', { name: '단말기', exact: true }).click()
+    await expect(page.getByRole('heading', { name: '한 달 데이트비 예산을 찍으세요.' })).toBeVisible()
+    await button(page, '정하지 않기').click()
+    await expect(page.getByRole('heading', { name: '이번 주 놀 돈' })).toBeVisible()
+    // Saving the accounts again with the date account already there asks nothing more.
+    await page.getByRole('link', { name: '설정', exact: true }).click()
+    await button(page, '통장 고치기').click()
+    await expect(page.getByRole('status')).toHaveText('통장을 고쳤습니다.')
+    await page.getByRole('link', { name: '단말기', exact: true }).click()
+    await expect(page.getByRole('heading', { name: '이번 주 놀 돈' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /예산을 찍으세요/ })).toHaveCount(0)
+  })
+  for (const width of [400, 1440]) test(`월급날 키가 많아도 이체했습니다는 초록 키로 한 줄에 놓인다 (${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    for (const name of ['월급날', '예산 제안']) {
+      await stage(page, name)
+      const key = button(page, '이체했습니다')
+      await expect(key).toBeVisible()
+      const look = await key.evaluate(el => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        const lines = new Set([...range.getClientRects()].map(r => Math.round(r.top))).size
+        const others = [...el.parentElement!.children].filter(b => b !== el).map(b => getComputedStyle(b).borderImageSource)
+        return { image: getComputedStyle(el).borderImageSource, lines, others }
+      })
+      expect(look.image, name).toContain('green-up')
+      expect(look.lines, name).toBe(1)
+      expect(look.others.every(src => src.includes('ivory-up')), name).toBe(true)
+    }
+    // Seven weekdays are many keys too, and none of them is green.
+    await stage(page, '개통 전')
+    expect(await page.locator('[data-primary]').count()).toBe(0)
+  })
   test('400px에서 모든 시점이 넘치지 않고 누를 곳이 충분히 크다', async ({ page }) => {
     await page.setViewportSize({ width: 400, height: 860 })
     for (const { label } of sampleStages) {
@@ -1447,5 +1488,19 @@ test.describe('최종 검토 고침', () => {
     // The food budget is never below 1,000원; the others may be 0.
     expect(setBudgets(p, { food: 500, date: 0 }).budgets).toEqual({ food: 434_286, date: 0, sink: 0 })
     expect(setBudgets(p, { food: 1_000 }).budgets.food).toBe(1_000)
+  })
+
+  test('나중에 더한 데이트비·모아쓰기 통장의 0원 예산은 이미 물었어도 다시 한 번 묻는다', () => {
+    const before = opened({ asked: { date: true, sink: true, play: true } })
+    const added = { ...before, accounts: [...before.accounts, account('d', 'date'), account('k', 'sink')] }
+    expect(budgetAsks(added)).toEqual([])
+    const fresh = freshAsks(before, added)
+    expect(budgetAsks(fresh)).toEqual(['date', 'sink'])
+    expect(fresh.asked).toEqual({ play: true })
+    // Answered once, it stays answered; an account that was already there, or one with a budget, asks nothing.
+    expect(budgetAsks(markAsked(fresh, 'date'))).toEqual(['sink'])
+    expect(freshAsks(added, added)).toBe(added)
+    const budgeted = { ...added, budgets: { ...added.budgets, date: 100_000 } }
+    expect(budgetAsks(freshAsks(before, budgeted))).toEqual(['sink'])
   })
 })
