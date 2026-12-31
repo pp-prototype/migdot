@@ -824,11 +824,23 @@ test.describe('카드값', () => {
     expect(risenBy(c, { l: 460_000 }, '2026-12-28', [{ card: 'k', amount: 42_000 }])).toEqual([{ account: 'l', amount: 102_000 }])
   })
   test('카드가 없으면 카드값을 묻지 않는다', () => { expect(cardBillsDue(q, '2027-01-28')).toEqual([]) })
-  test('카드값을 이미 적었으면 다시 묻지 않는다', () => {
+  test('카드값을 적은 보고 뒤에는 결제일이 창 밖이라 다시 묻지 않는다', () => {
     const c = { ...q, cards: [{ id: 'k', name: '신용카드', account: 'l', dom: 27 }] }
     const one = addReport(c, { id: 'a', at: at('2026-12-28'), day: '2026-12-28', typed: { l: 400_000, d: 200_000, p: 300_000 } })
     expect(cardBillsDue(one, '2026-12-30')).toEqual([])
     const two = addReport(one, { id: 'b', at: at('2027-01-28'), day: '2027-01-28', typed: { l: 400_000, d: 200_000, p: 300_000 }, cardBills: [{ card: 'k', amount: 1 }] })
     expect(cardBillsDue(two, '2027-01-29')).toEqual([])
+  })
+  test('카드가 두 장이면 짐작은 0이다', () => {
+    const c = { ...q, cards: [{ id: 'k', name: '신용카드', account: 'l', dom: 27 }, { id: 'j', name: '체크', account: 'd', dom: 10 }] }
+    const one = addReport(c, { id: 'a', at: at('2026-12-28'), day: '2026-12-28', typed: { l: 400_000, d: 200_000, p: 300_000 }, card: { food: 30_000 } })
+    expect(cardBillsDue(one, '2027-01-28').map(d => d.guess)).toEqual([0, 0])
+  })
+  test('결제일이 마지막 보고의 날이면 묻지 않고 오늘이면 묻는다', () => {
+    const c = { ...q, cards: [{ id: 'k', name: '신용카드', account: 'l', dom: 28 }] }
+    const one = addReport(c, { id: 'a', at: at('2026-12-28'), day: '2026-12-28', typed: { l: 400_000, d: 200_000, p: 300_000 } })
+    expect(cardBillsDue(one, '2026-12-28')).toEqual([])
+    expect(cardBillsDue(one, '2027-01-27')).toEqual([])
+    expect(cardBillsDue(one, '2027-01-28')).toHaveLength(1)
   })
 })

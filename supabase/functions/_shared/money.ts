@@ -282,7 +282,8 @@ export function cardBillsDue(p: Program, today: string): { card: Card; guess: nu
   if (!seen) return []
   return p.cards.flatMap(card => {
     const day = datesOf(card.dom, seen.day, today).at(-1)
-    if (!day || p.reports.some(r => r.day > day && r.cardBills?.some(b => b.card === card.id))) return []
+    // The window starts at the last report: once the bill is written down in a report, its payment day is behind that report and never asked again.
+    if (!day) return []
     const before = datesOf(card.dom, addDays(day, -62), addDays(day, -1)).at(-1) ?? ''
     const guess = p.cards.length === 1 ? total(p.reports.filter(r => r.day > before && r.day <= today).map(cardTotal)) : 0
     return [{ card, guess }]
