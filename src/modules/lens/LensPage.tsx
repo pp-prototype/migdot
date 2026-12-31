@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { seoulDay } from '../../../supabase/functions/_shared/daily-dots.ts'
-import type { LensWorkspace } from '../../../supabase/functions/_shared/lens.ts'
+import type { LensWorkspace, Project } from '../../../supabase/functions/_shared/lens.ts'
 import { useAuth } from '../../shared/auth/context'
 import { preparePhoto } from '../../shared/lib/prepare-photo'
 import { Dashboard, type Photos, type Save } from './Dashboard'
@@ -14,6 +14,8 @@ import { loadWorkspace, removePhotoFiles, saveWorkspace, signPhotos, signedFor, 
 
 /** Paths that are already something a browser can show: the preview's own pictures. */
 const local = (path: string) => path.startsWith('data:') || path.startsWith('blob:')
+
+const photoPaths = (p: Project) => [...p.captures.map(c => c.path), ...(p.photo ? [p.photo] : [])]
 
 export default function LensPage() {
   const { user, status } = useAuth()
@@ -78,7 +80,7 @@ function Lens({ owner }: { owner?: string }) {
     return result
   }, [owner])
 
-  const stored = useMemo(() => [...new Set(snapshot?.workspace.projects.flatMap(p => [...p.captures.map(c => c.path), ...(p.photo ? [p.photo] : [])]).filter(path => !local(path)) ?? [])], [snapshot])
+  const stored = useMemo(() => [...new Set(snapshot?.workspace.projects.flatMap(photoPaths).filter(path => !local(path)) ?? [])], [snapshot])
   const [signed, setSigned] = useState<Record<string, string>>({})
   const [round, setRound] = useState(0)
   /** Paths asked for in this round: a file that is gone is asked for once, not again on every render. */
@@ -108,6 +110,35 @@ function Lens({ owner }: { owner?: string }) {
     },
   }), [owner, signed])
 
+  async function deleteProject(target: Project) {
+    let removed = false
+    const saved = await save(current => {
+      // A queued save or conflict may have changed the project since confirmation.
+      if (!current.projects.includes(target)) return current
+      removed = true
+      const projects = current.projects.filter(p => p.id !== target.id)
+      const activeProject = current.activeProject === target.id
+        ? projects.find(p => p.status !== 'closed')?.id ?? null
+        : current.activeProject
+      return { ...current, projects, activeProject }
+    })
+    if (!saved) return
+    if (!removed) {
+      setNotice('프로젝트가 변경되었습니다. 내용을 확인한 뒤 다시 삭제해 주세요.')
+      return
+    }
+    const retained = new Set(saved.projects.flatMap(photoPaths))
+    const unused = [...new Set(photoPaths(target))].filter(path => !retained.has(path))
+    for (const path of unused) if (path.startsWith('blob:')) URL.revokeObjectURL(path)
+    if (owner) {
+      try {
+        await removePhotoFiles(unused.filter(path => !local(path)))
+      } catch {
+        setNotice('프로젝트를 삭제했지만 저장소의 사진 파일을 정리하지 못했습니다.')
+      }
+    }
+  }
+
   if (failed) return <div className={s.lens}><div className={s.wrap}><p className={s.notice}>보드를 불러오지 못했습니다. 새로고침해 주세요.</p></div></div>
   if (!snapshot) return <div className={s.lens} />
   const { workspace } = snapshot
@@ -117,7 +148,7 @@ function Lens({ owner }: { owner?: string }) {
       {notice && <p className={s.notice} role="alert">{notice}</p>}
       <Routes>
         <Route index element={first ? <Navigate to={`p/${first.id}`} replace /> : <Navigate to="library" replace />} />
-        <Route path="library" element={<Library workspace={workspace} />} />
+        <Route path="library" element={<Library workspace={workspace} onDelete={deleteProject} />} />
         <Route path="new" element={<Intake save={save} photos={photos} today={today} />} />
         <Route path="p/:id/edit" element={<ProjectEditor workspace={workspace} save={save} />} />
         <Route path="p/:id" element={<ProjectBoard workspace={workspace} today={today} save={save} photos={photos} />} />

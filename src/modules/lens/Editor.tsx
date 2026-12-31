@@ -22,13 +22,14 @@ export function Editor({ project, save }: { project: Project; save: Save }) {
     if (!window.confirm(`'${a.title}' 카드를 지울까요? 깬 기록은 점수에서 빠집니다.`)) return
     change(p => ({
       ...p,
-      tiers: p.tiers?.map(t => t.gate === a.id ? { ...t, gate: undefined } : t),
+      tiers: p.tiers?.map(t => t.gate === a.id || t.required?.includes(a.id)
+        ? { ...t, outcome: undefined, gate: t.gate === a.id ? undefined : t.gate, required: t.required?.filter(id => id !== a.id) } : t),
       achievements: p.achievements.filter(item => item.id !== a.id).map(item => ({ ...item, after: item.after.filter(id => id !== a.id) })),
       chores: p.chores.map(chore => (chore.feeds === a.id ? { ...chore, feeds: undefined } : chore)),
     }))
   }
   const removeChore = (chore: Chore) => {
-    if (!window.confirm(`'${chore.title}' 카드를 지울까요? 쌓인 짬은 그대로 남습니다.`)) return
+    if (!window.confirm(`'${chore.title}' 카드를 지울까요? 누적 숙제 기록은 남습니다.`)) return
     change(p => ({ ...p, chores: p.chores.filter(item => item.id !== chore.id) }))
   }
 
@@ -190,7 +191,7 @@ function ChoreSheet({ project, draft, onSave, onClose }: { project: Project; dra
 }
 
 function TierSheet({ project, onClose, onSave }: { project: Project; onClose: () => void; onSave: (tiers: Tier[]) => void }) {
-  const [rows, setRows] = useState(() => tiersOf(project).map(({ need, gate, reward }) => ({ need: String(need), gate, reward })))
+  const [rows, setRows] = useState(() => tiersOf(project).map(({ need, gate, reward, required, outcome }) => ({ need: String(need), gate, reward, required, outcome })))
   const update = (index: number, patch: Partial<typeof rows[number]>) =>
     setRows(current => current.map((row, i) => i === index ? { ...row, ...patch } : row))
   const invalid = rows.some(({ need }, i) => !Number.isSafeInteger(+need) || +need <= (i ? +rows[i - 1].need : 0))
@@ -203,7 +204,16 @@ function TierSheet({ project, onClose, onSave }: { project: Project; onClose: ()
         <option value="">없음</option>
         {project.achievements.map(a => <option key={a.id} value={a.id}>{a.title}</option>)}
       </select></label>
-      <label>{name} 보상<input value={rows[i].reward ?? ''} onChange={e => update(i, { reward: e.target.value || undefined })} /></label>
+      <label className={s.fullRow}>{name} 도달 상태<input value={rows[i].outcome ?? ''} onChange={e => update(i, { outcome: e.target.value })} /></label>
+      <details className={s.fullRow}>
+        <summary>{name} 필수 미션 선택 ({rows[i].required?.length ?? 0})</summary>
+        {project.achievements.map(a => <label className={s.check} key={a.id}>
+          <input type="checkbox" checked={rows[i].required?.includes(a.id) ?? false}
+            onChange={e => update(i, { required: e.target.checked ? [...(rows[i].required ?? []), a.id] : rows[i].required?.filter(id => id !== a.id) })} />
+          {a.title}
+        </label>)}
+      </details>
+      <label>{name} 개인 보상 (선택)<input value={rows[i].reward ?? ''} onChange={e => update(i, { reward: e.target.value || undefined })} /></label>
     </fieldset>)}
   </Sheet>
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  choreDone, clear, coinsOf, nextGoal, passOf, pointsFor, pointsOf, press, seasonOf, statusOf, systemLine, tierOf, tiersOf, unclear, unpress,
+  choreDone, clear, nextGoal, outcomeOf, requirementsOf, pointsFor, pointsOf, press, seasonOf, statusOf, systemLine, tierOf, tiersOf, unclear, unpress,
   type Achievement, type Day, type LensEvent, type LensWorkspace, type Project,
 } from '../../../supabase/functions/_shared/lens.ts'
 import heroDefault from './art/hero-default.svg?url'
@@ -24,9 +24,7 @@ function categoryOf(a: Achievement, gates: Set<string>): Tab {
   if (gates.has(a.id) || a.type === 'BOSS' || a.type === 'FINISH') return 'gate'
   return /레벨/.test(a.title) ? 'level' : 'collect'
 }
-const rewardText = (name: string, mine?: string) => [`${name} 훈장`, '칭호', ...(mine ? [mine] : [])].join(', ')
-
-type Float = { id: number; x: number; y: number; text: string; tone: 'points' | 'coin' }
+type Float = { id: number; x: number; y: number; text: string; tone: 'points' | 'weekly' }
 
 export function Dashboard({ workspace, project, today, save, photos }: { workspace: LensWorkspace; project: Project; today: Day; save: Save; photos: Photos }) {
   const navigate = useNavigate()
@@ -38,8 +36,6 @@ export function Dashboard({ workspace, project, today, save, photos }: { workspa
     return categories.includes('level') ? 'level' : categories[0] ?? (project.chores.length ? 'weekly' : 'level')
   })
   const [picked, setPicked] = useState<number | null>(null)
-  const [writing, setWriting] = useState(false)
-  const [draft, setDraft] = useState('')
   const [toast, setToast] = useState<{ text: string; big: boolean } | null>(null)
   const [floats, setFloats] = useState<Float[]>([])
   const [shaking, setShaking] = useState<string | null>(null)
@@ -76,7 +72,7 @@ export function Dashboard({ workspace, project, today, save, photos }: { workspa
   const nextTier = tiers[tier + 1]
   const shown = picked ?? Math.min(tier + 1, tiers.length - 1)
   const season = seasonOf(project, today)
-  const pass = passOf(project, today)
+  const weekly = project.chores.filter(c => choreDone(project, c.id, today)).length
   const goal = nextGoal(project)
   const isCleared = (id: string) => project.clears.some(c => c.achievement === id)
   const hero = (project.photo && photos.url(project.photo)) || heroDefault
@@ -100,7 +96,7 @@ export function Dashboard({ workspace, project, today, save, photos }: { workspa
     if (to > from) {
       setBump(n => n + 1)
       const reached = tiersOf(done.after)[to]
-      say({ kind: 'tier', from: from >= 0 ? tiers[from].name : '입문', to: reached.name, reward: rewardText(reached.name, reached.reward) }, true)
+      say({ kind: 'tier', from: from >= 0 ? tiers[from].name : '입문', to: reached.name, outcome: outcomeOf(done.after, reached) }, true)
     }
   }
   const claim = async (event: MouseEvent, id: string, done: boolean) => {
@@ -109,7 +105,7 @@ export function Dashboard({ workspace, project, today, save, photos }: { workspa
       return
     }
     const at = new Date(), x = event.clientX, y = event.clientY
-    if (await change(p => press(p, id, at))) rise(x, y, '+300', 'coin')
+    if (await change(p => press(p, id, at))) rise(x, y, '완료', 'weekly')
   }
   const attach = async (id: string, file: File) => {
     let path: string
@@ -123,23 +119,14 @@ export function Dashboard({ workspace, project, today, save, photos }: { workspa
   const takeBack = async (a: Achievement) => {
     if (window.confirm(`'${a.title}'을 깨기 전으로 되돌릴까요? 붙인 사진은 남습니다.`)) await change(p => unclear(p, a.id))
   }
-  const saveReward = async () => {
-    const reward = draft.trim()
-    const done = await change(p => ({
-      ...p,
-      tiers: tiersOf(p).map(({ need, gate, reward: old }, i) => {
-        const mine = i === shown ? reward : old
-        return { need, ...(gate ? { gate } : {}), ...(mine ? { reward: mine } : {}) }
-      }),
-    }))
-    if (done) setWriting(false)
-  }
-
   const missions = project.achievements.filter(a => categoryOf(a, gates) === tab)
   const noteOf = (a: Achievement, state: MissionState) => state === 'cleared' ? '완료'
     : state === 'locked' ? `선행: ${a.after.filter(id => !isCleared(id)).map(id => project.achievements.find(x => x.id === id)?.title).filter(Boolean).join(', ')}`
     : `${goal?.id === a.id ? '다음 목표 · ' : ''}약 ${weeksFor(a)}주`
   const t = tiers[shown]
+  const required = requirementsOf(project, t)
+  const completed = required.filter(a => isCleared(a.id)).length
+  const detail = useRef<HTMLElement>(null)
 
   return <>
     <div className={s.tabs} role="tablist" aria-label="프로젝트">
@@ -157,11 +144,11 @@ export function Dashboard({ workspace, project, today, save, photos }: { workspa
         <small>렌즈 시즌 · {project.subject}</small>
         <h1>{project.goal}</h1>
         <span className={s.pill}>{season.ended ? '시즌 종료' : `남은 기간 D-${season.daysLeft}`} · {season.week}/{season.weeks}주</span>
-        <span className={s.pill}>이번 주 패스 {pass.points}/{pass.cap}</span>
+        <span className={s.pill}>이번 주 숙제 {weekly}/{project.chores.length}</span>
       </div>
       <div className={s.purse}>
         <div><small>렌즈 포인트</small><b>{fmt(points)}</b></div>
-        <div aria-label={`짬 코인 ${fmt(coinsOf(project))}`}><small>짬 코인</small><b className={s.coin}>{fmt(coinsOf(project))}</b></div>
+        <div aria-label={`누적 숙제 ${project.presses.length}회`}><small>누적 숙제</small><b>{project.presses.length}회</b></div>
       </div>
     </section>
 
@@ -171,10 +158,11 @@ export function Dashboard({ workspace, project, today, save, photos }: { workspa
         <div className={s.myTier}>
           {current ? <img key={bump} className={s.emblemBig} data-bump={bump || undefined} src={emblem(tier)} alt="" /> : <div className={s.emblemEmpty} />}
           <h2>{current?.name ?? '입문'}</h2>
+          {current && <p className={s.outcome}>{outcomeOf(project, current)}</p>}
           <p className={s.myPoints}><b>{fmt(points)}점</b></p>
           <div className={s.bar}><i style={{ width: `${progress}%` }} /></div>
-          <p className={s.nextLine}>{nextTier ? `${nextTier.name}까지 ${fmt(Math.max(0, nextTier.need - points))}점 남음` : '최고 티어'}</p>
-          {nextTier?.gate && !isCleared(nextTier.gate) && <p className={s.gateNote}>{nextTier.name}는 점수와 함께 <b>{project.achievements.find(a => a.id === nextTier.gate)?.title}</b>이 필요합니다.</p>}
+          <p className={s.nextLine}>{nextTier ? points >= nextTier.need ? `${nextTier.name} 필수 미션 남음` : `${nextTier.name}까지 ${fmt(Math.max(0, nextTier.need - points))}점 남음` : '최고 티어'}</p>
+          {nextTier && <p className={s.gateNote}>다음 단계 · {outcomeOf(project, nextTier)}</p>}
         </div>
       </section>
 
@@ -204,32 +192,23 @@ export function Dashboard({ workspace, project, today, save, photos }: { workspa
             <p>주 {project.weeklyHours}시간이면 약 {weeksFor(goal)}주{goal.unlock ? ` · ${goal.unlock}` : ''}</p>
           </div> : <p className={s.hintDark}>모든 미션을 깼습니다.</p>}
         </section>
-        <section className={s.win} aria-label={`${t.name} 보상`}>
-          <div className={s.winTitle}><span>{t.name} 보상</span><span>{fmt(t.need)}점</span></div>
-          <div className={s.rewards}>
-            <div><img src={emblem(shown)} alt="" />{t.name} 훈장</div>
-            <div><span className={s.rewardMark}>칭호</span>{t.name} 도전자</div>
-            <div><span className={s.rewardMark}>♥</span>{t.reward ?? '비어 있음'}</div>
-          </div>
-          <p className={s.hintDark}>{t.gate ? `관문: ${project.achievements.find(a => a.id === t.gate)?.title ?? ''}` : '점수만 채우면 달성'}</p>
-          {writing
-            ? <div className={s.rewardForm}>
-              <label className={s.srOnly} htmlFor="lens-reward">내가 정한 보상</label>
-              <input id="lens-reward" value={draft} onChange={event => setDraft(event.target.value)} placeholder="예: 치킨" autoFocus />
-              <button type="button" className={s.primary} onClick={saveReward}>저장</button>
-            </div>
-            : <button type="button" className={s.linkButton} onClick={() => { setDraft(t.reward ?? ''); setWriting(true) }}>내가 정한 보상 적기</button>}
-        </section>
-        <section className={s.win}>
-          <div className={s.winTitle}><span>이번 주 패스</span><span>{pass.points}/{pass.cap}</span></div>
-          <div className={s.passCells} aria-hidden>{Array.from({ length: 10 }, (_, i) => <i key={i} data-on={i < pass.points / 50 || undefined} />)}</div>
-          <p className={s.hintDark}>주간 성장 하나에 +100. 일주일에 {pass.cap}까지 쌓입니다.</p>
+        <section ref={detail} tabIndex={-1} className={s.win} aria-label={`${t.name} 도달 조건`}>
+          <div className={s.winTitle}><span>{t.name} 도달 조건</span><span>{shown <= tier ? '달성' : fmt(t.need) + '점 필요'}</span></div>
+          <p className={s.outcome}>{outcomeOf(project, t)}</p>
+          {required.length > 0 ? <>
+            <strong>필수 미션 {completed}/{required.length}</strong>
+            <ul className={s.conditions}>{required.map(a => <li key={a.id} data-done={isCleared(a.id)}>
+              <span>{isCleared(a.id) ? '완료' : '남음'}</span> {a.title}
+            </li>)}</ul>
+          </> : <Link className={s.linkButton} to={`/lens/p/${project.id}/edit`}>고치기에서 필수 미션 지정</Link>}
+          {shown > tier + 1 && <p className={s.hintDark}>이전 티어 조건도 모두 충족해야 합니다.</p>}
+          {t.reward && <p>내가 정한 보상 · {t.reward}</p>}
         </section>
       </div>
 
       <div className={s.ladder}>
         {tiers.map((x, i) => <button key={x.name} type="button" className={s.rung} data-state={i < tier ? 'done' : i === tier ? 'now' : 'lock'} aria-pressed={i === shown}
-          aria-label={`${x.name} ${fmt(x.need)}점`} onClick={() => { setPicked(i); setWriting(false) }}>
+          aria-label={`${x.name} ${fmt(x.need)}점`} onClick={() => { setPicked(i); detail.current?.focus({ preventScroll: true }); detail.current?.scrollIntoView({ block: 'nearest' }) }}>
           {x.gate && <span className={s.gateMark}>관문</span>}
           <img src={emblem(i)} alt="" />
           <b>{x.name}</b><small>{fmt(x.need)}</small>
@@ -237,7 +216,7 @@ export function Dashboard({ workspace, project, today, save, photos }: { workspa
       </div>
     </div>
 
-    {floats.map(f => <span key={f.id} className={`${s.float} ${f.tone === 'coin' ? s.floatCoin : s.floatPoints}`} style={{ left: f.x, top: f.y }} aria-hidden>{f.text}</span>)}
+    {floats.map(f => <span key={f.id} className={`${s.float} ${f.tone === 'weekly' ? s.floatCoin : s.floatPoints}`} style={{ left: f.x, top: f.y }} aria-hidden>{f.text}</span>)}
     <div className={s.toast} role="status" aria-live="polite" data-tone={toast?.big ? 'tier' : undefined} data-hidden={toast ? undefined : true}>{toast?.text}</div>
   </>
 }

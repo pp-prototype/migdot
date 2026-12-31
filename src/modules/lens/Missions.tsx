@@ -36,8 +36,8 @@ export function WeeklyRow({ chore, done, onClaim }: { chore: Chore; done: boolea
   return <div className={s.mission} data-mission={chore.id} data-state={done ? 'cleared' : 'open'}>
     <span className={s.missionMain} aria-hidden={false}>
       <img className={s.missionIcon} src={iconSrc(chore.icon)} alt="" />
-      <span className={s.missionText}><b>{chore.title}</b><small>{chore.minutes}분 · 짬 코인 +300 · 패스 +100</small></span>
-      <button type="button" className={s.claim} onClick={onClaim} aria-label={`${chore.title} ${done ? '받음' : '완료'}`}>{done ? '받음' : '완료'}</button>
+      <span className={s.missionText}><b>{chore.title}</b><small>{chore.minutes}분</small></span>
+      <button type="button" className={s.claim} onClick={onClaim} aria-label={`${chore.title} ${done ? '되돌리기' : '완료'}`}>{done ? '되돌리기' : '완료'}</button>
     </span>
   </div>
 }

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { forecastTier, tiersOf, type Project } from '../../../supabase/functions/_shared/lens.ts'
+import { forecastTier, requirementsOf, tiersOf, type Project } from '../../../supabase/functions/_shared/lens.ts'
 import { buildPrompt, projectFromAnswer, readAnswer } from '../../../supabase/functions/_shared/lens-answer.ts'
 import type { Photos, Save } from './Dashboard'
 import { randomId } from '../../shared/lib/uuid'
@@ -34,6 +34,7 @@ export function Intake({ save, photos, today }: { save: Save; photos: Photos; to
   const answer = useMemo(() => readAnswer(raw), [raw])
   const profile = { subject: subject.trim(), goal: goal.trim() }
   const ready = !!(profile.subject && profile.goal)
+  const unresolved = answer.missing.some(item => item.startsWith('티어 '))
   const tiers = preview ? tiersOf(preview) : []
   const forecast = preview ? forecastTier(preview, hours) : -1
 
@@ -87,6 +88,8 @@ export function Intake({ save, photos, today }: { save: Save; photos: Photos; to
       <ol>{tiers.map((t, i) => <li key={t.name} aria-current={i === forecast}>
         <img width="36" height="36" alt="" src={new URL(`./art/tier-${i}.svg`, import.meta.url).href} />
         <b>{t.name}</b> {t.need.toLocaleString('ko-KR')}점
+        {t.outcome && <small>{t.outcome}</small>}
+        {requirementsOf(preview, t).filter(a => a.id !== t.gate).map(a => <small key={a.id}>필수: {a.title}</small>)}
         {t.gate && <small>관문: {preview.achievements.find(a => a.id === t.gate)?.title}</small>}
       </li>)}</ol>
       <div className={s.formActions}>
@@ -107,9 +110,10 @@ export function Intake({ save, photos, today }: { save: Save; photos: Photos; to
         {!!(answer.unread.length + answer.missing.length) && <details><summary>읽지 못한 줄과 연결 확인</summary>
           <pre>{[...answer.unread, ...answer.missing].join('\n')}</pre></details>}
       </> : <p role="alert">업적을 하나도 읽지 못했습니다. 답변 전체를 붙여 넣어 주세요.</p>)}
+      {unresolved && <p role="alert">관문과 필수 미션의 이름을 업적 제목과 같게 고쳐 주세요.</p>}
       <div className={s.formActions}>
         <button className={s.secondary} onClick={() => { setPrompt(''); setCopied(false); setError('') }}>프로필 수정</button>
-        <button className={s.primary} disabled={!answer.achievements.length} onClick={() => {
+        <button className={s.primary} disabled={!answer.achievements.length || unresolved} onClick={() => {
           setError('')
           setPreview(projectFromAnswer(answer, { ...profile, weeklyHours: hours, now: new Date(), prompt, raw }))
         }}>제출</button>

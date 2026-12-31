@@ -6,7 +6,7 @@
 
 | 위치 | 하는 일 |
 |---|---|
-| `supabase/functions/_shared/lens.ts` | 타입과 모든 규칙(주기, 점수, 관문, 티어, 시즌 예상, 주간 패스, 짬, 누르기·깨기·되돌리기, 보드 구성, 멈춤·정체, 보드 검사, `[SYSTEM]` 문장). 순수 함수이고, 3단계의 알림도 이 파일을 쓴다 |
+| `supabase/functions/_shared/lens.ts` | 타입과 모든 규칙(주기, 점수, 관문, 티어, 시즌 예상, 주간 숙제, 누적 횟수, 누르기·깨기·되돌리기, 보드 구성, 멈춤·정체, 보드 검사, `[SYSTEM]` 문장). 순수 함수이고, 3단계의 알림도 이 파일을 쓴다 |
 | `src/modules/lens/LensPage.tsx` | 불러오기·저장(revision 충돌 감지), 사진 서명, 라우트(`/lens`, `/lens/library`, `/lens/new`, `/lens/p/:id`, `/lens/p/:id/edit`) |
 | `src/modules/lens/Dashboard.tsx`, `Missions.tsx` | 시즌 대시보드, 미션, 사다리, 보상, 토스트. 상태 계산은 `lens.ts`만 쓴다 |
 | `src/modules/lens/Library.tsx`, `Editor.tsx` | 프로젝트 목록, 미션·숙제·티어 편집 |
@@ -21,7 +21,7 @@
 
 시즌 전환에 추가 마이그레이션은 없다. 버전 1 프로젝트에 선택 필드 `season`, `tiers`, `photo`, `analysis`를, 업적에 `points`를 더한다. 분석에는 의뢰서와 답변 원문, 생성 시각이 들어간다. 직접 AI를 호출하지 않는다. 사진 경로는 미션 사진과 함께 서명한다.
 
-현재 티어는 완료 기록과 문턱, 관문으로 매번 계산한다. 기존 업적은 보상 단계에 따라 1,000점, 3,000점, 8,000점으로 환산한다. 티어 표가 없으면 총점으로 문턱을 계산한다. 티어를 직접 저장하면 문턱이 고정된다.
+티어의 선택 필드 `outcome`은 도달 상태, `required`는 필수 업적 ID 목록이다. 기존 `gate`와 합쳐 중복을 제거하고 모두 완료해야 해당 점수 문턱을 통과한다. 예전 프로젝트는 저장된 조건을 유지한다. 기존 업적은 보상 단계에 따라 1,000점, 3,000점, 8,000점으로 환산한다. 티어 표가 없으면 총점으로 문턱을 계산한다. 티어를 직접 저장하면 문턱이 고정된다.
 
 
 - `lens_workspaces`: 계정당 한 줄. `workspace`는 `{ version: 1, activeProject, projects: Project[] }`이다. check는 `version = 1`과 `projects` 배열만 본다. 삭제 권한은 없다.
