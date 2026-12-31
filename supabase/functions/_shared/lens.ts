@@ -7,17 +7,20 @@ export type LensType = 'BOSS' | 'SKILL' | 'CREATE' | 'FIRST' | 'FINISH' | 'REACH
 export type Minutes = { min: number; expected: number; max: number }
 export type Achievement = {
   id: string; title: string; type: LensType; reward: number; after: string[]; icon?: string; prep?: number; unlock: string
+  memory?: { note: string; featured: boolean; best?: boolean }
   estimate?: Minutes; confidence?: 'low' | 'mid' | 'high'; points?: number
 }
 export type Chore = { id: string; title: string; note: string; minutes: number; feeds?: string; icon?: string; wide?: boolean }
 export type Press = { chore: string; day: Day; at: string }
-export type Clear = { achievement: string; day: Day; at: string; minutes: number | null }
+export type GrowthMetric = { label: string; start: string; current: string }
+export type Clear = { snapshot?: { tier: string; points: number; missions: number; chores: number }; achievement: string; day: Day; at: string; minutes: number | null }
 export type Capture = { achievement: string; path: string; at: string }
 export type Project = {
   id: string; subject: string; goal: string; createdAt: string; resetWeekday: number; weeklyHours: number
   startLevel: number; maxLevel: number; focus: number; focusSetAt: string; status: 'active' | 'paused' | 'closed'
   achievements: Achievement[]; chores: Chore[]; presses: Press[]; clears: Clear[]; captures: Capture[]
   focusHistory: { level: number; reachedAt: string }[]
+  metrics?: GrowthMetric[]
   season?: { startAt: string; weeks: number }; tiers?: Tier[]; photo?: string; analysis?: { prompt: string; raw: string; at: string }
 }
 /** One rung of the season ladder. The name comes from TIER_NAMES by position. */
@@ -96,6 +99,10 @@ export function clear(p: Project, id: string, at: Date, minutes?: number): Proje
   if (!achievement || statusOf(p, id) !== 'open') return p
   const next: Project = {
     ...p, clears: [...p.clears, { achievement: id, day: seoulDay(at), at: at.toISOString(), minutes: minutes ?? achievement.estimate?.expected ?? null }],
+  }
+  next.clears[next.clears.length - 1].snapshot = {
+    tier: TIER_NAMES[tierOf(next)] ?? '입문', points: pointsFor(achievement),
+    missions: next.achievements.filter(a => cleared(next, a.id)).length, chores: next.presses.length,
   }
   if (levelOf(next) < p.focus || p.focusHistory.some(item => item.level === p.focus)) return next
   return { ...next, focusHistory: [...p.focusHistory, { level: p.focus, reachedAt: at.toISOString() }] }
@@ -191,6 +198,7 @@ export type LensEvent =
   | { kind: 'level'; from: number; to: number; unlock: string }
   | { kind: 'focus'; level: number }
   | { kind: 'jj'; level: number; hours: number }
+  | { kind: 'achievement'; title: string; unlock: string }
   | { kind: 'locked'; needs: string[] }
   | { kind: 'tier'; from: string; to: string; outcome: string }
 
@@ -199,6 +207,7 @@ export function systemLine(e: LensEvent): string {
     case 'level': return `[SYSTEM] Lv.${e.from} → Lv.${e.to}. 이제 할 수 있는 것: ${e.unlock}`
     case 'focus': return `[SYSTEM] 초점 Lv.${e.level} 달성. 다음 초점을 고르거나 쉬어 가도 됩니다.`
     case 'jj': return `[SYSTEM] 짬 Lv.${e.level} 도달. 누적 약 ${e.hours}시간.`
+    case 'achievement': return `[SYSTEM] ${e.title} 완료${e.unlock ? ' · ' + e.unlock : ''}`
     case 'locked': return `[SYSTEM] 먼저 깨야 합니다: ${e.needs.join(', ')}`
     case 'tier': return `[SYSTEM] ${e.from} → ${e.to}. ${e.outcome}`
   }

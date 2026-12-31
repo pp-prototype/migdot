@@ -87,7 +87,7 @@ export function Dashboard({ workspace, project, today, save, photos }: { workspa
       say({ kind: 'locked', needs: a.after.flatMap(id => (isCleared(id) ? [] : project.achievements.filter(x => x.id === id).map(x => x.title))) })
       return
     }
-    if (state === 'cleared') return
+    if (state === 'cleared') return navigate('/lens/gallery/' + project.id + '/' + a.id)
     const at = new Date(), x = event.clientX, y = event.clientY
     const done = await change(p => clear(p, a.id, at))
     if (!done) return
@@ -97,6 +97,8 @@ export function Dashboard({ workspace, project, today, save, photos }: { workspa
       setBump(n => n + 1)
       const reached = tiersOf(done.after)[to]
       say({ kind: 'tier', from: from >= 0 ? tiers[from].name : '입문', to: reached.name, outcome: outcomeOf(done.after, reached) }, true)
+    } else {
+      say({ kind: 'achievement', title: a.title, unlock: a.unlock })
     }
   }
   const claim = async (event: MouseEvent, id: string, done: boolean) => {
@@ -113,14 +115,18 @@ export function Dashboard({ workspace, project, today, save, photos }: { workspa
       setToast({ text: error instanceof Error ? error.message : '사진을 올리지 못했습니다.', big: false })
       return
     }
-    const done = await change(p => ({ ...p, captures: [...p.captures.filter(c => c.achievement !== id), { achievement: id, path, at: new Date().toISOString() }] }))
-    photos.remove(done ? done.before.captures.filter(c => c.achievement === id).map(c => c.path) : [path])
+    const done = await change(p => {
+      const cover = p.captures.find(c => c.achievement === id)
+      return { ...p, captures: [{ achievement: id, path, at: new Date().toISOString() }, ...p.captures.filter(c => c !== cover)] }
+    })
+    const old = done?.before.captures.find(c => c.achievement === id)
+    photos.remove(!done ? [path] : old ? [old.path] : [])
   }
   const takeBack = async (a: Achievement) => {
     if (window.confirm(`'${a.title}'을 깨기 전으로 되돌릴까요? 붙인 사진은 남습니다.`)) await change(p => unclear(p, a.id))
   }
   const missions = project.achievements.filter(a => categoryOf(a, gates) === tab)
-  const noteOf = (a: Achievement, state: MissionState) => state === 'cleared' ? '완료'
+  const noteOf = (a: Achievement, state: MissionState) => state === 'cleared' ? '완료 · 전시실 보기'
     : state === 'locked' ? `선행: ${a.after.filter(id => !isCleared(id)).map(id => project.achievements.find(x => x.id === id)?.title).filter(Boolean).join(', ')}`
     : `${goal?.id === a.id ? '다음 목표 · ' : ''}약 ${weeksFor(a)}주`
   const t = tiers[shown]
@@ -134,6 +140,8 @@ export function Dashboard({ workspace, project, today, save, photos }: { workspa
         <button key={p.id} type="button" role="tab" className={s.tab} aria-selected={p.id === project.id}
           onClick={() => navigate(`/lens/p/${p.id}`)}>{p.subject} · {p.goal}</button>)}
       <span className={s.tabLinks}>
+        <Link className={s.secondary} to={`/lens/p/${project.id}/growth`}>성장 기록</Link>
+        <Link className={s.secondary} to="/lens/gallery">전시실</Link>
         <Link className={s.secondary} to={`/lens/p/${project.id}/supplement`}>프로젝트 보완</Link>
         <Link className={s.secondary} to={`/lens/p/${project.id}/edit`}>고치기</Link>
         <Link className={s.secondary} to="/lens/library">프로젝트</Link>

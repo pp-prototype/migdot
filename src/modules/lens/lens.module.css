@@ -278,7 +278,7 @@
 .mission[data-state='open'] .missionMain small { color: #d0dff9; }
 .mission[data-state='open'] .missionMain:hover { background: #40588d; }
 .mission[data-next] .missionMain { box-shadow: 0 0 0 1px var(--hot) inset; }
-.mission[data-state='cleared'] .missionMain { cursor: default; opacity: .6; }
+.mission[data-state='cleared'] .missionMain { cursor: pointer; opacity: .8; }
 .mission[data-state='cleared'] .missionPoints { color: var(--okc); }
 .mission[data-state='locked'] .missionMain { cursor: not-allowed; }
 .mission[data-state='locked'] .missionIcon { filter: grayscale(1) brightness(.5); }
@@ -384,3 +384,6 @@
 .proposal strong { font-size: 15px; color: var(--ink); }
 .proposal small { font-size: 13px; color: var(--blue-soft); }
 .proposal b { color: var(--gold); font-weight: 500; }
+
+.tabs .tabLinks { flex-wrap: wrap; }
+@media (max-width: 1000px) { .tabs { flex-wrap: wrap; } }

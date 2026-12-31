@@ -89,7 +89,7 @@ test.describe('렌즈 · 규칙', () => {
 
   test('깸에는 예상 시간이 기본으로 남고, 되돌려도 사진은 남는다', () => {
     const p = clear(maple(), 'lucid', at(THU))
-    expect(p.clears[0]).toEqual({ achievement: 'lucid', day: THU, at: at(THU).toISOString(), minutes: 120 })
+    expect(p.clears[0]).toEqual({ achievement: 'lucid', day: THU, at: at(THU).toISOString(), minutes: 120, snapshot: { tier: '실버', points: 1000, missions: 1, chores: 0 } })
     expect(clear(maple(), 'sym', at(THU), 45).clears[0].minutes).toBe(45)
     expect(clear(maple(), 'sym', at(THU)).clears[0].minutes).toBeNull()
     const shot = { achievement: 'lucid', path: 'me/a.webp', at: at(THU).toISOString() }
@@ -740,5 +740,109 @@ test.describe('렌즈 · 보완 저장', () => {
     expect(project().achievements[1].after).toEqual(['boss'])
     expect(project().chores[2].feeds).toBe(project().achievements[1].id)
     expect(tiersOf(project())).toEqual(tiersOf(original))
+  })
+})
+
+test.describe('렌즈 · 성장 기록과 전시실', () => {
+  test('회신에서 제안한 지표는 현재값을 임의로 채우지 않는다', () => {
+    expect(readAnswer('## 성장 지표\n- 연주 속도 | 60 BPM\n- 완주한 곡 | -').metrics).toEqual([
+      { label: '연주 속도', start: '60 BPM', current: '' }, { label: '완주한 곡', start: '', current: '' },
+    ])
+  })
+
+  test('모바일에서 성장 지표를 고치고 대표 업적, 소감, 개인 최고 기록을 남긴다', async ({ page }) => {
+    await page.setViewportSize({ width: 400, height: 860 })
+    await openLens(page)
+    await page.getByRole('link', { name: '성장 기록' }).click()
+    await expect(page.getByRole('table')).toContainText('220레벨')
+    await page.getByText('비교 항목 편집').click()
+    await page.getByLabel('현재', { exact: true }).first().fill('231레벨')
+    await page.getByRole('button', { name: '저장', exact: true }).click()
+    await expect(page.getByRole('table')).toContainText('231레벨')
+    await expect(page.getByText('새롭게 할 수 있게 된 것')).toBeVisible()
+    await page.getByRole('link', { name: '대시보드' }).click()
+    await mission(page, '다문천왕 230레벨 달성').click()
+    await page.getByLabel('달성 소감').fill('처음으로 혼자 해냈다')
+    await page.getByLabel('대표 업적으로 전시').check()
+    await page.getByLabel('개인 최고 기록').check()
+    await page.getByText('기록 저장').click()
+    await expect(page.getByText('저장했습니다.')).toBeVisible()
+    await page.getByRole('link', { name: '전시실' }).click()
+    const featured = page.getByRole('region', { name: '대표 업적' })
+    await expect(featured).toContainText('처음으로 혼자 해냈다')
+    await expect(featured).toContainText('앰프 연결해서 첫 소리')
+    await page.getByLabel('업적 보기').selectOption('best')
+    await expect(page.getByText('달성한 업적 · 1')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400)
+    await page.getByRole('link', { name: '대시보드' }).click()
+    page.once('dialog', d => d.accept())
+    await row(page, '다문천왕 230레벨 달성').getByText('되돌리기').click()
+    await page.getByRole('link', { name: '전시실' }).click()
+    await expect(featured).not.toContainText('처음으로 혼자 해냈다')
+  })
+
+  test('기기 공유에는 미리 본 PNG 파일 하나만 전달한다', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'canShare', { value: () => true })
+      Object.defineProperty(navigator, 'share', { value: async (data: ShareData) => {
+        const file = data.files![0]
+        document.body.dataset.share = [Object.keys(data), data.files!.length, file.name, file.type, file.size].join('|')
+      } })
+    })
+    await page.goto('/lens/gallery/guitar/amp')
+    await page.getByText('기념 카드 만들기').click()
+    await page.getByRole('button', { name: '공유하기' }).click()
+    const size = await page.getByAltText('기념 카드 미리보기').evaluate(async (img: HTMLImageElement) => (await (await fetch(img.src)).blob()).size)
+    await expect(page.locator('body')).toHaveAttribute('data-share', 'files|1|lens-card.png|image/png|' + size)
+  })
+
+  test('여러 사진을 관리하고 세 비율로 카드를 만들고 PNG로 저장한다', async ({ page }) => {
+    await openLens(page)
+    await tab(page, '수집·제작').click()
+    await mission(page, '다문천왕부 확보').click()
+    await expect(row(page, '다문천왕부 확보')).toHaveAttribute('data-state', 'cleared')
+    await expect(toast(page)).toContainText('마나 수급 개선')
+    await mission(page, '다문천왕부 확보').click()
+    await expect(page.getByText(/달성 당시 실버/)).toBeVisible()
+    const file = { name: 'image.png', mimeType: 'image/png', buffer: await pngBuffer(page) }
+    const upload = page.getByLabel('사진 추가')
+    await upload.setInputFiles(file)
+    await expect(page.getByRole('button', { name: '대표 사진', exact: true })).toBeVisible()
+    await upload.setInputFiles(file)
+    await page.getByText('대표 사진으로').click()
+    await expect(page.getByRole('button', { name: '대표 사진', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await page.getByText('기념 카드 만들기').click()
+    await expect(page.getByLabel('선택한 사진 포함')).not.toBeChecked()
+    await expect(page.getByLabel('달성 날짜')).not.toBeChecked()
+    await page.getByLabel('닉네임').fill('나의 기록')
+    await page.getByLabel('선택한 사진 포함').check()
+    for (const [format, width, height] of [['정사각형', 1080, 1080], ['스토리', 1080, 1920], ['가로형', 1200, 630]] as const) {
+      await page.getByLabel('비율').selectOption(format)
+      const preview = page.getByAltText('기념 카드 미리보기')
+      await expect(preview).toBeVisible()
+      await expect.poll(() => preview.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([width, height])
+    }
+    const download = page.waitForEvent('download')
+    await page.getByText('PNG 저장').click()
+    expect((await download).suggestedFilename()).toBe('lens-card.png')
+    page.once('dialog', d => d.accept())
+    await page.getByText('사진 삭제').click()
+    await expect(page.getByText('사진 2')).toHaveCount(0)
+  })
+})
+
+test.describe('렌즈 · 전시실 저장', () => {
+  test.use({ baseURL: 'http://127.0.0.1:5176' })
+  test('기존 완료 기록을 전시하고 새로고침해도 유지한다', async ({ page }) => {
+    await cloudLens(page, { photo: uid + '/old.webp' })
+    await page.goto('/lens/gallery/p1/boss')
+    await page.getByLabel('달성 소감').fill('첫 도전 성공')
+    await page.getByLabel('대표 업적으로 전시').check()
+    await page.getByText('기록 저장').click()
+    await expect(page.getByText('저장했습니다.')).toBeVisible()
+    await page.reload()
+    await expect(page.getByLabel('달성 소감')).toHaveValue('첫 도전 성공')
+    await expect(page.getByLabel('대표 업적으로 전시')).toBeChecked()
+    await expect(page.getByText(/달성 당시/)).toHaveCount(0)
   })
 })

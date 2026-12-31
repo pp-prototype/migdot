@@ -8,6 +8,8 @@ import { Dashboard, type Photos, type Save } from './Dashboard'
 import { Supplement } from './Supplement'
 import { Intake } from './Intake'
 import { Editor } from './Editor'
+import { Gallery } from './Gallery'
+import { Growth } from './Growth'
 import { Library } from './Library'
 import s from './lens.module.css'
 import { sampleWorkspace } from './samples'
@@ -106,7 +108,10 @@ function Lens({ owner }: { owner?: string }) {
       return owner ? uploadPhoto(owner, prepared.blob, prepared.type) : URL.createObjectURL(prepared.blob)
     },
     remove: paths => {
-      const files = paths.filter(path => !local(path))
+      const retained = new Set(latest.current?.workspace.projects.flatMap(photoPaths))
+      const unused = paths.filter(path => !retained.has(path))
+      for (const path of unused) if (path.startsWith('blob:')) URL.revokeObjectURL(path)
+      const files = unused.filter(path => !local(path))
       if (owner && files.length) removePhotoFiles(files).catch(() => undefined)
     },
   }), [owner, signed])
@@ -150,6 +155,8 @@ function Lens({ owner }: { owner?: string }) {
       <Routes>
         <Route index element={first ? <Navigate to={`p/${first.id}`} replace /> : <Navigate to="library" replace />} />
         <Route path="library" element={<Library workspace={workspace} onDelete={deleteProject} />} />
+        <Route path="gallery/:pid?/:aid?" element={<Gallery workspace={workspace} photos={photos} save={save} today={today} />} />
+        <Route path="p/:id/growth" element={<ProjectBoard workspace={workspace} today={today} save={save} photos={photos} growth />} />
         <Route path="new" element={<Intake save={save} photos={photos} today={today} />} />
         <Route path="p/:id/supplement" element={<ProjectEditor workspace={workspace} save={save} supplement />} />
         <Route path="p/:id/edit" element={<ProjectEditor workspace={workspace} save={save} />} />
@@ -168,9 +175,10 @@ function ProjectEditor({ workspace, save, supplement }: { workspace: LensWorkspa
   return <Editor project={project} save={save} />
 }
 
-function ProjectBoard({ workspace, today, save, photos }: { workspace: LensWorkspace; today: string; save: Save; photos: Photos }) {
+function ProjectBoard({ workspace, today, save, photos, growth }: { workspace: LensWorkspace; today: string; save: Save; photos: Photos; growth?: boolean }) {
   const { id } = useParams()
   const project = workspace.projects.find(p => p.id === id)
   if (!project) return <Navigate to="/lens" replace />
+  if (growth) return <Growth key={project.id} project={project} today={today} save={save} />
   return <Dashboard key={project.id} workspace={workspace} project={project} today={today} save={save} photos={photos} />
 }

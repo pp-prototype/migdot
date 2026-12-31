@@ -32,7 +32,10 @@ function geosang(now: Date): Project {
   // Twenty presses in the two weeks before this one, and 민쿤의 부탁 this week.
   const past = [...p.chores.map(c => pastWeeks(c.id, 1, now)[0]), ...p.chores.slice(0, 7).map(c => pastWeeks(c.id, 2, now)[1])]
   const thisWeek = p.chores.find(c => c.title === '민쿤의 부탁 주간 퀘스트')!
-  return { ...p, id: 'geosang', resetWeekday: 4, clears, presses: [...past, { chore: thisWeek.id, day: seoulDay(now), at: now.toISOString() }] }
+  return { ...p, id: 'geosang', metrics: [
+    { label: '다문천왕', start: '220레벨', current: '230레벨' },
+    { label: '무도장 개인전', start: '20단계', current: '30단계' },
+  ], resetWeekday: 4, clears, presses: [...past, { chore: thisWeek.id, day: seoulDay(now), at: now.toISOString() }] }
 }
 
 export function sampleWorkspace(now: Date): LensWorkspace {
@@ -44,7 +47,7 @@ export function sampleWorkspace(now: Date): LensWorkspace {
     achievements: [
       { id: 'full', title: '목표곡 처음부터 끝까지 녹음', type: 'FINISH', reward: 3, after: ['riff'], icon: 'trophy', prep: 6, unlock: '목표곡 완주' },
       { id: 'riff', title: '1절 리프 BPM 100', type: 'SKILL', reward: 1, after: [], icon: 'note', prep: 5, unlock: '1절을 원곡 속도로' },
-      { id: 'amp', title: '앰프 연결해서 첫 소리', type: 'FIRST', reward: 1, after: [], icon: 'amp', unlock: '소리 내는 법을 앎' },
+      { id: 'amp', memory: { featured: true, note: '처음으로 앰프에서 내 기타 소리가 났다.' }, title: '앰프 연결해서 첫 소리', type: 'FIRST', reward: 1, after: [], icon: 'amp', unlock: '소리 내는 법을 앎' },
       { id: 'cover', title: '첫 커버 30초 녹음', type: 'CREATE', reward: 1, after: [], icon: 'guitar', unlock: '녹음해서 들어 보기' },
     ],
     chores: [
