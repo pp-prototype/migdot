@@ -19,7 +19,7 @@ export function supplementPrompt(p: Project, request: string, target: string) {
     '공식 자료와 최신 공략을 확인하고 확실한 조건만 제안해. 구체적인 수치, 장소, 행동으로 완료를 확인할 수 있게 작성해.',
     playGuide,
     '선택 사항은 후속을 - 로 둬. 실제로 필요한 경우에만 후속에 미완료 기존 미션 M번호 하나를 적어. 후속 미션은 이 단계를 마칠 때까지 잠겨.',
-    '한 번만 하는 미션은 N1부터 최대 10개, 반복 숙제는 C1부터 최대 5개. 필요한 줄만 출력해. 설명, 표, 제목, 코드 블록 없이 아래 형식으로 한 줄씩 작성해.',
+    '한 번만 하는 미션은 N1부터 최대 10개, 반복 숙제는 C1부터 최대 5개. 필요한 줄만 출력해. 답변은 하나의 text 코드 블록 안에 아래 형식으로 항목당 한 줄씩 작성해. 표, 머리글, 출처, 링크, 각주, 빈 줄, 양끝 세로줄은 넣지 마. 각 칸 안에 세로줄을 쓰지 마. 미션은 8칸, 숙제는 4칸이야. 기존 M번호는 위 목록에 있는 것만 사용해.',
     'N번호 | 미션 제목 | 유형(' + types.join('/') + ') | 점수(100~20000 정수) | 예상 분(양의 정수) | 선행(M번호 또는 앞선 N번호, 여러 개는 쉼표, 없으면 -) | 후속(M번호 또는 -) | 완료하면 가능한 일 또는 탐구 질문과 의미',
     'C번호 | 숙제 제목 | 1회 분(양의 정수) | 연결 미션(M번호 또는 N번호 또는 -)',
   ].join('\n')
@@ -31,9 +31,17 @@ export function parseSupplement(text: string) {
   const items: Suggestion[] = []
   const errors: string[] = []
   const integer = (x: string) => /^\d+$/.test(x) && Number.isSafeInteger(+x) && +x > 0
+  const skipped: string[] = []
   text.split('\n').forEach((line, i) => {
-    if (!line.trim() || line.trim().startsWith('```')) return
-    const cells = line.trim().replace(/^[-*]\s+/, '').replace(/\*\*/g, '').split('|').map(x => x.trim())
+    const row = line.trim().replace(/\\+$/g, '').replace(/\\+([|~_&])/g, '$1')
+      .replace(/&(?:#x20|#32|nbsp);/gi, ' ').replace(/\*\*/g, '').trim().replace(/^[-*]\s+/, '')
+    if (!row || row.startsWith('```')) return
+    const cells = row.replace(/^\|/, '').replace(/\|$/, '').split('|').map(x => x.trim())
+    if (cells.every(cell => /^:?-{2,}:?$/.test(cell))) return
+    if (!/^[NC]\d/i.test(cells[0])) {
+      skipped.push(`${i + 1} · ${line}`)
+      return
+    }
     const [key, title, type, value, time, after, before, unlock] = cells
     const refs = (str: string) => str === '-' ? [] : [...new Set(str.split(',').map(x => x.trim()))]
     if (title && cells.length === 8 && /^N[1-9]\d*$/.test(key) && types.some(t => t === type)
@@ -41,16 +49,22 @@ export function parseSupplement(text: string) {
       items.push({ key, title, type: type as LensType, points: +value, minutes: +time, refs: refs(after), before: before === '-' ? undefined : before, unlock })
     } else if (title && cells.length === 4 && /^C[1-9]\d*$/.test(key) && integer(type) && /^([MN][1-9]\d*|-)$/.test(value)) {
       items.push({ key, title, minutes: +type, refs: refs(value) })
-    } else errors.push((i + 1) + '번째 줄의 형식이나 숫자를 확인해 주세요.')
+    } else {
+      const count = /^N/i.test(key) ? 8 : 4
+      const reason = cells.length !== count ? `세로줄로 구분한 ${count}칸이 필요합니다. 현재 ${cells.length}칸입니다.`
+        : count === 8 ? '미션 번호, 제목, 유형, 점수(100~20000), 분(양의 정수), 후속(M번호 또는 -)을 확인하세요.'
+        : '숙제 번호, 제목, 분(양의 정수), 연결(M번호, N번호 또는 -)을 확인하세요.'
+      errors.push(`${i + 1}번째 줄 · ${key} · ${reason}`)
+    }
   })
   if (new Set(items.map(x => x.key)).size !== items.length) errors.push('제안 번호가 중복됩니다.')
-  if (items.filter(x => x.type).length > 10 || items.filter(x => !x.type).length > 5) errors.push('한 번에 미션 10개, 숙제 5개까지 추가할 수 있습니다.')
-  return { items, errors }
+  return { items, errors, skipped }
 }
 
 // Build a preview with temporary IDs. Allocate fresh IDs only when applying the same selection.
 export function supplementPlan(p: Project, items: Suggestion[], allocate = (key: string) => 'preview-' + key) {
   const errors: string[] = []
+  if (items.filter(x => x.type).length > 10 || items.filter(x => !x.type).length > 5) errors.push('미션 10개, 숙제 5개까지 선택하세요. 초과한 항목은 체크를 해제하세요.')
   const names = new Set([...p.achievements, ...p.chores].map(a => normalized(a.title)))
   const ids = new Map(p.achievements.map((a, i) => ['M' + (i + 1), a.id]))
   for (const item of items) {
@@ -78,7 +92,7 @@ export function supplementPlan(p: Project, items: Suggestion[], allocate = (key:
     if (before) {
       const index = achievements.findIndex(a => a.id === ids.get(before))
       const target = achievements[index]
-      if (!target || statusOf(p, target.id) === 'cleared') errors.push(key + ' · 후속은 미완료 기존 미션만 지정할 수 있습니다.')
+      if (!target || statusOf(p, target.id) === 'cleared') errors.push(key + ' · 후속 ' + before + '은 미완료 기존 미션이어야 합니다.')
       else achievements[index] = { ...target, after: [...target.after, id] }
     }
   }
