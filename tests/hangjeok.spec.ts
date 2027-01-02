@@ -238,6 +238,19 @@ const picture = (page: Page) => page.evaluate(() => {
 const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
 
 test.describe('1일 1극기 화면 · 로컬 체험', () => {
+  test('오늘 화면에서 목표를 수정하고 준비 화면에서 확인한다', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.goto('/hangjeok')
+    const panel = page.getByRole('region', { name: '셀프 PT 목표' })
+    await panel.getByRole('button', { name: '목표 수정' }).click()
+    await panel.getByLabel('목표 kg').fill('77')
+    expect(await fits(page)).toBeTruthy()
+    await panel.getByRole('button', { name: '목표 저장' }).click()
+    await expect(panel.getByText('목표 77.0kg')).toBeVisible()
+    await page.getByRole('link', { name: '준비', exact: true }).click()
+    await expect(page.getByLabel('목표 kg')).toHaveValue('77')
+  })
+
   test('많이 먹은 점심 뒤 다시 짠 하루를 마치면 조정 완료가 된다', async ({ page }, testInfo) => {
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
@@ -245,6 +258,7 @@ test.describe('1일 1극기 화면 · 로컬 체험', () => {
     await page.goto('/hangjeok')
     await expect(page.getByRole('heading', { name: '점심이 많았다. 남은 오늘을 다시 짠다.' })).toBeVisible()
     const dinner = page.getByRole('button', { name: '저녁 적기', exact: true })
+    await page.screenshot({ path: testInfo.outputPath('dashboard-mobile.png'), fullPage: true })
     const box = (await dinner.boundingBox())!
     expect(box.y + box.height).toBeLessThan(860 - 76)
     await dinner.click()
@@ -303,6 +317,11 @@ test.describe('1일 1극기 화면 · 로컬 체험', () => {
   test('몸 수치를 숨기면 기록에서 kg이 사라지고, 행사를 신고할 수 있다', async ({ page }) => {
     await page.goto('/hangjeok/setup')
     await page.getByLabel('몸 수치 숨기기').check()
+    await page.getByRole('link', { name: '오늘', exact: true }).click()
+    const summary = page.getByRole('region', { name: '셀프 PT 목표' })
+    await expect(summary).toContainText('몸 수치 숨김')
+    await expect(summary).not.toContainText('kg')
+    await page.getByRole('link', { name: '준비', exact: true }).click()
     await page.getByRole('button', { name: '신고하기' }).click()
     await page.getByLabel('무슨 일').fill('회식')
     await page.getByRole('button', { name: '신고', exact: true }).click()

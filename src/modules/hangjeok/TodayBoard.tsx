@@ -18,8 +18,6 @@ export default function TodayBoard() {
   const t = ws.training!
   const [open, setOpen] = useState<Open>(null)
   const verdict = judge(t, today, today)
-  // Only a day that turns while the page is open gets the circle drawn; coming back shows it already there.
-  const [first] = useState(verdict)
   const say = speech(t, today)
   const state = measuring(t, today)
   const won = verdict === 'adjusted'
@@ -29,8 +27,8 @@ export default function TodayBoard() {
     <div className={s.head}><span>{t.prescriptions.length ? '훈련' : '측정'} {daysBetween(t.enlistedAt, today) + 1}일째</span><span>{formatDay(today)} {weekdayShort[weekdayOf(today)]}요일</span></div>
     <div className={s.cols}>
       <div>
-        <div className={won ? s.won : undefined} data-draw={won && first !== 'adjusted' || undefined} role="status">
-          {won && <><span className={s.wonLabel}>조정 완료</span><svg viewBox="0 0 330 190" preserveAspectRatio="none" aria-hidden="true"><path pathLength={1} d="M40 112C14 38 118 8 190 12s146 44 126 106-116 78-196 66S14 150 46 84 166-2 262 26" /></svg></>}
+        <div className={won ? s.won : undefined} role="status">
+          {won && <span className={s.wonLabel}>조정 완료</span>}
           <h2 id="today-title" className={s.say} data-loud={say.loud || undefined}>{say.head}</h2>
           {!won && <p className={s.tail}>{say.tail}</p>}
         </div>
@@ -38,7 +36,7 @@ export default function TodayBoard() {
         <Orders t={t} open={open} setOpen={setOpen} />
       </div>
       <div className={s.panel}>
-        <Action t={t} open={open} setOpen={setOpen} />
+        <div className={s.nextAction}><Action t={t} open={open} setOpen={setOpen} /></div>
         <HungerButton t={t} />
         {step && <div className={s.offer}><h3>다음 걸음</h3>
           <p>2주 가운데 12일 이상 지켰다. {step.mealStep !== t.prescriptions.at(-1)!.mealStep ? `식사 기록을 ‘${stepNames[step.mealStep]}’으로 올릴 수 있다.` : `${josa(moveName(t.habit), '을', '를')} ${step.minutes}분으로 늘릴 수 있다.`}</p>
@@ -56,14 +54,25 @@ function Offer({ next }: { next: NonNullable<ReturnType<typeof nextStep>> }) {
 }
 
 function Orders({ t, open, setOpen }: { t: Training; open: Open; setOpen: (open: Open) => void }) {
-  const { today } = useHangjeok()
-  return <ul className={s.orders} aria-label="오늘 처방">{ordersOf(t, today).map(order => <li key={order.key} data-done={order.done || undefined}>
-    <button type="button" aria-expanded={open === order.key} onClick={() => setOpen(open === order.key ? null : order.key)}>
-      <span className={s.label}>{order.label}</span>
-      <Line order={order} />
-      <span className={s.did}>{order.record ?? (order.key === 'snack' ? '' : '적기')}</span>
-    </button>
-  </li>)}</ul>
+  const { today, photos } = useHangjeok()
+  const meals = mealsOn(t, today)
+  const orders = ordersOf(t, today)
+  const slots = orders.filter(o => o.key !== 'snack' && o.key !== 'move')
+  return <>
+    <div className={s.planTitle}><h3>오늘의 프로그램</h3><span>식사 기록 {slots.filter(o => o.record).length} / {slots.length}</span></div>
+    <ul className={s.orders} aria-label="오늘 처방">{orders.map(order => {
+      const photo = meals.find(m => m.slot === order.key && m.photo)?.photo
+      const url = photo && photos.urls[photo]
+      return <li key={order.key} data-done={order.done || undefined}>
+        <button type="button" aria-expanded={open === order.key} onClick={() => setOpen(open === order.key ? null : order.key)}>
+          {url ? <img src={url} alt="" /> : <span className={s.tile} aria-hidden="true">{order.done ? '✓' : order.key === 'move' ? '↗' : '+'}</span>}
+          <span className={s.label}>{order.label}</span>
+          <Line order={order} />
+          <span className={s.did}>{order.record ?? (order.key === 'snack' ? '' : '적기')}</span>
+        </button>
+      </li>
+    })}</ul>
+  </>
 }
 function Line({ order }: { order: Order }) {
   if (!order.rewrite) return <span className={s.hand}>{order.text}</span>
