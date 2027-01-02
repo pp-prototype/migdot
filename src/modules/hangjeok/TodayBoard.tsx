@@ -8,6 +8,7 @@ import {
   nextSlot, nextStep, openHunger, ordersOf, plan, plannedOn, readNumber, recordMove, recordWeight, removeMeal, removeMove, slotNames, speech, startHunger, stepNames, weekMarks,
   type MoveKind, type Order, type Slot, type Training,
 } from './training'
+import MealReview from './MealReview'
 import MealForm from './MealForm'
 import s from './board.module.css'
 
@@ -73,6 +74,7 @@ function Orders({ t, open, setOpen }: { t: Training; open: Open; setOpen: (open:
         </button>
       </li>
     })}</ul>
+    {meals.filter(m => m.photo).map(m => <MealReview meal={m} key={m.id} />)}
   </>
 }
 function Line({ order }: { order: Order }) {

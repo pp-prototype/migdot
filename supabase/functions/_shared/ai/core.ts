@@ -47,6 +47,7 @@ export type Job<Input = unknown, Answer = unknown> = {
   schema: Record<string, unknown>
   /** Null when the browser sent something malformed or too long. */
   read: (body: unknown) => Input | null
+  jpeg?: (input: Input) => string
   ask: (input: Input) => string
   /** Null when the model's JSON is not usable. */
   check: (json: unknown) => Answer | null
@@ -71,11 +72,17 @@ const HOUSE = `# 공통 규칙
 
 export function buildParams(job: Job, input: unknown, model: Model = job.model) {
   const text = `${voiceText(job.voice(input))}\n\n${HOUSE}\n\n# 할 일\n${job.task}`
+  const jpeg = job.jpeg?.(input)
+  const prompt = `<입력>\n${job.ask(input)}\n</입력>`
+  const content = jpeg ? [
+    { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpeg } },
+    { type: 'text', text: prompt },
+  ] satisfies Anthropic.ContentBlockParam[] : prompt
   return {
     model,
     max_tokens: job.maxTokens,
     system: [{ type: 'text', text, ...(job.cache ? { cache_control: { type: 'ephemeral' } } : {}) }],
-    messages: [{ role: 'user', content: `<입력>\n${job.ask(input)}\n</입력>` }],
+    messages: [{ role: 'user', content }],
     output_config: { effort: job.effort, format: { type: 'json_schema', schema: job.schema } },
   } satisfies Anthropic.MessageCreateParamsNonStreaming
 }

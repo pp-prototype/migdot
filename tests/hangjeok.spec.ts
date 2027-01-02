@@ -388,6 +388,8 @@ test.describe('1일 1극기 · 클라우드', () => {
       measurements: [1, 2, 3].map(back => ({ id: `m${back}`, day: addDays(today, -back), time: '07:00', weightKg: 88, source: 'scale', conditions: '', representative: false })),
       photos: [{ id: 'ph', path: `${uid}/old.webp`, takenAt: '2026-12-18', takenTime: null, width: 10, height: 10, note: '', onSlide: true, addedAt: '2026-12-18' }],
     }
+    const png = await picture(page)
+    let analysisCalls = 0
     const store = { row: { revision: 'r0', workspace: legacy as unknown as Workspace }, fail: false }
     const user = { id: uid, email: 'tester@example.invalid', aud: 'authenticated', role: 'authenticated', created_at: '2026-11-17T00:00:00Z', app_metadata: { provider: 'google' }, user_metadata: {} }
     const token = `${btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))}.${btoa(JSON.stringify({ sub: uid, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 }))}.test-signature`
@@ -407,7 +409,19 @@ test.describe('1일 1극기 · 클라우드', () => {
         }
         return json([store.row])
       }
-      if (path.includes('/object/sign/')) return json([])
+      if (path.endsWith('/ai-gateway')) {
+        analysisCalls++
+        const body = req.postDataJSON()
+        expect(body.job).toBe('hangjeok-meal')
+        expect(Object.keys(body.input)).toEqual(['jpeg'])
+        expect(body.input.jpeg).toMatch(/^\/9j\//)
+        expect(body.input.jpeg.length).toBeLessThanOrEqual(38000)
+        if (analysisCalls === 1) return json({ error: 'upstream' }, 502)
+        return json({ answer: { dishes: '달걀, 밥', protein: true, veg: false, carb: true } })
+      }
+      if (path.includes('/object/sign/') && req.method() === 'POST') return json(req.postDataJSON().paths.map((key: string) => ({ path: key, signedURL: '/object/sign/meal.png?token=mock' })))
+      if (path.endsWith('/meal.png')) return route.fulfill({ headers: { ...headers, 'content-type': 'image/png' }, body: png.buffer })
+      if (path.includes('/object/hangjeok-photos/')) return json({ Key: 'test' })
       return json({ code: 'unexpected' }, 400)
     })
     await page.goto('/hangjeok')
@@ -433,9 +447,27 @@ test.describe('1일 1극기 · 클라우드', () => {
     await expect(page.getByRole('alert')).toContainText('저장하지 못했다')
     await expect(lunch).toContainText('적기')
     store.fail = false
+    await page.getByLabel('점심 사진').setInputFiles(await picture(page))
     await page.getByRole('button', { name: '보통', exact: true }).click()
     await expect(lunch).toContainText('보통')
+    await page.getByText('AI 식단 검토', { exact: false }).first().click()
+    expect(analysisCalls).toBe(0)
+    await page.getByRole('button', { name: '사진 분석' }).click()
+    await expect(page.getByText(/사진을 분석하지 못했어요/)).toBeVisible()
+    await expect(lunch).toContainText('보통')
+    await page.getByRole('button', { name: '사진 분석' }).click()
+    await expect(page.getByLabel('음식 이름')).toHaveValue('달걀, 밥')
+    expect(store.row.workspace.training!.meals[0].dishes).toBeUndefined()
+    await page.getByLabel('음식 이름').fill('달걀, 잡곡밥')
+    await page.getByRole('button', { name: '검토 내용 저장' }).click()
+    await expect(page.getByText('확인한 내용을 저장했어요.')).toBeVisible()
+    expect(store.row.workspace.training!.meals[0]).toMatchObject({ dishes: '달걀, 잡곡밥', foods: ['protein', 'carb'], amount: 'normal' })
     await page.reload()
     await expect(page.getByRole('list', { name: '오늘 처방' })).toContainText('보통')
+    await page.getByRole('link', { name: '기록', exact: true }).click()
+    await page.getByText('식단 사진 검토', { exact: true }).click()
+    await page.locator('summary').filter({ hasText: '달걀, 잡곡밥' }).click()
+    await expect(page.getByLabel('음식 이름')).toHaveValue('달걀, 잡곡밥')
+    expect(analysisCalls).toBe(2)
   })
 })

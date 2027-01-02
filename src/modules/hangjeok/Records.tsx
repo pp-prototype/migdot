@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { addDays, drillTime, formatDay, josa } from './model'
 import { useHangjeok } from './store'
+import MealReview from './MealReview'
 import { Marks } from './TodayBoard'
 import { MEAL_PHOTO_DAYS, photosOf } from './photos'
 import { actualPace, aimOf, dailyValues, measuredArrival, metricNames, metricUnits, milestonesOf, readableAim, seriesOf, show } from './trend'
@@ -96,7 +97,14 @@ function Meals() {
   return <div><h3>먹은 것</h3>
     {shown.length ? <ul className={s.meals}>{shown.map(({ day, meals }) => <li key={day}><span>{formatDay(day)}</span><div>{meals.map(m => <figure key={m.id} data-amount={m.amount}>
       {m.photo && photos.urls[m.photo] && <img src={photos.urls[m.photo]} alt={`${formatDay(day)} ${slotNames[m.slot]}`} loading="lazy" />}
-      <figcaption>{slotNames[m.slot]} {amountNames[m.amount]}{m.fullness ? `, ${fullnessNames[m.fullness]}` : ''}{m.foods?.length ? `, ${m.foods.map(f => foodNames[f]).join(' ')}` : ''}</figcaption></figure>)}</div></li>)}</ul> : <p>아직 적은 끼니가 없다.</p>}
+      <figcaption>{slotNames[m.slot]} {amountNames[m.amount]}{m.dishes && <span> · {m.dishes}</span>}{m.fullness ? `, ${fullnessNames[m.fullness]}` : ''}{m.foods?.length ? `, ${m.foods.map(f => foodNames[f]).join(' ')}` : ''}</figcaption></figure>)}</div></li>)}</ul> : <p>아직 적은 끼니가 없다.</p>}
+    {shown.some(row => row.meals.some(m => m.photo)) && <details className={s.reviewHistory}>
+      <summary>식단 사진 검토</summary>
+      {shown.map(({ day, meals }) => meals.some(m => m.photo) && <div key={day}>
+        <h3>{formatDay(day)}</h3>
+        {meals.filter(m => m.photo).map(m => <MealReview key={m.id} meal={m} />)}
+      </div>)}
+    </details>}
     {!all && <button type="button" className={s.quiet} onClick={() => setAll(true)}>3주 모두 보기</button>}
   </div>
 }

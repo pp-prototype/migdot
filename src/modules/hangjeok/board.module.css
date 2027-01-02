@@ -239,3 +239,18 @@
   .start .preview p { padding-left: 42px; }
   .start .panel > .quiet { margin-left: 44px; }
 }
+
+.review { background: var(--face); border: 1px solid var(--rule); border-radius: 12px; padding: 12px; margin-top: 10px; }
+.review summary { display: flex; gap: 12px; align-items: center; cursor: pointer; font-size: 14px; }
+.review summary::after { content: '＋'; margin-left: auto; }
+.review[open] summary::after { content: '−'; }
+.review img { width: 58px; height: 58px; object-fit: cover; border-radius: 8px; }
+.review > :not(summary) { margin-top: 10px; }
+.gym .review p { color: var(--soft); font-size: 14px; margin-top: 10px; }
+.gym .review [role=status] { color: var(--ink); }
+.gym .review .choices button { flex: 1; padding-inline: 6px; }
+
+.reviewHistory { margin-top: 16px; }
+.reviewHistory > summary { cursor: pointer; padding: 10px 0; }
+.reviewHistory .review { background: #f0f2f4; }
+.reviewHistory > div { padding-block: 10px; }

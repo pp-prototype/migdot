@@ -12,7 +12,7 @@ export type Food = 'protein' | 'veg' | 'carb'
 export type Fullness = 1 | 2 | 3 | 4
 export type Meal = {
   id: string; day: string; time: string; slot: Slot | 'snack'; amount: Amount
-  photo: string | null; fullness?: Fullness; foods?: Food[]
+  photo: string | null; dishes?: string; fullness?: Fullness; foods?: Food[]
 }
 export type MoveKind = 'walk' | 'cardio' | 'strength'
 export type Move = { id: string; day: string; kind: MoveKind; minutes: number }
