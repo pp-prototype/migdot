@@ -3,7 +3,7 @@ import {
   type Amount, type Habit, type Hunger, type Meal, type Metric, type Move, type MoveKind, type Prescription, type Slot, type Training, type Verdict,
 } from '../../../supabase/functions/_shared/drill.ts'
 import type { TodayView } from '../../shared/today/today'
-import { addDays, clock, daysBetween, formatDay, isDay, josa, newId, weekdayOf, type Day, type Workspace } from './model'
+import { addDays, clock, daysBetween, isDay, josa, newId, weekdayOf, type Day, type Workspace } from './model'
 import { metricNames } from './trend'
 
 export * from '../../../supabase/functions/_shared/drill.ts'
@@ -33,7 +33,7 @@ export function readNumber(metric: Metric, text: string): number {
 
 /* ---- enlisting ---- */
 
-export type Enlistment = { signature: string; slots: Slot[]; habit: Habit; noMove: boolean; medical: boolean; metric: Metric; target: number | null }
+export type Enlistment = { workoutDays?: number[]; signature: string; slots: Slot[]; habit: Habit; noMove: boolean; medical: boolean; metric: Metric; target: number | null }
 
 export function enlist(ws: Workspace, form: Enlistment, today: Day): Workspace {
   const signature = form.signature.trim()
@@ -41,6 +41,7 @@ export function enlist(ws: Workspace, form: Enlistment, today: Day): Workspace {
   if (!form.slots.length) throw new Error('하루에 먹는 끼니를 하나는 골라라.')
   const training: Training = {
     version: 1, enlistedAt: today, signature: signature.slice(0, 20), slots: slotOrder.filter(s => form.slots.includes(s)), habit: form.habit,
+    workoutDays: form.noMove ? [] : form.workoutDays ?? [],
     noMove: form.noMove, medical: form.medical, goal: { metric: form.metric, target: form.target, since: today },
     prescriptions: [], declinedAt: null, meals: [], moves: [], hungers: [], planned: [], body: ws.training?.body ?? [], snacks: ws.training?.snacks ?? defaultSnacks,
   }
@@ -67,7 +68,7 @@ export const removeMove = (ws: Workspace, id: string) => change(ws, t => ({ move
 export function recordWeight(ws: Workspace, day: Day, time: string, weightKg: number): Workspace {
   return { ...ws, measurements: [...ws.measurements, { id: newId(), day, time, weightKg, source: 'manual', conditions: '', representative: false }] }
 }
-export function recordBody(ws: Workspace, day: Day, patch: { fatKg?: number; waistCm?: number }): Workspace {
+export function recordBody(ws: Workspace, day: Day, patch: Partial<Omit<Training['body'][number], 'id' | 'day'>>): Workspace {
   return change(ws, t => {
     const same = t.body.find(b => b.day === day) ?? { id: newId(), day, fatKg: null, waistCm: null }
     return { body: [...t.body.filter(b => b.day !== day), { ...same, ...patch }].sort((a, b) => a.day.localeCompare(b.day)) }
@@ -189,7 +190,7 @@ export function ordersOf(t: Training, day: Day): Order[] {
     done: false, record: snacks.length ? `${snacks.length}번` : null })
   const base = prescriptionOn(t, day)?.minutes ?? 0
   if (training ? base : !t.noMove) {
-    orders.push({ key: 'move', label: '운동', text: training ? `${moveName(t.habit)} ${base}분` : '하던 대로, 적기만', rewrite: training && check.moveGoal > base && !check.broken ? `${moveName(t.habit)} ${check.moveGoal}분` : null,
+    orders.push({ key: 'move', label: '운동', text: training ? `${moveName(t.habit)} ${base}분` : t.workoutDays?.includes(weekdayOf(day)) ? '오늘 운동 예정' : '종류와 시간 기록', rewrite: training && check.moveGoal > base && !check.broken ? `${moveName(t.habit)} ${check.moveGoal}분` : null,
       done: training && check.moved >= check.moveGoal, record: t.moves.some(m => m.day === day) ? t.moves.filter(m => m.day === day).map(m => `${moveNames[m.kind]} ${m.minutes}분`).join(', ') : null })
   }
   return orders
@@ -211,9 +212,9 @@ export function speech(t: Training, today: Day): Speech {
   const planned = plannedOn(t, today)
   if (check.phase === 'measure') {
     const m = measuring(t, today)
-    if (check.done) return { head: '오늘 잴 것은 다 쟀다.', tail: '내일도 먹던 대로 먹고 적어라.', loud: false }
+    if (check.done) return { head: '오늘 식사 기록 완료. 올라잇!', tail: '내일도 평소대로 식사하고 기록하세요.', loud: false }
     if (m.day > MEASURE_DAYS) return { head: `다 적은 날이 ${m.recorded}일이다. ${MEASURE_MIN}일이면 처방한다.`, tail: `오늘 남은 것은 ${left}.`, loud: false }
-    return { head: '지금은 잰다. 바꾸지 마라.', tail: `${formatDay(m.until)}에 처방한다.`, loud: false }
+    return { head: '오늘도 정진.', tail: `오늘 남은 항목 · ${left}`, loud: false }
   }
   if (verdict === 'adjusted') return { head: '오늘도 지켰다.', tail: '어긋난 하루를 오늘 안에 되찾았다.', loud: true }
   if (verdict === 'kept') return { head: '오늘 바닥, 끝.', tail: '쉬어라. 내일 다시 한다.', loud: false }

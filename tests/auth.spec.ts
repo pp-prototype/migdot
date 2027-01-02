@@ -73,6 +73,10 @@ async function mockAuth(page: Page, options: { signedIn?: boolean; role?: 'owner
       return json(null)
     }
     if (path.endsWith('/get_activity_days')) return control.days ? json(control.days) : json({ code: 'PGRST202', message: 'Could not find the function' }, 404)
+    if (path.endsWith('/ai_budget_summary')) return json({
+      used: 4100000, limit: 5000000, warnings: 1, cap: 375939,
+      services: [{ service: 'hangjeok', calls: 5, billed: 5000, reserved: 1000 }],
+    })
     if (path.endsWith('/admin_list_app_members')) return json(control.members)
     if (path.endsWith('/admin_set_app_member')) {
       const body = request.postDataJSON()
@@ -280,6 +284,9 @@ test('운영자는 승인과 모듈 권한을 서버 RPC로 부여·회수한다
   const control = await mockAuth(page, { role: 'owner', moduleIds: ['meetings', 'updates', 'documentations', 'post-it-learner', 'execution-tracker'] })
   await page.goto('/settings/access')
   await expect(page.getByRole('heading', { name: '사용자와 모듈 권한' })).toBeVisible()
+  await expect(page.getByText(/이번 달 전체 AI 예산의 80%/)).toBeVisible()
+  await page.getByText(/이번 달 AI 비용 ·/).click()
+  await expect(page.getByText(/예약 및 미확정/)).toBeVisible()
   await page.getByRole('button', { name: '승인됨', exact: true }).click()
   await expect(page.getByText('조건에 맞는 사용자가 없습니다.')).toBeVisible()
   await page.getByRole('button', { name: '승인 대기 / 중지', exact: true }).click()
@@ -485,7 +492,7 @@ test('하루 점: 기록한 날이 홈과 런처에 보이고, 오늘 쓴 앱마
   await expect(card.getByRole('heading', { name: '8일 연속' })).toBeVisible()
   await expect(card.getByRole('status')).toHaveText('오늘 1분이면 9일째 조각이 들어와요.')
   await expect(card.locator('.token.on')).toHaveCount(1)
-  const grid = card.getByRole('img', { name: /^\d+월 눈꽃 연주자, 30조각 중 \d+조각을 모은 그림$/ })
+  const grid = card.getByRole('img', { name: new RegExp(`^${Number(seoulDay().slice(5, 7))}월 눈꽃 연주자, 30조각 중 [0-9]+조각을 모은 그림$`) })
   await expect(grid.locator('.dot-tile')).toHaveCount(36)
   await expect(grid.locator('.dot-tile.fixed')).toHaveCount(6)
   await expect(card.locator('.dot-tile.next')).toHaveCount(1)
@@ -540,7 +547,7 @@ test('하루 점: 한 달에 30조각을 모으면 그림이 완성되고, 지�
     await expect(done.locator('img')).toHaveCount(0)
     await expect(card.getByText(/· 30\/30조각$/)).toBeVisible()
   } else {
-    await expect(card.getByRole('img', { name: /^\d+월 눈꽃 연주자, 30조각 중 \d+조각을 모은 그림$/ })).toBeVisible()
+    await expect(card.getByRole('img', { name: new RegExp(`^${Number(seoulDay().slice(5, 7))}월 눈꽃 연주자, 30조각 중 [0-9]+조각을 모은 그림$`) })).toBeVisible()
   }
   const album = card.getByRole('list', { name: '지난달까지 모은 그림' })
   await expect(album.getByRole('listitem')).toHaveCount(1)

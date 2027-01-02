@@ -19,6 +19,7 @@ export type Measurement = {
 export type BodyPhoto = {
   id: string
   path: string
+  pose?: 'front' | 'side' | 'back'
   takenAt: Day
   /** 'HH:MM' from the photo's EXIF, when it had one. */
   takenTime: string | null

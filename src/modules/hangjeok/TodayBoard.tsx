@@ -4,10 +4,11 @@ import { addDays, clock, daysBetween, drillTime, formatDay, josa, weekdayOf, wee
 import { useHangjeok } from './store'
 import { aimOf, dailyValues, metricNames, readableAim } from './trend'
 import {
-  accept, checkDay, decline, endHunger, findings, firstPrescription, HUNGER_WAIT_MS, judge, keptCount, markNames, mealsOn, measuring, moveAdvice, moveName, moveNames,
+  accept, checkDay, decline, endHunger, findings, firstPrescription, HUNGER_WAIT_MS, judge, keptCount, MEASURE_MIN, markNames, mealsOn, measuring, moveAdvice, moveName, moveNames,
   nextSlot, nextStep, openHunger, ordersOf, plan, plannedOn, readNumber, recordMove, recordWeight, removeMeal, removeMove, slotNames, speech, startHunger, stepNames, weekMarks,
   type MoveKind, type Order, type Slot, type Training,
 } from './training'
+import MealReview from './MealReview'
 import MealForm from './MealForm'
 import s from './board.module.css'
 
@@ -18,8 +19,6 @@ export default function TodayBoard() {
   const t = ws.training!
   const [open, setOpen] = useState<Open>(null)
   const verdict = judge(t, today, today)
-  // Only a day that turns while the page is open gets the circle drawn; coming back shows it already there.
-  const [first] = useState(verdict)
   const say = speech(t, today)
   const state = measuring(t, today)
   const won = verdict === 'adjusted'
@@ -29,16 +28,17 @@ export default function TodayBoard() {
     <div className={s.head}><span>{t.prescriptions.length ? '훈련' : '측정'} {daysBetween(t.enlistedAt, today) + 1}일째</span><span>{formatDay(today)} {weekdayShort[weekdayOf(today)]}요일</span></div>
     <div className={s.cols}>
       <div>
-        <div className={won ? s.won : undefined} data-draw={won && first !== 'adjusted' || undefined} role="status">
-          {won && <><span className={s.wonLabel}>조정 완료</span><svg viewBox="0 0 330 190" preserveAspectRatio="none" aria-hidden="true"><path pathLength={1} d="M40 112C14 38 118 8 190 12s146 44 126 106-116 78-196 66S14 150 46 84 166-2 262 26" /></svg></>}
+        <div className={won ? s.won : undefined} role="status">
+          {won && <span className={s.wonLabel}>조정 완료</span>}
           <h2 id="today-title" className={s.say} data-loud={say.loud || undefined}>{say.head}</h2>
           {!won && <p className={s.tail}>{say.tail}</p>}
         </div>
         {won && <p className={s.wonTail}>{say.tail}</p>}
+        {!t.prescriptions.length && <p className={s.tail}>첫 평가 · 어제까지 식사 기록 {state.recorded}일 / 최소 {MEASURE_MIN}일</p>}
         <Orders t={t} open={open} setOpen={setOpen} />
       </div>
       <div className={s.panel}>
-        <Action t={t} open={open} setOpen={setOpen} />
+        <div className={s.nextAction}><Action t={t} open={open} setOpen={setOpen} /></div>
         <HungerButton t={t} />
         {step && <div className={s.offer}><h3>다음 걸음</h3>
           <p>2주 가운데 12일 이상 지켰다. {step.mealStep !== t.prescriptions.at(-1)!.mealStep ? `식사 기록을 ‘${stepNames[step.mealStep]}’으로 올릴 수 있다.` : `${josa(moveName(t.habit), '을', '를')} ${step.minutes}분으로 늘릴 수 있다.`}</p>
@@ -56,14 +56,26 @@ function Offer({ next }: { next: NonNullable<ReturnType<typeof nextStep>> }) {
 }
 
 function Orders({ t, open, setOpen }: { t: Training; open: Open; setOpen: (open: Open) => void }) {
-  const { today } = useHangjeok()
-  return <ul className={s.orders} aria-label="오늘 처방">{ordersOf(t, today).map(order => <li key={order.key} data-done={order.done || undefined}>
-    <button type="button" aria-expanded={open === order.key} onClick={() => setOpen(open === order.key ? null : order.key)}>
-      <span className={s.label}>{order.label}</span>
-      <Line order={order} />
-      <span className={s.did}>{order.record ?? (order.key === 'snack' ? '' : '적기')}</span>
-    </button>
-  </li>)}</ul>
+  const { today, photos } = useHangjeok()
+  const meals = mealsOn(t, today)
+  const orders = ordersOf(t, today)
+  const slots = orders.filter(o => o.key !== 'snack' && o.key !== 'move')
+  return <>
+    <div className={s.planTitle}><h3>오늘의 프로그램</h3><span>식사 기록 {slots.filter(o => o.record).length} / {slots.length}</span></div>
+    <ul className={s.orders} aria-label="오늘 처방">{orders.map(order => {
+      const photo = meals.find(m => m.slot === order.key && m.photo)?.photo
+      const url = photo && photos.urls[photo]
+      return <li key={order.key} data-done={order.done || undefined}>
+        <button type="button" aria-expanded={open === order.key} onClick={() => setOpen(open === order.key ? null : order.key)}>
+          {url ? <img src={url} alt="" /> : <span className={s.tile} aria-hidden="true">{order.done ? '✓' : order.key === 'move' ? '↗' : '+'}</span>}
+          <span className={s.label}>{order.label}</span>
+          <Line order={order} />
+          <span className={s.did}>{order.record ?? (order.key === 'snack' ? '' : '적기')}</span>
+        </button>
+      </li>
+    })}</ul>
+    {meals.filter(m => m.photo).map(m => <MealReview meal={m} key={m.id} />)}
+  </>
 }
 function Line({ order }: { order: Order }) {
   if (!order.rewrite) return <span className={s.hand}>{order.text}</span>
@@ -86,13 +98,14 @@ function Action({ t, open, setOpen }: { t: Training; open: Open; setOpen: (open:
 const moveKinds: MoveKind[] = ['walk', 'cardio', 'strength']
 function MoveForm({ t, close }: { t: Training; close: () => void }) {
   const { today, busy, save } = useHangjeok()
-  const [kind, setKind] = useState<MoveKind>(t.habit === 'none' ? 'walk' : t.habit === 'both' ? 'strength' : 'cardio')
+  const [kind, setKind] = useState<MoveKind>(t.habit === 'none' ? 'walk' : t.habit === 'cardio' || (t.habit === 'strength' && t.prescriptions.length) ? 'cardio' : 'strength')
   const done = t.moves.filter(m => m.day === today)
   const add = async (minutes: number) => { if (await save(w => recordMove(w, { day: today, kind, minutes }))) close() }
   return <fieldset className={s.form}><legend>무엇을 했나?</legend>
     {t.prescriptions.length > 0 && <p>{moveAdvice(t)}</p>}
     <div className={s.choices}>{moveKinds.map(id => <button key={id} type="button" aria-pressed={kind === id} onClick={() => setKind(id)}>{moveNames[id]}</button>)}</div>
     {kind === 'strength' && t.habit !== 'both' && t.prescriptions.length > 0 && <p>근력은 적어 두되, 오늘 바닥은 {josa(moveName(t.habit), '으로', '로')} 채운다.</p>}
+    {kind === "strength" && <Link to="/hangjeok/pt">종목·세트별 기록 →</Link>}
     <div className={s.big} role="group" aria-label="몇 분">{[5, 10, 20, 30, 60].map(minutes => <button key={minutes} type="button" disabled={busy} onClick={() => void add(minutes)}>{minutes}분</button>)}</div>
     {done.length > 0 && <ul className={s.list}>{done.map(m => <li key={m.id}><span>{moveNames[m.kind]} {m.minutes}분</span><button type="button" className={s.quiet} disabled={busy} onClick={() => void save(w => removeMove(w, m.id))}>지우기</button></li>)}</ul>}
     <button type="button" className={s.quiet} onClick={close}>닫기</button>
@@ -128,6 +141,8 @@ function Side({ t }: { t: Training }) {
   const aim = aimOf(ws, today)
   const [weight, setWeight] = useState('')
   const [event, setEvent] = useState(false)
+  const plannedDays = t.noMove ? [] : marks.filter(m => m.day >= t.enlistedAt && t.workoutDays?.includes(weekdayOf(m.day)))
+  const completed = plannedDays.filter(m => t.moves.some(move => move.day === m.day))
   const todayKg = dailyValues(ws.measurements).get(today)
   const upcoming = t.planned.filter(p => p.day >= today)
   const lastBody = t.body.at(-1)?.day
@@ -139,6 +154,7 @@ function Side({ t }: { t: Training }) {
   }
   return <div className={s.side}>
     <div><h3>이번 주</h3><Marks marks={marks} today={today} />
+      {plannedDays.length > 0 && <p>운동 일정 · {plannedDays.map(m => weekdayShort[weekdayOf(m.day)]).join(' · ')} {completed.length} / {plannedDays.length}일 기록</p>}
       {t.prescriptions.length > 0 && <p>지킨 날 {keptCount(marks)}일</p>}</div>
     {aim && <div><h3>도착 예정</h3><p className={s.arrival}>{aim.arrival !== aim.planned && <del>{formatDay(aim.planned)}</del>} <strong>{formatDay(aim.arrival)}</strong></p><p>{readableAim(aim)}</p></div>}
     {!aim && t.prescriptions.length > 0 && t.goal.target !== null && !t.medical && <p>{josa(metricNames[t.goal.metric], '을', '를')} 재면 도착일을 적는다. {t.goal.metric === 'weight' ? '일주일에 사흘은 재야 한다.' : ''}</p>}

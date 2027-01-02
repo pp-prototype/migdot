@@ -62,3 +62,28 @@ test.describe('AI 연결 규칙', () => {
     expect(outcomeOf(job, reply({ content: [{ type: 'text', text: '{"reply":""}' }] }))).toEqual({ status: 'failed', reason: 'bad-answer' })
   })
 })
+
+test('식단 사진은 한 장만 전송하고 음식명과 세 식품군을 검증한다', () => {
+  const meal = jobs['hangjeok-meal']
+  expect(meal.module).toBe('hangjeok')
+  const jpeg = btoa('\xff\xd8\xff\xe0test\xff\xd9')
+  for (const invalid of [null, 'https://example.org', jpeg.repeat(4000), jpeg.slice(0, -4)]) expect(meal.read({ jpeg: invalid })).toBeNull()
+  const parsed = meal.read({ jpeg, user: 'secret' })
+  expect(parsed).toEqual({ jpeg })
+  const params = buildParams(meal, parsed)
+  expect(params.messages[0].content[0]).toMatchObject({ type: 'image', source: { media_type: 'image/jpeg', data: jpeg } })
+  expect(JSON.stringify(params)).not.toContain('secret')
+  const data = { dishes: '달걀, 밥', protein: true, veg: false, carb: true }
+  expect(meal.check(data)).toEqual(data)
+  expect(meal.check({ ...data, dishes: '' })).toBeNull()
+  expect(meal.check({ ...data, veg: 'true' })).toBeNull()
+})
+
+test('극기 코칭은 집계만 허용한다', () => {
+  const report = jobs['hangjeok-report']
+  const counts = { days: 7, meals: 15, planned: 21, reviewed: 4, protein: 2, veg: 1, carb: 3, activeDays: 3, minutes: 120, sets: 14 }
+  expect(report.read({ ...counts, name: '이름', jpeg: 'data' })).toEqual(counts)
+  expect(report.read({ ...counts, days: 90 })).toBeNull()
+  expect(report.read({ ...counts, activeDays: 8 })).toBeNull()
+  expect(report.check({ review: '좋아요' })).toBeNull()
+})

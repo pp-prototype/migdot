@@ -12,10 +12,10 @@ export type Food = 'protein' | 'veg' | 'carb'
 export type Fullness = 1 | 2 | 3 | 4
 export type Meal = {
   id: string; day: string; time: string; slot: Slot | 'snack'; amount: Amount
-  photo: string | null; fullness?: Fullness; foods?: Food[]
+  photo: string | null; dishes?: string; fullness?: Fullness; foods?: Food[]
 }
 export type MoveKind = 'walk' | 'cardio' | 'strength'
-export type Move = { id: string; day: string; kind: MoveKind; minutes: number }
+export type Move = { id: string; day: string; kind: MoveKind; minutes: number; exercise?: string; sets?: { kg: number; reps: number }[] }
 export type Habit = 'none' | 'strength' | 'cardio' | 'both'
 /** Starts applying on `since`; older days keep being judged by the prescription they had. minutes 0: no exercise asked. */
 export type Prescription = { since: string; minutes: number; mealStep: 1 | 2 | 3 }
@@ -27,6 +27,7 @@ export type Training = {
   version: 1
   enlistedAt: string
   signature: string
+  workoutDays?: number[] // Personal schedule, Monday = 1. Independent of daily coaching rules.
   slots: Slot[]
   habit: Habit
   /** Exercise is limited: no movement is prescribed. */
@@ -41,7 +42,7 @@ export type Training = {
   moves: Move[]
   hungers: Hunger[]
   planned: PlannedDay[]
-  body: { id: string; day: string; fatKg: number | null; waistCm: number | null }[]
+  body: { id: string; day: string; fatKg: number | null; waistCm: number | null; muscleKg?: number; fatPct?: number }[]
   snacks: string[]
 }
 

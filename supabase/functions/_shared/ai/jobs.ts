@@ -1,3 +1,5 @@
+import { geukgiReport } from "./geukgiReport.ts"
+import { mealReview } from './meal.ts'
 import { defineJob, field, textField, type Job } from './core.ts'
 import { stillaJobs } from './stilla.ts'
 import { isVoiceId, voices, type VoiceId } from './voices.ts'
@@ -23,5 +25,5 @@ const voiceCheck = defineJob<{ voice: VoiceId; line: string }, { reply: string }
   },
 })
 
-export const jobs: Record<string, Job> = { 'voice-check': voiceCheck, ...stillaJobs }
+export const jobs: Record<string, Job> = { 'hangjeok-meal': mealReview, 'hangjeok-report': geukgiReport, 'voice-check': voiceCheck, ...stillaJobs }
 export const findJob = (id: unknown) => typeof id === 'string' && Object.hasOwn(jobs, id) ? jobs[id] : null

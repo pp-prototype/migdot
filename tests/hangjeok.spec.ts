@@ -1,3 +1,4 @@
+import { bodyHistory, saveBodyValues } from "../src/modules/hangjeok/bodyHistory"
 import { expect, test, type Page } from '@playwright/test'
 import { addDays, drillDay, drillTime, emptyWorkspace, isWorkspace, josa, type Workspace } from '../src/modules/hangjeok/model'
 import { readTakenAt } from '../src/modules/hangjeok/exif'
@@ -238,6 +239,19 @@ const picture = (page: Page) => page.evaluate(() => {
 const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
 
 test.describe('1일 1극기 화면 · 로컬 체험', () => {
+  test('오늘 화면에서 목표를 수정하고 준비 화면에서 확인한다', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.goto('/hangjeok')
+    const panel = page.getByRole('region', { name: '셀프 PT 목표' })
+    await panel.getByRole('button', { name: '목표 수정' }).click()
+    await panel.getByLabel('목표 kg').fill('77')
+    expect(await fits(page)).toBeTruthy()
+    await panel.getByRole('button', { name: '목표 저장' }).click()
+    await expect(panel.getByText('목표 77.0kg')).toBeVisible()
+    await page.getByRole('link', { name: '준비', exact: true }).click()
+    await expect(page.getByLabel('목표 kg')).toHaveValue('77')
+  })
+
   test('많이 먹은 점심 뒤 다시 짠 하루를 마치면 조정 완료가 된다', async ({ page }, testInfo) => {
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
@@ -245,6 +259,7 @@ test.describe('1일 1극기 화면 · 로컬 체험', () => {
     await page.goto('/hangjeok')
     await expect(page.getByRole('heading', { name: '점심이 많았다. 남은 오늘을 다시 짠다.' })).toBeVisible()
     const dinner = page.getByRole('button', { name: '저녁 적기', exact: true })
+    await page.screenshot({ path: testInfo.outputPath('dashboard-mobile.png'), fullPage: true })
     const box = (await dinner.boundingBox())!
     expect(box.y + box.height).toBeLessThan(860 - 76)
     await dinner.click()
@@ -264,23 +279,43 @@ test.describe('1일 1극기 화면 · 로컬 체험', () => {
     expect(errors).toEqual([])
   })
 
-  test('네 가지에 답하고 서명하면 입소하고, 측정이 끝난 날 처방을 받는다', async ({ page }) => {
+  test('운동 제한을 선택하면 일정 없이 첫 프로그램을 시작한다', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.goto('/hangjeok')
+    await page.getByRole('button', { name: '입소 전' }).click()
+    await page.getByRole('button', { name: '다음' }).click()
+    await page.getByRole('button', { name: '운동 제한이 있어요' }).click()
+    await page.getByRole('button', { name: '있어요', exact: true }).click()
+    await page.getByRole('button', { name: '다음' }).click()
+    await expect(page.getByRole('group', { name: '운동 요일' })).toHaveCount(0)
+    await expect(page.getByText('운동 제외')).toBeVisible()
+    expect(await fits(page)).toBeTruthy()
+    await page.screenshot({ path: testInfo.outputPath('program-preview.png'), fullPage: true })
+    await page.getByLabel('이름').fill('홍길동')
+    await page.getByRole('button', { name: '프로그램 시작' }).click()
+    await expect(page.getByText('측정 1일째')).toBeVisible()
+    await expect(page.getByRole('list', { name: '오늘 처방' })).not.toContainText('운동')
+  })
+
+  test('개인 일정을 설정하고 첫 프로그램을 시작한 뒤 측정이 끝나면 처방을 받는다', async ({ page }) => {
     await page.goto('/hangjeok')
     await page.getByRole('button', { name: '입소 전' }).click()
     await page.getByRole('button', { name: '아침', exact: true }).click()
-    await page.getByRole('button', { name: '이대로 적는다' }).click()
+    await page.getByRole('button', { name: '다음' }).click()
     await page.getByRole('button', { name: '근력만' }).click()
-    await page.getByRole('button', { name: '없다', exact: true }).click()
+    await page.getByRole('button', { name: '없어요', exact: true }).click()
     await page.getByLabel('목표 kg', { exact: false }).fill('50')
-    await page.getByRole('button', { name: '이대로 적는다' }).click()
-    await expect(page.getByRole('alert')).toContainText('의료진과 먼저 정하라')
+    await page.getByRole('button', { name: '다음' }).click()
+    await expect(page.getByRole('alert')).toContainText('의료진과 먼저 정하세요')
     await page.getByLabel('목표 kg', { exact: false }).fill('78')
-    await page.getByRole('button', { name: '이대로 적는다' }).click()
+    await page.getByRole('button', { name: '다음' }).click()
+    await page.getByRole('group', { name: '운동 요일' }).getByRole('button', { name: '일', exact: true }).click()
+    await expect(page.getByText('주 1일 · 일')).toBeVisible()
     await page.getByLabel('이름').fill('홍길동')
-    await page.getByRole('button', { name: '서명하고 입소' }).click()
-    await expect(page.getByRole('status').filter({ hasText: '홍길동' })).toBeVisible()
+    await page.getByRole('button', { name: '프로그램 시작' }).click()
     await expect(page.getByText('측정 1일째')).toBeVisible()
     await expect(page.getByRole('list', { name: '오늘 처방' }).getByRole('listitem')).toHaveCount(4)
+    await expect(page.getByText('운동 일정 · 일', { exact: false })).toBeVisible()
     await page.getByRole('button', { name: '판정하는 날' }).click()
     await expect(page.getByRole('heading', { name: /저녁이 가장 자주 많다/ })).toBeVisible()
     await page.getByRole('button', { name: '처방을 받는다' }).click()
@@ -303,6 +338,11 @@ test.describe('1일 1극기 화면 · 로컬 체험', () => {
   test('몸 수치를 숨기면 기록에서 kg이 사라지고, 행사를 신고할 수 있다', async ({ page }) => {
     await page.goto('/hangjeok/setup')
     await page.getByLabel('몸 수치 숨기기').check()
+    await page.getByRole('link', { name: '오늘', exact: true }).click()
+    const summary = page.getByRole('region', { name: '셀프 PT 목표' })
+    await expect(summary).toContainText('몸 수치 숨김')
+    await expect(summary).not.toContainText('kg')
+    await page.getByRole('link', { name: '준비', exact: true }).click()
     await page.getByRole('button', { name: '신고하기' }).click()
     await page.getByLabel('무슨 일').fill('회식')
     await page.getByRole('button', { name: '신고', exact: true }).click()
@@ -349,6 +389,8 @@ test.describe('1일 1극기 · 클라우드', () => {
       measurements: [1, 2, 3].map(back => ({ id: `m${back}`, day: addDays(today, -back), time: '07:00', weightKg: 88, source: 'scale', conditions: '', representative: false })),
       photos: [{ id: 'ph', path: `${uid}/old.webp`, takenAt: '2026-12-18', takenTime: null, width: 10, height: 10, note: '', onSlide: true, addedAt: '2026-12-18' }],
     }
+    const png = await picture(page)
+    let analysisCalls = 0
     const store = { row: { revision: 'r0', workspace: legacy as unknown as Workspace }, fail: false }
     const user = { id: uid, email: 'tester@example.invalid', aud: 'authenticated', role: 'authenticated', created_at: '2026-11-17T00:00:00Z', app_metadata: { provider: 'google' }, user_metadata: {} }
     const token = `${btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))}.${btoa(JSON.stringify({ sub: uid, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 }))}.test-signature`
@@ -368,20 +410,34 @@ test.describe('1일 1극기 · 클라우드', () => {
         }
         return json([store.row])
       }
-      if (path.includes('/object/sign/')) return json([])
+      if (path.endsWith('/ai-gateway')) {
+        analysisCalls++
+        const body = req.postDataJSON()
+        expect(body.job).toBe('hangjeok-meal')
+        expect(Object.keys(body.input)).toEqual(['jpeg'])
+        expect(body.input.jpeg).toMatch(/^\/9j\//)
+        expect(body.input.jpeg.length).toBeLessThanOrEqual(38000)
+        if (analysisCalls === 1) return json({ error: 'upstream' }, 502)
+        return json({ answer: { dishes: '달걀, 밥', protein: true, veg: false, carb: true } })
+      }
+      if (path.includes('/object/sign/') && req.method() === 'POST') return json(req.postDataJSON().paths.map((key: string) => ({ path: key, signedURL: '/object/sign/meal.png?token=mock' })))
+      if (path.endsWith('/meal.png')) return route.fulfill({ headers: { ...headers, 'content-type': 'image/png' }, body: png.buffer })
+      if (path.includes('/object/hangjeok-photos/')) return json({ Key: 'test' })
       return json({ code: 'unexpected' }, 400)
     })
     await page.goto('/hangjeok')
-    await page.getByRole('button', { name: '이대로 적는다' }).click()
+    await page.getByRole('button', { name: '다음' }).click()
     await page.getByRole('button', { name: '안 한다', exact: true }).click()
-    await page.getByRole('button', { name: '없다', exact: true }).click()
+    await page.getByRole('button', { name: '없어요', exact: true }).click()
     await expect(page.getByLabel('목표 kg', { exact: false })).toHaveValue('80')
-    await page.getByRole('button', { name: '이대로 적는다' }).click()
+    await page.getByRole('button', { name: '다음' }).click()
+    await page.getByRole('group', { name: '운동 요일' }).getByRole('button', { name: '일', exact: true }).click()
+    await expect(page.getByText('주 1일 · 일')).toBeVisible()
     await page.getByLabel('이름').fill('홍길동')
-    await page.getByRole('button', { name: '서명하고 입소' }).click()
+    await page.getByRole('button', { name: '프로그램 시작' }).click()
     await expect(page.getByText('측정 1일째')).toBeVisible()
     const saved = store.row.workspace
-    expect(saved.training).toMatchObject({ enlistedAt: today, goal: { metric: 'weight', target: 80 } })
+    expect(saved.training).toMatchObject({ workoutDays: [7], enlistedAt: today, goal: { metric: 'weight', target: 80 } })
     for (const key of ['rules', 'logs', 'ports', 'settings', 'measurements', 'photos'] as const) expect(saved[key]).toEqual((legacy as unknown as Workspace)[key])
 
     // A failed save says so and leaves the board as it was.
@@ -392,9 +448,92 @@ test.describe('1일 1극기 · 클라우드', () => {
     await expect(page.getByRole('alert')).toContainText('저장하지 못했다')
     await expect(lunch).toContainText('적기')
     store.fail = false
+    await page.getByLabel('점심 사진').setInputFiles(await picture(page))
     await page.getByRole('button', { name: '보통', exact: true }).click()
     await expect(lunch).toContainText('보통')
+    await page.getByText('AI 식단 검토', { exact: false }).first().click()
+    expect(analysisCalls).toBe(0)
+    await page.getByRole('button', { name: '사진 분석' }).click()
+    await expect(page.getByText(/사진을 분석하지 못했어요/)).toBeVisible()
+    await expect(lunch).toContainText('보통')
+    await page.getByRole('button', { name: '사진 분석' }).click()
+    await expect(page.getByLabel('음식 이름')).toHaveValue('달걀, 밥')
+    expect(store.row.workspace.training!.meals[0].dishes).toBeUndefined()
+    await page.getByLabel('음식 이름').fill('달걀, 잡곡밥')
+    await page.getByRole('button', { name: '검토 내용 저장' }).click()
+    await expect(page.getByText('확인한 내용을 저장했어요.')).toBeVisible()
+    expect(store.row.workspace.training!.meals[0]).toMatchObject({ dishes: '달걀, 잡곡밥', foods: ['protein', 'carb'], amount: 'normal' })
     await page.reload()
     await expect(page.getByRole('list', { name: '오늘 처방' })).toContainText('보통')
+    await page.getByRole('link', { name: '기록', exact: true }).click()
+    await page.getByText('식단 사진 검토', { exact: true }).click()
+    await page.locator('summary').filter({ hasText: '달걀, 잡곡밥' }).click()
+    await expect(page.getByLabel('음식 이름')).toHaveValue('달걀, 잡곡밥')
+    expect(analysisCalls).toBe(2)
   })
+})
+
+test('모바일 셀프 PT에서 세트 합계와 리포트가 저장·삭제에 맞춰 바뀐다', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/hangjeok')
+  await page.getByRole('link', { name: '셀프 PT', exact: true }).click()
+  await page.getByLabel('운동 종목', { exact: true }).fill('벤치프레스')
+  await page.getByLabel('1세트 중량').fill('60')
+  await page.getByLabel('1세트 횟수').fill('8')
+  await page.getByText('＋ 세트 추가').click()
+  await page.getByText('＋ 세트 추가').click()
+  await page.getByLabel('이 종목에 쓴 시간').fill('15')
+  await page.getByRole('button', { name: '운동 저장 · 1,440 kg' }).click()
+  await expect(page.getByText('벤치프레스 · 3세트 저장 완료.', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: '오늘', exact: true }).click()
+  await expect(page.getByRole('region', { name: '기간별 평가' })).toContainText('15분')
+  await page.getByText('최근 운동일 세트 불러오기').click()
+  await expect(page.getByLabel('3세트 중량')).toHaveValue('60')
+  expect(await fits(page)).toBeTruthy()
+  await page.screenshot({ path: testInfo.outputPath('pt.png'), fullPage: true })
+  await page.getByRole('button', { name: '지우기' }).click()
+  await expect(page.getByText('최근 운동일 세트 불러오기')).toHaveCount(0)
+})
+
+test('인바디의 일부 항목만 수정해도 기존 체중과 다른 측정값이 남는다', () => {
+  const ws = recordWeight(trainee(), DAY, '09:00', 81)
+  const measured = saveBodyValues(ws, DAY, DAY, '09:30', { weightKg: 80, fatKg: 18, muscleKg: 33 })
+  const corrected = saveBodyValues(measured, DAY, DAY, '10:00', { weightKg: 79, fatPct: 22.8 })
+  expect(corrected.measurements.map(m => m.weightKg)).toEqual([81, 79])
+  expect(bodyHistory(corrected).get(DAY)).toMatchObject({ weightKg: 79, fatKg: 18, muscleKg: 33, fatPct: 22.8 })
+  expect(() => saveBodyValues(corrected, DAY, DAY, '10:01', { muscleKg: 70 })).toThrow(/합이 체중/)
+  expect(() => saveBodyValues(corrected, addDays(DAY, 1), DAY, '09:00', { fatPct: 12 })).toThrow(/측정일/)
+})
+
+test('셀프 PT 눈바디 사진과 두 측정일의 변화 및 숨김', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/hangjeok/pt')
+  await page.getByRole('link', { name: /눈바디/ }).click()
+  const panel = page.getByRole('region', { name: '변화 비교' })
+  const today = await page.getByLabel('기록 날짜').inputValue()
+  for (const [day, muscle, fat] of [[addDays(today, -7), '32.2', '24.5'], [today, '32.7', '23.6']]) {
+    await page.getByLabel('기록 날짜').fill(day)
+    await page.getByLabel('골격근량 (kg)').fill(muscle)
+    await page.getByLabel('체지방률 (%)').fill(fat)
+    await page.getByRole('button', { name: '측정값 저장' }).click()
+    await expect(page.getByText(day + ' 측정값을 저장했어요.')).toBeVisible()
+    await page.getByLabel('정면 사진 추가').setInputFiles(await picture(page))
+    await expect(panel.getByRole('img', { name: new RegExp(day) }).first()).toBeVisible()
+  }
+  await expect(panel.getByText('7일간의 변화')).toBeVisible()
+  await expect(panel.getByText('+0.5', { exact: true })).toBeVisible()
+  await expect(panel.getByText('-0.9%p')).toBeVisible()
+  await panel.getByLabel('측정 추이').selectOption('muscleKg')
+  await expect(panel.getByText(/최근 2회/)).toBeVisible()
+  expect(await fits(page)).toBe(true)
+  await page.screenshot({ path: testInfo.outputPath('body.png'), fullPage: true })
+  await panel.getByRole('button', { name: '측면' }).click()
+  await expect(panel.getByRole('img')).toHaveCount(0)
+  await page.getByRole('link', { name: '준비', exact: true }).click()
+  await page.getByLabel('몸 수치 숨기기').check()
+  await page.getByRole('link', { name: '셀프 PT', exact: true }).click()
+  await page.getByRole('link', { name: /눈바디/ }).click()
+  await expect(panel.getByText(/몸 수치 숨김/)).toBeVisible()
+  await expect(panel.getByRole('table')).toHaveCount(0)
+  await expect(page.getByLabel('골격근량 (kg)')).toHaveAttribute('placeholder', '선택')
 })

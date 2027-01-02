@@ -18,7 +18,7 @@ for (const path of ['tests/bootstrap.sql', 'migrations/202611170001_common_auth_
 // Same body as in 202612130004_today_push.sql, without the push tables around it.
 const push = await readFile(file('supabase/migrations/202612130004_today_push.sql'), 'utf8')
 await db.exec(push.match(/create or replace function app_private\.user_can_access[\s\S]*?\$\$;/)[0])
-for (const name of ['202612260001_ai_gateway', '202611260002_stilla_workspace', '202612260002_stilla_penpal']) await db.exec(await readFile(file(`supabase/migrations/${name}.sql`), 'utf8'))
+for (const name of ['202612260001_ai_gateway', '202701020001_geukgi_ai_budget', '202611260002_stilla_workspace', '202612260002_stilla_penpal']) await db.exec(await readFile(file(`supabase/migrations/${name}.sql`), 'utf8'))
 await db.exec(`insert into auth.users(id, email) values ('${OWNER}', 'o@example.invalid'), ('${MEMBER}', 'm@example.invalid');
   insert into public.app_members(user_id, role) values ('${OWNER}', 'owner'), ('${MEMBER}', 'member');`)
 
@@ -153,6 +153,22 @@ try {
   assert.deepEqual(taken, await sampleAnswer('stilla-postcard'))
   assert.equal((await post(cron, {}))[1].sent, 0, 'one a day')
 
+  await db.exec("insert into public.app_modules(module_id) values ('hangjeok') on conflict do nothing")
+  const meal = { job: 'hangjeok-meal', input: { jpeg: globalThis.btoa('\xff\xd8\xff\xe0test\xff\xd9') } }
+  const answer = { dishes: '달걀', veg: false, protein: true, carb: false }
+  next = () => message({ model: 'claude-haiku-5-5', content: [{ type: 'text', text: JSON.stringify(answer) }] })
+  const beforeMeal = seen.length
+  assert.deepEqual(await post(as(OWNER), meal), [200, { answer }])
+  assert.deepEqual(await post(as(OWNER), meal), [200, { answer }])
+  assert.deepEqual(await post(as(MEMBER), meal), [403, { error: 'no-grant' }])
+  assert.equal(seen.length, beforeMeal + 1)
+  const report = { job: 'hangjeok-report', input: { days: 7, meals: 16, planned: 21, reviewed: 2, protein: 2, veg: 1, carb: 2, activeDays: 3, minutes: 60, sets: 4, name: 'private-name' } }
+  const coaching = { review: '이번 주에 3일 운동했어요.', next: '다음 식사 기록도 남겨 보세요.' }
+  next = () => message({ model: 'claude-haiku-5-5', content: [{ type: 'text', text: JSON.stringify(coaching) }] })
+  assert.deepEqual(await post(as(OWNER), report), [200, { answer: coaching }])
+  assert.ok(!JSON.stringify(seen.at(-1).body).includes('private-name'))
+  assert.deepEqual(await post(as(OWNER), report), [200, { answer: coaching }])
+  assert.equal(seen.length, beforeMeal + 2)
   // The budget stops calls before they leave
   const calls = seen.length
   await db.exec('update public.ai_limits set monthly_micros = 0')

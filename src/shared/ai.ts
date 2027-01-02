@@ -1,8 +1,8 @@
 import { supabase } from './lib/supabase'
 
 /** Why there is no answer. The same words as the ai-gateway function's `error`. */
-export type AiFailure = 'auth' | 'no-grant' | 'bad-request' | 'refused' | 'daily-limit' | 'monthly-limit' | 'upstream' | 'unusable' | 'off' | 'not-configured' | 'offline'
-const known: AiFailure[] = ['auth', 'no-grant', 'bad-request', 'refused', 'daily-limit', 'monthly-limit', 'upstream', 'unusable', 'off', 'not-configured']
+export type AiFailure = 'auth' | 'no-grant' | 'bad-request' | 'refused' | 'daily-limit' | 'monthly-limit' | 'pending' | 'upstream' | 'unusable' | 'off' | 'not-configured' | 'offline'
+const known: AiFailure[] = ['auth', 'no-grant', 'bad-request', 'refused', 'daily-limit', 'monthly-limit', 'pending', 'upstream', 'unusable', 'off', 'not-configured']
 
 export class AiError extends Error {
   constructor(readonly reason: AiFailure) { super(reason) }
