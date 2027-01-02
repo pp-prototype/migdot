@@ -259,10 +259,14 @@
 .nextLine { margin: 0; color: var(--wmute); font-size: 12.5px; }
 .gateNote { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--win2); font-size: 12.5px; text-align: left; }
 .gateNote b { color: var(--hot); }
-.missionTabs { display: flex; gap: 4px; margin-bottom: 12px; }
-.missionTabs button { flex: 1; height: 34px; border: 0; border-radius: 8px; background: var(--win2); color: var(--wmute); font: 700 13px inherit; cursor: pointer; }
+.missionTabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-bottom: 12px; }
+.missionTabs button { min-height: 34px; padding: 4px; border: 0; border-radius: 8px; background: var(--win2); color: var(--wmute); font: 700 13px inherit; cursor: pointer; }
 .missionTabs button[aria-selected='true'] { background: var(--ink); color: #0d1020; }
-.missionList { display: grid; gap: 6px; }
+.missionList { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; max-height: clamp(220px, 45dvh, 430px); overflow-y: auto; scrollbar-width: thin; padding: 4px; overflow-wrap: anywhere; }
+.guide { padding: 7px 12px; color: var(--blue-soft); font-size: 13px; line-height: 1.55; }
+.guide summary { cursor: pointer; }
+.guide p { margin: 6px 0; color: var(--ink); }
+.mission:focus-within { outline: 1px solid var(--blue-soft); }
 .mission { position: relative; border-radius: 10px; background: var(--win2); }
 .mission[data-next] { box-shadow: 0 0 0 1px var(--hot) inset; }
 .missionMain { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; width: 100%; padding: 10px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
@@ -283,7 +287,7 @@
 .mission[data-state='locked'] .missionMain { cursor: not-allowed; }
 .mission[data-state='locked'] .missionIcon { filter: grayscale(1) brightness(.5); }
 .mission[data-state='locked'] .missionPoints { color: var(--wmute); }
-.missionTools { display: flex; gap: 6px; justify-content: flex-end; padding: 0 10px 10px; }
+.missionTools { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; padding: 0 10px 10px; }
 .toolButton { position: relative; padding: 5px 10px; border: 1px solid var(--wline); border-radius: 6px; background: #0d1020; color: var(--ink); font: 600 12px inherit; cursor: pointer; }
 .claim { height: 30px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--coinc); color: #2a1f00; font: 800 12.5px inherit; cursor: pointer; }
 .mission[data-state='cleared'] .claim { background: var(--wline); color: var(--wmute); }
@@ -360,7 +364,7 @@
   .editList li span { overflow-wrap: anywhere; }
 }
 .outcome { margin: 10px 0 14px; line-height: 1.65; word-break: keep-all; overflow-wrap: anywhere; }
-.conditions { display: grid; gap: 8px; list-style: none; margin: 10px 0 0; padding: 0; }
+.conditions { max-height: 22dvh; overflow-y: auto; display: grid; gap: 8px; list-style: none; margin: 10px 0 0; padding: 0; }
 .conditions li { display: flex; align-items: baseline; gap: 8px; overflow-wrap: anywhere; }
 .conditions span { flex: none; color: var(--blue-soft); font-size: 12px; }
 .conditions [data-done=true] span { color: var(--green); }

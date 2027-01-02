@@ -50,6 +50,8 @@ export const TYPE_STYLE: Record<LensType, { color: string; label: string; name: 
   BOSS: { color: '#ff3b3b', label: 'BOSS', name: '콘텐츠 격파', scene: scene('#2a0b14', '#3d1020', '#551525', '#ff9a9a'), icon: 'demon' },
   SKILL: { color: '#3f8cff', label: 'SKILL', name: '역량 검증', scene: scene('#0b1630', '#10224a', '#163066', '#9fc4ff'), icon: 'note' },
   CREATE: { color: '#a05cff', label: 'CREATE', name: '결과물 생성', scene: scene('#170d2e', '#22144a', '#2c1a5e', '#d6c4ff'), icon: 'brush' },
+  AREA: { color: '#52d6cc', label: 'AREA', name: '지역 입장', scene: scene('#102334', '#14404a', '#235558', '#afffe3'), icon: 'star' },
+  PLAY: { color: '#bf99ff', label: 'PLAY', name: '플레이 탐구', scene: scene('#211a38', '#352451', '#493373', '#e1ccff'), icon: 'gem' },
   FIRST: { color: '#e8b53a', label: 'FIRST', name: '최초 경험', scene: scene('#24190a', '#33240e', '#463214', '#ffe6a0'), dark: true, icon: 'star' },
   FINISH: { color: '#39b36b', label: 'FINISH', name: '완결', scene: scene('#0a2016', '#0f2e1f', '#15402b', '#a8f0c4'), icon: 'trophy' },
   REACH: { color: '#e07a2a', label: 'REACH', name: '수치 도달', scene: scene('#26130a', '#38200f', '#4c2c14', '#ffc79a'), icon: 'gem' },

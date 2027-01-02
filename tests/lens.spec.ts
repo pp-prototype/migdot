@@ -222,6 +222,12 @@ test.describe('렌즈 · 회신서', () => {
     expect(buildPrompt({ subject: 'a', goal: 'b', state: '주인공 220레벨', asOf: '2026년 12월' })).toContain('- 지금 상태: 주인공 220레벨')
   })
 
+  test('자동 티어의 점수 문턱은 선택 탐구를 추가해도 같다', () => {
+    const p = maple({ tiers: undefined })
+    const extra: Achievement = { ...p.achievements[0], id: 'play', type: 'PLAY', points: 9000 }
+    expect(tiersOf({ ...p, achievements: [...p.achievements, extra] })).toEqual(tiersOf(p))
+  })
+
   test('3판 답은 점수, 티어 10단계, 관문을 그대로 읽는다', () => {
     const a = readAnswer(fixture('answer-v3.md'))
     expect([a.achievements.length, a.chores.length, a.tierNote, a.unread, a.missing]).toEqual([24, 13, 'given', [], []])
@@ -399,6 +405,37 @@ test.describe('렌즈 · 대시보드', () => {
     await expect(bronze).toContainText('화포장 오문 사냥터에 진입')
     await expect(bronze).toContainText('필수 미션 2/2')
     await expect(page.getByText(/칭호|훈장|짬 코인|이번 주 패스/)).toHaveCount(0)
+  })
+
+  test('지역 입장과 가이드, 목록 스크롤, 미션 및 전시실 붙여넣기', async ({ page }) => {
+    await openLens(page)
+    await expect(page.getByRole('img', { name: '기본 사용자 아이콘' })).toBeVisible()
+    await tab(page, '수집·제작').click()
+    const list = page.getByRole('tabpanel', { name: '수집·제작' })
+    expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
+    await row(page, '다문천왕부 확보').getByText('플레이 가이드').click()
+    await expect(list.getByText(/장착 전후/)).toBeVisible()
+    await page.setViewportSize({ width: 400, height: 800 })
+    await tab(page, '플레이 탐구').click()
+    const experiment = row(page, '오문 사냥터에서 두 가지 진형으로 한 판씩 비교')
+    await experiment.getByText('탐구 질문').click()
+    await expect(experiment.getByText(/동료를 지키는 배치/)).toBeVisible()
+    await tab(page, '지역 입장').click()
+    const area = row(page, '화포장 오문 사냥터 진입')
+    await area.getByText(/붙여넣기/).click()
+    const paste = () => page.evaluate(async () => {
+      const data = new DataTransfer()
+      const canvas = document.createElement('canvas')
+      const blob = await new Promise<Blob>(resolve => canvas.toBlob(b => resolve(b!)))
+      data.items.add(new File([blob], 'capture.png', { type: 'image/png' }))
+      document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }))
+    })
+    await paste()
+    await expect(area).toHaveAttribute('data-captured', 'true')
+    await mission(page, '화포장 오문 사냥터 진입').click()
+    await expect(page.getByLabel('사진 추가')).toBeAttached()
+    await paste()
+    await expect(page.getByText('사진 2', { exact: true })).toBeVisible()
   })
 
   test('깬 미션에 사진을 붙이고, 되돌렸다 다시 깨도 사진이 남는다', async ({ page }) => {
@@ -856,7 +893,7 @@ test.describe('렌즈 · 프로필과 게임 목록', () => {
     await expect(summary).toContainText('각성석 5개 확보')
     const games = page.getByRole('tablist', { name: '프로젝트' })
     await expect(games.getByRole('tab')).toHaveCount(2)
-    await expect(games.getByRole('tab', { selected: true })).toContainText('실버 · 5/24 완료')
+    await expect(games.getByRole('tab', { selected: true })).toContainText('실버 · 5/26 완료')
     const edit = page.getByRole('button', { name: '프로필 편집' })
     const dialog = page.getByRole('dialog')
     await edit.click()
@@ -881,7 +918,8 @@ test.describe('렌즈 · 프로필과 게임 목록', () => {
     await edit.click()
     await dialog.getByText('사진 지우기').click()
     await dialog.getByText('저장', { exact: true }).click()
-    await expect(edit.getByRole('img')).toHaveCount(0)
+    await expect(edit.getByAltText('내 프로필 사진')).toHaveCount(0)
+    await expect(edit.getByRole('img', { name: '기본 사용자 아이콘' })).toBeVisible()
     await summary.getByRole('link', { name: /최근 달성/ }).click()
     await expect(page.getByRole('heading', { name: '다문천왕부 확보' })).toBeVisible()
   })

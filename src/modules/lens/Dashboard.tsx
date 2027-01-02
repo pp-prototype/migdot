@@ -17,12 +17,16 @@ export type Photos = { url: (path: string) => string | undefined; upload: (file:
 const emblems = import.meta.glob('./art/tier-*.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
 const emblem = (i: number) => emblems[`./art/tier-${i}.svg`]
 const fmt = (n: number) => n.toLocaleString('ko-KR')
-type Tab = 'level' | 'gate' | 'collect' | 'weekly'
-const TABS: [Tab, string][] = [['level', '레벨'], ['gate', '관문'], ['collect', '수집·제작'], ['weekly', '주간 성장']]
+type Tab = 'area' | 'play' | 'level' | 'gate' | 'collect' | 'weekly'
+const TABS: [Tab, string][] = [['level', '레벨'], ['gate', '관문'], ['collect', '수집·제작'], ['area', '지역 입장'], ['play', '플레이 탐구'], ['weekly', '주간 성장']]
 
 function categoryOf(a: Achievement, gates: Set<string>): Tab {
   // A tier's gate belongs with the gates even when its title says 레벨.
   if (gates.has(a.id) || a.type === 'BOSS' || a.type === 'FINISH') return 'gate'
+  if (a.type === 'PLAY') return 'play'
+  if (/격파|토벌/.test(a.title)) return 'gate'
+  if (a.type === 'AREA' || /입장|진입|첫 방문/.test(a.title)) return 'area'
+  if (a.type === 'SKILL' || a.type === 'FIRST') return 'play'
   return /레벨/.test(a.title) ? 'level' : 'collect'
 }
 type Float = { id: number; x: number; y: number; text: string; tone: 'points' | 'weekly' }
@@ -81,6 +85,9 @@ export function Dashboard({ workspace, project, today, save, photos }: { workspa
   const progress = nextTier ? Math.min(100, Math.max(0, ((points - span) / (nextTier.need - span)) * 100)) : 100
   const weeksFor = (a: Achievement) => Math.max(1, Math.ceil((a.estimate ? (a.estimate.min + a.estimate.max) / 120 : 10) / Math.max(1, project.weeklyHours)))
 
+  const duration = (a: Achievement) => a.estimate && a.estimate.max <= 60
+    ? `약 ${Math.ceil(a.estimate.expected)}분` : `약 ${weeksFor(a)}주`
+
   const tapMission = async (event: MouseEvent, a: Achievement, state: MissionState) => {
     if (state === 'locked') {
       setShaking(a.id)
@@ -129,7 +136,7 @@ export function Dashboard({ workspace, project, today, save, photos }: { workspa
   const missions = project.achievements.filter(a => categoryOf(a, gates) === tab)
   const noteOf = (a: Achievement, state: MissionState) => state === 'cleared' ? '완료 · 전시실 보기'
     : state === 'locked' ? `선행: ${a.after.filter(id => !isCleared(id)).map(id => project.achievements.find(x => x.id === id)?.title).filter(Boolean).join(', ')}`
-    : `${goal?.id === a.id ? '다음 목표 · ' : ''}약 ${weeksFor(a)}주`
+    : `${goal?.id === a.id ? '다음 목표 · ' : ''}${duration(a)}`
   const t = tiers[shown]
   const required = requirementsOf(project, t)
   const completed = required.filter(a => isCleared(a.id)).length
@@ -176,9 +183,9 @@ export function Dashboard({ workspace, project, today, save, photos }: { workspa
         <div className={s.missionTabs} role="tablist" aria-label="미션">
           {TABS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>)}
         </div>
-        <div className={s.missionList}>
+        <div key={tab} className={s.missionList} role="tabpanel" aria-label={TABS.find(([key]) => key === tab)?.[1]}>
           {tab === 'weekly'
-            ? project.chores.map(c => { const done = choreDone(project, c.id, today); return <WeeklyRow key={c.id} chore={c} done={done} onClaim={event => claim(event, c.id, done)} /> })
+            ? <><small className={s.hintDark}>매주 반복 · 이번 주 {weekly}/{project.chores.length} 완료</small>{project.chores.map(c => { const done = choreDone(project, c.id, today); return <WeeklyRow key={c.id} chore={c} done={done} onClaim={event => claim(event, c.id, done)} /> })}</>
             : missions.length ? missions.map(a => {
               const state = statusOf(project, a.id)
               const capture = project.captures.find(c => c.achievement === a.id)
@@ -194,7 +201,7 @@ export function Dashboard({ workspace, project, today, save, photos }: { workspa
           {goal ? <div className={s.goal}>
             <b className={s.goalPoints}>+{fmt(pointsFor(goal))}</b>
             <h3>{goal.title}</h3>
-            <p>주 {project.weeklyHours}시간이면 약 {weeksFor(goal)}주{goal.unlock ? ` · ${goal.unlock}` : ''}</p>
+            <p>주 {project.weeklyHours}시간이면 {duration(goal)}{goal.unlock ? ` · ${goal.unlock}` : ''}</p>
           </div> : <p className={s.hintDark}>모든 미션을 깼습니다.</p>}
         </section>
         <section ref={detail} tabIndex={-1} className={s.win} aria-label={`${t.name} 도달 조건`}>

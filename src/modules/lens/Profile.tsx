@@ -10,9 +10,12 @@ type Props = { workspace: LensWorkspace; save: Save; photos: Photos; project?: P
 
 function Portrait({ src }: { src?: string }) {
   return src ? <img className={s.avatar} src={src} alt="내 프로필 사진" /> :
-    <svg className={s.avatar} viewBox="0 0 64 64" aria-hidden="true">
-      <circle cx="32" cy="24" r="11" fill="currentColor" />
-      <path d="M10 60a22 22 0 0 1 44 0" fill="currentColor" />
+    <svg className={s.avatar} viewBox="0 0 64 64" role="img" aria-label="기본 사용자 아이콘" shapeRendering="crispEdges">
+      <path fill="#172746" d="M12 18h5v-6h9V7h16v5h6v6h5v24H12z"/>
+      <path fill="#ffdaa6" d="M18 25h9v-6h5v6h14v14h-6v5H24v-5h-6z"/>
+      <path fill="#172746" d="M24 29h4v6h-4zm13 0h4v6h-4z"/>
+      <path fill="#62dfd1" d="M8 64V53h7v-6h34v6h7v11z"/>
+      <path fill="#ffd05f" d="M20 43h24v7H33v6h-7v-6h-6z"/>
     </svg>
 }
 
