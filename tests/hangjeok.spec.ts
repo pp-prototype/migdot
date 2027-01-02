@@ -537,3 +537,41 @@ test('셀프 PT 눈바디 사진과 두 측정일의 변화 및 숨김', async (
   await expect(panel.getByRole('table')).toHaveCount(0)
   await expect(page.getByLabel('골격근량 (kg)')).toHaveAttribute('placeholder', '선택')
 })
+
+test('모바일 세로 식단 사진은 선택과 저장 후 모두 전체 비율로 보인다', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/hangjeok')
+  const data = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 900
+    canvas.height = 1600
+    const ctx = canvas.getContext('2d')!
+    for (const [i, color] of ['#fc5', '#298', '#84c', '#d63'].entries()) {
+      ctx.fillStyle = color
+      ctx.fillRect(0, i * 400, 900, 400)
+    }
+    return canvas.toDataURL().split(',')[1]
+  })
+  await page.getByRole('button', { name: '저녁 적기', exact: true }).click()
+  await page.getByLabel('저녁 사진', { exact: true }).setInputFiles({ name: 'portrait.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') })
+  const preview = page.getByRole('img', { name: '고른 사진' })
+  await expect(preview).toHaveCSS('object-fit', 'contain')
+  await expect.poll(async () => (await preview.boundingBox())?.height ?? 0).toBeGreaterThan(150)
+  await preview.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: testInfo.outputPath('portrait.png') })
+  await preview.click()
+  const viewer = page.getByRole('dialog', { name: '사진 크게 보기' })
+  await expect(viewer.getByRole('img')).toHaveCSS('object-fit', 'contain')
+  await viewer.getByRole('button', { name: '닫기' }).click()
+  await expect(viewer).toHaveCount(0)
+  await page.getByRole('button', { name: '보통', exact: true }).click()
+  await page.getByText('AI 식단 검토', { exact: false }).first().click()
+  await page.getByRole('button', { name: '저녁 식단 사진 크게 보기' }).click()
+  await expect.poll(() => viewer.locator('img').evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([563, 1000])
+  await page.keyboard.press('Escape')
+  await expect(viewer).toHaveCount(0)
+  await page.getByRole('link', { name: '기록', exact: true }).click()
+  await page.getByRole('button', { name: /저녁 크게 보기/ }).click()
+  await expect(viewer).toBeVisible()
+  expect(await fits(page)).toBe(true)
+})

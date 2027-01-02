@@ -73,7 +73,7 @@
 .big button:hover:not(:disabled) { background: var(--blue); color: #fff; }
 .form { padding: 16px 0 !important; border-block: 3px solid var(--ink) !important; scroll-margin: 24px; }
 .photo { position: relative; display: grid; place-items: center; height: 150px; border: 2px dashed #8b969c; border-radius: 3px; font-weight: 650; cursor: pointer; overflow: hidden; }
-.photo img { width: 100%; height: 100%; object-fit: cover; }
+
 .photo input, .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; width: 100%; }
 .field, .inline label { display: grid; gap: 6px; font-size: 14px; color: var(--soft); }
 .gym input:not([type=checkbox]):not([type=file]) { width: 100%; min-width: 0; min-height: 48px; padding: 8px 12px; border: 1px solid #8b969c; border-radius: 6px; background: #fff; color: var(--ink); font-size: 17px; }
@@ -126,12 +126,12 @@
 .meals li { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
 .meals li > div { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .meals figure { max-width: 112px; }
-.meals figure img { width: 112px; height: 84px; object-fit: cover; border-radius: 3px; display: block; }
+.meals figure img { width: 112px; height: auto; max-height: 180px; object-fit: contain; border-radius: 3px; display: block; }
 .meals [data-amount=large] figcaption { color: var(--red); font-weight: 650; }
 .file { position: relative; display: inline-flex; align-items: center; min-height: 48px; padding: 8px 18px; border: 2px solid var(--ink); border-radius: 6px; font-weight: 700; overflow: hidden; }
 .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px; margin-top: 12px !important; font-size: 13px; }
 .photos li { display: grid; }
-.photos img, .blank { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 3px; background: #e3e8ea; }
+.photos img, .blank { width: 100%; height: auto; max-height: 240px; object-fit: contain; border-radius: 3px; background: #e3e8ea; }
 
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; align-items: center; padding: 20px 0 0 64px; font-size: 14px; color: #3b4448; }
 .foot > a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: inherit; margin-left: auto; }
@@ -198,7 +198,7 @@
 .nextAction:empty { display: none; }
 .planTitle, .goalRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--soft); font-size: 14px; }
 .planTitle { margin-top: 24px; border-bottom: 1px solid var(--rule); }
-.orders img, .tile { width: 38px; height: 38px; border-radius: 9px; object-fit: cover; }
+.orders img, .tile { width: 38px; height: 38px; border-radius: 9px; object-fit: contain; }
 .tile { display: grid; place-items: center; background: #222225; font-size: 18px; }
 .summary {
   background: linear-gradient(90deg, #070708 5%, #070708ad 40%, transparent 100%), url('./training.jpg') right 30% / cover;
@@ -244,7 +244,7 @@
 .review summary { display: flex; gap: 12px; align-items: center; cursor: pointer; font-size: 14px; }
 .review summary::after { content: '＋'; margin-left: auto; }
 .review[open] summary::after { content: '−'; }
-.review img { width: 58px; height: 58px; object-fit: cover; border-radius: 8px; }
+.review summary img { width: 58px; height: 58px; object-fit: contain; border-radius: 8px; }
 .review > :not(summary) { margin-top: 10px; }
 .gym .review p { color: var(--soft); font-size: 14px; margin-top: 10px; }
 .gym .review [role=status] { color: var(--ink); }
@@ -280,7 +280,7 @@
 .pt .file { border: 1px dashed #888; justify-content: center; font-weight: 500; }
 .pt a:not(.bodyLink) { text-decoration: underline; }
 .poseFrame { display: grid; place-items: center; aspect-ratio: 3/4; background: #0a0a0b; border-radius: 10px; overflow: hidden; font-size: 13px; color: var(--soft); }
-.poseFrame img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.poseFrame .photoView, .poseFrame img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 .delta { width: 100%; border-collapse: collapse; font-size: 14px; text-align: right; }
 .delta :is(th,td) { text-align: right; font-weight: 400; border-bottom: 1px solid var(--rule); padding: 10px 0; }
 .delta th:first-child { text-align: left; }
@@ -292,3 +292,12 @@
   .compare { gap: 6px; }
   .delta { font-size: 13px; }
 }
+
+.photoView { display: block; width: 100%; min-width: 0; padding: 0; border: none; border-radius: 9px; background: transparent; cursor: zoom-in !important; }
+.photoView img { display: block; width: 100%; height: auto; max-height: min(54dvh, 520px); object-fit: contain; border-radius: inherit; }
+.photoView:focus-visible { outline: 2px solid currentColor; }
+.viewer { margin: auto; padding: 0; border: 0; max-width: 96vw; max-height: 96dvh; background: transparent; color: white; }
+.viewer::backdrop { background: rgb(0 0 0 / 92%); }
+.viewer form { display: flex; justify-content: end; margin-bottom: 6px; }
+.viewer button { border: 1px solid #737373; border-radius: 22px; padding: 0 18px; min-height: 44px; background: #171717; color: white; cursor: pointer; }
+.viewer img { display: block; width: 96vw; height: calc(96dvh - 56px); object-fit: contain; }

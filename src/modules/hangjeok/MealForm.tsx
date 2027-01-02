@@ -1,3 +1,4 @@
+import PhotoView from './PhotoView'
 import { useEffect, useRef, useState } from 'react'
 import { drillTime } from './model'
 import { useHangjeok } from './store'
@@ -43,7 +44,8 @@ export default function MealForm({ slot, close }: { slot: Slot | 'snack'; close:
   const wait = busy || sending
   const shown = preview || (previous?.photo && photos.urls[previous.photo])
   return <fieldset ref={box} className={s.form}><legend>{slotNames[slot]} 기록</legend>
-    <label className={s.photo}>{shown ? <img src={shown} alt="고른 사진" /> : <span>＋ 사진 촬영 또는 선택</span>}
+    {shown && <PhotoView src={shown} alt="고른 사진" />}
+    <label className={shown ? s.file : s.photo}><span>{shown ? '다른 사진 선택' : '＋ 사진 촬영 또는 선택'}</span>
       <input type="file" accept="image/*" disabled={wait} aria-label={`${slotNames[slot]} 사진`} onChange={e => { const next = e.target.files?.[0]; if (next) { e.target.value = ''; setFile(next); setPreview(URL.createObjectURL(next)) } }} /></label>
     {file && <button type="button" className={s.quiet} disabled={wait} onClick={() => { setFile(null); setPreview('') }}>사진 선택 취소</button>}
     <p>{step === 1 ? '양을 누르면 바로 저장돼요.' : '먹은 양을 선택하세요.'} 사진은 저장 후 AI로 검토할 수 있어요.</p>
