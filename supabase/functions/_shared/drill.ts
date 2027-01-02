@@ -27,6 +27,7 @@ export type Training = {
   version: 1
   enlistedAt: string
   signature: string
+  workoutDays?: number[] // Personal schedule, Monday = 1. Independent of daily coaching rules.
   slots: Slot[]
   habit: Habit
   /** Exercise is limited: no movement is prescribed. */

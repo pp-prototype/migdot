@@ -156,8 +156,8 @@
 .top img { width: 46px; border-radius: 10px; }
 
 /* Today dashboard */
-:global(.main-container):has(.goalCard) { background: #09090a; }
-.gym:has(.goalCard) {
+:global(.main-container):has(.goalCard, .start) { background: #09090a; }
+.gym:has(.goalCard, .start) {
   --ink: #f6f6f6; --soft: #bcbec4; --blue: #dedfe3; --red: #ff9487;
   --rule: #333337; --face: #161618; --marker: "Pretendard Variable", sans-serif;
   color-scheme: dark; font-variant-numeric: tabular-nums;
@@ -221,4 +221,21 @@
   .planTitle { margin-top: 14px; }
   .offer { padding-left: 64px; }
   .gym:has(.goalCard) .top nav a { padding-inline: 9px; }
+}
+
+.start .summary { padding-block: clamp(26px, 5vw, 56px); }
+.start .summary span { letter-spacing: .12em; font-size: 12px; }
+.start .summary h2 { font-size: clamp(21px, 3vw, 30px); font-weight: 500; margin: 8px 0; }
+.start .preview { padding: 16px; }
+.start .preview p { margin-top: 18px; font-size: 14px; color: var(--soft); }
+.start .pledge dd { font-size: 16px; line-height: 1.5; }
+.start .panel { min-width: 0; }
+.start .choices button { flex: 1 1 80px; }
+.weekPicker { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; }
+.weekPicker button { min-height: 44px; border-radius: 8px; border: 1px solid var(--rule); background: transparent; padding: 0; }
+.weekPicker button[aria-pressed=true] { background: var(--ink); color: var(--face); }
+@media (max-width: 760px) {
+  .start[data-review] .preview { grid-row: 1; padding-block: 4px; }
+  .start .preview p { padding-left: 42px; }
+  .start .panel > .quiet { margin-left: 44px; }
 }

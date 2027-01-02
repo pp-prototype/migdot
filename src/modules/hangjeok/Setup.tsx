@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { formatDay, type Workspace } from './model'
 import { useHangjeok } from './store'
 import { EventForm } from './TodayBoard'
+import WorkoutDays from './WorkoutDays'
 import { Goal } from './Goal'
 import { habitNames, moveName, slotNames, slotOrder, stepNames, unplan, type Habit, type Training } from './training'
 import s from './board.module.css'
@@ -17,14 +18,15 @@ export default function Setup() {
   const setNoMove = (noMove: boolean) => void save(w => withMinutes({ ...w, training: { ...w.training!, noMove } }, today, noMove ? 0 : 10))
   const planned = t.planned.filter(p => p.day >= today)
   return <section className={s.board} aria-labelledby="setup-title">
-    <div className={s.head}><h2 id="setup-title">준비</h2><span>{formatDay(t.enlistedAt)} 입소</span></div>
+    <div className={s.head}><h2 id="setup-title">준비</h2><span>{formatDay(t.enlistedAt)} 시작</span></div>
     <div className={s.cols}>
       <div className={s.stack}>
         <div><p>어긋날 수는 있다. 그날 안에, 늦어도 다음 날 돌아온다.</p><p className={s.signature}>{t.signature}</p></div>
-        <div><h3>지금 처방</h3>{now ? <p>식사는 {stepNames[now.mealStep]}. 운동은 {now.minutes ? `매일 ${moveName(t.habit)} ${now.minutes}분` : '없음'}.</p> : <p>아직 재는 중이다. 처방은 판정하는 날 나온다.</p>}
+        <div><h3>지금 처방</h3>{now ? <p>식사는 {stepNames[now.mealStep]}. 운동은 {now.minutes ? `매일 ${moveName(t.habit)} ${now.minutes}분` : '없음'}.</p> : <p>첫 프로그램 진행 중 · 식사와 평소 활동을 기록하세요.</p>}
           {now && now.minutes > 10 && <button type="button" className={s.quiet} disabled={busy} onClick={() => void save(w => withMinutes(w, today, now.minutes - 5))}>5분 줄이기</button>}
           {now && now.mealStep > 1 && <button type="button" className={s.quiet} disabled={busy} onClick={() => void save(w => ({ ...w, training: { ...w.training!, prescriptions: [...w.training!.prescriptions.filter(p => p.since !== today), { ...now, since: today, mealStep: (now.mealStep - 1) as 1 | 2 }] } }))}>식사 기록 한 단계 줄이기</button>}</div>
         <Goal />
+        {!t.noMove && <WorkoutDays days={t.workoutDays ?? []} disabled={busy} onChange={workoutDays => edit({ workoutDays })} />}
         <div><h3>하루 끼니</h3><div className={s.choices}>{slotOrder.map(slot => <button key={slot} type="button" disabled={busy || (t.slots.length === 1 && t.slots.includes(slot))} aria-pressed={t.slots.includes(slot)}
           onClick={() => edit({ slots: slotOrder.filter(x => (x === slot ? !t.slots.includes(x) : t.slots.includes(x))) })}>{slotNames[slot]}</button>)}</div></div>
         <div><h3>하는 운동</h3><div className={s.choices}>{(Object.keys(habitNames) as Habit[]).map(id => <button key={id} type="button" disabled={busy} aria-pressed={t.habit === id} onClick={() => edit({ habit: id })}>{habitNames[id]}</button>)}</div></div>

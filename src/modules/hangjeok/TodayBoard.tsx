@@ -4,7 +4,7 @@ import { addDays, clock, daysBetween, drillTime, formatDay, josa, weekdayOf, wee
 import { useHangjeok } from './store'
 import { aimOf, dailyValues, metricNames, readableAim } from './trend'
 import {
-  accept, checkDay, decline, endHunger, findings, firstPrescription, HUNGER_WAIT_MS, judge, keptCount, markNames, mealsOn, measuring, moveAdvice, moveName, moveNames,
+  accept, checkDay, decline, endHunger, findings, firstPrescription, HUNGER_WAIT_MS, judge, keptCount, MEASURE_MIN, markNames, mealsOn, measuring, moveAdvice, moveName, moveNames,
   nextSlot, nextStep, openHunger, ordersOf, plan, plannedOn, readNumber, recordMove, recordWeight, removeMeal, removeMove, slotNames, speech, startHunger, stepNames, weekMarks,
   type MoveKind, type Order, type Slot, type Training,
 } from './training'
@@ -33,6 +33,7 @@ export default function TodayBoard() {
           {!won && <p className={s.tail}>{say.tail}</p>}
         </div>
         {won && <p className={s.wonTail}>{say.tail}</p>}
+        {!t.prescriptions.length && <p className={s.tail}>첫 평가 · 어제까지 식사 기록 {state.recorded}일 / 최소 {MEASURE_MIN}일</p>}
         <Orders t={t} open={open} setOpen={setOpen} />
       </div>
       <div className={s.panel}>
@@ -95,7 +96,7 @@ function Action({ t, open, setOpen }: { t: Training; open: Open; setOpen: (open:
 const moveKinds: MoveKind[] = ['walk', 'cardio', 'strength']
 function MoveForm({ t, close }: { t: Training; close: () => void }) {
   const { today, busy, save } = useHangjeok()
-  const [kind, setKind] = useState<MoveKind>(t.habit === 'none' ? 'walk' : t.habit === 'both' ? 'strength' : 'cardio')
+  const [kind, setKind] = useState<MoveKind>(t.habit === 'none' ? 'walk' : t.habit === 'cardio' || (t.habit === 'strength' && t.prescriptions.length) ? 'cardio' : 'strength')
   const done = t.moves.filter(m => m.day === today)
   const add = async (minutes: number) => { if (await save(w => recordMove(w, { day: today, kind, minutes }))) close() }
   return <fieldset className={s.form}><legend>무엇을 했나?</legend>
@@ -137,6 +138,8 @@ function Side({ t }: { t: Training }) {
   const aim = aimOf(ws, today)
   const [weight, setWeight] = useState('')
   const [event, setEvent] = useState(false)
+  const plannedDays = t.noMove ? [] : marks.filter(m => m.day >= t.enlistedAt && t.workoutDays?.includes(weekdayOf(m.day)))
+  const completed = plannedDays.filter(m => t.moves.some(move => move.day === m.day))
   const todayKg = dailyValues(ws.measurements).get(today)
   const upcoming = t.planned.filter(p => p.day >= today)
   const lastBody = t.body.at(-1)?.day
@@ -148,6 +151,7 @@ function Side({ t }: { t: Training }) {
   }
   return <div className={s.side}>
     <div><h3>이번 주</h3><Marks marks={marks} today={today} />
+      {plannedDays.length > 0 && <p>운동 일정 · {plannedDays.map(m => weekdayShort[weekdayOf(m.day)]).join(' · ')} {completed.length} / {plannedDays.length}일 기록</p>}
       {t.prescriptions.length > 0 && <p>지킨 날 {keptCount(marks)}일</p>}</div>
     {aim && <div><h3>도착 예정</h3><p className={s.arrival}>{aim.arrival !== aim.planned && <del>{formatDay(aim.planned)}</del>} <strong>{formatDay(aim.arrival)}</strong></p><p>{readableAim(aim)}</p></div>}
     {!aim && t.prescriptions.length > 0 && t.goal.target !== null && !t.medical && <p>{josa(metricNames[t.goal.metric], '을', '를')} 재면 도착일을 적는다. {t.goal.metric === 'weight' ? '일주일에 사흘은 재야 한다.' : ''}</p>}
