@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import { addDays, drillTime, formatDay, josa } from './model'
 import { useHangjeok } from './store'
@@ -113,7 +114,7 @@ function Photos() {
   const { ws, busy, photos } = useHangjeok()
   const [confirm, setConfirm] = useState<string | null>(null)
   const list = photosOf(ws)
-  return <div><h3>몸 사진</h3>
+  return <div><h3>몸 사진</h3><Link className={s.bodyLink} to="/hangjeok/pt/body">눈바디 · 인바디 변화 <span>→</span></Link>
     <label className={s.file}>사진 더하기<input type="file" accept="image/*" multiple disabled={busy || !!photos.progress} onChange={e => { void photos.add([...(e.target.files ?? [])]); e.target.value = '' }} /></label>
     {list.length > 0 && <ul className={s.photos}>{list.map(p => <li key={p.id}>{photos.urls[p.path] ? <img src={photos.urls[p.path]} alt={`${formatDay(p.takenAt)}${p.note ? ` ${p.note}` : ' 사진'}`} loading="lazy" /> : <span className={s.blank} />}
       <span>{formatDay(p.takenAt)}</span>{confirm === p.id ? <button type="button" className={s.quiet} disabled={busy} onClick={() => void photos.remove(p.id)}>정말 지우기</button> : <button type="button" className={s.quiet} onClick={() => setConfirm(p.id)}>지우기</button>}</li>)}</ul>}

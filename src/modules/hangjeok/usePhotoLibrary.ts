@@ -19,7 +19,7 @@ export type PhotoLibrary = {
   urls: Record<string, string>
   /** What is being done right now, for a status line; empty when idle. */
   progress: string
-  add: (files: File[]) => Promise<void>
+  add: (files: File[], meta?: Pick<BodyPhoto, 'takenAt' | 'pose'>) => Promise<void>
   /** Shrinks and uploads one meal photo; the caller writes the path into the log, or discards it. Throws with the reason. */
   uploadMeal: (file: File) => Promise<string>
   discard: (path: string) => Promise<void>
@@ -48,7 +48,7 @@ export function usePhotoLibrary({ owner, ws, today, save, report }: Options): Ph
     return () => { live = false; window.clearInterval(timer) }
   }, [owner, pathsKey, report])
 
-  const add = useCallback(async (picked: File[]) => {
+  const add = useCallback(async (picked: File[], meta?: Pick<BodyPhoto, 'takenAt' | 'pose'>) => {
     const current = latest.current.ws
     if (!current || !picked.length) return
     const room = photoRoom(current)
@@ -69,7 +69,7 @@ export function usePhotoLibrary({ owner, ws, today, save, report }: Options): Ph
             path = `preview/${newId()}.${extensionOf(prepared.type)}`
             local[path] = URL.createObjectURL(prepared.blob)
           }
-          made.push({ id: newId(), path, takenAt: taken?.day ?? today, takenTime: taken?.time ?? null, width: prepared.width, height: prepared.height, note: '', onSlide: true, addedAt: today })
+          made.push({ id: newId(), path, takenAt: meta?.takenAt ?? taken?.day ?? today, pose: meta?.pose, takenTime: taken?.time ?? null, width: prepared.width, height: prepared.height, note: '', onSlide: true, addedAt: today })
         } catch (error) {
           problems.push(`${file.name}: ${error instanceof Error ? error.message : '올리지 못했다.'}`)
         }

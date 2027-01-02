@@ -44,6 +44,10 @@ export default function MealReview({ meal }: { meal: Meal }) {
       setFoods(groups.filter(id => answer[id]))
       setMessage('AI 추정 결과예요. 실제로 먹은 음식과 구성을 확인해 주세요.')
     } catch (error) {
+      if (error instanceof AiError && error.reason === 'pending') {
+        setMessage('같은 사진을 이미 분석 중이에요. 잠시 후 다시 확인하세요.')
+        return
+      }
       const limit = error instanceof AiError && ['daily-limit', 'monthly-limit'].includes(error.reason)
       setMessage((limit ? 'AI 사용 한도에 도달했어요.' : '사진을 분석하지 못했어요.') + ' 식사 기록은 저장돼 있어요. 직접 입력하거나 다시 시도하세요.')
     } finally { setPending(false) }

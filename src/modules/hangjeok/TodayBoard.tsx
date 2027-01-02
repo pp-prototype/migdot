@@ -105,6 +105,7 @@ function MoveForm({ t, close }: { t: Training; close: () => void }) {
     {t.prescriptions.length > 0 && <p>{moveAdvice(t)}</p>}
     <div className={s.choices}>{moveKinds.map(id => <button key={id} type="button" aria-pressed={kind === id} onClick={() => setKind(id)}>{moveNames[id]}</button>)}</div>
     {kind === 'strength' && t.habit !== 'both' && t.prescriptions.length > 0 && <p>근력은 적어 두되, 오늘 바닥은 {josa(moveName(t.habit), '으로', '로')} 채운다.</p>}
+    {kind === "strength" && <Link to="/hangjeok/pt">종목·세트별 기록 →</Link>}
     <div className={s.big} role="group" aria-label="몇 분">{[5, 10, 20, 30, 60].map(minutes => <button key={minutes} type="button" disabled={busy} onClick={() => void add(minutes)}>{minutes}분</button>)}</div>
     {done.length > 0 && <ul className={s.list}>{done.map(m => <li key={m.id}><span>{moveNames[m.kind]} {m.minutes}분</span><button type="button" className={s.quiet} disabled={busy} onClick={() => void save(w => removeMove(w, m.id))}>지우기</button></li>)}</ul>}
     <button type="button" className={s.quiet} onClick={close}>닫기</button>

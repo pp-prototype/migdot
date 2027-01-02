@@ -4,7 +4,7 @@
 // config.toml turns the platform's JWT check off because the scheduler has no JWT; get_app_access checks the browser's.
 import Anthropic from '@anthropic-ai/sdk'
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.119.0'
-import { timingSafeEqual } from 'node:crypto'
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { billOf, buildParams, canFallBack, outcomeOf, worstCase, type Bill, type Reply } from '../_shared/ai/core.ts'
 import { findJob } from '../_shared/ai/jobs.ts'
 import { POSTCARD_JOB } from '../_shared/ai/stilla.ts'
@@ -54,7 +54,7 @@ const finish = (db: SupabaseClient, id: string, status: string, model: string | 
     tokens_in: bill?.input ?? null, tokens_out: bill?.output ?? null, tokens_read: bill?.read ?? null, tokens_write: bill?.write ?? null,
   }).catch(error => logFailure('AI ledger update failed', error))
 
-const BLOCKED: Record<string, number> = { off: 503, 'no-grant': 403, 'daily-limit': 429, 'monthly-limit': 429 }
+const BLOCKED: Record<string, number> = { pending: 409, off: 503, 'no-grant': 403, 'daily-limit': 429, 'monthly-limit': 429 }
 
 async function answerNow(request: Request, db: SupabaseClient) {
   const authorization = request.headers.get('Authorization')
@@ -71,7 +71,14 @@ async function answerNow(request: Request, db: SupabaseClient) {
   if (!job || !input) return reply(400, { error: 'bad-request' })
 
   const params = buildParams(job, input)
-  const claimed = await claim(db, access.user_id, job.module, body!.job as string, params.model, worstCase(params))
+  const geukgi = job.module === 'hangjeok'
+  const claimed = geukgi
+    ? await call<{ id?: string; blocked?: string; answer?: unknown }>(db, 'claim_geukgi_ai', {
+      target_owner: access.user_id, call_job: body!.job, call_model: params.model, reserve_micros: worstCase(params),
+      input_digest: createHash('sha256').update(JSON.stringify(input)).digest('hex'),
+    })
+    : await claim(db, access.user_id, job.module, body!.job as string, params.model, worstCase(params))
+  if ('answer' in claimed && claimed.answer) return reply(200, { answer: claimed.answer })
   if (!claimed.id) return reply(BLOCKED[claimed.blocked ?? ''] ?? 503, { error: claimed.blocked ?? 'off' })
 
   let message: Reply
@@ -85,6 +92,10 @@ async function answerNow(request: Request, db: SupabaseClient) {
     return reply(502, { error: 'upstream' })
   }
   const outcome = outcomeOf(job, message)
+  if (geukgi && outcome.status === 'done') {
+    await call(db, 'cache_geukgi_ai', { target_call: claimed.id, result: outcome.answer })
+      .catch(error => logFailure('AI cache update failed', error))
+  }
   await finish(db, claimed.id, outcome.status, message.model, billOf(message))
   if (outcome.status === 'done') return reply(200, { answer: outcome.answer })
   console.error('AI answer unusable', body!.job, outcome.reason)
@@ -141,7 +152,7 @@ async function send(db: SupabaseClient, tally: Record<string, number>) {
   for (const item of await call<Queued[]>(db, 'claim_ai_queue')) {
     const job = findJob(item.job)
     const input = job?.read(item.input)
-    if (!job || !input || job.module !== item.module_id) { await mark(db, item.id, 'failed', { new_reason: 'bad-request' }); tally.failed++; continue }
+    if (!job || !input || job.module === 'hangjeok' || job.module !== item.module_id) { await mark(db, item.id, 'failed', { new_reason: 'bad-request' }); tally.failed++; continue }
     const params = buildParams(job, input)
     const claimed = await claim(db, item.owner_id, job.module, item.job, params.model, worstCase(params, true))
     if (!claimed.id) { await mark(db, item.id, 'failed', { new_reason: claimed.blocked }); tally.failed++; continue }

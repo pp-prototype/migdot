@@ -68,7 +68,7 @@ export const removeMove = (ws: Workspace, id: string) => change(ws, t => ({ move
 export function recordWeight(ws: Workspace, day: Day, time: string, weightKg: number): Workspace {
   return { ...ws, measurements: [...ws.measurements, { id: newId(), day, time, weightKg, source: 'manual', conditions: '', representative: false }] }
 }
-export function recordBody(ws: Workspace, day: Day, patch: { fatKg?: number; waistCm?: number }): Workspace {
+export function recordBody(ws: Workspace, day: Day, patch: Partial<Omit<Training['body'][number], 'id' | 'day'>>): Workspace {
   return change(ws, t => {
     const same = t.body.find(b => b.day === day) ?? { id: newId(), day, fatKg: null, waistCm: null }
     return { body: [...t.body.filter(b => b.day !== day), { ...same, ...patch }].sort((a, b) => a.day.localeCompare(b.day)) }

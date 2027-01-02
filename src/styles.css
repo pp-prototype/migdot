@@ -448,3 +448,9 @@ footer{display:flex;align-items:center;gap:16px;max-width:1120px;margin:0 auto;b
   .dots-sample{min-height:240px}
   .dots-sample .dot-picture{--size:240px}
 }
+@media(max-width:390px){
+  .header-inner{padding-inline:10px;gap:6px;flex-wrap:wrap;height:auto;min-height:56px}
+  .header-inner .brand{font-size:15px}
+  .header-inner .brand::before{margin-right:4px}
+  .header-inner .auth-controls{gap:4px}
+}

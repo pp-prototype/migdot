@@ -15,7 +15,7 @@ export type Meal = {
   photo: string | null; dishes?: string; fullness?: Fullness; foods?: Food[]
 }
 export type MoveKind = 'walk' | 'cardio' | 'strength'
-export type Move = { id: string; day: string; kind: MoveKind; minutes: number }
+export type Move = { id: string; day: string; kind: MoveKind; minutes: number; exercise?: string; sets?: { kg: number; reps: number }[] }
 export type Habit = 'none' | 'strength' | 'cardio' | 'both'
 /** Starts applying on `since`; older days keep being judged by the prescription they had. minutes 0: no exercise asked. */
 export type Prescription = { since: string; minutes: number; mealStep: 1 | 2 | 3 }
@@ -42,7 +42,7 @@ export type Training = {
   moves: Move[]
   hungers: Hunger[]
   planned: PlannedDay[]
-  body: { id: string; day: string; fatKg: number | null; waistCm: number | null }[]
+  body: { id: string; day: string; fatKg: number | null; waistCm: number | null; muscleKg?: number; fatPct?: number }[]
   snacks: string[]
 }
 

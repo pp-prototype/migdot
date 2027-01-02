@@ -1,3 +1,5 @@
+import SelfPT from './SelfPT'
+import BodyProgress from './BodyProgress'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Route, Routes } from 'react-router-dom'
 import { useAuth } from '../../shared/auth/context'
@@ -79,7 +81,7 @@ function Gym({ owner, preview }: { owner?: string; preview?: boolean }) {
     <HangjeokContext.Provider value={store}>
       <header className={s.top}>
         <h1><img src="/icons/hangjeok-128.png" alt="" />1일 1극기</h1>
-        {enlisted && <nav aria-label="1일 1극기 메뉴"><NavLink to="/hangjeok" end>오늘</NavLink><NavLink to="/hangjeok/records">기록</NavLink><NavLink to="/hangjeok/setup">준비</NavLink></nav>}
+        {enlisted && <nav aria-label="1일 1극기 메뉴"><NavLink to="/hangjeok" end>오늘</NavLink><NavLink to="/hangjeok/pt">셀프 PT</NavLink><NavLink to="/hangjeok/records">기록</NavLink><NavLink to="/hangjeok/setup">준비</NavLink></nav>}
       </header>
       {(notice || photos.progress) && <p className={s.notice} role={notice ? 'alert' : 'status'}>{notice || photos.progress}</p>}
       {!store ? <section className={s.board}>{loadError
@@ -88,6 +90,8 @@ function Gym({ owner, preview }: { owner?: string; preview?: boolean }) {
         : !enlisted ? <Enlist key={stage} />
           : <Routes>
             <Route index element={<><GoalCard key={stage} /><TodayBoard key={`${stage}${today}`} /></>} />
+            <Route path="pt" element={<SelfPT />} />
+            <Route path="pt/body" element={<BodyProgress key={stage} />} />
             <Route path="records" element={<Records />} />
             <Route path="setup" element={<Setup />} />
             <Route path="*" element={<section className={s.board}><h2 className={s.say}>없는 페이지다.</h2><Link to="/hangjeok">오늘 보드로 이동</Link></section>} />

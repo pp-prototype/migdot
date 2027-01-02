@@ -78,3 +78,12 @@ test('식단 사진은 한 장만 전송하고 음식명과 세 식품군을 검
   expect(meal.check({ ...data, dishes: '' })).toBeNull()
   expect(meal.check({ ...data, veg: 'true' })).toBeNull()
 })
+
+test('극기 코칭은 집계만 허용한다', () => {
+  const report = jobs['hangjeok-report']
+  const counts = { days: 7, meals: 15, planned: 21, reviewed: 4, protein: 2, veg: 1, carb: 3, activeDays: 3, minutes: 120, sets: 14 }
+  expect(report.read({ ...counts, name: '이름', jpeg: 'data' })).toEqual(counts)
+  expect(report.read({ ...counts, days: 90 })).toBeNull()
+  expect(report.read({ ...counts, activeDays: 8 })).toBeNull()
+  expect(report.check({ review: '좋아요' })).toBeNull()
+})
