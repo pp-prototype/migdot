@@ -28,7 +28,7 @@ const apps = {
   galpi: ['bookmark', '#c4601f'],
   'rec-obs': ['rec', '#c0392b'],
   'reverse-frame-diver': ['dive', '#17323a'],
-  // 1일 1극기's picture is drawn by scripts/hangjeok-icon.mjs into art/icons/; only the badge is made here.
+  // The 克己 brush mark lives in art/icons/hangjeok.png; only the badge is made here.
   hangjeok: ['board', null],
 }
 

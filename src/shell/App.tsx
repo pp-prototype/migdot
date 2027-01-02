@@ -94,6 +94,13 @@ function useCurrentApp() {
 
 function useAppIdentity() {
   const app = useCurrentApp()
+  const isHangjeok = app?.id === 'hangjeok'
+  useEffect(() => {
+    const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')
+    const touch = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')
+    if (manifest) manifest.href = isHangjeok ? '/hangjeok.webmanifest' : '/manifest.webmanifest'
+    if (touch) touch.href = isHangjeok ? '/icons/hangjeok-180.png' : '/apple-touch-icon.png'
+  }, [isHangjeok])
   // A glyph SVG gives way to the app's picture tile (scripts/app-art.mjs); an app's own PNG favicon (the executioner's face) stays.
   const favicon = app && appArt.has(app.id) && app.favicon?.endsWith('.svg') ? `/icons/${app.id}-64.png` : app?.favicon
   const title = app ? `${app.title.split(' · ')[0]} · MIG DOT` : 'MIG DOT'
@@ -101,7 +108,7 @@ function useAppIdentity() {
     document.title = title
     const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
     if (!link) return
-    // Leaving an app restores the hub's globe (public/favicon-64.png, from scripts/app-art.mjs).
+    // Leaving an app restores the hub's M mark (public/favicon-64.png, from scripts/app-art.mjs).
     link.href = favicon ?? '/favicon-64.png'
     link.type = link.href.endsWith('.svg') ? 'image/svg+xml' : 'image/png'
   }, [favicon, title])
