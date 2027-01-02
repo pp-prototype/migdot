@@ -67,7 +67,7 @@ export function Editor({ project, save }: { project: Project; save: Save }) {
       </div>
       <div>
         <div className={s.listHead}><h2>숙제</h2>
-          <button type="button" className={s.primary} onClick={() => setDraft({ kind: 'chore', isNew: true, value: { id: randomId(), title: '', note: '', minutes: 30 } })}>숙제 더하기</button>
+          <button type="button" className={s.primary} onClick={() => setDraft({ kind: 'chore', isNew: true, value: { id: randomId(), title: '', note: '', minutes: 10 } })}>숙제 더하기</button>
         </div>
         <ul className={s.editList}>
           {project.chores.map(chore => <li key={chore.id}>
@@ -157,7 +157,7 @@ function AchievementSheet({ project, draft, onSave, onClose }: { project: Projec
     </select></label>
     <label>점수<input value={points} onChange={event => setPoints(event.target.value)} inputMode="numeric" /></label>
     <label>준비 칸 수<input value={value.prep ?? ''} onChange={event => set('prep', event.target.value.trim() ? Math.max(1, num(event.target.value, 1)) : undefined)} inputMode="numeric" placeholder="없음" /></label>
-    <label>이제 할 수 있는 것<input value={value.unlock} onChange={event => set('unlock', event.target.value)} placeholder="깨면 새로 할 수 있게 되는 것" /></label>
+    <label>{value.type === 'PLAY' ? '탐구 질문과 의미' : '이제 할 수 있는 것'}<input value={value.unlock} onChange={event => set('unlock', event.target.value)} placeholder="깨면 새로 할 수 있게 되는 것" /></label>
     <label>아이콘<select value={value.icon ?? ''} onChange={event => set('icon', event.target.value || undefined)}>
       <option value="">기본 그림</option>
       {ICON_KEYS.map(key => <option key={key} value={key}>{key}</option>)}

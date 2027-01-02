@@ -3,7 +3,7 @@
 import { seoulDay } from './daily-dots.ts'
 
 export type Day = string
-export type LensType = 'BOSS' | 'SKILL' | 'CREATE' | 'FIRST' | 'FINISH' | 'REACH'
+export type LensType = 'AREA' | 'PLAY' | 'BOSS' | 'SKILL' | 'CREATE' | 'FIRST' | 'FINISH' | 'REACH'
 export type Minutes = { min: number; expected: number; max: number }
 export type Achievement = {
   id: string; title: string; type: LensType; reward: number; after: string[]; icon?: string; prep?: number; unlock: string
@@ -248,8 +248,13 @@ export function autoTiers(total: number): Tier[] {
   return needs.map(need => ({ need }))
 }
 
+export function defaultTiers(missions: Achievement[]) {
+  const core = missions.filter(a => a.type !== 'PLAY')
+  return autoTiers((core.length ? core : missions).reduce((sum, a) => sum + pointsFor(a), 0))
+}
+
 export function tiersOf(p: Project) {
-  const tiers = p.tiers?.length === TIER_NAMES.length ? p.tiers : autoTiers(p.achievements.reduce((sum, a) => sum + pointsFor(a), 0))
+  const tiers = p.tiers?.length === TIER_NAMES.length ? p.tiers : defaultTiers(p.achievements)
   return tiers.map((t, i) => ({ name: TIER_NAMES[i] as string, ...t }))
 }
 

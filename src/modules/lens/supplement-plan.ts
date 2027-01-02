@@ -1,6 +1,7 @@
+import { playGuide } from '../../../supabase/functions/_shared/lens-answer.ts'
 import { outcomeOf, pointsFor, problemsOf, requirementsOf, statusOf, tierOf, tiersOf, type Achievement, type LensType, type Project } from '../../../supabase/functions/_shared/lens.ts'
 
-const types = ['REACH', 'FIRST', 'CREATE', 'BOSS', 'FINISH', 'SKILL'] as const
+const types = ['AREA', 'PLAY', 'REACH', 'FIRST', 'CREATE', 'BOSS', 'FINISH', 'SKILL'] as const
 const normalized = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
 
 export function supplementPrompt(p: Project, request: string, target: string) {
@@ -16,9 +17,10 @@ export function supplementPrompt(p: Project, request: string, target: string) {
     '집중 구간: ' + (ref(target) ?? '전체 경로'), '요청: ' + (request.trim() || '현재 상태부터 다음 목표 사이에 빠진 준비, 재료, 연습과 검증 단계를 찾아 줘.'),
     '## 티어', ...stages, '## 기존 미션', ...missions, '## 기존 숙제', ...p.chores.map(c => c.title + ' · ' + c.minutes + '분'),
     '공식 자료와 최신 공략을 확인하고 확실한 조건만 제안해. 구체적인 수치, 장소, 행동으로 완료를 확인할 수 있게 작성해.',
+    playGuide,
     '선택 사항은 후속을 - 로 둬. 실제로 필요한 경우에만 후속에 미완료 기존 미션 M번호 하나를 적어. 후속 미션은 이 단계를 마칠 때까지 잠겨.',
     '한 번만 하는 미션은 N1부터 최대 10개, 반복 숙제는 C1부터 최대 5개. 필요한 줄만 출력해. 설명, 표, 제목, 코드 블록 없이 아래 형식으로 한 줄씩 작성해.',
-    'N번호 | 미션 제목 | 유형(' + types.join('/') + ') | 점수(100~20000 정수) | 예상 분(양의 정수) | 선행(M번호 또는 앞선 N번호, 여러 개는 쉼표, 없으면 -) | 후속(M번호 또는 -) | 완료하면 가능한 일',
+    'N번호 | 미션 제목 | 유형(' + types.join('/') + ') | 점수(100~20000 정수) | 예상 분(양의 정수) | 선행(M번호 또는 앞선 N번호, 여러 개는 쉼표, 없으면 -) | 후속(M번호 또는 -) | 완료하면 가능한 일 또는 탐구 질문과 의미',
     'C번호 | 숙제 제목 | 1회 분(양의 정수) | 연결 미션(M번호 또는 N번호 또는 -)',
   ].join('\n')
 }

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { pasteScreenshot } from './paste'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import type { LensWorkspace } from '../../../supabase/functions/_shared/lens.ts'
 import type { Photos, Save } from './Dashboard'
@@ -93,6 +94,12 @@ function Detail({ entry, photos, save }: { entry: Entry; photos: Photos; save: S
       setMessage('사진을 저장하지 못했습니다. 파일과 연결 상태를 확인하세요.')
     } finally { setBusy(false) }
   }
+  useEffect(() => {
+    if (busy || showCard) return
+    const paste = (event: ClipboardEvent) => pasteScreenshot(event, addPhoto)
+    document.addEventListener('paste', paste)
+    return () => document.removeEventListener('paste', paste)
+  })
   async function changePhoto(remove: boolean) {
     if (!active || (remove && !window.confirm('선택한 사진을 삭제할까요?'))) return
     setBusy(true)
@@ -111,6 +118,7 @@ function Detail({ entry, photos, save }: { entry: Entry; photos: Photos; save: S
       <section className={s.panel}>
         <div className={s.portrait}><img data-photo={!!photo} src={photo || iconSrc(mission.icon, mission.type)} alt={photo ? '선택한 인증사진' : ''} /></div>
         <fieldset disabled={busy}>
+          <small>스크린샷 붙여넣기 · ⌘V 또는 Ctrl+V</small>
           <nav>{shots.map((c, i) => <button key={c.path} aria-pressed={c === active} onClick={() => setSelected(c.path)}>
             {i === 0 ? '대표 사진' : '사진 ' + (i + 1)}
           </button>)}</nav>
