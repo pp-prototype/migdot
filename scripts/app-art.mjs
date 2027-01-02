@@ -1,11 +1,12 @@
 /* global URL, console, Image, document, Buffer */
 // Turns each app's illustration into its icons. Brief and prompts: docs/meetings/2026-12-23-app-icon-art.md
-// Run: node scripts/app-art.mjs
+// Run: node scripts/app-art.mjs [app-id]
 //   art/icons/<app>.png (or a source listed below) → public/icons/<app>-64.png (tab), -128.png (hub tiles), -192.png (notifications), -512.png
-//   art/icons/mig-dot.png also → public/favicon-64.png, pwa-icon-192.png, pwa-icon-512.png, pwa-icon-maskable-512.png, apple-touch-icon.png
+//   public/favicon.svg → art/icons/mig-dot.png, hub favicon, PWA and Apple touch icons
 // and rewrites src/shared/app-art.ts, the list of apps that have a picture. Apps without one keep their glyph icons.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { chromium } from '@playwright/test'
+import { argv } from 'node:process'
 
 const root = new URL('../', import.meta.url)
 const art = new URL('art/icons/', root)
@@ -23,7 +24,6 @@ const crops = {
   stilla: { x: 0.4, y: 0.2, size: 0.56 }, // the drop falling into the jar
   'wear-and-out': { x: 0.1, y: 0.22, size: 0.68 }, // the jacket on its hanger
   'reverse-frame-diver': { x: 0.44, y: 0, size: 0.5 }, // the brass diving helmet
-  'mig-dot': { x: 0.1, y: 0.07, size: 0.81 }, // the glass globe with the clock-tower town inside
 }
 /** Crops in source pixels for pictures that are not square: [left, top, side, right edge to stop drawing at]. */
 const pixelCrops = {
@@ -40,6 +40,8 @@ const sources = {
 
 const found = existsSync(art) ? readdirSync(art).filter(file => /^[a-z0-9-]+\.png$/.test(file)).map(file => file.slice(0, -4)) : []
 const ids = [...new Set([...Object.keys(sources), ...found])].sort()
+const selected = argv[2] ? ids.filter(id => id === argv[2]) : ids
+if (!selected.length) throw new Error('No matching app artwork')
 const sourceOf = id => existsSync(new URL(`${id}.png`, art)) ? new URL(`${id}.png`, art) : sources[id]
 
 const browser = await chromium.launch({ channel: 'chrome' })
@@ -75,11 +77,21 @@ async function render(id, size, file, { radius = 0, inset = 0 } = {}) {
 }
 
 try {
-  for (const id of ids) {
+  if (selected.includes('mig-dot')) {
+    // Let the OS apply its own corner mask to the full-bleed launcher artwork.
+    const mark = readFileSync(new URL('public/favicon.svg', root), 'utf8').replace(' rx="14"', '')
+    await page.setContent(mark)
+    await page.locator('svg').screenshot({ path: new URL('mig-dot.png', art).pathname })
+  }
+  for (const id of selected) {
+    if (id === 'hangjeok') {
+      await render(id, 180, new URL('hangjeok-180.png', icons))
+      await render(id, 512, new URL('hangjeok-maskable-512.png', icons), { inset: 0.1 })
+    }
     await render(id, 64, new URL(`${id}-64.png`, icons), { radius: 14 })
     for (const size of [128, 192, 512]) await render(id, size, new URL(`${id}-${size}.png`, icons))
   }
-  if (ids.includes('mig-dot')) {
+  if (selected.includes('mig-dot')) {
     const pub = new URL('public/', root)
     await render('mig-dot', 64, new URL('favicon-64.png', pub), { radius: 14 })
     await render('mig-dot', 180, new URL('apple-touch-icon.png', pub))
@@ -93,7 +105,7 @@ try {
 export const appArt: ReadonlySet<string> = new Set(${JSON.stringify(apps)})
 export const hubArt = ${ids.includes('mig-dot')}
 `)
-  console.log(`Wrote picture icons for ${ids.join(', ')}`)
+  console.log(`Wrote picture icons for ${selected.join(', ')}`)
 } finally {
   await browser.close()
 }
