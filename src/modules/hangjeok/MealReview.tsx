@@ -1,3 +1,4 @@
+import PhotoView from './PhotoView'
 import { useState } from 'react'
 import { AiError, askAi } from '../../shared/ai'
 import { useHangjeok } from './store'
@@ -58,6 +59,7 @@ export default function MealReview({ meal }: { meal: Meal }) {
   }
   return <details className={s.review}>
     <summary>{url && <img alt="" src={url} />}<span>{slotNames[meal.slot]} · {meal.time}<br />{meal.dishes || 'AI 식단 검토'}</span></summary>
+    {url && <PhotoView src={url} alt={`${slotNames[meal.slot]} 식단 사진`} />}
     {preview ? <p>체험 모드에서는 사진을 전송하지 않아요. 직접 입력할 수 있어요.</p> : <>
       <p>분석을 누르면 이 사진의 축소본만 Anthropic에 전송해요. 얼굴이나 개인정보가 없는지 확인하세요.</p>
       <button type="button" className={s.second} disabled={!url || pending || busy} onClick={analyze}>{pending ? '분석 중…' : '사진 분석'}</button>

@@ -1,3 +1,4 @@
+import PhotoView from './PhotoView'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { bodyHistory, metricKeys, metrics, saveBodyValues, type BodyMetric, type BodyValues } from './bodyHistory'
@@ -17,7 +18,7 @@ function PhotoSlot({ items, day, label }: { items: BodyPhoto[]; day: string; lab
   const url = photo && photos.urls[photo.path]
   return <div>
     <div className={s.poseFrame}>
-      {url ? <img src={url} alt={`${label} ${day} ${photo.pose ? poses[photo.pose] : '미분류'} 눈바디`} /> : photo ? '사진 준비 중' : '사진 없음'}
+      {url ? <PhotoView src={url} alt={`${label} ${day} ${photo.pose ? poses[photo.pose] : '미분류'} 눈바디`} /> : photo ? '사진 준비 중' : '사진 없음'}
     </div>
     {items.length > 1 && <select aria-label={`${label} 사진`} value={photo.id} onChange={e => setId(e.target.value)}>
       {items.map((item, i) => <option key={item.id} value={item.id}>{item.pose ? poses[item.pose] : '미분류'} · {i + 1}</option>)}

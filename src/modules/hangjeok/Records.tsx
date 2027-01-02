@@ -1,3 +1,4 @@
+import PhotoView from './PhotoView'
 import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import { addDays, drillTime, formatDay, josa } from './model'
@@ -97,7 +98,7 @@ function Meals() {
     .map(day => ({ day, meals: ws.training!.meals.filter(m => m.day === day).sort((a, b) => a.time.localeCompare(b.time)) })).filter(d => d.meals.length)
   return <div><h3>먹은 것</h3>
     {shown.length ? <ul className={s.meals}>{shown.map(({ day, meals }) => <li key={day}><span>{formatDay(day)}</span><div>{meals.map(m => <figure key={m.id} data-amount={m.amount}>
-      {m.photo && photos.urls[m.photo] && <img src={photos.urls[m.photo]} alt={`${formatDay(day)} ${slotNames[m.slot]}`} loading="lazy" />}
+      {m.photo && photos.urls[m.photo] && <PhotoView src={photos.urls[m.photo]} alt={`${formatDay(day)} ${slotNames[m.slot]}`} />}
       <figcaption>{slotNames[m.slot]} {amountNames[m.amount]}{m.dishes && <span> · {m.dishes}</span>}{m.fullness ? `, ${fullnessNames[m.fullness]}` : ''}{m.foods?.length ? `, ${m.foods.map(f => foodNames[f]).join(' ')}` : ''}</figcaption></figure>)}</div></li>)}</ul> : <p>아직 적은 끼니가 없다.</p>}
     {shown.some(row => row.meals.some(m => m.photo)) && <details className={s.reviewHistory}>
       <summary>식단 사진 검토</summary>
@@ -116,7 +117,7 @@ function Photos() {
   const list = photosOf(ws)
   return <div><h3>몸 사진</h3><Link className={s.bodyLink} to="/hangjeok/pt/body">눈바디 · 인바디 변화 <span>→</span></Link>
     <label className={s.file}>사진 더하기<input type="file" accept="image/*" multiple disabled={busy || !!photos.progress} onChange={e => { void photos.add([...(e.target.files ?? [])]); e.target.value = '' }} /></label>
-    {list.length > 0 && <ul className={s.photos}>{list.map(p => <li key={p.id}>{photos.urls[p.path] ? <img src={photos.urls[p.path]} alt={`${formatDay(p.takenAt)}${p.note ? ` ${p.note}` : ' 사진'}`} loading="lazy" /> : <span className={s.blank} />}
+    {list.length > 0 && <ul className={s.photos}>{list.map(p => <li key={p.id}>{photos.urls[p.path] ? <PhotoView src={photos.urls[p.path]} alt={`${formatDay(p.takenAt)}${p.note ? ` ${p.note}` : ' 사진'}`} /> : <span className={s.blank} />}
       <span>{formatDay(p.takenAt)}</span>{confirm === p.id ? <button type="button" className={s.quiet} disabled={busy} onClick={() => void photos.remove(p.id)}>정말 지우기</button> : <button type="button" className={s.quiet} onClick={() => setConfirm(p.id)}>지우기</button>}</li>)}</ul>}
   </div>
 }
