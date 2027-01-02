@@ -19,7 +19,7 @@ export function Supplement({ project, save }: { project: Project; save: Save }) 
   const reply = useRef<HTMLTextAreaElement>(null)
   const original = useRef<HTMLDetailsElement>(null)
   const back = '/lens/p/' + project.id
-  const { items, errors } = parseSupplement(raw)
+  const { items, errors, skipped } = parseSupplement(raw)
   const selected = items.filter((_, i) => !excluded.includes(i))
   const plan = supplementPlan(base, selected)
   const issues = [...errors, ...plan.errors]
@@ -82,12 +82,16 @@ export function Supplement({ project, save }: { project: Project; save: Save }) 
         setRaw(e.target.value)
         setExcluded([])
       }} /></label>
+      {!!skipped.length && <details className={s.hint}>
+        <summary>항목 번호가 없어 제외한 줄 {skipped.length}개 보기</summary>
+        <pre>{skipped.join('\n')}</pre>
+      </details>}
       {!!items.length && <>
         <h2>추가할 항목 · {selected.length}/{items.length}</h2>
-        <p className={s.hint}>기존 기록, 사진, 티어 문턱은 유지됩니다. 새 미션의 점수는 완료할 때 반영됩니다.</p>
+        <p className={s.hint}>선택한 미션 {selected.filter(x => x.type).length}/10개 · 주간 숙제 {selected.filter(x => !x.type).length}/5개. 기존 기록, 사진, 티어 문턱은 유지됩니다. 새 미션의 점수는 완료할 때 반영됩니다.</p>
         {items.map((item, i) => <label key={i} className={s.proposal}>
           <input type="checkbox" disabled={busy} checked={!excluded.includes(i)} onChange={e => setExcluded(e.target.checked ? excluded.filter(n => n !== i) : [...excluded, i])} />
-          <span><strong>{item.title}</strong>
+          <span><strong>{item.key} · {item.title}</strong>
             <small>{item.type ? '미션 · +' + item.points + '점' : '주간 숙제'} · {item.minutes}분</small>
             {!!item.refs.length && <small>{item.type ? '선행' : '연결'} · {item.refs.map(title).join(', ')}</small>}
             {item.unlock && <small>완료 후 · {item.unlock}</small>}

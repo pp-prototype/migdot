@@ -718,6 +718,31 @@ test.describe('렌즈 · 고치기', () => {
 test.describe('렌즈 · 프로젝트 보완', () => {
   const first = 'N1 | 준비물 확보 | CREATE | 300 | 20 | M1 | M6 | 도전 준비 완료'
   const second = 'C1 | 주간 재료 수집 | 15 | N1'
+  test('출처와 표가 섞인 미션 10개와 비연속 숙제 번호를 함께 추가한다', async ({ page }) => {
+    await openLens(page)
+    await page.getByRole('link', { name: '프로젝트 보완' }).click()
+    await page.getByText('보완 의뢰서 만들기').click()
+    const reply = page.getByRole('textbox', { name: '보완 회신서' })
+    const submit = page.getByText('선택한 항목 추가')
+    const rows = Array.from({ length: 10 }, (_, i) =>
+      `N${i + 1} | 비교 ${i + 1}\\~12 | PLAY | 500 | 15 | ${i ? 'N' + i : 'M1'} | - | 차이 관찰.\\&#x20;\\`)
+    const raw = [...rows, '[image](https://example.com/icon)', '출처 이름', '\\',
+      '\\| C1 | 재료 기록 | 10 | M25 |\\', '| -- | ---- | -- | --- |', '| C3 | 시세 기록 | 5 | M26 |'].join('\n')
+    await reply.fill(raw)
+    await expect(page.getByText('추가할 항목 · 12/12')).toBeVisible()
+    await expect(submit).toBeEnabled()
+    await reply.fill(raw.replace('M25', 'M32'))
+    await expect(page.getByRole('alert')).toContainText('M32')
+    await expect(submit).toBeDisabled()
+    await reply.fill(raw + '\nN11 | 누락')
+    await expect(page.getByRole('alert')).toContainText('8칸')
+    await reply.fill(raw)
+    await submit.click()
+    await expect(page.getByText('비교 10~12', { exact: true })).toBeVisible()
+    await expect(page.getByText('재료 기록', { exact: true })).toBeVisible()
+    await expect(page.getByText('시세 기록', { exact: true })).toBeVisible()
+  })
+
   test('보완 의뢰서에 진행 상태를 담고 선택한 미션만 기존 목표 앞에 넣는다', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     await page.setViewportSize({ width: 400, height: 860 })
